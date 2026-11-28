@@ -15,12 +15,11 @@ concurrency:
 
 jobs:
   suite:
-    if: false
     strategy:
       fail-fast: false
       matrix:
         ref:
-          - { name: wood, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657 }
+          - { name: regrowth, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145 }
     name: suite ${{ matrix.ref.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -81,10 +80,10 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - { name: base-20-99-on, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "true", pop: "20:99", days: "600" }
-          - { name: base-40-201-on, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "true", pop: "40:201", days: "600" }
-          - { name: base-20-101-on, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "true", pop: "20:101", days: "600" }
-          - { name: base-40-201-off, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "false", pop: "40:201", days: "600" }
+          - { name: regrow-20-99-on, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "true", pop: "20:99", days: "600" }
+          - { name: regrow-40-201-on, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "true", pop: "40:201", days: "600" }
+          - { name: regrow-20-101-on, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "true", pop: "20:101", days: "600" }
+          - { name: regrow-40-201-off, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "false", pop: "40:201", days: "600" }
     name: arc ${{ matrix.run.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
@@ -105,6 +104,7 @@ jobs:
         with: { name: "arc-${{ matrix.run.name }}", path: arc.txt }
 
   save:
+    if: false
     strategy:
       fail-fast: false
       matrix:
