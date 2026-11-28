@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 using SimWorld.Crafting;
 using SimWorld.Defs;
+using SimWorld.Map;
 using SimWorld.Pawns;
 using SimWorld.Things;
 using SimWorld.World;
@@ -18,6 +19,14 @@ namespace SimWorld.Farming
         /// <summary>How many cells of <see cref="CropDemandDef.crop"/> the settlement on
         /// <paramref name="map"/> wants sown right now. Zero or less: no more sowing in this field.</summary>
         public virtual int CellsWanted(Map.Map map, Settlement? settlement) => 0;
+
+        /// <summary>Whether <paramref name="cell"/>, already open, sowable ground off the compound's, may join the
+        /// field. The base takes any; a crop that needs room round it (a tree) says where.</summary>
+        public virtual bool AllowsCell(Map.Map map, IntVec3 cell) => true;
+
+        /// <summary>Where a new field starts, or null to start it as <see cref="CropDemandFields"/> does by default
+        /// (beside a bench that works the crop, else the food field, else a citizen).</summary>
+        public virtual IntVec3? SeedCell(Map.Map map) => null;
 
         /// <summary>Cells needed to harvest <paramref name="amount"/> of the crop's product in one growth:
         /// one harvest yield per cell, before difficulty and growth losses.</summary>

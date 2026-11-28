@@ -76,16 +76,23 @@ namespace SimWorld.Building
 
         /// <summary>
         /// Whether a harvestable but not yet ripe <paramref name="plant"/> should be taken now: it bears food
-        /// and its settlement is short of it. A tree (felled early for wood inside a zone, as before) is not
-        /// held back. See the class doc.
+        /// and its settlement is short of it. A tree standing in some other field (felled early for wood, as
+        /// before) is not held back; a tree sown in a farm of its own is a crop, and waits to be grown
+        /// (<see cref="SownInItsOwnField"/>). See the class doc.
         /// </summary>
         public static bool EarlyHarvestWanted(Plant plant)
         {
             if (plant == null) throw new System.ArgumentNullException(nameof(plant));
-            if (plant.def.plant!.IsTree) return true;
+            if (plant.def.plant!.IsTree) return !SownInItsOwnField(plant);
             if (!(plant.def.plant.harvestedThingDef?.IsNutritionGivingIngestible ?? false)) return false;
             return ShortOfFoodThisTick(plant.Map!);
         }
+
+        /// <summary>Whether <paramref name="plant"/> stands in a growing zone sown with its own kind: a crop of that
+        /// field, not a plant in its way. A tree farm's trees are felled by its growers when grown, as RimWorld's grower
+        /// takes a crop, rather than at the first growth that yields wood (<c>Farming.CropDemandWorker_Wood</c>).</summary>
+        public static bool SownInItsOwnField(Plant plant) =>
+            plant.Map?.zoneManager.ZoneAt(plant.Position) is Zone_Growing field && ReferenceEquals(field.plantDefToGrow, plant.def);
 
         private static Map.Map? memoMap;
         private static int memoTick = -1;

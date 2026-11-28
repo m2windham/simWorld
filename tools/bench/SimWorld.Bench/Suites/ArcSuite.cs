@@ -145,6 +145,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + MoodReading.Line(current));
                 Console.WriteLine("  " + MoodReading.ComfortLine(current));
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
+                Console.WriteLine("  " + WildReading.Line(current));
                 if (watch != null) Console.WriteLine(watch.CensusLine());
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
                 for (int m = momentsSeen; m < moments.Count; m++) Console.WriteLine("  moment " + Moment(moments[m]));

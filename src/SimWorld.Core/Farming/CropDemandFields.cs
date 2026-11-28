@@ -50,7 +50,7 @@ namespace SimWorld.Farming
                 field.allowSow = true;
                 if (field.CellCount < wanted)
                 {
-                    Grow(map, field, def.crop, Math.Min(wanted - field.CellCount, FarmingTuning.MaxCellsPerPass));
+                    Grow(map, field, def, Math.Min(wanted - field.CellCount, FarmingTuning.MaxCellsPerPass));
                 }
             }
         }
@@ -68,11 +68,12 @@ namespace SimWorld.Farming
 
         /// <summary>Adds up to <paramref name="budget"/> sowable cells, spiralling out from the field's own
         /// first cell, else a bench that works what the crop yields, else the food field's, else the first
-        /// humanlike on the map. Never on ground the settlement's compound keeps
-        /// (<see cref="SettlementCompound.Reserves"/>).</summary>
-        private static void Grow(Map.Map map, Zone_Growing field, ThingDef crop, int budget)
+        /// humanlike on the map, unless the def's worker names its own start. Never on ground the settlement's
+        /// compound keeps (<see cref="SettlementCompound.Reserves"/>), nor on a cell the worker refuses.</summary>
+        private static void Grow(Map.Map map, Zone_Growing field, CropDemandDef def, int budget)
         {
-            IntVec3 seed = SeedCell(map, field, crop);
+            ThingDef crop = def.crop;
+            IntVec3 seed = field.CellCount > 0 ? field.Cells[0] : def.Worker.SeedCell(map) ?? SeedCell(map, field, crop);
             SettlementCompound? compound = map.settlementCompound;
             IntVec3? band = SettlementReach.BandCell(map);
             int added = 0;
@@ -83,6 +84,7 @@ namespace SimWorld.Farming
                 if (!FarmingInitiative.CanSowIn(map, candidate, crop)) continue;
                 if (!SettlementReach.CanReach(map, band, candidate)) continue;
                 if (compound != null && compound.Reserves(CellRect.SingleCell(candidate))) continue;
+                if (!def.Worker.AllowsCell(map, candidate)) continue;
                 if (map.zoneManager.AddCell(field, candidate)) added++;
             }
         }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using SimWorld.Defs;
 using SimWorld.Map;
 using SimWorld.MapGen;
@@ -117,36 +118,37 @@ namespace SimWorld.Building
             map == null ? 0 : TreeTuning.DesiredTreeCount(map.cellIndices.NumGridCells, tile);
 
         /// <summary>One plant kind's regrowth: the same "a whole map's worth over the biome's regrow days,
-        /// rolled once per tick while below target" model for both, differing only in what is being counted
-        /// and which seeded stream the rolls come off.</summary>
+        /// rolled once per tick" model for every kind, differing only in what is being counted and which seeded
+        /// stream the rolls come off. Whether a cell still wants one is judged by its neighbourhood
+        /// (<see cref="SaturatedAt"/>), never by the whole map's count.</summary>
         private static void RegrowToward(
             Map.Map map, Tile tile, BiomeDef biome, int tick, ThingDef def, int desired, int chancePurpose, int cellPurposeBase)
         {
             if (desired <= 0) return;
-            // Trees are judged by the ground a walker could reach from the cell, not the whole map (TreeSaturatedAt).
-            bool local = def.plant != null && def.plant.IsTree;
-            if (!local && map.listerThings.ThingsOfDef(def).Count >= desired) return;
 
             float chance = SpawnChancePerTick(desired, biome.wildPlantRegrowDays);
             if (!RandomStream.ChanceSeeded(chance, SeedFor(map, tick, chancePurpose))) return;
 
-            TrySpawnOne(map, tick, def, cellPurposeBase, local ? desired : 0);
+            TrySpawnOne(map, tick, def, cellPurposeBase, desired);
         }
 
         /// <summary>
         /// Whether the ground a walker at <paramref name="cell"/> could reach already holds its share of the map's
-        /// <paramref name="desired"/> trees (RimWorld: <c>WildPlantSpawner.SaturatedAt</c>, which counts the plants,
-        /// and the plants wanted, in the regions it can walk to from the cell).
+        /// <paramref name="desired"/> plants of <paramref name="def"/> (RimWorld: <c>WildPlantSpawner.SaturatedAt</c>,
+        /// which counts the plants, and the plants wanted, in the regions it can walk to from the cell, for every wild
+        /// plant alike).
         ///
         /// <para/><b>The defect this closes.</b> Regrowth used to stop once the whole map held
-        /// <paramref name="desired"/> trees, wherever they stood. Citizens fell only the trees they can reach, and
-        /// regrowth lands on any open cell, so over years the trees gathered in hollows the mountain walls off —
-        /// never felled, always counted — until the map was "full" with none a citizen could reach. Seed 101 of
-        /// the 20-citizen arc had 500 trees from day 450, 488 of them in rock-walled pockets, and no wood.
+        /// <paramref name="desired"/> plants of a kind, wherever they stood. Citizens fell and pick only what they can
+        /// reach, and regrowth lands on any open cell, so over years the plants gathered in hollows the mountain walls
+        /// off, never taken and always counted, until the map was "full" with none a citizen could reach. Seed 101 of
+        /// the 20-citizen arc had 500 trees from day 450, 488 of them in rock-walled pockets, and no wood. Trees were
+        /// fixed first (wood-reach lane); berry bushes and scrub drifted the same way, and wild food is what a band
+        /// eats before its fields come in and whenever they fail (regrowth lane).
         ///
-        /// <para/>A walkable area's share is the map's density on tree ground (fertile enough, open, not water) times
-        /// the tree ground it holds, so a felled area regrows toward the density generation gave it, whatever
-        /// stands behind the rock.
+        /// <para/>A walkable area's share is the map's density on its kind's ground (<see cref="IsGroundFor"/>) times
+        /// the ground it holds, so a stripped area regrows toward the density generation gave it, whatever stands
+        /// behind the rock.
         ///
         /// <para/><b>A recorded deviation.</b> RimWorld walks only the regions within about 20 cells of the cell.
         /// Here the neighbourhood is the cell's whole walkable area (its regions' connected component): regions in
@@ -156,31 +158,103 @@ namespace SimWorld.Building
         /// (<c>RenewalLaterErasTests</c>). What matters for the defect is the part kept: ground nobody can walk to
         /// is somebody else's neighbourhood.
         /// </summary>
-        private static bool TreeSaturatedAt(Map.Map map, IntVec3 cell, int desired)
+        private static bool SaturatedAt(Map.Map map, IntVec3 cell, ThingDef def, int desired)
         {
-            int mapGround = 0, ground = 0;
-            foreach (IntVec3 c in map.AllCells)
-            {
-                if (!IsTreeGround(map, c)) continue;
-                mapGround++;
-                if (map.reachability.CanReachCells(cell, c)) ground++;
-            }
-            if (mapGround == 0) return true;
+            int component = map.reachability.ComponentAt(cell);
+            Neighbourhoods n = NeighbourhoodsOf(map);
+            bool tree = IsTree(def);
+            int mapGround = tree ? n.treeMapGround : n.plantMapGround;
+            if (mapGround == 0 || component < 0) return true;
+            (tree ? n.treeGround : n.plantGround).TryGetValue(component, out int ground);
 
-            int trees = 0;
-            IReadOnlyList<Thing> all = map.listerThings.ThingsOfDef(TreeDefOf.Plant_TreePoplar);
+            int plants = 0;
+            IReadOnlyList<Thing> all = map.listerThings.ThingsOfDef(def);
             for (int i = 0; i < all.Count; i++)
             {
-                if (map.reachability.CanReachCells(cell, all[i].Position)) trees++;
+                if (map.reachability.ComponentAt(all[i].Position) == component) plants++;
             }
-            return trees >= (float)desired / mapGround * ground;
+            return plants >= (float)desired / mapGround * ground;
         }
 
-        /// <summary>Ground a tree could stand on, whatever is on it now: walkable, not water, fertile enough.</summary>
-        private static bool IsTreeGround(Map.Map map, IntVec3 c)
+        private static bool IsTree(ThingDef def) => def.plant != null && def.plant.IsTree;
+
+        /// <summary>Ground a wild plant of its kind could stand on, whatever is on it now: walkable and not water, and
+        /// for a tree fertile enough to take root (<see cref="TreeTuning.MinFertility"/>), for anything else fertile at
+        /// all (<see cref="CanRegrowAt"/>'s terrain test).</summary>
+        private static bool IsGroundFor(bool tree, Map.Map map, IntVec3 c)
         {
             TerrainDef terrain = map.terrainGrid.TerrainAt(c);
-            return !terrain.IsWater && terrain.fertility >= TreeTuning.MinFertility && map.pathGrid.Walkable(c);
+            if (terrain.IsWater || !map.pathGrid.Walkable(c)) return false;
+            return tree ? terrain.fertility >= TreeTuning.MinFertility : terrain.fertility > 0f;
+        }
+
+        /// <summary>Each walkable area's ground, by the component <see cref="AI.Reachability.ComponentAt"/> gives it,
+        /// for trees and for every other wild plant, and how many cells each area holds. Recounted only when the regions
+        /// rebuild (a wall, a door, a building raised or razed), not on every spawn try: a try used to walk every cell of
+        /// the map asking reachability of each, and with every wild plant judged this way that walk would run three
+        /// times as often. A floor laid between two rebuilds is counted at the next one.</summary>
+        private sealed class Neighbourhoods
+        {
+            public int version = -1;
+            public int treeMapGround, plantMapGround;
+            public readonly Dictionary<int, int> treeGround = new Dictionary<int, int>();
+            public readonly Dictionary<int, int> plantGround = new Dictionary<int, int>();
+            public readonly Dictionary<int, int> cells = new Dictionary<int, int>();
+        }
+
+        // Keyed weakly so a map that is dropped takes its counts with it.
+        private static readonly ConditionalWeakTable<Map.Map, Neighbourhoods> neighbourhoods = new ConditionalWeakTable<Map.Map, Neighbourhoods>();
+
+        private static Neighbourhoods NeighbourhoodsOf(Map.Map map)
+        {
+            map.regionAndRoomUpdater.RebuildIfNeeded();
+            Neighbourhoods n = neighbourhoods.GetOrCreateValue(map);
+            int version = map.regionAndRoomUpdater.Version;
+            if (n.version == version) return n;
+
+            n.version = version;
+            n.treeMapGround = n.plantMapGround = 0;
+            n.treeGround.Clear();
+            n.plantGround.Clear();
+            n.cells.Clear();
+            foreach (IntVec3 c in map.AllCells)
+            {
+                int component = map.reachability.ComponentAt(c);
+                if (component >= 0) Add(n.cells, component);
+                if (IsGroundFor(true, map, c))
+                {
+                    n.treeMapGround++;
+                    if (component >= 0) Add(n.treeGround, component);
+                }
+                if (IsGroundFor(false, map, c))
+                {
+                    n.plantMapGround++;
+                    if (component >= 0) Add(n.plantGround, component);
+                }
+            }
+            return n;
+
+            static void Add(Dictionary<int, int> counts, int key) => counts[key] = counts.TryGetValue(key, out int v) ? v + 1 : 1;
+        }
+
+        /// <summary>
+        /// Trees a day regrowth can bring back to the ground a walker at <paramref name="cell"/> can reach, while that
+        /// ground is short of its share: the map's daily spawn rate for trees (<see cref="SpawnChancePerTick"/>) times
+        /// the share of the map's cells that ground covers, since a regrowth try lands on a random cell. An estimate (a
+        /// try that misses rolls again, up to <see cref="MaxCellTriesPerSpawn"/> times), read by the settlement deciding
+        /// whether the wild keeps its fires and sites in wood. 0 on a map with no world tile, where nothing regrows.
+        /// </summary>
+        public static float TreesRegrownPerDayNear(Map.Map map, IntVec3 cell)
+        {
+            if (map == null) return 0f;
+            Tile? tile = TryResolveTile(map);
+            BiomeDef? biome = tile?.biome;
+            if (tile == null || biome == null || biome.wildPlantRegrowDays <= 0f) return 0f;
+            int desired = DesiredTreeCount(map, tile);
+            int component = map.reachability.ComponentAt(cell);
+            if (desired <= 0 || component < 0) return 0f;
+            NeighbourhoodsOf(map).cells.TryGetValue(component, out int cells);
+            return desired / biome.wildPlantRegrowDays * cells / map.cellIndices.NumGridCells;
         }
 
         /// <summary>
@@ -217,20 +291,20 @@ namespace SimWorld.Building
             return perTick > 1f ? 1f : perTick;
         }
 
-        /// <summary>One plant on the first of a few random cells that will take it. <paramref name="localDesired"/>,
-        /// when positive, is the map's tree target, and a cell whose neighbourhood already holds its share of it is
-        /// passed over (<see cref="TreeSaturatedAt"/>).</summary>
-        private static void TrySpawnOne(Map.Map map, int tick, ThingDef def, int cellPurposeBase, int localDesired)
+        /// <summary>One plant on the first of a few random cells that will take it. <paramref name="desired"/> is the
+        /// map's target for the kind, and a cell whose neighbourhood already holds its share of it is passed over
+        /// (<see cref="SaturatedAt"/>).</summary>
+        private static void TrySpawnOne(Map.Map map, int tick, ThingDef def, int cellPurposeBase, int desired)
         {
             for (int attempt = 1; attempt <= MaxCellTriesPerSpawn; attempt++)
             {
                 int x = RandomStream.RangeSeeded(0, map.Size.x, SeedFor(map, tick, cellPurposeBase + attempt * 2));
                 int z = RandomStream.RangeSeeded(0, map.Size.z, SeedFor(map, tick, cellPurposeBase + attempt * 2 + 1));
                 var cell = new IntVec3(x, 0, z);
-                if (def.plant != null && def.plant.IsTree ? !TreeTuning.CanGrowTreeAt(map, cell) : !CanRegrowAt(map, cell)) continue;
+                if (IsTree(def) ? !TreeTuning.CanGrowTreeAt(map, cell) : !CanRegrowAt(map, cell)) continue;
                 // RimWorld's CheckSpawnWildPlantAt refuses a snowed-in cell for every wild plant, trees included.
                 if (!PlantUtility.SnowAllowsPlanting(cell, map)) continue;
-                if (localDesired > 0 && TreeSaturatedAt(map, cell, localDesired)) continue;
+                if (SaturatedAt(map, cell, def, desired)) continue;
 
                 Thing plant = ThingMaker.MakeThing(def);
                 if (plant is Plant seedling) seedling.Growth = Plant.SeedlingGrowth;
