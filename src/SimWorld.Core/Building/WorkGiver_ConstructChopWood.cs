@@ -172,6 +172,8 @@ namespace SimWorld.Building
                     continue;
                 }
                 if (!plant.HarvestableNow || props.harvestedThingDef == null) continue;
+                // A tree farm's trees are its growers' to fell when grown (WorkGiver_GrowerHarvest.SownInItsOwnField).
+                if (WorkGiver_GrowerHarvest.SownInItsOwnField(plant)) continue;
 
                 shortfall ??= new Dictionary<ThingDef, int>();
                 if (!shortfall.TryGetValue(props.harvestedThingDef, out int missing))

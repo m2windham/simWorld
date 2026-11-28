@@ -88,6 +88,24 @@ namespace SimWorld.AI
             return from != null && to != null && Connected(from, to);
         }
 
+        /// <summary>The connected component of the region under <paramref name="c"/>, or -1 where no region lies: two
+        /// cells share one exactly when <see cref="CanReachCells"/> says a walker could go between them. An id is good
+        /// only until the regions next rebuild (<see cref="RegionAndRoomUpdater.Version"/>), so a caller keying anything
+        /// by it keys by that version too.</summary>
+        public int ComponentAt(IntVec3 c)
+        {
+            map.regionAndRoomUpdater.RebuildIfNeeded();
+            Region? region = map.regionGrid.RegionAt(c);
+            if (region == null) return -1;
+            int version = map.regionAndRoomUpdater.Version;
+            if (version != componentsVersion)
+            {
+                componentsVersion = version;
+                nextComponent = 0;
+            }
+            return ComponentOf(region, version);
+        }
+
         private int componentsVersion = -1;
         private int nextComponent;
         private readonly Queue<Region> componentQueue = new Queue<Region>();

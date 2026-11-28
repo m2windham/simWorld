@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    A tree farm sown when the wild near the town can no longer keep its fires and building sites in wood
+    (Farming.CropDemandWorker_Wood): the deficit a day over wild regrowth within reach, once the wood held and
+    standing within reach would not cover it for a year. RimWorld's player zones trees once tree sowing is
+    researched (rimworldwiki.com/wiki/Trees); this port's settlement does it for itself. Poplar, the one tree this
+    port grows, is RimWorld's fast-growing timber tree.
+  -->
+
+  <CropDemandDef>
+    <defName>TreesForWood</defName>
+    <label>trees for wood</label>
+    <crop>Plant_TreePoplar</crop>
+    <fieldLabel>Tree farm</fieldLabel>
+    <workerClass>SimWorld.Farming.CropDemandWorker_Wood</workerClass>
+  </CropDemandDef>
+
+</Defs>

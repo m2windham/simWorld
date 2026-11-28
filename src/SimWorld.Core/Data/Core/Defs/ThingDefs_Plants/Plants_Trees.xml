@@ -48,6 +48,16 @@
       <harvestYield>27</harvestYield>
       <harvestMinGrowth>0.4</harvestMinGrowth>
       <harvestTag>Wood</harvestTag>
+      <!-- Sowable in a growing zone by a grower with Plants 6, on ground of 70% fertility (the wiki's poplar page:
+           sowTags "Ground", "Min Skill: 6 Plants", "Min Fertility: 70%"; the trees page: trees "may be planted by
+           growers with a Plants skill of 6+"). RimWorld gates tree sowing behind research this port does not have;
+           Farming.CropDemandWorker_Wood records that. Sow work stays JobDriver_Sow's one figure, not the wiki's 4,000
+           ticks, because PlantProperties carries no per-species sow work. -->
+      <sowTags>
+        <li>Ground</li>
+      </sowTags>
+      <sowMinSkill>6</sowMinSkill>
+      <sowMinFertility>0.7</sowMinFertility>
     </plant>
   </ThingDef>
 
