@@ -189,18 +189,22 @@ namespace SimWorld.Tests.AI
 
         private static bool InDormitory(Village v, Thing? bed) => bed != null && v.Compound.Interior.Contains(bed.Position);
 
-        /// <summary>Opens <paramref name="house"/> to the frost as a quake does: one of its walls comes down.</summary>
+        /// <summary>Opens <paramref name="house"/> to the frost as a quake does: one of its walls comes down. It is a wall
+        /// beside the inside, not a corner, and the rooms are rebuilt on a tick, so the house really is open: a damaged
+        /// house whose room still stands sealed keeps its fire (warmth lane).</summary>
         private static void OpenToTheFrost(Village v, Dwelling house)
         {
             foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 _) in house.Parts)
             {
-                if (kind != DwellingPartKind.Wall) continue;
+                if (kind != DwellingPartKind.Wall || !GenAdj.CellsAdjacentCardinal(cell).Any(house.InteriorContains)) continue;
                 Thing? wall = v.Map.thingGrid.ThingsListAt(cell).FirstOrDefault(t => t.def.passability == Traversability.Impassable);
                 if (wall == null) continue;
                 wall.Destroy();
                 break;
             }
             Assert.False(house.IsComplete(v.Map));
+            Run(v.Game, 1);
+            Assert.True(v.Map.roomTracker.RoomAt(house.Beds(v.Map).First().GetSleepingSlotPos())!.Group.UsesOutdoorTemperature, "the house is not open");
         }
 
         [Fact]
