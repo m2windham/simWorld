@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         ref:
-          - { name: r16, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce }
+          - { name: power, sha: 95fab7dad4ead4480b722293eb0787081559332a }
     name: suite ${{ matrix.ref.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -80,10 +80,10 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - { name: r16-20-99-on, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "true", pop: "20:99", days: "600" }
-          - { name: r16-40-201-on, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "true", pop: "40:201", days: "600" }
-          - { name: r16-20-101-on, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "true", pop: "20:101", days: "600" }
-          - { name: r16-40-201-off, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "false", pop: "40:201", days: "600" }
+          - { name: power-20-99-on, sha: 95fab7dad4ead4480b722293eb0787081559332a, threats: "true", pop: "20:99", days: "600" }
+          - { name: power-40-201-on, sha: 95fab7dad4ead4480b722293eb0787081559332a, threats: "true", pop: "40:201", days: "600" }
+          - { name: power-20-101-on, sha: 95fab7dad4ead4480b722293eb0787081559332a, threats: "true", pop: "20:101", days: "600" }
+          - { name: power-40-201-off, sha: 95fab7dad4ead4480b722293eb0787081559332a, threats: "false", pop: "40:201", days: "600" }
     name: arc ${{ matrix.run.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
