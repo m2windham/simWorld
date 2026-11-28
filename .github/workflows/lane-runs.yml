@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         ref:
-          - { name: wood, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898 }
+          - { name: wood, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657 }
     name: suite ${{ matrix.ref.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -80,10 +80,10 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - { name: wood-20-99-on-720, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "true", pop: "20:99", days: "720" }
-          - { name: wood-40-201-on, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "true", pop: "40:201", days: "600" }
-          - { name: wood-20-101-on, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "true", pop: "20:101", days: "600" }
-          - { name: wood-40-201-off, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "false", pop: "40:201", days: "600" }
+          - { name: wood-20-99-on-720, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "true", pop: "20:99", days: "720" }
+          - { name: wood-40-201-on, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "true", pop: "40:201", days: "600" }
+          - { name: wood-20-101-on, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "true", pop: "20:101", days: "600" }
+          - { name: wood-40-201-off, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "false", pop: "40:201", days: "600" }
           - { name: r14-20-99-on-720, sha: 67ae24ca1e0bc26361ad675389845923ee809b87, threats: "true", pop: "20:99", days: "720" }
     name: arc ${{ matrix.run.name }}
     runs-on: ubuntu-latest
