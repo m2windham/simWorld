@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SimWorld.Defs;
 using SimWorld.Map;
 using SimWorld.MapGen;
@@ -122,12 +123,77 @@ namespace SimWorld.Building
             Map.Map map, Tile tile, BiomeDef biome, int tick, ThingDef def, int desired, int chancePurpose, int cellPurposeBase)
         {
             if (desired <= 0) return;
-            if (map.listerThings.ThingsOfDef(def).Count >= desired) return;
+            bool local = def.plant != null && def.plant.IsTree && JudgedLocally(map, desired);
+            if (!local && map.listerThings.ThingsOfDef(def).Count >= desired) return;
 
             float chance = SpawnChancePerTick(desired, biome.wildPlantRegrowDays);
             if (!RandomStream.ChanceSeeded(chance, SeedFor(map, tick, chancePurpose))) return;
 
-            TrySpawnOne(map, tick, def, cellPurposeBase);
+            TrySpawnOne(map, tick, def, cellPurposeBase, local ? desired : 0);
+        }
+
+        /// <summary>How far round a candidate cell a tree looks to judge whether its neighbourhood is full
+        /// (RimWorld: <c>WildPlantSpawner.SaturatedAt</c> walks the regions within this distance of the cell).
+        /// Recalled from the decompile, not sourced in this sandbox: the tests pin "a felled stand regrows while
+        /// a walled-off one stands full", not the literal.</summary>
+        public const float LocalSaturationRadius = 20f;
+
+        /// <summary>Below this many trees expected in one <see cref="LocalSaturationRadius"/> disc, a neighbourhood
+        /// is too sparse to judge on its own and the whole map's count decides, as RimWorld's
+        /// <c>SaturatedAt</c> does for a thin map. Recalled, not sourced, like the radius.</summary>
+        public const float LocalSaturationMinDesired = 4f;
+
+        /// <summary>Whether trees are judged full by neighbourhood rather than by the whole map's count: when the
+        /// map is dense enough that one <see cref="LocalSaturationRadius"/> disc expects more than
+        /// <see cref="LocalSaturationMinDesired"/> of them.</summary>
+        private static bool JudgedLocally(Map.Map map, int desired) =>
+            desired * (float)GenRadial.NumCellsInRadius(LocalSaturationRadius) / map.cellIndices.NumGridCells > LocalSaturationMinDesired;
+
+        /// <summary>
+        /// Whether the ground a walker at <paramref name="cell"/> could reach within <see cref="LocalSaturationRadius"/>
+        /// already holds its share of the map's <paramref name="desired"/> trees (RimWorld:
+        /// <c>WildPlantSpawner.SaturatedAt</c>, which counts the plants and the plants wanted in the regions it can
+        /// walk to from the cell).
+        ///
+        /// <para/><b>The defect this closes.</b> Regrowth used to stop once the whole map held
+        /// <paramref name="desired"/> trees, wherever they stood. Citizens fell only the trees they can reach, and
+        /// regrowth lands on any open cell, so over years the trees gathered in hollows the mountain walls off —
+        /// never felled, always counted — until the map was "full" with none a citizen could reach. Seed 101 of
+        /// the 20-citizen arc had 500 trees from day 450, 488 of them in rock-walled pockets, and no wood. Judged
+        /// by neighbourhood, a felled stand comes back whatever stands behind the rock.
+        ///
+        /// <para/>A neighbourhood's share is the map's density on tree ground (fertile enough, open, not water)
+        /// times the tree ground it holds, so it regrows toward the density generation gave it.
+        /// </summary>
+        private static bool TreeSaturatedAt(Map.Map map, IntVec3 cell, int desired)
+        {
+            int mapGround = 0;
+            foreach (IntVec3 c in map.AllCells)
+            {
+                if (IsTreeGround(map, c)) mapGround++;
+            }
+            if (mapGround == 0) return true;
+
+            int ground = 0, trees = 0;
+            IReadOnlyList<IntVec3> pattern = GenRadial.RadialPattern;
+            int count = GenRadial.NumCellsInRadius(LocalSaturationRadius);
+            for (int i = 0; i < count; i++)
+            {
+                IntVec3 c = cell + pattern[i];
+                // Ground walled off from the cell is another neighbourhood, as a region RimWorld cannot walk into is.
+                if (!GenGrid.InBounds(c, map) || !map.reachability.CanReachCells(cell, c)) continue;
+                if (IsTreeGround(map, c)) ground++;
+                Plant? plant = map.thingGrid.ThingAt<Plant>(c);
+                if (plant != null && plant.def.plant != null && plant.def.plant.IsTree) trees++;
+            }
+            return trees >= (float)desired / mapGround * ground;
+        }
+
+        /// <summary>Ground a tree could stand on, whatever is on it now: walkable, not water, fertile enough.</summary>
+        private static bool IsTreeGround(Map.Map map, IntVec3 c)
+        {
+            TerrainDef terrain = map.terrainGrid.TerrainAt(c);
+            return !terrain.IsWater && terrain.fertility >= TreeTuning.MinFertility && map.pathGrid.Walkable(c);
         }
 
         /// <summary>
@@ -164,7 +230,10 @@ namespace SimWorld.Building
             return perTick > 1f ? 1f : perTick;
         }
 
-        private static void TrySpawnOne(Map.Map map, int tick, ThingDef def, int cellPurposeBase)
+        /// <summary>One plant on the first of a few random cells that will take it. <paramref name="localDesired"/>,
+        /// when positive, is the map's tree target, and a cell whose neighbourhood already holds its share of it is
+        /// passed over (<see cref="TreeSaturatedAt"/>).</summary>
+        private static void TrySpawnOne(Map.Map map, int tick, ThingDef def, int cellPurposeBase, int localDesired)
         {
             for (int attempt = 1; attempt <= MaxCellTriesPerSpawn; attempt++)
             {
@@ -174,6 +243,7 @@ namespace SimWorld.Building
                 if (def.plant != null && def.plant.IsTree ? !TreeTuning.CanGrowTreeAt(map, cell) : !CanRegrowAt(map, cell)) continue;
                 // RimWorld's CheckSpawnWildPlantAt refuses a snowed-in cell for every wild plant, trees included.
                 if (!PlantUtility.SnowAllowsPlanting(cell, map)) continue;
+                if (localDesired > 0 && TreeSaturatedAt(map, cell, localDesired)) continue;
 
                 Thing plant = ThingMaker.MakeThing(def);
                 if (plant is Plant seedling) seedling.Growth = Plant.SeedlingGrowth;
