@@ -85,14 +85,50 @@ namespace SimWorld.Building
             for (int i = 0; i < dwellings.Count; i++)
             {
                 Dwelling d = dwellings[i];
-                if (d.householdId == Pawn_RelationsTracker.None || !d.IsComplete(map)) continue;
+                if (d.householdId == Pawn_RelationsTracker.None) continue;
                 if (!TryComfortOf(settlement, d.householdId, out FloatRange comfy)) continue;
+                if (!d.IsComplete(map))
+                {
+                    placed += TendDamaged(settlement, map, d, outlook.DailyMean < comfy.min);
+                    continue;
+                }
                 // The season says a hearth will be needed, and it is built; whether it burns is the thermostat's.
                 bool coldSeason = outlook.DailyMean < comfy.min;
                 bool someoneCold = SomeoneHomeIsCold(settlement, map, d, HearthWanted(map, d) ? HearthWarmthMargin : 0f);
                 bool wantCool = outlook.DailyMean > comfy.max;
                 placed += Tend(map, d, DwellingPartKind.HearthSpot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
                 placed += Tend(map, d, DwellingPartKind.CoolerSpot, ShelterThingDefOf.PassiveCooler, wantCool, wantCool);
+            }
+            return placed;
+        }
+
+        /// <summary>
+        /// The hearth of a house that is not whole: a quake has taken a wall, a door or a bed (warmth lane). RimWorld's
+        /// player keeps a fire going in whatever room still stands, and a heater works in any enclosed, roofed room
+        /// (wiki, Heater and Temperature, read: "Heaters require an enclosed and (mostly) roofed room to function";
+        /// with a quarter of it unroofed, a room "will simply equalize to outdoor temperature"). So a hearth whose room
+        /// is still sealed (<see cref="RoomGroup.UsesOutdoorTemperature"/> false) stays on the thermostat, and is
+        /// rebuilt if it was lost. It answers only the people in that room, and those of the house freezing away. A
+        /// hearth whose room is open to the outdoors is put out: its heat would warm the sky. Before, every house that
+        /// was not whole was skipped, so its hearth stayed as it was: unlit, and never refuelled because it was unlit.
+        /// In the 600-day 40/201 arc on integ-r15 a late quake left babies in sealed rooms of damaged houses at 5 C
+        /// for thirty hours, with the hearth cold beside them.
+        /// </summary>
+        private static int TendDamaged(Settlement settlement, Map.Map map, Dwelling dwelling, bool coldSeason)
+        {
+            int placed = 0;
+            foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
+            {
+                RoomGroup? room = map.roomTracker.RoomAt(spot)?.Group;
+                if (room == null || room.UsesOutdoorTemperature)
+                {
+                    placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, wanted: false, build: false);
+                    continue;
+                }
+                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
+                bool someoneCold = SomeoneHomeIsCold(settlement, map, dwelling, lit ? HearthWarmthMargin : 0f, room);
+                placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
             }
             return placed;
         }
@@ -125,7 +161,7 @@ namespace SimWorld.Building
         /// dormitory. Somebody of another household lying in one of the house's beds is counted (exposure3 lane): a baby with no house of its own,
         /// brought in from the cold (<see cref="AI.BabySafetyUtility"/>), is the house's most vulnerable person.
         /// </summary>
-        internal static bool SomeoneHomeIsCold(Settlement settlement, Map.Map map, Dwelling dwelling, float margin)
+        internal static bool SomeoneHomeIsCold(Settlement settlement, Map.Map map, Dwelling dwelling, float margin, RoomGroup? within = null)
         {
             IReadOnlyList<Pawn> citizens = settlement.Citizens;
             for (int i = 0; i < citizens.Count; i++)
@@ -138,6 +174,8 @@ namespace SimWorld.Building
                     continue;
                 }
                 if (p.relations.familyId != dwelling.householdId && !LiesInBedOf(p, dwelling)) continue;
+                // A damaged house's hearth warms only its own sealed room (TendDamaged).
+                if (within != null && !ReferenceEquals(map.roomTracker.RoomAt(p.Position)?.Group, within)) continue;
                 float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
                 if (TemperatureInjuryUtility.AmbientTemperature(p) < comfyMin + margin) return true;
             }
@@ -160,8 +198,9 @@ namespace SimWorld.Building
         /// <summary>
         /// Whether <paramref name="bed"/> stands in a room this settlement heats for whoever lies in it, so it is safe
         /// to lie down in however cold the air is now: a finished, lived-in house whose hearth has fuel (its
-        /// thermostat counts anybody lying in its beds, <see cref="SomeoneHomeIsCold"/>). A house a quake has opened is
-        /// not one: its hearth warms the outdoors. Nor is the dormitory, though its hearth is tended the same way
+        /// thermostat counts anybody lying in its beds, <see cref="SomeoneHomeIsCold"/>). A house a quake has opened warms
+        /// a bed only in a room that still stands sealed, with a fuelled hearth in it (warmth lane); in a room open to the
+        /// outdoors its hearth would warm the sky. Nor is the dormitory, though its hearth is tended the same way
         /// (<see cref="TendDormitory"/>): one campfire does not hold forty beds' worth of room at a baby's comfort in a
         /// hard frost (exposure4 lane: given that promise, two babies with no house were carried there at -20 C outside
         /// and froze at 5 C indoors). A dormitory bed is safe when its air is, as RimWorld judges every bed.
@@ -169,16 +208,22 @@ namespace SimWorld.Building
         public static bool WillWarm(Map.Map map, Thing bed)
         {
             Dwelling? house = DwellingUtility.DwellingOfBed(bed);
-            return house != null && !house.beingDemolished && house.householdId != Pawn_RelationsTracker.None
-                && house.IsComplete(map) && HasFueledHearth(map, house);
+            if (house == null || house.beingDemolished || house.householdId == Pawn_RelationsTracker.None) return false;
+            if (house.IsComplete(map)) return HasFueledHearth(map, house);
+            // A damaged house warms a bed only in a sealed room with a fuelled hearth of its own (TendDamaged).
+            RoomGroup? room = map.roomTracker.RoomAt(AI.BedUtility.GetSleepingSlotPos(bed))?.Group;
+            return room != null && !room.UsesOutdoorTemperature && HasFueledHearth(map, house, room);
         }
 
         /// <summary>Whether <paramref name="dwelling"/> has a hearth standing with fuel in its tank: one its thermostat
         /// can light (<see cref="SomeoneHomeIsCold"/>).</summary>
-        public static bool HasFueledHearth(Map.Map map, Dwelling dwelling)
+        public static bool HasFueledHearth(Map.Map map, Dwelling dwelling) => HasFueledHearth(map, dwelling, null);
+
+        private static bool HasFueledHearth(Map.Map map, Dwelling dwelling, RoomGroup? within)
         {
             foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
             {
+                if (within != null && !ReferenceEquals(map.roomTracker.RoomAt(spot)?.Group, within)) continue;
                 Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
                 if ((device as ThingWithComps)?.GetComp<CompRefuelable>()?.HasFuel == true) return true;
             }
@@ -205,6 +250,9 @@ namespace SimWorld.Building
             bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
             bool someoneCold = SomeoneInDormitoryIsCold(settlement, map, compound, lit ? HearthWarmthMargin : 0f);
             bool coldSeason = TryColdestComfort(settlement, out float comfyMin) && outlook.DailyMean < comfyMin;
+            // A dormitory open to the sky, a quake's work or a ring not yet raised, is not heated: the fire would warm the
+            // outdoors and eat the wood (warmth lane; TendDamaged).
+            if (device != null && map.roomTracker.RoomAt(spot)?.Group is RoomGroup room && room.UsesOutdoorTemperature) someoneCold = false;
             if (device == null && (coldSeason || someoneCold) && ShelterThingDefOf.Campfire.IsResearchFinished) ClearHearthCell(map, spot);
             return TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
         }

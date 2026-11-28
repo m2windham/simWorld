@@ -71,6 +71,59 @@ namespace SimWorld.AI
             return best;
         }
 
+        /// <summary>
+        /// How much warmer than where a cold baby lies a bed must be before it is carried there when no bed is safe
+        /// (<see cref="WarmestBedFor"/>). Not sourced: RimWorld's fallback takes the best temperature it can find
+        /// (recalled, not read), with no margin anyone has quoted. The margin is this port's. Without one, two rooms
+        /// cooling at nearly the same rate would have the baby carried back and forth between them. Beds in one room
+        /// share its air, so a baby is never moved within a room. The behaviour, not the value, is pinned by
+        /// WarmthTests.
+        /// </summary>
+        public const float WarmerByAtLeast = 2f;
+
+        /// <summary>
+        /// The warmest bed a cold <paramref name="baby"/> could be carried to when no bed is safe
+        /// (<see cref="SafeBedFor"/> found none). The bed must be at least <see cref="WarmerByAtLeast"/> warmer than
+        /// where the baby lies now and no hotter than its safe maximum. Nobody else may lie in it, and
+        /// <paramref name="traveler"/> must be able to reserve and reach it. Ties go to the nearest bed. Null when
+        /// nowhere is warmer.
+        /// <para/>
+        /// RimWorld (Biotech) carries a baby in danger from the cold to a safe region if there is one. If not, it
+        /// takes the region with the best temperature it can find (<c>ChildcareUtility.SafePlaceForBaby</c>, recalled,
+        /// not read). The wiki says only that colonists "will try and place the baby in a safe area" (Baby sleeping
+        /// spot, read). Here the places are beds. Before this, a baby with no safe bed anywhere was left where it lay,
+        /// or carried home to a house as cold as the one it left. In the 600-day 40/201 arc on integ-r15, six babies
+        /// froze in their own beds in houses a late quake had opened, the night after it. The dormitory still had air.
+        /// </summary>
+        public static Thing? WarmestBedFor(Pawn baby, Pawn traveler)
+        {
+            Map.Map? map = baby.Map;
+            if (map == null || traveler.Map != map) return null;
+            Thing? current = baby.CurrentBed();
+            float tooHot = TemperatureInjuryUtility.SafeTemperatureRange(baby).max;
+            float atLeast = RotUtility.AmbientTemperatureAt(map, baby.Position) + WarmerByAtLeast;
+            Thing? best = null;
+            float bestAir = float.MinValue;
+            int bestDistSq = int.MaxValue;
+            IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
+            for (int i = 0; i < beds.Count; i++)
+            {
+                Thing bed = beds[i];
+                if (!bed.Spawned || ReferenceEquals(bed, current) || bed.IsBurning()) continue;
+                float air = RotUtility.AmbientTemperatureAt(map, bed.GetSleepingSlotPos());
+                if (air < atLeast || air > tooHot || air < bestAir) continue;
+                int distSq = (bed.Position - baby.Position).LengthHorizontalSquared;
+                if (air == bestAir && distSq >= bestDistSq) continue;
+                if (!map.reservationManager.CanReserve(traveler, bed)) continue;
+                if (RestUtility.OccupiedByAnother(bed, baby)) continue;
+                if (!Reachability.CanReach(traveler, bed, PathEndMode.OnCell)) continue;
+                best = bed;
+                bestAir = air;
+                bestDistSq = distSq;
+            }
+            return best;
+        }
+
         private static bool IsSafeFor(Pawn baby, Thing? bed, IntVec3 cell)
         {
             Map.Map map = baby.Map!;

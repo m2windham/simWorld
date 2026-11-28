@@ -101,19 +101,17 @@ namespace SimWorld.AI
             if (home != null && BabySafetyUtility.IsSafeBedFor(patient, home)) return home;
             if (BabySafetyUtility.NeedsMovingForTemperature(patient))
             {
-                Thing? safe = BabySafetyUtility.SafeBedFor(patient, rescuer);
-                if (safe != null) return safe;
+                // A safe bed; failing that, the warmest place there is (warmth lane). A cold baby already in a bed is
+                // never carried somewhere no warmer, home included: that was the shuffle between unsafe beds.
+                Thing? warmer = BabySafetyUtility.SafeBedFor(patient, rescuer) ?? BabySafetyUtility.WarmestBedFor(patient, rescuer);
+                if (warmer != null || patient.InBed()) return warmer;
             }
             else if (patient.InBed())
             {
                 return null;
             }
-            // Nowhere safer: a bed at home, or, with none, the nearest that is nobody's, as before; never from one
-            // bed of its own house to another.
-            Thing? lying = patient.CurrentBed();
-            if (lying != null && Building.DwellingUtility.IsOwnHomeBed(patient, lying)) return null;
-            if (home != null) return home;
-            return lying != null ? null : RestUtility.FindBedFor(patient, rescuer);
+            // Off the ground: a bed at home, or, with none, the nearest that is nobody's, as before.
+            return home ?? RestUtility.FindBedFor(patient, rescuer);
         }
 
         /// <summary>
