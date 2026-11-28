@@ -123,7 +123,8 @@ namespace SimWorld.Building
             Map.Map map, Tile tile, BiomeDef biome, int tick, ThingDef def, int desired, int chancePurpose, int cellPurposeBase)
         {
             if (desired <= 0) return;
-            bool local = def.plant != null && def.plant.IsTree && JudgedLocally(map, desired);
+            // Trees are judged by the ground a walker could reach from the cell, not the whole map (TreeSaturatedAt).
+            bool local = def.plant != null && def.plant.IsTree;
             if (!local && map.listerThings.ThingsOfDef(def).Count >= desired) return;
 
             float chance = SpawnChancePerTick(desired, biome.wildPlantRegrowDays);
@@ -132,59 +133,45 @@ namespace SimWorld.Building
             TrySpawnOne(map, tick, def, cellPurposeBase, local ? desired : 0);
         }
 
-        /// <summary>How far round a candidate cell a tree looks to judge whether its neighbourhood is full
-        /// (RimWorld: <c>WildPlantSpawner.SaturatedAt</c> walks the regions within this distance of the cell).
-        /// Recalled from the decompile, not sourced in this sandbox: the tests pin "a felled stand regrows while
-        /// a walled-off one stands full", not the literal.</summary>
-        public const float LocalSaturationRadius = 20f;
-
-        /// <summary>Below this many trees expected in one <see cref="LocalSaturationRadius"/> disc, a neighbourhood
-        /// is too sparse to judge on its own and the whole map's count decides, as RimWorld's
-        /// <c>SaturatedAt</c> does for a thin map. Recalled, not sourced, like the radius.</summary>
-        public const float LocalSaturationMinDesired = 4f;
-
-        /// <summary>Whether trees are judged full by neighbourhood rather than by the whole map's count: when the
-        /// map is dense enough that one <see cref="LocalSaturationRadius"/> disc expects more than
-        /// <see cref="LocalSaturationMinDesired"/> of them.</summary>
-        private static bool JudgedLocally(Map.Map map, int desired) =>
-            desired * (float)GenRadial.NumCellsInRadius(LocalSaturationRadius) / map.cellIndices.NumGridCells > LocalSaturationMinDesired;
-
         /// <summary>
-        /// Whether the ground a walker at <paramref name="cell"/> could reach within <see cref="LocalSaturationRadius"/>
-        /// already holds its share of the map's <paramref name="desired"/> trees (RimWorld:
-        /// <c>WildPlantSpawner.SaturatedAt</c>, which counts the plants and the plants wanted in the regions it can
-        /// walk to from the cell).
+        /// Whether the ground a walker at <paramref name="cell"/> could reach already holds its share of the map's
+        /// <paramref name="desired"/> trees (RimWorld: <c>WildPlantSpawner.SaturatedAt</c>, which counts the plants,
+        /// and the plants wanted, in the regions it can walk to from the cell).
         ///
         /// <para/><b>The defect this closes.</b> Regrowth used to stop once the whole map held
         /// <paramref name="desired"/> trees, wherever they stood. Citizens fell only the trees they can reach, and
         /// regrowth lands on any open cell, so over years the trees gathered in hollows the mountain walls off —
         /// never felled, always counted — until the map was "full" with none a citizen could reach. Seed 101 of
-        /// the 20-citizen arc had 500 trees from day 450, 488 of them in rock-walled pockets, and no wood. Judged
-        /// by neighbourhood, a felled stand comes back whatever stands behind the rock.
+        /// the 20-citizen arc had 500 trees from day 450, 488 of them in rock-walled pockets, and no wood.
         ///
-        /// <para/>A neighbourhood's share is the map's density on tree ground (fertile enough, open, not water)
-        /// times the tree ground it holds, so it regrows toward the density generation gave it.
+        /// <para/>A walkable area's share is the map's density on tree ground (fertile enough, open, not water) times
+        /// the tree ground it holds, so a felled area regrows toward the density generation gave it, whatever
+        /// stands behind the rock.
+        ///
+        /// <para/><b>A recorded deviation.</b> RimWorld walks only the regions within about 20 cells of the cell.
+        /// Here the neighbourhood is the cell's whole walkable area (its regions' connected component): regions in
+        /// this port are not RimWorld's 12x12 squares, and judged over a 20-cell disc a freshly generated map read
+        /// its ordinary unevenness, and a town's cleared ground, as thin. A founded town's map grew a fifth more
+        /// trees than generation placed within twenty days, among its building sites, and stalled its renewal
+        /// (<c>RenewalLaterErasTests</c>). What matters for the defect is the part kept: ground nobody can walk to
+        /// is somebody else's neighbourhood.
         /// </summary>
         private static bool TreeSaturatedAt(Map.Map map, IntVec3 cell, int desired)
         {
-            int mapGround = 0;
+            int mapGround = 0, ground = 0;
             foreach (IntVec3 c in map.AllCells)
             {
-                if (IsTreeGround(map, c)) mapGround++;
+                if (!IsTreeGround(map, c)) continue;
+                mapGround++;
+                if (map.reachability.CanReachCells(cell, c)) ground++;
             }
             if (mapGround == 0) return true;
 
-            int ground = 0, trees = 0;
-            IReadOnlyList<IntVec3> pattern = GenRadial.RadialPattern;
-            int count = GenRadial.NumCellsInRadius(LocalSaturationRadius);
-            for (int i = 0; i < count; i++)
+            int trees = 0;
+            IReadOnlyList<Thing> all = map.listerThings.ThingsOfDef(TreeDefOf.Plant_TreePoplar);
+            for (int i = 0; i < all.Count; i++)
             {
-                IntVec3 c = cell + pattern[i];
-                // Ground walled off from the cell is another neighbourhood, as a region RimWorld cannot walk into is.
-                if (!GenGrid.InBounds(c, map) || !map.reachability.CanReachCells(cell, c)) continue;
-                if (IsTreeGround(map, c)) ground++;
-                Plant? plant = map.thingGrid.ThingAt<Plant>(c);
-                if (plant != null && plant.def.plant != null && plant.def.plant.IsTree) trees++;
+                if (map.reachability.CanReachCells(cell, all[i].Position)) trees++;
             }
             return trees >= (float)desired / mapGround * ground;
         }
