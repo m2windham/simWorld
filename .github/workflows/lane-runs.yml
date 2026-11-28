@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         ref:
-          - { name: baby, sha: 2a5c220614e48dee5394acb64ffd44d8f15aebc7 }
+          - { name: wood, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898 }
     name: suite ${{ matrix.ref.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -80,10 +80,11 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - { name: baby-20-99-on, sha: 2a5c220614e48dee5394acb64ffd44d8f15aebc7, threats: "true", pop: "20:99" }
-          - { name: baby-40-201-on, sha: 2a5c220614e48dee5394acb64ffd44d8f15aebc7, threats: "true", pop: "40:201" }
-          - { name: baby-20-101-on, sha: 2a5c220614e48dee5394acb64ffd44d8f15aebc7, threats: "true", pop: "20:101" }
-          - { name: baby-40-201-off, sha: 2a5c220614e48dee5394acb64ffd44d8f15aebc7, threats: "false", pop: "40:201" }
+          - { name: wood-20-99-on-720, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "true", pop: "20:99", days: "720" }
+          - { name: wood-40-201-on, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "true", pop: "40:201", days: "600" }
+          - { name: wood-20-101-on, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "true", pop: "20:101", days: "600" }
+          - { name: wood-40-201-off, sha: ecfcb59f293c83e7de08323b660e9b40bdca8898, threats: "false", pop: "40:201", days: "600" }
+          - { name: r14-20-99-on-720, sha: 67ae24ca1e0bc26361ad675389845923ee809b87, threats: "true", pop: "20:99", days: "720" }
     name: arc ${{ matrix.run.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
@@ -93,12 +94,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: global.json }
       - run: dotnet build tools/bench/SimWorld.Bench -c Release
-      - name: Arc, 10 years
+      - name: Arc
         env:
           POP: ${{ matrix.run.pop }}
         run: |
           set -o pipefail +e
-          timeout 300m dotnet run -c Release --no-build --project tools/bench/SimWorld.Bench -- --suite arc --days 600 --arc-every 30 --solo false --threats ${{ matrix.run.threats }} --band "${POP%%:*}" --seed "${POP##*:}" --death-detail true 2>&1 | tee arc.txt; rc=$?; echo "arc exit $rc" | tee -a arc.txt; exit $rc
+          timeout 300m dotnet run -c Release --no-build --project tools/bench/SimWorld.Bench -- --suite arc --days ${{ matrix.run.days }} --arc-every 30 --solo false --threats ${{ matrix.run.threats }} --band "${POP%%:*}" --seed "${POP##*:}" --death-detail true 2>&1 | tee arc.txt; rc=$?; echo "arc exit $rc" | tee -a arc.txt; exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "arc-${{ matrix.run.name }}", path: arc.txt }
