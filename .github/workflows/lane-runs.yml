@@ -77,16 +77,14 @@ jobs:
         with: { name: "bench-${{ matrix.ref.name }}-threats-${{ matrix.threats }}-${{ matrix.shard.n }}", path: out }
 
   arc:
-    if: false
     strategy:
       fail-fast: false
       matrix:
         run:
-          - { name: wood-20-99-on-720, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "true", pop: "20:99", days: "720" }
-          - { name: wood-40-201-on, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "true", pop: "40:201", days: "600" }
-          - { name: wood-20-101-on, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "true", pop: "20:101", days: "600" }
-          - { name: wood-40-201-off, sha: 9a27935354e5ce0bbc3ac307e0725f3845453657, threats: "false", pop: "40:201", days: "600" }
-          - { name: r14-20-99-on-720, sha: 67ae24ca1e0bc26361ad675389845923ee809b87, threats: "true", pop: "20:99", days: "720" }
+          - { name: base-20-99-on, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "true", pop: "20:99", days: "600" }
+          - { name: base-40-201-on, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "true", pop: "40:201", days: "600" }
+          - { name: base-20-101-on, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "true", pop: "20:101", days: "600" }
+          - { name: base-40-201-off, sha: 677fd3d1fa023ed31dc94a0c9b92d386585595d4, threats: "false", pop: "40:201", days: "600" }
     name: arc ${{ matrix.run.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
