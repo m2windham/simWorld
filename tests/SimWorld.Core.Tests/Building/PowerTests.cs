@@ -351,6 +351,9 @@ namespace SimWorld.Tests.Building
             room.temperature = 10f;
 
             // Fed and switched on for the cold (switches flip at once here, as if a hauler had walked over).
+            CompFlickable heaterSwitch = ((ThingWithComps)heater).GetComp<CompFlickable>()!;
+            heaterSwitch.SetWantSwitchOn(false);
+            heaterSwitch.SwitchIsOn = false;
             Tank(generator).Refuel(75f);
             SettlementPower.Tick(v.Settlement, map);
             foreach (Thing t in new[] { heater, generator })
@@ -369,7 +372,11 @@ namespace SimWorld.Tests.Building
             Assert.True(18f >= comfyMin && 18f < comfyMin + SettlementClimate.HearthWarmthMargin, "the scene is not between comfort and the margin");
             SettlementClimate.Tick(v.Settlement, map);
             Assert.False(Lit(v.Hearth), "the hearth kept burning beside a powered heater");
-            Assert.True(SettlementClimate.WillWarm(map, bed), "a house with a powered heater is not a warm bed");
+            CompRefuelable hearthTank = ((ThingWithComps)v.Hearth).GetComp<CompRefuelable>()!;
+            float hearthFuel = hearthTank.Fuel;
+            hearthTank.ConsumeFuel(hearthFuel);
+            Assert.True(SettlementClimate.WillWarm(map, bed), "a house with a powered heater and a cold hearth is not a warm bed");
+            hearthTank.Refuel(hearthFuel);
 
             // The wood runs out: the heater goes dark and the hearth burns again.
             Tank(generator).ConsumeFuel(Tank(generator).Fuel);
