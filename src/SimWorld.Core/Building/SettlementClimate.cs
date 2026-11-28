@@ -94,7 +94,10 @@ namespace SimWorld.Building
                 }
                 // The season says a hearth will be needed, and it is built; whether it burns is the thermostat's.
                 bool coldSeason = outlook.DailyMean < comfy.min;
-                bool someoneCold = SomeoneHomeIsCold(settlement, map, d, HearthWanted(map, d) ? HearthWarmthMargin : 0f);
+                // A powered heater carries the house (power lane): the hearth stays as the fallback, lit only when the
+                // power fails or somebody is colder than comfortable even with the heater running.
+                bool heated = SettlementPower.HeatsHouse(map, d);
+                bool someoneCold = SomeoneHomeIsCold(settlement, map, d, !heated && HearthWanted(map, d) ? HearthWarmthMargin : 0f);
                 bool wantCool = outlook.DailyMean > comfy.max;
                 placed += Tend(map, d, DwellingPartKind.HearthSpot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
                 placed += Tend(map, d, DwellingPartKind.CoolerSpot, ShelterThingDefOf.PassiveCooler, wantCool, wantCool);
@@ -209,7 +212,7 @@ namespace SimWorld.Building
         {
             Dwelling? house = DwellingUtility.DwellingOfBed(bed);
             if (house == null || house.beingDemolished || house.householdId == Pawn_RelationsTracker.None) return false;
-            if (house.IsComplete(map)) return HasFueledHearth(map, house);
+            if (house.IsComplete(map)) return HasFueledHearth(map, house) || SettlementPower.HeatsHouse(map, house);
             // A damaged house warms a bed only in a sealed room with a fuelled hearth of its own (TendDamaged).
             RoomGroup? room = map.roomTracker.RoomAt(AI.BedUtility.GetSleepingSlotPos(bed))?.Group;
             return room != null && !room.UsesOutdoorTemperature && HasFueledHearth(map, house, room);

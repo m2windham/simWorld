@@ -1,3 +1,4 @@
+using SimWorld.Defs;
 using SimWorld.Sim;
 
 namespace SimWorld.Building
@@ -40,13 +41,42 @@ namespace SimWorld.Building
         /// </summary>
         public bool powerOn = true;
 
+        private float desiredOutput;
+
         public CompProperties_PowerTrader Properties => (CompProperties_PowerTrader)props;
 
         public float BasePowerConsumption => Properties.basePowerConsumption;
 
-        /// <summary>Positive while producing (consumption authored negative), negative while consuming,
-        /// zero while switched off (RimWorld: <c>CompPowerTrader.PowerOutput</c>).</summary>
-        public float PowerOutput => powerOn ? -BasePowerConsumption : 0f;
+        /// <summary>Whether this trader makes power rather than drawing it: a plant authors its consumption
+        /// negative.</summary>
+        public bool IsProducer => BasePowerConsumption < 0f;
+
+        /// <summary>
+        /// The signed output this trader asks of its net while it is switched on (RimWorld: the
+        /// <c>CompPowerTrader.PowerOutput</c> field its owner sets). A consumer starts at its full draw,
+        /// <c>-basePowerConsumption</c>; its building may lower it, as the heater drops to a tenth of its draw
+        /// once its room is at target (<see cref="Building_Heater"/>). A plant overrides it with what it can make
+        /// now (<see cref="CompPowerPlant"/>). Not saved: RimWorld's owners set it again on their next tick.
+        /// </summary>
+        public virtual float DesiredPowerOutput
+        {
+            get => desiredOutput;
+            set => desiredOutput = value;
+        }
+
+        /// <summary>Positive while producing, negative while consuming, zero while switched off or browned out
+        /// (RimWorld: <c>CompPowerTrader.PowerOutput</c> read through <c>PowerOn</c>).</summary>
+        public float PowerOutput => powerOn && FlickUtility.WantsToBeOn(parent) ? DesiredPowerOutput : 0f;
+
+        /// <summary>Whether this trader is drawing or making power now: switched on and not browned out
+        /// (RimWorld: <c>CompPowerTrader.PowerOn</c>, which a flick switch also clears).</summary>
+        public bool PowerOn => powerOn && FlickUtility.WantsToBeOn(parent);
+
+        public override void Initialize(CompProperties props)
+        {
+            base.Initialize(props);
+            desiredOutput = -((CompProperties_PowerTrader)props).basePowerConsumption;
+        }
 
         public override void PostExposeData()
         {

@@ -78,7 +78,7 @@ namespace SimWorld.Tests.Building
             Find.TickManager.PostTickers.Add(_ => map.MapTick());
 
             global::SimWorld.Building.Building turret = SpawnBuilding(map, new IntVec3(5, 0, 5), "Turret_Mini");
-            SpawnBuilding(map, new IntVec3(6, 0, 5), "WoodFiredGenerator"); // cardinally adjacent: powers it directly, no conduit needed
+            ((ThingWithComps)SpawnBuilding(map, new IntVec3(6, 0, 5), "WoodFiredGenerator")).GetComp<global::SimWorld.Building.CompRefuelable>()!.Refuel(75f); // cardinally adjacent: powers it directly, no conduit needed
             var comp = turret.GetComp<global::SimWorld.Building.CompTurretGun>()!;
             Faction defenders = NewFaction("Defenders");
             Faction raiders = NewFaction("Raiders");
@@ -100,7 +100,7 @@ namespace SimWorld.Tests.Building
             Find.TickManager.PostTickers.Add(_ => map.MapTick());
 
             global::SimWorld.Building.Building turret = SpawnBuilding(map, new IntVec3(5, 0, 5), "Turret_Mini");
-            SpawnBuilding(map, new IntVec3(6, 0, 5), "WoodFiredGenerator");
+            ((ThingWithComps)SpawnBuilding(map, new IntVec3(6, 0, 5), "WoodFiredGenerator")).GetComp<global::SimWorld.Building.CompRefuelable>()!.Refuel(75f);
             var comp = turret.GetComp<global::SimWorld.Building.CompTurretGun>()!;
             Faction defenders = NewFaction("Defenders");
             comp.Faction = defenders;

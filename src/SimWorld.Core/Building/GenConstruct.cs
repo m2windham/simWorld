@@ -85,6 +85,10 @@ namespace SimWorld.Building
             }
 
             Thing? edifice = map.edificeGrid[cell];
+            // A conduit goes under walls, doors and furniture (wiki, Power conduit, read: "Conduit doesn't block the
+            // placement of other structures and isn't blocked by them ... except unsmoothed mountain rocks and ores").
+            // RimWorld's rule is any building that is not an edifice; the conduit is the only one shipped (power lane).
+            if (edifice != null && !entityToBuild.IsEdifice && entityToBuild.category == ThingCategory.Building && !edifice.def.mineable) edifice = null;
             if (edifice != null)
             {
                 // Named, as RimWorld's "Blocked by {0}" names it: a cliff is natural rock, not a building, and
@@ -254,6 +258,8 @@ namespace SimWorld.Building
         {
             Map.Map? map = site.Map;
             if (map == null || site.def.category != ThingCategory.Blueprint && site.def.category != ThingCategory.Frame) return null;
+            // A conduit's site under a wall replaces nothing: it goes in beneath it (power lane).
+            if (site.def.entityToBuild != null && !site.def.entityToBuild.IsEdifice) return null;
             return map.edificeGrid[site.Position] is Building b && !b.Destroyed ? b : null;
         }
 

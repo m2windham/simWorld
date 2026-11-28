@@ -131,6 +131,7 @@ namespace SimWorld.Building
                 && CountBuiltOrPlanned(map, ConstructionThingDefOf.Bed) + DwellingUtility.HousedCitizens(settlement, map) >= citizenCount;
             DwellingPlanner.Plan(settlement, map, dormitoryCovered);
             RenewalInitiative.TickSettlement(settlement, map);
+            SettlementPower.Tick(settlement, map);
             SettlementClimate.Tick(settlement, map);
             HouseFurnishing.Tick(settlement, map);
 
