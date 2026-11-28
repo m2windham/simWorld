@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Warmth lane: the player's "prioritize refueling" for a hearth the thermostat has lit that has nothing left to
+       burn. BasicWorker, just below Flick (500), so it is done ahead of routine work; RimWorld's own Refuel stays in
+       Hauling (WorkGivers_Refuel.xml). See SimWorld.Building.WorkGiver_RefuelLitAndEmpty. Its own file (CLAUDE.md). -->
+
+  <WorkGiverDef>
+    <defName>RefuelLitAndEmpty</defName>
+    <label>refuel lit fires</label>
+    <verb>refuel</verb>
+    <gerund>refueling</gerund>
+    <workType>BasicWorker</workType>
+    <priorityInType>490</priorityInType>
+    <giverClass>SimWorld.Building.WorkGiver_RefuelLitAndEmpty</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

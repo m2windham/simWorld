@@ -199,5 +199,46 @@ namespace SimWorld.Tests.AI
             Assert.False(Lit(hearth), "the hearth of an open room was left burning");
             Assert.False(SettlementClimate.WillWarm(v.Map, beds[1]));
         }
+
+        /// <summary>
+        /// The same damaged house with nothing in its hearth's tank and wood lying on the map: once the thermostat lights
+        /// the hearth for the cold baby, a hauler fills it (RimWorld: <c>WorkGiver_Refuel</c>; the wiki's Campfire page,
+        /// read: "Fuel is delivered to the campfire by a haulers as long as refueling is enabled"), and the room warms.
+        /// </summary>
+        [Fact]
+        public void An_empty_hearth_in_a_damaged_house_is_refuelled_from_wood_on_the_map()
+        {
+            Village v = NewWinterVillage("warmth-refuel", 2);
+            Dwelling house = House(v, v.First);
+            Thing hearth = Hearth(v, house, 0f);
+            CompRefuelable tank = ((ThingWithComps)hearth).GetComp<CompRefuelable>()!;
+            List<Thing> beds = house.Beds(v.Map);
+            beds[0].Destroy();
+            Run(v.Game, 1);
+            Assert.False(house.IsComplete(v.Map));
+            IntVec3 inside = beds[1].GetSleepingSlotPos();
+            Assert.False(RoomOf(v, inside).UsesOutdoorTemperature);
+            Newborn(v, v.First, inside);
+
+            ThingDef log = DefDatabase<ThingDef>.GetNamed("WoodLog");
+            Pawn walker = v.Settlement.Citizens.First(p => p.Spawned && !p.Downed);
+            IntVec3 pile = v.Map.AllCells.OrderBy(c => (c - inside).LengthHorizontalSquared)
+                .First(c => !house.footprint.Contains(c) && GenGrid.Standable(c, v.Map) && v.Map.thingGrid.ThingsListAt(c).Count == 0
+                    && Reachability.CanReach(walker, new LocalTargetInfo(c), PathEndMode.Touch));
+            Thing wood = ThingMaker.MakeThing(log);
+            wood.stackCount = 60;
+            GenSpawn.Spawn(wood, pile, v.Map);
+            Assert.Equal(0f, tank.Fuel);
+
+            int filledAt = -1;
+            for (int hour = 0; hour < 12 && filledAt < 0; hour++)
+            {
+                Run(v.Game, GenDate.TicksPerHour);
+                if (tank.Fuel > 0f) filledAt = hour;
+            }
+            output.WriteLine("refuelled at h" + filledAt + ", fuel " + tank.Fuel.ToString("0.0") + ", lit " + Lit(hearth)
+                + ", room " + RotUtility.AmbientTemperatureAt(v.Map, inside).ToString("0.0") + ", out " + v.Map.outdoorTemperature.ToString("0.0"));
+            Assert.True(filledAt >= 0, "nobody refuelled the lit hearth of the damaged house within 12 h");
+        }
     }
 }

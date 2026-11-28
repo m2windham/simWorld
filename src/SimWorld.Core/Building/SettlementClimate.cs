@@ -89,7 +89,7 @@ namespace SimWorld.Building
                 if (!TryComfortOf(settlement, d.householdId, out FloatRange comfy)) continue;
                 if (!d.IsComplete(map))
                 {
-                    placed += TendDamaged(settlement, map, d);
+                    placed += TendDamaged(settlement, map, d, outlook.DailyMean < comfy.min);
                     continue;
                 }
                 // The season says a hearth will be needed, and it is built; whether it burns is the thermostat's.
@@ -114,7 +114,7 @@ namespace SimWorld.Building
         /// In the 600-day 40/201 arc on integ-r15 a late quake left babies in sealed rooms of damaged houses at 5 C
         /// for thirty hours, with the hearth cold beside them.
         /// </summary>
-        private static int TendDamaged(Settlement settlement, Map.Map map, Dwelling dwelling)
+        private static int TendDamaged(Settlement settlement, Map.Map map, Dwelling dwelling, bool coldSeason)
         {
             int placed = 0;
             foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
@@ -128,7 +128,7 @@ namespace SimWorld.Building
                 Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
                 bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
                 bool someoneCold = SomeoneHomeIsCold(settlement, map, dwelling, lit ? HearthWarmthMargin : 0f, room);
-                placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, someoneCold);
+                placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
             }
             return placed;
         }
