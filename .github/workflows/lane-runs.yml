@@ -19,8 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         ref:
-          - { name: regrowth, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145 }
-          - { name: warmth, sha: 33035f25d03272440e27c0839cce30964d5bc147 }
+          - { name: r16, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce }
     name: suite ${{ matrix.ref.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -81,14 +80,10 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - { name: regrow-20-99-on, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "true", pop: "20:99", days: "600" }
-          - { name: regrow-40-201-on, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "true", pop: "40:201", days: "600" }
-          - { name: regrow-20-101-on, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "true", pop: "20:101", days: "600" }
-          - { name: regrow-40-201-off, sha: 063fd7a896a2a558a1758c1ff101d4c3c00aa145, threats: "false", pop: "40:201", days: "600" }
-          - { name: warmth-20-99-on, sha: 33035f25d03272440e27c0839cce30964d5bc147, threats: "true", pop: "20:99", days: "600" }
-          - { name: warmth-40-201-on, sha: 33035f25d03272440e27c0839cce30964d5bc147, threats: "true", pop: "40:201", days: "600" }
-          - { name: warmth-20-101-on, sha: 33035f25d03272440e27c0839cce30964d5bc147, threats: "true", pop: "20:101", days: "600" }
-          - { name: warmth-40-201-off, sha: 33035f25d03272440e27c0839cce30964d5bc147, threats: "false", pop: "40:201", days: "600" }
+          - { name: r16-20-99-on, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "true", pop: "20:99", days: "600" }
+          - { name: r16-40-201-on, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "true", pop: "40:201", days: "600" }
+          - { name: r16-20-101-on, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "true", pop: "20:101", days: "600" }
+          - { name: r16-40-201-off, sha: bb4f6e9a6f46ae23750f1f1dae847c6195fd80ce, threats: "false", pop: "40:201", days: "600" }
     name: arc ${{ matrix.run.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
