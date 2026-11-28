@@ -53,6 +53,7 @@ namespace SimWorld.Bench.Suites
 
             Console.WriteLine(OpenHouses(map));
             Console.WriteLine(Wood(map));
+            Console.WriteLine(Warmth(home, map));
             var watch = new ExposureWatch();
             int quakesBefore = Fired(game, "Earthquake");
             bool forced = false, frosted = false;
@@ -79,6 +80,7 @@ namespace SimWorld.Bench.Suites
                 }
                 if (now % ExposureWatch.Every == 0) watch.Sample(home, now);
                 if (now % (3 * GenDate.TicksPerHour) == 0) Console.WriteLine(Line(home, map, now));
+                if (now % (6 * GenDate.TicksPerHour) == 0) Console.WriteLine(Warmth(home, map));
                 if (now % GenDate.TicksPerDay == 0) { Console.WriteLine(OpenHouses(map)); Console.WriteLine(Wood(map)); }
             }
         }
@@ -113,6 +115,62 @@ namespace SimWorld.Bench.Suites
                 }
             }
             return sb.Length == 0 ? "  open houses: none" : sb.ToString().TrimEnd();
+        }
+
+        /// <summary>Warmth lane: where a cold baby could go and what heats it. The dormitory's air and hearth; every
+        /// lived-in house's completeness, hearth (fuel, lit, its room sealed or open) and bed air; how many beds are safe
+        /// for a baby by the old rule (air at 16 C or more, or a finished house with a fuelled hearth) and by the new
+        /// (a sealed room of a damaged house with a fuelled hearth too); the warmest free bed; the wood and what the
+        /// refuel giver sees. Read-only.</summary>
+        private static string Warmth(SimWorld.World.Settlement home, Map.Map map)
+        {
+            var sb = new System.Text.StringBuilder("  warmth: out " + map.outdoorTemperature.ToString("0.0", CultureInfo.InvariantCulture));
+            string F(float f) => f.ToString("0.0", CultureInfo.InvariantCulture);
+            string Hearth(IntVec3 spot)
+            {
+                Thing? h = map.thingGrid.ThingsListAt(spot).FirstOrDefault(t => t.def == ShelterThingDefOf.Campfire && !(t is Blueprint) && !(t is Frame));
+                if (h == null) return map.thingGrid.ThingsListAt(spot).Any(t => t is Blueprint || t is Frame) ? "planned" : "none";
+                var twc = (ThingWithComps)h;
+                CompRefuelable fuel = twc.GetComp<CompRefuelable>()!;
+                Room? r = map.roomTracker.RoomAt(spot);
+                return (twc.GetComp<CompFlickable>()?.WantSwitchOn == true ? "lit" : "off") + " fuel " + F(fuel.Fuel)
+                    + (fuel.ShouldAutoRefuelNow ? " wants-refuel" : "") + (map.reservationManager.IsReserved(h) ? " reserved" : "")
+                    + " room " + (r == null ? "none" : r.Group.UsesOutdoorTemperature ? "open" : "sealed " + F(r.Group.Temperature));
+            }
+            if (map.settlementCompound is SettlementCompound c)
+            {
+                sb.Append(Environment.NewLine + "    dormitory air " + F(RotUtility.AmbientTemperatureAt(map, c.BedCells.First())) + " hearth " + Hearth(c.HearthCell)
+                    + " people inside " + home.Citizens.Count(p => !p.Dead && p.Spawned && c.Interior.Contains(p.Position)));
+            }
+            Pawn? carer = map.mapPawns.AllPawnsSpawned.FirstOrDefault(p => p.RaceProps.Humanlike && !p.Downed && p.ageTracker.CurLifeStage?.developmentalStage == DevelopmentalStage.Adult);
+            Pawn? baby = home.Citizens.FirstOrDefault(p => !p.Dead && p.Spawned && BabySafetyUtility.IsBabyOnMap(p));
+            foreach (Dwelling d in DwellingUtility.DwellingsOn(map).Where(d => d.householdId != Pawn_RelationsTracker.None))
+            {
+                List<Thing> beds = d.Beds(map);
+                int babies = home.Citizens.Count(p => !p.Dead && p.Spawned && d.InteriorContains(p.Position) && BabySafetyUtility.IsBabyOnMap(p));
+                sb.Append(Environment.NewLine + "    house " + d.id + " " + d.def.defName + (d.IsComplete(map) ? " whole" : " DAMAGED") + (d.beingDemolished ? " demolishing" : "")
+                    + " hh " + d.householdId + " babies " + babies + " hearth " + string.Join("|", d.Spots(DwellingPartKind.HearthSpot).Select(Hearth))
+                    + " beds " + beds.Count + " air " + string.Join(",", beds.Select(b => F(RotUtility.AmbientTemperatureAt(map, b.GetSleepingSlotPos())))));
+            }
+            List<Thing> all = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed).Where(b => b.Spawned).ToList();
+            int comfy = all.Count(b => RotUtility.AmbientTemperatureAt(map, b.GetSleepingSlotPos()) >= 16f);
+            int oldWarm = all.Count(b => DwellingUtility.DwellingOfBed(b) is Dwelling d && d.householdId != Pawn_RelationsTracker.None && !d.beingDemolished && d.IsComplete(map) && SettlementClimate.HasFueledHearth(map, d));
+            int newWarm = all.Count(b => SettlementClimate.WillWarm(map, b));
+            Thing? warmest = all.Where(b => !RestUtility.OccupiedByAnother(b, baby ?? carer!)).OrderByDescending(b => RotUtility.AmbientTemperatureAt(map, b.GetSleepingSlotPos())).FirstOrDefault();
+            sb.Append(Environment.NewLine + "    beds " + all.Count + ": air>=16 " + comfy + ", old-rule warmed " + oldWarm + ", new-rule warmed " + newWarm
+                + "; warmest free bed " + (warmest == null ? "none" : warmest.Position + " air " + F(RotUtility.AmbientTemperatureAt(map, warmest.GetSleepingSlotPos()))
+                    + (DwellingUtility.DwellingOfBed(warmest) is Dwelling wd ? " house " + wd.id : map.settlementCompound?.Interior.Contains(warmest.Position) == true ? " dormitory" : " elsewhere"))
+                + (baby != null && carer != null ? "; for " + baby.Label + " safe " + (BabySafetyUtility.SafeBedFor(baby, carer)?.Position.ToString() ?? "none")
+                    + " warmest " + (BabySafetyUtility.WarmestBedFor(baby, carer)?.Position.ToString() ?? "none") : ""));
+            ThingDef log = DefDatabase<ThingDef>.GetNamed("WoodLog");
+            List<Thing> wood = map.listerThings.ThingsOfDef(log).Where(t => t.Spawned).ToList();
+            List<CompRefuelable> tanks = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial).OfType<ThingWithComps>()
+                .Select(t => t.GetComp<CompRefuelable>()).Where(r => r != null).Select(r => r!).ToList();
+            List<Pawn> haulers = map.mapPawns.AllPawnsSpawned.Where(p => p.jobs?.curJob?.def == RefuelJobDefOf.Refuel).ToList();
+            sb.Append(Environment.NewLine + "    wood " + wood.Sum(t => t.stackCount) + " in " + wood.Count + " stacks (" + (carer == null ? "?" : wood.Count(t => map.reservationManager.CanReserve(carer, t) && Reachability.CanReach(carer, t, PathEndMode.ClosestTouch)).ToString())
+                + " free and reachable); refuelables " + tanks.Count + ", empty " + tanks.Count(r => r.Fuel <= 0f) + ", want refuel now " + tanks.Count(r => r.ShouldAutoRefuelNow)
+                + ", empty and switched off " + tanks.Count(r => r.Fuel <= 0f && !FlickUtility.WantsToBeOn(r.parent)) + ", refuelling now " + haulers.Count);
+            return sb.ToString();
         }
 
         /// <summary>The map's trees and wood: how many stand, how many could be felled now, how many of those a citizen
