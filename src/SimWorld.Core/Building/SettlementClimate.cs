@@ -250,6 +250,9 @@ namespace SimWorld.Building
             bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
             bool someoneCold = SomeoneInDormitoryIsCold(settlement, map, compound, lit ? HearthWarmthMargin : 0f);
             bool coldSeason = TryColdestComfort(settlement, out float comfyMin) && outlook.DailyMean < comfyMin;
+            // A dormitory open to the sky, a quake's work or a ring not yet raised, is not heated: the fire would warm the
+            // outdoors and eat the wood (warmth lane; TendDamaged).
+            if (device != null && map.roomTracker.RoomAt(spot)?.Group is RoomGroup room && room.UsesOutdoorTemperature) someoneCold = false;
             if (device == null && (coldSeason || someoneCold) && ShelterThingDefOf.Campfire.IsResearchFinished) ClearHearthCell(map, spot);
             return TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
         }

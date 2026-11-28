@@ -207,6 +207,33 @@ namespace SimWorld.Tests.AI
             Assert.True(v.Map.roomTracker.RoomAt(house.Beds(v.Map).First().GetSleepingSlotPos())!.Group.UsesOutdoorTemperature, "the house is not open");
         }
 
+        /// <summary>
+        /// The dormitory's hearth is lit for a cold child lying in it, and put out once a quake has opened the dormitory
+        /// to the sky, where it would only warm the outdoors (warmth lane). In the 600-day 40/201 arc on integ-r15 the
+        /// dormitory hearth burned on in an open dormitory the night six babies froze.
+        /// </summary>
+        [Fact]
+        public void The_dormitory_hearth_is_put_out_once_the_dormitory_is_open_to_the_sky()
+        {
+            Village v = NewWinterVillage("cold-bed-dorm-open", 2, dormitoryHearth: true);
+            Thing hearth = v.Map.thingGrid.ThingsListAt(v.Compound.HearthCell).First(t => t.def == ShelterThingDefOf.Campfire);
+            CompFlickable flick = ((ThingWithComps)hearth).GetComp<CompFlickable>()!;
+            Thing bed = v.Map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed).First(b => InDormitory(v, b));
+            Pawn child = Child(v, v.Houseless, bed.GetSleepingSlotPos());
+            Assert.True(TemperatureInjuryUtility.AmbientTemperature(child) < TemperatureInjuryUtility.ComfortableTemperatureRange(child).min,
+                "the dormitory is not cold for the child");
+
+            SettlementClimate.Tick(v.Settlement, v.Map);
+            Assert.True(flick.WantSwitchOn, "the sealed dormitory's hearth was not lit for the cold child");
+
+            IntVec3 gap = v.Compound.WallCells.First(c => GenAdj.CellsAdjacentCardinal(c).Any(n => v.Compound.Interior.Contains(n)));
+            v.Map.edificeGrid[gap]!.Destroy();
+            Run(v.Game, 1);
+            Assert.True(v.Map.roomTracker.RoomAt(v.Compound.HearthCell)!.Group.UsesOutdoorTemperature, "the dormitory is not open");
+            SettlementClimate.Tick(v.Settlement, v.Map);
+            Assert.False(flick.WantSwitchOn, "the open dormitory's hearth was left burning");
+        }
+
         [Fact]
         public void A_child_with_no_house_lies_down_in_the_heated_dormitory_not_the_frozen_bed_beside_it()
         {
