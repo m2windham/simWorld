@@ -281,8 +281,8 @@ namespace SimWorld.Building
             return result;
         }
 
-        /// <summary>Built consumers other than heaters (the electric smelter, a cooler) on a net with no plant: the
-        /// workshops the grid has not reached.</summary>
+        /// <summary>Built consumers on a net with no plant: the workshops the grid has not reached (the electric smelter, a
+        /// cooler), and a heater cut off when a house its conduit ran through came down for renewal.</summary>
         private static List<Thing> UnwiredConsumers(Map.Map map)
         {
             var result = new List<Thing>();
@@ -290,7 +290,7 @@ namespace SimWorld.Building
             for (int i = 0; i < buildings.Count; i++)
             {
                 Thing b = buildings[i];
-                if (b.def == PowerThingDefOf.Heater || !b.Spawned) continue;
+                if (!b.Spawned) continue;
                 if ((b as ThingWithComps)?.GetComp<CompPowerTrader>() is not CompPowerTrader t || t.IsProducer || t.BasePowerConsumption <= 0f) continue;
                 if (t.powerNet != null && HasPlant(t.powerNet)) continue;
                 result.Add(b);
@@ -426,6 +426,14 @@ namespace SimWorld.Building
             HashSet<IntVec3> grid = GridCells(map);
             grid.Remove(target);
             if (grid.Count == 0) return null;
+            // Not through another household's house: renewal pulls a house down whole, conduit under its walls with it,
+            // and every heater beyond would be cut off.
+            var others = new List<CellRect>();
+            IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
+            for (int i = 0; i < dwellings.Count; i++)
+            {
+                if (!dwellings[i].footprint.Contains(target)) others.Add(dwellings[i].footprint);
+            }
             var parent = new Dictionary<IntVec3, IntVec3>();
             var depth = new Dictionary<IntVec3, int> { [target] = 0 };
             var open = new Queue<IntVec3>();
@@ -442,7 +450,8 @@ namespace SimWorld.Building
                         for (IntVec3 p = c; p != target; p = parent[p]) run.Add(p);
                         return run;
                     }
-                    if (depth[c] >= MaxRunCells || !GenConstruct.CanPlaceBlueprintAt(PowerThingDefOf.PowerConduit, n, map, out _)) continue;
+                    if (depth[c] >= MaxRunCells || others.Exists(r => r.Contains(n))) continue;
+                    if (!GenConstruct.CanPlaceBlueprintAt(PowerThingDefOf.PowerConduit, n, map, out _)) continue;
                     depth[n] = depth[c] + 1;
                     parent[n] = c;
                     open.Enqueue(n);

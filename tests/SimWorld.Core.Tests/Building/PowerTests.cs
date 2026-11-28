@@ -379,6 +379,17 @@ namespace SimWorld.Tests.Building
             room.temperature = 18f;
             SettlementClimate.Tick(v.Settlement, map);
             Assert.True(Lit(v.Hearth), "the hearth was let go out in a blackout");
+
+            // The conduit beside the heater is lost, as when renewal pulls a house down over the run: it is wired again.
+            Thing cut = map.listerThings.ThingsOfDef(PowerThingDefOf.PowerConduit)
+                .First(c => GenAdj.CellsAdjacentCardinal(heater.Position).Contains(c.Position));
+            cut.Destroy();
+            map.MapTick();
+            Assert.NotSame(Trader(generator).powerNet, Trader(heater).powerNet);
+            Assert.True(SettlementPower.Tick(v.Settlement, map) > 0, "the cut-off heater was not wired again");
+            Assert.Contains(map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint), b => b.def.entityToBuild == PowerThingDefOf.PowerConduit);
+            BuildPowerSites(v);
+            Assert.Same(Trader(generator).powerNet, Trader(heater).powerNet);
         }
 
         /// <summary>A generator blueprint asks the smelters for its steel, less what the ledger holds; and iron ore banked
