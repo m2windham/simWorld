@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-29",
-  "testsTotal": 3821,
+  "testsTotal": 3823,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1987,7 +1987,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Social · Social/Ideology",
       "status": "verified",
-      "tests": 75,
+      "tests": 77,
       "items": [
         {
           "id": "social.opinion",
@@ -2002,6 +2002,11 @@
         {
           "id": "social.romance",
           "label": "Courtship and its ending. Two more InteractionDefs rather than a sweep of their own: InteractionWorker_RomanceAttempt weighs zero for anyone married, related, too young, already together or not liked enough, and acceptance turns on opinion plus the pair's stable compatibility factor; InteractionWorker_Breakup is offered only to a couple whose social memories of each other have gone negative — measured on memories alone, because total opinion also carries the Lover relation's own +20 (a couple happy because they are a couple) and the compatibility factor (two people who click could never fall out). A marriage ends as a divorce: both spouse ids cleared and a mutual ExSpouse recorded, the shape widowhood already used, leaving the household standing because a household here is a lineage rather than a residence. Deliberately absent: infidelity (a married citizen never courts) and orientation (no pawn carries one, and a gate the data cannot support would be invented)",
+          "done": true
+        },
+        {
+          "id": "social.emptyledger",
+          "label": "A couple parts only once the memory ledger between them has gone negative, never while it is empty (InteractionWorker_Breakup). The sweep picks a partner at random from the whole town, so the ledger between two spouses is nearly always empty; counting empty as unhappy had founders married on day 0 divorcing on day 0 and up to 44% of a town carrying Divorced (-20 mood for 45 days) on the 2026-11-29 arcs. Pinned by EmptyLedgerBreakupTests: no parting offered on an empty ledger, and twelve new couples mostly still married after sixty days of the sweep with memories fading.",
           "done": true
         },
         {
