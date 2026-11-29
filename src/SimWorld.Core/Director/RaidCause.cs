@@ -32,8 +32,10 @@ namespace SimWorld.Director
             return size == null ? hostile : hostile + " " + size;
         }
 
-        /// <summary>"The Ashen Band have always been enemies of your people." / "...are at war with you." /
-        /// "Your standing with the Ashen Band has fallen to -55."</summary>
+        /// <summary>"The Ashen Band have always been enemies of your people." / "...are at war with you since they
+        /// declared war on you, 4 days ago." / "Your standing with the Ashen Band has fallen to -55 since you
+        /// refused their tribute, 3 days ago." The "since" part is there only when the simulation remembers what
+        /// turned them (<see cref="FactionGrievance"/>).</summary>
         internal static string WhyHostile(Faction faction)
         {
             string name = string.IsNullOrEmpty(faction.name) ? (faction.def?.label ?? "These raiders") : faction.name;
@@ -41,11 +43,16 @@ namespace SimWorld.Director
 
             Faction? player = Find.FactionManager?.OfPlayer;
             if (player == null) return name + " are hostile to you.";
-            if (faction.WarWith(player)) return name + " are at war with you.";
+
+            // What turned them, when the simulation can name it (FactionGrievance): the act and how long ago.
+            FactionGrievance? grievance = Grievances.Against(player, faction);
+            string since = grievance == null ? "" : " since " + grievance.ActAndWhen(Find.TickManager.TicksGame);
+
+            if (faction.WarWith(player)) return name + " are at war with you" + since + ".";
             int goodwill = faction.GoodwillWith(player);
             if (goodwill >= 0) return name + " sent them even though you are not at odds.";
             return "Your standing with " + name + " has fallen to "
-                + goodwill.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+                + goodwill.ToString(System.Globalization.CultureInfo.InvariantCulture) + since + ".";
         }
 
         /// <summary>What the raid's strength mostly answers to, and, when it is large, whether recent fortune
