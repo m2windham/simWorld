@@ -18,6 +18,8 @@
     <minRefireDays>10</minRefireDays>
     <expireDaysRange>4~8</expireDaysRange>
     <autoAccept>false</autoAccept>
+    <!-- The offer letter's risk line is read off the demand itself (QuestOfferTerms.RiskText), with the figure
+         and the rival's name; this text stands in only where a quest has no demand part to read. -->
     <riskText>the silver is taken from your treasury when the demand falls due, and if the treasury cannot cover it the rival takes it badly</riskText>
     <!--
       This script used to set demandSilver, send the letter, wait out the offer and end Fail — always.

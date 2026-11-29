@@ -43,12 +43,14 @@ namespace SimWorld.God.View
     /// </summary>
     public sealed class PendingLetterView
     {
-        internal PendingLetterView(string letterID, string label, string text, IReadOnlyList<PendingLetterChoiceView> choices)
+        internal PendingLetterView(string letterID, string label, string text, IReadOnlyList<PendingLetterChoiceView> choices,
+            QuestOfferView? quest = null)
         {
             LetterID = letterID;
             Label = label;
             Text = text;
             Choices = choices;
+            Quest = quest;
         }
 
         /// <summary>The handle to pass back to <see cref="GodCommands.ResolveLetterChoice"/>. Stable across a
@@ -65,6 +67,11 @@ namespace SimWorld.God.View
         /// ad-hoc <see cref="Letters.ChoiceLetter"/> with no choices at all is possible and simply offers
         /// nothing to pick.</summary>
         public IReadOnlyList<PendingLetterChoiceView> Choices { get; }
+
+        /// <summary>The offer's terms, read now, when this letter offers a quest that is still open: who sends it,
+        /// what it asks, what it pays, what refusing does and how long is left. Null for any other question, and
+        /// for a quest no longer waiting (ended, or gone across a save).</summary>
+        public QuestOfferView? Quest { get; }
 
         /// <summary>Every <see cref="Letters.ChoiceLetter"/> currently on <paramref name="stack"/>, in stack
         /// order. A <see cref="Letters.StandardLetter"/> — or any other non-choice letter — is not a pending
@@ -83,7 +90,11 @@ namespace SimWorld.God.View
                     {
                         choiceViews.Add(new PendingLetterChoiceView(c, choice.choices[c].label));
                     }
-                    views.Add(new PendingLetterView(choice.letterID, choice.label, choice.text, choiceViews));
+                    Quests.Quest? quest = choice.quest;
+                    QuestOfferView? offer = quest != null && quest.State == Quests.QuestState.NotYetAccepted
+                        ? QuestOfferView.Of(quest)
+                        : null;
+                    views.Add(new PendingLetterView(choice.letterID, choice.label, choice.text, choiceViews, offer));
                 }
             }
             return views;
