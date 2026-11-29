@@ -116,8 +116,8 @@ namespace SimWorld.Tests.Quests
             Assert.Contains("Asks: " + silver + " silver from your treasury, handed over "
                 + GenDate.ToStringTicksToPeriod(DelayBefore(quest, demand)) + " after you accept.", letter.text);
             int drop = -(int)demand.goodwillOnRefusal;
-            Assert.Contains("goodwill with " + RivalName + " falls by " + drop, letter.text);
-            Assert.Contains("If you refuse: ", letter.text);
+            Assert.Contains("Risk: if your treasury is short when it falls due, none is paid and the same happens as if you had refused.", letter.text);
+            Assert.Contains("If you refuse: goodwill with " + RivalName + " falls by " + drop, letter.text);
             Assert.DoesNotContain("A quest is available", letter.text);
         }
 
@@ -181,21 +181,41 @@ namespace SimWorld.Tests.Quests
         // ---- refusing ----
 
         [Fact]
-        public void If_you_refuse_says_what_rejecting_does_and_rejecting_does_only_that()
+        public void If_you_refuse_says_what_rejecting_does_and_rejecting_does_exactly_that()
         {
             (Faction player, Faction rival) = TwoFactions();
             (CivilizationTarget target, Settlement seat) = CivilizationHolding(500);
             (Quest quest, ChoiceLetter letter) = Offer("Quest_Tribute", target);
+            QuestPart_Tribute demand = quest.PartsListForReading.OfType<QuestPart_Tribute>().Single();
             int goodwill = player.GoodwillWith(rival);
+            int drop = -(int)demand.goodwillOnRefusal;
 
+            // A rival on middling terms: refusing costs the relation, and the words say no raid follows.
             string refusal = PendingFor(letter).Quest!.IfRefused;
-            Assert.StartsWith("nothing happens", refusal);
+            output.WriteLine(refusal);
+            Assert.StartsWith("goodwill with " + RivalName + " falls by " + drop + "; they are not hostile, so no raid", refusal);
+            Assert.Contains("ignoring the offer counts as refusing", refusal);
             Assert.Contains(GenDate.ToStringTicksToPeriod((int)(quest.root.declinedRefireDays * GenDate.TicksPerDay)), refusal);
 
             Assert.Equal(GodCommandOutcome.Done, GodCommands.ResolveLetterChoice(letter.letterID, 1).Outcome);
             Assert.Equal(QuestState.EndedOfferExpired, quest.State);
-            Assert.Equal(goodwill, player.GoodwillWith(rival));
+            Assert.Equal(goodwill - drop, player.GoodwillWith(rival));
+            Assert.Empty(Find.Storyteller.incidentQueue.Queued);
             Assert.Equal(500, seat.StoreCountOf(Silver));
+        }
+
+        [Fact]
+        public void An_offer_that_asks_nothing_still_costs_nothing_to_refuse()
+        {
+            (Faction player, Faction rival) = TwoFactions();
+            (CivilizationTarget target, _) = CivilizationHolding(0);
+            (_, ChoiceLetter letter) = Offer("Quest_LostCaravan", target);
+            int goodwill = player.GoodwillWith(rival);
+
+            Assert.StartsWith("nothing happens", PendingFor(letter).Quest!.IfRefused);
+            Assert.Equal(GodCommandOutcome.Done, GodCommands.ResolveLetterChoice(letter.letterID, 1).Outcome);
+            Assert.Equal(goodwill, player.GoodwillWith(rival));
+            Assert.Empty(Find.Storyteller.incidentQueue.Queued);
         }
 
         // ---- the god view's card ----

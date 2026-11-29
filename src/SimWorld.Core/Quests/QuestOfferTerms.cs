@@ -127,24 +127,52 @@ namespace SimWorld.Quests
 
         /// <summary>
         /// What can go wrong in accepting, in the player's words, for "Risk: ...". For a demand it is read off the
-        /// demand itself: "if your treasury is short when it falls due, none is paid and goodwill with Varn Reach
-        /// falls by 15". Otherwise the script's own <see cref="QuestScriptDef.riskText"/>, or "none to your
-        /// people".
+        /// demand itself: "if your treasury is short when it falls due, none is paid and the same happens as if
+        /// you had refused" — an accepted demand left uncovered brings the same reprisal as one turned down
+        /// (<see cref="QuestPart_Tribute"/>). Otherwise the script's own <see cref="QuestScriptDef.riskText"/>,
+        /// or "none to your people".
         /// </summary>
         public static string RiskText(Quest quest)
         {
             QuestPart_Tribute? demand = Demand(quest);
             if (demand != null)
             {
-                int drop = (int)System.Math.Round(demand.goodwillOnRefusal, System.MidpointRounding.AwayFromZero);
-                string sender = SenderText(quest);
-                return drop < 0
-                    ? "if your treasury is short when it falls due, none is paid and goodwill with "
-                      + (sender.Length > 0 ? sender : "them") + " falls by " + Num(-drop)
+                return Reprisal(quest, demand).Length > 0
+                    ? "if your treasury is short when it falls due, none is paid and the same happens as if you had refused"
                     : "if your treasury is short when it falls due, none is paid";
             }
             string? authored = quest.root?.riskText;
             return string.IsNullOrEmpty(authored) ? "none to your people" : authored!;
+        }
+
+        /// <summary>
+        /// The reprisal an unmet demand brings, as it stands now: "goodwill with Varn Reach falls by 15, which
+        /// leaves them hostile, so they raid you 2 days later with a force sized to the demand", or the goodwill
+        /// loss with the reason no raid follows. "" when the demand brings nothing (no such rival in this world,
+        /// or no goodwill at stake). Read off <see cref="QuestPart_Tribute.RefusalWouldBringRaid"/>, the same
+        /// test the reprisal itself runs.
+        /// </summary>
+        public static string Reprisal(Quest quest, QuestPart_Tribute demand)
+        {
+            Faction? sender = demand.DemandingFaction();
+            Faction? player = Find.FactionManager.OfPlayer;
+            int drop = (int)System.Math.Round(demand.goodwillOnRefusal, System.MidpointRounding.AwayFromZero);
+            if (sender == null || player == null) return "";
+
+            string name = SenderText(quest);
+            if (name.Length == 0) name = "them";
+            string text = drop < 0 && !sender.def.permanentEnemy ? "goodwill with " + name + " falls by " + Num(-drop) : "";
+            if (demand.RefusalWouldBringRaid())
+            {
+                string raid = "they raid you " + GenDate.ToStringTicksToPeriod(QuestPart_Tribute.ReprisalRaidDelayTicks)
+                              + " later with a force sized to the demand";
+                if (text.Length == 0) return raid;
+                return player.HostileTo(sender) ? text + ", and being hostile " + raid : text + ", which leaves them hostile, so " + raid;
+            }
+            if (text.Length == 0) return "";
+            return player.HostileTo(sender) || Faction.KindFromGoodwill(player.GoodwillWith(sender) + drop) == FactionRelationKind.Hostile
+                ? text + "; it is too early for them to raid"
+                : text + "; they are not hostile, so no raid";
         }
 
         /// <summary>Ticks from acceptance until the first reward is paid; -1 with no reward, or one nothing wakes.</summary>
@@ -158,15 +186,18 @@ namespace SimWorld.Quests
         }
 
         /// <summary>
-        /// What turning the offer down does, now: the quest ends and its kind is not offered again for
-        /// <see cref="QuestScriptDef.declinedRefireDays"/> (<see cref="Quest.Reject"/>,
-        /// <see cref="QuestManager.Notify_QuestDeclined"/>). Read off what rejecting actually runs, which today
-        /// costs nothing else — a demand turned down brings no reprisal of its own.
+        /// What turning the offer down does, now: for a demand, its reprisal (<see cref="Reprisal"/>), which
+        /// letting the offer lapse brings just the same (<see cref="Quest.Expire"/>,
+        /// <see cref="QuestPart.Notify_OfferDeclined"/>); then, for any offer, that its kind is not offered again
+        /// for <see cref="QuestScriptDef.declinedRefireDays"/> (<see cref="QuestManager.Notify_QuestDeclined"/>).
+        /// Read off what rejecting actually runs.
         /// </summary>
         public static string IfRefusedText(Quest quest)
         {
+            QuestPart_Tribute? demand = Demand(quest);
+            string reprisal = demand != null ? Reprisal(quest, demand) : "";
+            string text = reprisal.Length > 0 ? reprisal + "; ignoring the offer counts as refusing" : "nothing happens";
             float days = quest.root != null ? quest.root.declinedRefireDays : 0f;
-            string text = "nothing happens";
             if (days > 0f)
             {
                 text += "; no offer like it comes for " + GenDate.ToStringTicksToPeriod((int)(days * GenDate.TicksPerDay));

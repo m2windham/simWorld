@@ -28,6 +28,10 @@
       that mechanism: the demand is answered at the moment the offer would have lapsed, out of the same seat
       a quest reward is paid into, and the two answers end the quest differently.
 
+      Turning the offer down, or ignoring it until it lapses, brings the same reprisal as a demand accepted and
+      then not covered: goodwillOnRefusal, and a raid at the demand's own points if that leaves the rival
+      hostile (QuestPart_Tribute, "The reprisal").
+
       goodwillOnPayment is 0 on purpose: protection money buys the absence of a reprisal, not a friendship.
       Both goodwill figures are this port's own — RimWorld has no tribute quest to source them from (see
       QuestPart_Tribute's translation note) — so the tests pin the ordering and the direction, never these
