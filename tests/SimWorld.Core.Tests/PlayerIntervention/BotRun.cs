@@ -31,7 +31,9 @@ namespace SimWorld.Tests.PlayerIntervention
         public Settlement Home { get; }
         public PlayerBot Bot { get; }
         public string? Failure { get; private set; }
-        public int Deaths => Home.Citizens.Count(p => p.Dead);
+        /// <summary>Deaths across the civilization, from the storyteller's ledger: the roster prunes the dead,
+        /// so counting dead citizens on it always reads zero.</summary>
+        public int Deaths => Game.Storyteller.deaths.Total;
 
         private readonly int actionsPerDay;
         private readonly RandomStream timing;
@@ -138,6 +140,12 @@ namespace SimWorld.Tests.PlayerIntervention
             sb.Append("day ").Append((Find.TickManager.TicksGame / (float)GenDate.TicksPerDay).ToString("0.0", CultureInfo.InvariantCulture));
             sb.Append(", citizens alive ").Append(Home.Citizens.Count(p => !p.Dead)).Append(", dead ").Append(Deaths);
             sb.Append("\n");
+            var deaths = Game.Storyteller.deaths;
+            foreach (global::SimWorld.Pawns.DeathCause c in (global::SimWorld.Pawns.DeathCause[])Enum.GetValues(typeof(global::SimWorld.Pawns.DeathCause)))
+            {
+                if (deaths[c] > 0) sb.Append("  died of ").Append(c).Append(": ").Append(deaths[c]).Append('\n');
+            }
+            foreach (var kv in deaths.BySource) sb.Append("  killed by ").Append(kv.Key).Append(": ").Append(kv.Value).Append('\n');
             foreach (var kv in Bot.Tally.OrderBy(k => k.Key, StringComparer.Ordinal))
             {
                 sb.Append("  ").Append(kv.Key).Append(' ').Append(kv.Value.Done).Append('/').Append(kv.Value.Tried).Append('\n');

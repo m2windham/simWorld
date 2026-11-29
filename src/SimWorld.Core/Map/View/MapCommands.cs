@@ -248,7 +248,7 @@ namespace SimWorld.Map.View
         /// settlement's map — the undo for <see cref="PlaceBlueprint"/>. A <see cref="Building.Frame"/>
         /// already under construction is left alone: materials are already committed to it, so cancelling a
         /// mere designation is not the same act as abandoning work in progress, and this method's name says
-        /// designation on purpose.
+        /// designation on purpose. The call is <see cref="MapCommandOutcome.Refused"/> there, with that reason.
         ///
         /// <para/>Cancelling a cell with nothing designated on it is <see cref="MapCommandOutcome.NoChange"/>,
         /// not a failure — the world already matches what was asked for, the same treatment
@@ -268,6 +268,16 @@ namespace SimWorld.Map.View
                     string label = blueprint.EntityToBuild.LabelCap;
                     blueprint.Destroy(DestroyMode.Cancel);
                     return MapCommandResult.Done("Cancelled the " + label + " plan.");
+                }
+            }
+            for (int i = 0; i < here.Count; i++)
+            {
+                // A frame is left alone (see above), but saying "nothing is marked there" over a half-built
+                // wall told the player something false, and their click looked lost.
+                if (here[i] is Frame frame)
+                {
+                    return MapCommandResult.Refused(
+                        frame.EntityToBuild.LabelCap + " is already being built, so it can no longer be cancelled.");
                 }
             }
             return MapCommandResult.NoChange("Nothing is marked there.");
