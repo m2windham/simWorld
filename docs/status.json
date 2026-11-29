@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-29",
-  "testsTotal": 3844,
+  "testsTotal": 3856,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1284,7 +1284,7 @@
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Director",
       "status": "verified",
-      "tests": 251,
+      "tests": 263,
       "items": [
         {
           "id": "director.personality",
@@ -2341,7 +2341,7 @@
         },
         {
           "id": "god.why",
-          "label": "Plain-language reasons the host can show (playability lane, 2026-11-29): ChronicleLine.Reason says why each death happened (who struck the blow and for whom, or what finished them and the event behind it, including deaths in a raid settled off the map; DeathReason, kept on ChronicleEntry.reason); CitizenView.WhyNotWorking says why an idle person is not working (a break, a fall, work switched off, a day of rest, nothing to do, and what a stuck building site waits for; IdleReason); MapViewSnapshot.WhyNotBuilt(thingId) says what holds a blueprint or frame (nobody builds, material missing or out of reach, someone in the way, site out of reach, or who is on it; ConstructionHold); the raid letter ends with why the raiders came and whether wealth or numbers drew its size (RaidCause). All read-only and draw-free; wording is SimWorld's own.",
+          "label": "Plain-language reasons the host can show (playability lane, 2026-11-29): ChronicleLine.Reason says why each death happened (who struck the blow and for whom, or what finished them and the event behind it, including deaths in a raid settled off the map; DeathReason, kept on ChronicleEntry.reason); CitizenView.WhyNotWorking says why an idle person is not working (a break, a fall, work switched off, a day of rest, nothing to do, and what a stuck building site waits for; IdleReason); MapViewSnapshot.WhyNotBuilt(thingId) says what holds a blueprint or frame (nobody builds, material missing or out of reach, someone in the way, site out of reach, or who is on it; ConstructionHold); the raid letter ends with why the raiders came and whether wealth or numbers drew its size (RaidCause), and names what turned them when the simulation remembers it: a civilization keeps the largest wrong since the two were last on good terms (a refused tribute, or a war either side declared) with when it happened (FactionGrievance on FactionRelation.grievance, saved), shown as \"since you refused their tribute, 3 days ago\" in the raid letter and as FactionRelationView.Grievance in the diplomacy view; slow drift is not a wrong and good terms forget it. All read-only and draw-free; wording is SimWorld's own.",
           "done": true
         }
       ],
