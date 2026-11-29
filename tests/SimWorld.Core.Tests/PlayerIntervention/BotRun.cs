@@ -48,6 +48,18 @@ namespace SimWorld.Tests.PlayerIntervention
             timing = new RandomStream(botSeed ^ 0x5bd1e995);
         }
 
+        /// <summary>Takes over a game already in hand, such as one just loaded from a save. The settlement is
+        /// the civilization's seat, opened if it is not already.</summary>
+        public BotRun(Game game, int botSeed, int actionsPerDay)
+        {
+            Game = game;
+            Home = game.CivilizationTarget.Seat ?? throw new InvalidOperationException("no seat in this game");
+            if (Home.InteriorMap == null) GodCommands.OpenSettlement(Home.tile);
+            Bot = new PlayerBot(botSeed, Home.tile, null);
+            this.actionsPerDay = actionsPerDay;
+            timing = new RandomStream(botSeed ^ 0x5bd1e995);
+        }
+
         private static DifficultyDef WithoutThreats()
         {
             DifficultyDef medium = DefDatabase<DifficultyDef>.GetNamed("Medium");
