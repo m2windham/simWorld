@@ -368,11 +368,17 @@ namespace SimWorld.Crafting
             {
                 ThingDef? input = Guild.FixedDefOf(recipe.ingredients[i]);
                 if (input == null) return false;
-                if (OnMap(map, input) > 0) continue;
+                if (OnMap(map, input) > 0 || InLedger(map, input)) continue;
                 if (!CanGet(map, input, depth)) return false;
             }
             return true;
         }
+
+        /// <summary>Whether the settlement's ledger holds some of <paramref name="def"/>: banked ore is still the town's, and
+        /// a standing bill has it issued back beside its bench (<c>Economy.SettlementBillStock</c>). Power lane: in the
+        /// 600-day 20/101 arc 573 iron ore sat in the ledger from day 300 to the end, unsmelted, because the ladder looked
+        /// for it only on the map, while the town had no steel.</summary>
+        private static bool InLedger(Map.Map map, ThingDef def) => HuntingInitiative.SettlementFor(map)?.StoreCountOf(def) > 0;
 
         /// <summary>Negative when <paramref name="a"/> is the better way to make <paramref name="metal"/>.</summary>
         private static int CompareRecipes(RecipeDef a, RecipeDef b, ThingDef metal)
@@ -600,7 +606,58 @@ namespace SimWorld.Crafting
             {
                 gross[kv.Key] = (gross.TryGetValue(kv.Key, out int n) ? n : 0) + kv.Value;
             }
+            foreach (KeyValuePair<ThingDef, int> kv in ConstructionMetalWanted(map))
+            {
+                gross[kv.Key] = (gross.TryGetValue(kv.Key, out int n) ? n : 0) + kv.Value;
+            }
             return LessOnMap(map, gross);
+        }
+
+        /// <summary>
+        /// Smelted metal the map's blueprints and frames still need delivered, from their fixed cost lists (<see cref="MiningInitiative.MaterialsNeeded"/>'s
+        /// construction half), less what the settlement's ledger holds of it, which <c>Economy.SettlementBuildStock</c>
+        /// issues to a site. Power lane: the miners already dug ore for a generator's steel, but the smelters worked only
+        /// for the smithies, so the ore lay unsmelted beside a blueprint that waited for steel for good.
+        /// </summary>
+        public static Dictionary<ThingDef, int> ConstructionMetalWanted(Map.Map map)
+        {
+            var wanted = new Dictionary<ThingDef, int>();
+            foreach (ThingRequestGroup group in new[] { ThingRequestGroup.Blueprint, ThingRequestGroup.BuildingFrame })
+            {
+                IReadOnlyList<Thing> sites = map.listerThings.ThingsInGroup(group);
+                for (int i = 0; i < sites.Count; i++)
+                {
+                    Thing t = sites[i];
+                    // The fixed cost list only: a wall's stuff is chosen from what is spare (StoneWallMaterials), so
+                    // counting it here would make its own steel look wanted and never spare.
+                    List<ThingDefCountClass>? costs = t.def.entityToBuild?.costList;
+                    if (costs == null) continue;
+                    foreach (ThingDefCountClass c in costs)
+                    {
+                        if (!IsSmelted(c.thingDef)) continue;
+                        int units = t is Frame frame ? frame.MaterialStillNeeded(c.thingDef) : c.count;
+                        if (units > 0) wanted[c.thingDef] = (wanted.TryGetValue(c.thingDef, out int n) ? n : 0) + units;
+                    }
+                }
+            }
+            World.Settlement? settlement = HuntingInitiative.SettlementFor(map);
+            if (settlement != null)
+            {
+                var keys = new List<ThingDef>(wanted.Keys);
+                foreach (ThingDef def in keys) wanted[def] = Math.Max(0, wanted[def] - settlement.StoreCountOf(def));
+            }
+            return wanted;
+        }
+
+        /// <summary>Whether some researched-or-not metallurgy recipe makes <paramref name="def"/>: a metal the smelters can be asked for.</summary>
+        private static bool IsSmelted(ThingDef def)
+        {
+            IReadOnlyList<RecipeDef> all = DefDatabase<RecipeDef>.AllDefsListForReading;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (IsMetallurgy(all[i]) && ProductCount(all[i], def) > 0) return true;
+            }
+            return false;
         }
 
         private static Dictionary<ThingDef, int> LessOnMap(Map.Map map, Dictionary<ThingDef, int> wanted)

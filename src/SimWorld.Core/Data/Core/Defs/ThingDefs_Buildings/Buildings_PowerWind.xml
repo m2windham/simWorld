@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The wind turbine (power lane), its own file per CLAUDE.md. Wiki (Wind turbine, read): 2300 W at 100% wind,
+    3450 W at 150%, the maximum; Steel 100 + Component 2; work 3300; HP 150; 7x2; obstructions cost 20% a tile.
+    TRANSLATION: RimWorld unlocks it with Electricity. Here it waits for PowerGrids (Information): the arc's
+    industrial town burns fuel for its current, as the industrial age did, and the grid that can lean on the
+    weather is the next age's. NOT CARRIED: the component, the footprint and the blockage (one cell, kept clear),
+    the spinning blades. The wind it reads is CompPowerPlantWind.WindAt.
+  -->
+
+  <ThingDef>
+    <defName>WindTurbine</defName>
+    <label>wind turbine</label>
+    <description>A wind turbine. Produces power when the wind blows.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>50</pathCost>
+    <fillPercent>0</fillPercent>
+    <researchPrerequisites>
+      <li>PowerGrids</li>
+    </researchPrerequisites>
+    <statBases>
+      <MaxHitPoints>150</MaxHitPoints>
+      <WorkToBuild>3300</WorkToBuild>
+      <Flammability>0.5</Flammability>
+    </statBases>
+    <costList>
+      <Steel>100</Steel>
+    </costList>
+    <comps>
+      <li Class="SimWorld.Building.CompProperties_PowerPlant">
+        <compClass>SimWorld.Building.CompPowerPlantWind</compClass>
+        <basePowerConsumption>-2300</basePowerConsumption>
+      </li>
+    </comps>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_WindTurbine</defName>
+    <label>wind turbine (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>WindTurbine</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_WindTurbine</defName>
+    <label>wind turbine (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>50</pathCost>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>WindTurbine</entityToBuild>
+  </ThingDef>
+
+</Defs>

@@ -4,16 +4,20 @@
   <!--
     Power grid content (system 16: Building), gated on Electricity — matching real RimWorld, where the
     conduit, the wood-fired generator, the battery and the heater all unlock together off that one project.
+    Numbers are the RimWorld wiki's (read in the power lane: Power conduit, Wood-fired generator, Battery, Heater).
+    NOT CARRIED: every ComponentIndustrial in their costs (generator 2, battery 2, heater 1). This content has no
+    component item and nothing makes one, the same call the cooler and the electric smelter made, so the steel
+    stands alone. Sizes: RimWorld's generator is 2x2 and its battery 1x2; every building here is one cell. The
+    battery's own Battery research is folded into Electricity, as before.
     fillPercent stays 0 on all four: they are furniture-scale objects, not room-dividing walls, so
-    RoomTracker's flood fill passes straight over their cell (see CompHeatPusherPowered's own remarks on why
-    that matters for a heater finding its own room) even though PowerConduit stays passable underfoot and
-    the other three are Impassable to walk into.
+    RoomTracker's flood fill passes straight over their cell, which is what lets a heater find its own room.
+    The generator and the heater are pass-through (wiki), the conduit standable, the battery impassable.
   -->
 
   <ThingDef>
     <defName>PowerConduit</defName>
     <label>power conduit</label>
-    <description>Distributes electrical power. Can be built under other things.</description>
+    <description>Distributes electrical power. Can be built under walls and other buildings.</description>
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Standable</passability>
@@ -26,11 +30,11 @@
       <isEdifice>False</isEdifice>
     </building>
     <statBases>
-      <MaxHitPoints>75</MaxHitPoints>
-      <WorkToBuild>30</WorkToBuild>
+      <MaxHitPoints>80</MaxHitPoints>
+      <WorkToBuild>35</WorkToBuild>
     </statBases>
     <costList>
-      <Steel>2</Steel>
+      <Steel>1</Steel>
     </costList>
     <comps>
       <li Class="SimWorld.Building.CompProperties_PowerTransmitter" />
@@ -40,59 +44,47 @@
   <ThingDef>
     <defName>WoodFiredGenerator</defName>
     <label>wood-fired generator</label>
-    <description>Burns wood to generate electrical power.</description>
+    <description>Produces power by consuming wood. Must be fueled by hand.</description>
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
-    <passability>Impassable</passability>
+    <passability>PassThroughOnly</passability>
+    <pathCost>50</pathCost>
     <fillPercent>0</fillPercent>
+    <tickerType>Normal</tickerType>
     <researchPrerequisites>
       <li>Electricity</li>
     </researchPrerequisites>
     <statBases>
-      <MaxHitPoints>200</MaxHitPoints>
-      <WorkToBuild>400</WorkToBuild>
+      <MaxHitPoints>300</MaxHitPoints>
+      <WorkToBuild>2500</WorkToBuild>
+      <Flammability>1.0</Flammability>
     </statBases>
     <costList>
-      <Steel>30</Steel>
+      <Steel>100</Steel>
     </costList>
     <comps>
-      <!-- basePowerConsumption negative = production; no fuel model exists yet (see CompPowerPlant's own
-           remarks), so this always runs at its full rated output while spawned. -->
+      <!-- Wiki: 1000 W; wood, capacity 75, 22 a day ("max run time is 3.27 days"); switched off it "will neither
+           consume fuel nor produce power". -->
       <li Class="SimWorld.Building.CompProperties_PowerPlant">
-        <basePowerConsumption>-3400</basePowerConsumption>
+        <basePowerConsumption>-1000</basePowerConsumption>
       </li>
+      <li Class="SimWorld.Building.CompProperties_Refuelable">
+        <fuelConsumptionRate>22.0</fuelConsumptionRate>
+        <fuelCapacity>75.0</fuelCapacity>
+        <fuelFilter>
+          <thingDefs>
+            <li>WoodLog</li>
+          </thingDefs>
+        </fuelFilter>
+      </li>
+      <li Class="SimWorld.Building.CompProperties_Flickable" />
     </comps>
   </ThingDef>
 
   <ThingDef>
     <defName>Battery</defName>
     <label>battery</label>
-    <description>Stores electrical power.</description>
-    <category>Building</category>
-    <thingClass>SimWorld.Building.Building</thingClass>
-    <passability>Impassable</passability>
-    <fillPercent>0</fillPercent>
-    <researchPrerequisites>
-      <li>Electricity</li>
-    </researchPrerequisites>
-    <statBases>
-      <MaxHitPoints>150</MaxHitPoints>
-      <WorkToBuild>300</WorkToBuild>
-    </statBases>
-    <costList>
-      <Steel>40</Steel>
-    </costList>
-    <comps>
-      <li Class="SimWorld.Building.CompProperties_PowerBattery">
-        <storedEnergyMax>10000</storedEnergyMax>
-      </li>
-    </comps>
-  </ThingDef>
-
-  <ThingDef>
-    <defName>Heater</defName>
-    <label>heater</label>
-    <description>Consumes electrical power to heat the room it stands in.</description>
+    <description>Stores electricity when there is excess power and yields it when there is not.</description>
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
@@ -102,20 +94,72 @@
     </researchPrerequisites>
     <statBases>
       <MaxHitPoints>100</MaxHitPoints>
-      <WorkToBuild>200</WorkToBuild>
+      <WorkToBuild>800</WorkToBuild>
     </statBases>
     <costList>
-      <Steel>15</Steel>
+      <Steel>70</Steel>
     </costList>
     <comps>
-      <li Class="SimWorld.Building.CompProperties_PowerTrader">
-        <basePowerConsumption>120</basePowerConsumption>
-      </li>
-      <li Class="SimWorld.Building.CompProperties_HeatPusherPowered">
-        <heatPerTick>0.5</heatPerTick>
-        <targetTemperature>23</targetTemperature>
+      <li Class="SimWorld.Building.CompProperties_PowerBattery">
+        <storedEnergyMax>600</storedEnergyMax>
+        <efficiency>0.5</efficiency>
       </li>
     </comps>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Heater</defName>
+    <label>heater</label>
+    <description>A space heater. Can automatically turn itself on or off to reach a specific target temperature.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building_Heater</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>30</pathCost>
+    <fillPercent>0</fillPercent>
+    <tickerType>Rare</tickerType>
+    <researchPrerequisites>
+      <li>Electricity</li>
+    </researchPrerequisites>
+    <statBases>
+      <MaxHitPoints>100</MaxHitPoints>
+      <WorkToBuild>1000</WorkToBuild>
+      <Flammability>0.5</Flammability>
+    </statBases>
+    <costList>
+      <Steel>50</Steel>
+    </costList>
+    <comps>
+      <!-- Wiki: 175 W heating, 17 W idle (lowPowerConsumptionFactor 0.1), 21 heat per second, 21 C default. -->
+      <li Class="SimWorld.Building.CompProperties_PowerTrader">
+        <basePowerConsumption>175</basePowerConsumption>
+      </li>
+      <li Class="SimWorld.Building.CompProperties_TempControl">
+        <energyPerSecond>21</energyPerSecond>
+        <defaultTargetTemperature>21</defaultTargetTemperature>
+        <lowPowerConsumptionFactor>0.1</lowPowerConsumptionFactor>
+      </li>
+      <li Class="SimWorld.Building.CompProperties_Flickable" />
+    </comps>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_Heater</defName>
+    <label>heater (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>Heater</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_Heater</defName>
+    <label>heater (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>30</pathCost>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>Heater</entityToBuild>
   </ThingDef>
 
 </Defs>

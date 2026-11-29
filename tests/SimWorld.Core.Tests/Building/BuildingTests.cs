@@ -248,6 +248,14 @@ namespace SimWorld.Tests.Building
 
         private static CompPower PowerCompOf(Thing t) => ((ThingWithComps)t).GetComp<CompPower>()!;
 
+        /// <summary>A generator with a full tank: since the power lane it makes nothing on an empty one.</summary>
+        private static Thing Fuelled(Thing generator)
+        {
+            CompRefuelable tank = ((ThingWithComps)generator).GetComp<CompRefuelable>()!;
+            tank.Refuel(tank.Props.fuelCapacity);
+            return generator;
+        }
+
         [Fact]
         public void Adjacent_power_comps_join_one_net_and_a_gap_keeps_them_apart()
         {
@@ -275,7 +283,7 @@ namespace SimWorld.Tests.Building
             CoreMap map = NewMap(10, 4);
 
             // A straight run: generator - conduit - battery - conduit - heater.
-            Thing generator = SpawnBuilding(map, new IntVec3(0, 0, 0), "WoodFiredGenerator");
+            Thing generator = Fuelled(SpawnBuilding(map, new IntVec3(0, 0, 0), "WoodFiredGenerator"));
             SpawnBuilding(map, new IntVec3(1, 0, 0), "PowerConduit");
             Thing battery = SpawnBuilding(map, new IntVec3(2, 0, 0), "Battery");
             SpawnBuilding(map, new IntVec3(3, 0, 0), "PowerConduit");
@@ -400,10 +408,11 @@ namespace SimWorld.Tests.Building
             foreach (IntVec3 c in rect.EdgeCells) SpawnBuilding(map, c, "Wall");
             foreach (IntVec3 c in rect.Cells) map.roofGrid.SetRoof(c, SimWorld.Map.RoofDefOf.RoofConstructed);
 
-            SpawnBuilding(map, new IntVec3(3, 0, 3), "Heater");
-            SpawnBuilding(map, new IntVec3(4, 0, 3), "WoodFiredGenerator"); // cardinally adjacent: powers it directly
+            Thing heater = SpawnBuilding(map, new IntVec3(3, 0, 3), "Heater");
+            Fuelled(SpawnBuilding(map, new IntVec3(4, 0, 3), "WoodFiredGenerator")); // cardinally adjacent: powers it directly
 
             for (int i = 0; i < 60; i++) map.MapTick();
+            heater.TickRare(); // the heater works on the rare tick, as RimWorld's Building_Heater does
 
             Room room = map.roomTracker.RoomAt(new IntVec3(4, 0, 4))!;
             Assert.True(room.Temperature > map.outdoorTemperature);
@@ -419,7 +428,7 @@ namespace SimWorld.Tests.Building
             var rect = new CellRect(2, 2, 4, 4);
             foreach (IntVec3 c in rect.EdgeCells) SpawnBuilding(map, c, "Wall");
             foreach (IntVec3 c in rect.Cells) map.roofGrid.SetRoof(c, SimWorld.Map.RoofDefOf.RoofConstructed);
-            SpawnBuilding(map, new IntVec3(0, 0, 0), "WoodFiredGenerator");
+            Fuelled(SpawnBuilding(map, new IntVec3(0, 0, 0), "WoodFiredGenerator"));
             Thing battery = SpawnBuilding(map, new IntVec3(1, 0, 0), "Battery");
 
             for (int i = 0; i < 20; i++) map.MapTick();
@@ -434,7 +443,8 @@ namespace SimWorld.Tests.Building
 
             loaded.MapTick(); // rebuild rooms/power nets lazily, exactly like a freshly loaded map would
             Thing loadedBattery = loaded.listerThings.ThingsOfDef(Def("Battery")).Single();
-            Assert.Equal(storedBefore, ((CompPowerBattery)PowerCompOf(loadedBattery)).storedEnergy);
+            // The one MapTick charges it a tick more: since the power lane a tick moves watt-days, not whole watts.
+            Assert.InRange(((CompPowerBattery)PowerCompOf(loadedBattery)).storedEnergy, storedBefore, storedBefore + 0.01f);
 
             // The one MapTick above both reattaches the saved temperature and immediately applies its own
             // tick of equalisation toward outdoor (0), so this lands close to 12 rather than exactly on it.
