@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-29",
-  "testsTotal": 3818,
+  "testsTotal": 3821,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1804,7 +1804,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Building",
       "status": "verified",
-      "tests": 395,
+      "tests": 398,
       "items": [
         {
           "id": "building.zones",
@@ -1874,6 +1874,11 @@
         {
           "id": "building.sealedpocket",
           "label": "A wall never goes up across the mouth of a hollow with somebody in it (Building/SealedPocket, asked from GenConstruct.FirstBlockingPawn): seed 2024 walled a four-year-old into a limestone hollow and the child starved beside full stores on day 304. Translation: RimWorld has no such check because the player sees a walled-in colonist and knocks the wall down; here the settlement places its own walls, so the builders wait until the pocket (up to 1,024 cells) is empty. Doors are exempt",
+          "done": true
+        },
+        {
+          "id": "building.storagecapacity",
+          "label": "A later store holds more than an earlier one (StorageStacks stat, Stats_Storage.xml: the hut's 3 stacks up to the automated depot's 40, each form holding more per unit of material). The storage need on a map is counted in stacks against what the stores standing hold (StorageHutNeed.TargetOn), new stores go up in the era's own form, and StructureRenewal renews old stores only while the era's stores hold less than the stock and one store more, taking the spare old ones down. Translation: every form used to count as one hut, so a town kept about forty and renewed every one of them each era (seed 201: 107 of 109 by day 600). The map-less path still builds and counts huts",
           "done": true
         },
         {

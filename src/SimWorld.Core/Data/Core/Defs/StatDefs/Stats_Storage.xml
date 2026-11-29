@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    How many stacks of goods a store keeps out of the weather (Building.StorageHutNeed). Its own file for the usual
+    reason (CLAUDE.md); bound by Building.StorageStatDefOf. Zero by default: nothing is a store unless its Def says so.
+
+    The storage hut's 3 is RimWorld's shelf to the cell, as recalled (see StorageHutNeed.StacksPerStorageHut). Every
+    later form's figure is SimWorld's own (Buildings_StorageForms.xml): each holds more than the one before, and more
+    per unit of material than the one before, so a town that renews its stores ends up with fewer of them. The tests
+    pin that trend, never a literal.
+  -->
+
+  <StatDef>
+    <defName>StorageStacks</defName>
+    <label>storage</label>
+    <description>How many stacks of goods this store keeps out of the weather.</description>
+    <defaultBaseValue>0</defaultBaseValue>
+    <minValue>0</minValue>
+  </StatDef>
+
+</Defs>
