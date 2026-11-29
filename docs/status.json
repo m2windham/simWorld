@@ -1,8 +1,8 @@
 {
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
-  "updated": "2026-11-22",
-  "testsTotal": 3813,
+  "updated": "2026-11-29",
+  "testsTotal": 3818,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -747,7 +747,7 @@
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Needs · Thoughts · MindState · Pawns",
       "status": "verified",
-      "tests": 121,
+      "tests": 123,
       "items": [
         {
           "id": "needs.pawn",
@@ -802,6 +802,11 @@
         {
           "id": "needs.filth",
           "label": "Filth: Verse.Filth and FilthMaker, with cleaning bounded by the home area when one is set and any enclosed roofed room when none is — the home area shipped dormant, so bounding on it alone would have made every fire of the giver impossible. Feeds room cleanliness into surgery and a filthy-room thought",
+          "done": true
+        },
+        {
+          "id": "needs.filthstreets",
+          "label": "Ground churned up underfoot is made inside an enclosed room only: once the home area was painted it covered the town's open ground, every street step could make dirt, and a band of 20 kept hundreds of outdoor piles standing whose cleaners spent rainy nights scrubbing bare earth and went to bed soaked (2026-11-29 arcs). Tracked-in dirt and animal filth are unchanged; Pawn_FilthTracker.IsEnclosed",
           "done": true
         },
         {
@@ -1799,7 +1804,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Building",
       "status": "verified",
-      "tests": 392,
+      "tests": 395,
       "items": [
         {
           "id": "building.zones",
@@ -1864,6 +1869,11 @@
         {
           "id": "building.constructfailure",
           "label": "Construction behaves like RimWorld's once it actually runs: a frame never goes up around a pawn (GenConstruct.FirstBlockingPawn, RimWorld's FirstBlockingThing with pawnToIgnore), a hauler steps out of its own frame, and ConstructSuccessChance is RimWorld's table by skill (75% at 0 to 100% at 8), replacing an unsourced 50-100% curve that botched a disproportionate share of frames (BlockedBlueprintTests).",
+          "done": true
+        },
+        {
+          "id": "building.sealedpocket",
+          "label": "A wall never goes up across the mouth of a hollow with somebody in it (Building/SealedPocket, asked from GenConstruct.FirstBlockingPawn): seed 2024 walled a four-year-old into a limestone hollow and the child starved beside full stores on day 304. Translation: RimWorld has no such check because the player sees a walled-in colonist and knocks the wall down; here the settlement places its own walls, so the builders wait until the pocket (up to 1,024 cells) is empty. Doors are exempt",
           "done": true
         },
         {
