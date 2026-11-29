@@ -19,8 +19,7 @@ namespace SimWorld.Quests
     {
         public static string For(Quest quest)
         {
-            QuestScriptDef? def = quest.root;
-            string asked = quest.description.Length > 0 ? quest.description : def?.description ?? quest.name;
+            string asked = Description(quest);
             var lines = new List<string>();
             string sender = QuestOfferTerms.SenderText(quest);
             if (sender.Length > 0) lines.Add("From: " + sender + ".");
@@ -35,6 +34,10 @@ namespace SimWorld.Quests
             }
             return string.Join("\n", lines);
         }
+
+        /// <summary>The offer in a sentence: the quest's own description, else its script's, else its name.</summary>
+        public static string Description(Quest quest) =>
+            quest.description.Length > 0 ? quest.description : quest.root?.description ?? quest.name;
 
         /// <summary>The reward and when it comes: "200 silver and 5 goodwill with Varn Reach, 3 days after you
         /// accept", or "nothing".</summary>

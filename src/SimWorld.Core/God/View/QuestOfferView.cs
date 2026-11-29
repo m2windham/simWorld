@@ -21,11 +21,12 @@ namespace SimWorld.God.View
     public sealed class QuestOfferView
     {
         internal QuestOfferView(
-            string questName, string sender, string? senderCivilizationId, DiplomaticStanding? senderStanding,
+            string questName, string description, string sender, string? senderCivilizationId, DiplomaticStanding? senderStanding,
             int? senderGoodwill, string asks, int silverAsked, int? treasurySilver, string reward, string risk,
             string ifRefused, int? ticksLeftToAnswer)
         {
             QuestName = questName;
+            Description = description;
             Sender = sender;
             SenderCivilizationId = senderCivilizationId;
             SenderStanding = senderStanding;
@@ -40,6 +41,10 @@ namespace SimWorld.God.View
         }
 
         public string QuestName { get; }
+
+        /// <summary>The offer in a sentence, as the letter opens with it: "A rival civilization demands tribute or
+        /// threatens reprisal."</summary>
+        public string Description { get; }
 
         /// <summary>Who the offer comes from: the civilization's own name ("Varn Reach"); its kind when this world
         /// holds none of that kind ("an outlander civilization"); "" when nobody sends it.</summary>
@@ -106,6 +111,7 @@ namespace SimWorld.God.View
             int silver = QuestOfferTerms.SilverDemanded(quest);
             return new QuestOfferView(
                 quest.name,
+                QuestOfferText.Description(quest),
                 QuestOfferTerms.SenderText(quest),
                 sender?.loadID,
                 standing,
