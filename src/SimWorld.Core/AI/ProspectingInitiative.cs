@@ -137,7 +137,19 @@ namespace SimWorld.AI
         /// </summary>
         public static List<ThingDef> OresSought(Settlement settlement, Map.Map map) => OresSought(settlement, map, ScanReach(map));
 
-        private static List<ThingDef> OresSought(Settlement settlement, Map.Map map, Reach reach)
+        private static List<ThingDef> OresSought(Settlement settlement, Map.Map map, Reach reach) =>
+            OreShortfalls(settlement, map, reach, ProspectingTuning.ReserveBatches).ConvertAll(s => s.Ore);
+
+        /// <summary>
+        /// Each ore <see cref="OresSought"/> would name if the town wanted <paramref name="batches"/> batches of it
+        /// in hand and in reach, with how many units it is short of that, in the same order. The trade that buys
+        /// ore in (<see cref="Economy.MetalImport"/>) reads the same need with a caravan's load in place of the
+        /// prospectors' reserve, so the two never disagree about which ore the town is out of.
+        /// </summary>
+        public static List<(ThingDef Ore, int Short)> OreShortfalls(Settlement settlement, Map.Map map, int batches) =>
+            OreShortfalls(settlement, map, ScanReach(map), batches);
+
+        private static List<(ThingDef Ore, int Short)> OreShortfalls(Settlement settlement, Map.Map map, Reach reach, int batches)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -162,19 +174,20 @@ namespace SimWorld.AI
                 }
             }
 
-            var sought = new List<ThingDef>();
+            var sought = new List<(ThingDef Ore, int Short)>();
             foreach (KeyValuePair<ThingDef, int> kv in batch)
             {
                 ThingDef ore = kv.Key;
                 float inReach = (reach.VeinCells.TryGetValue(ore, out int cells) ? cells : 0) * MiningInitiative.ExpectedYieldPerCell(ore);
                 float held = MaterialLadder.OnMap(map, ore) + settlement.StoreCountOf(ore);
-                if (held + inReach >= kv.Value * ProspectingTuning.ReserveBatches) continue;
-                sought.Add(ore);
+                int shortBy = (int)Math.Ceiling(kv.Value * batches - held - inReach);
+                if (shortBy <= 0) continue;
+                sought.Add((ore, shortBy));
             }
             sought.Sort((a, b) =>
             {
-                int byResearch = newest[b].CompareTo(newest[a]);
-                return byResearch != 0 ? byResearch : string.CompareOrdinal(a.defName, b.defName);
+                int byResearch = newest[b.Ore].CompareTo(newest[a.Ore]);
+                return byResearch != 0 ? byResearch : string.CompareOrdinal(a.Ore.defName, b.Ore.defName);
             });
             return sought;
         }
