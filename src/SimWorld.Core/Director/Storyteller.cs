@@ -31,6 +31,11 @@ namespace SimWorld.Director
         /// a line that happened nowhere in particular, and on any entry saved before this field existed.</summary>
         public Letters.EventLocation? location;
 
+        /// <summary>Why it happened, in one plain sentence, when the writer knew: on a death entry, who or
+        /// what killed them (<see cref="DeathReason"/>). Null otherwise, and on any entry saved before this
+        /// field existed.</summary>
+        public string? reason;
+
         public ChronicleEntry()
         {
         }
@@ -57,6 +62,7 @@ namespace SimWorld.Director
             Letters.EventLocation? loc = location;
             Scribe_Deep.Look(ref loc, "location");
             location = loc;
+            Scribe_Values.Look(ref reason, "reason");
         }
     }
 

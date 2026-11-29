@@ -86,7 +86,14 @@ namespace SimWorld.Director
             // this only FamilyManager.HandleDeath (old age, a raid resolved off the map) wrote a death line, so a
             // citizen who bled out, burned or starved on the map left a letter and no history. RecordDeath is
             // keyed on the dead citizen's id, so HandleDeath's own call afterwards does not count them twice.
-            if (ours) Find.Storyteller.RecordDeath(pawn, pawn.health.CauseOfDeath, culprit?.Label ?? dinfo?.Def.label ?? "");
+            if (ours)
+            {
+                Find.Storyteller.RecordDeath(pawn, pawn.health.CauseOfDeath, culprit?.Label ?? dinfo?.Def.label ?? "");
+                // And why, in a sentence, while the blow, the wound and whoever struck it are still here to
+                // read: once this returns, nothing keeps them (DeathReason).
+                ChronicleEntry? entry = DeathEntryFor(pawn.thingIDNumber);
+                if (entry != null && entry.reason == null) entry.reason = DeathReason.Describe(pawn, dinfo, culprit);
+            }
 
             if (!ours) return false;
 
@@ -97,6 +104,19 @@ namespace SimWorld.Director
             // still being counted at that point). Here the pawn is already dead, so the living count is it.
             Find.Storyteller.adaptation.Notify_ColonistDied(StorytellerPawnEvents.LivingMemberCount());
             return true;
+        }
+
+        /// <summary>The chronicle's death entry for this thing id, from the newest end: it was written moments
+        /// ago, and only the day's-toll line can have been added after it.</summary>
+        private static ChronicleEntry? DeathEntryFor(int thingId)
+        {
+            IReadOnlyList<ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
+            for (int i = chronicle.Count - 1; i >= 0; i--)
+            {
+                ChronicleEntry e = chronicle[i];
+                if (e.deathCause != null && e.involvedThingIds != null && e.involvedThingIds.Contains(thingId)) return e;
+            }
+            return null;
         }
 
         /// <summary>
