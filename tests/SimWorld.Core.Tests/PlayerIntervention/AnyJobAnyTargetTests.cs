@@ -23,12 +23,13 @@ using CoreMap = SimWorld.Map.Map;
 namespace SimWorld.Tests.PlayerIntervention
 {
     /// <summary>
-    /// <c>MapCommands.OrderJob</c> takes any job by name and any target, on purpose: "a target that exists but is
-    /// the wrong kind of thing for this job is not refused; that is the job driver's business, in the simulation,
-    /// where it fails honestly and the citizen moves on". So every job a content pack defines can arrive at every
-    /// kind of thing a player can click, or at a bare cell. This holds the drivers to that promise: whatever the
-    /// pairing, the tick does not throw. A driver that casts its target without checking it is a crash the
-    /// player can cause with one misclick.
+    /// A job driver is handed a target and has to cope with it being the wrong kind of thing: "that is the job
+    /// driver's business, in the simulation, where it fails honestly and the citizen moves on". The player's
+    /// order command used to take any job at all, which is how these were found; it now takes only the listed
+    /// orders (<see cref="Only_the_orders_a_person_can_be_given_are_accepted"/>), but a wrong target can still
+    /// reach a driver by a misclick or from the simulation's own job givers. So every job a content pack defines
+    /// is started at every kind of thing a player can click, or at a bare cell, and the tick must not throw and
+    /// nobody may be lifted out of the world.
     /// </summary>
     [Collection("GlobalDefs")]
     public class AnyJobAnyTargetTests : ContentTestBase
@@ -77,11 +78,11 @@ namespace SimWorld.Tests.PlayerIntervention
                     List<Pawn> present = home.Citizens.Where(p => p.Spawned && !p.Dead).ToList();
                     try
                     {
-                        MapCommandResult r = t != null
-                            ? MapCommands.OrderJob(subject.thingIDNumber, job.defName, t.thingIDNumber)
-                            : MapCommands.OrderJob(subject.thingIDNumber, job.defName, NearbyOpenCell(map, subject));
+                        // Straight into the job tracker: only the listed orders come through the command now,
+                        // but every driver still has to survive whatever target reaches it.
+                        Start(subject, job, t != null ? new LocalTargetInfo(t) : new LocalTargetInfo(NearbyOpenCell(map, subject)));
                         for (int i = 0; i < TicksPerOrder; i++) game.TickManager.DoSingleTick();
-                        sb.Append(pair).Append(": ").Append(r.Outcome).Append('\n');
+                        sb.Append(pair).Append(": ran\n");
                         foreach (string h in Vanished(map, present)) harmed.Add(pair + ": " + h);
                         // Only what this order broke: one wrong pairing must not be blamed on every one after it.
                         foreach (string b in SimInvariants.Check(map, home)) if (seen.Add(b)) harmed.Add(pair + ": " + b);
@@ -104,6 +105,42 @@ namespace SimWorld.Tests.PlayerIntervention
                 + "\n\nOrders that left the world wrong:\n" + string.Join("\n", harmed));
         }
 
+        private static void Start(Pawn subject, JobDef job, LocalTargetInfo target) =>
+            subject.jobs.StartJob(new Job(job, target) { playerForced = true }, JobCondition.InterruptForced);
+
+        /// <summary>
+        /// The order command takes the orders a person can be given and nothing else. A job outside that list
+        /// is the simulation's name for something a pawn does (being sick, a raider leaving over the edge), and
+        /// reaching it through the order command is how "leave the map" lost a citizen for good and "eat" aimed
+        /// at a neighbour removed them from the world. Each is refused, with the orders there are in its reason.
+        /// </summary>
+        [Fact]
+        public void Only_the_orders_a_person_can_be_given_are_accepted()
+        {
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "only-real-orders", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Settlement home = game.CivilizationTarget.Seat!;
+            GodCommands.OpenSettlement(home.tile);
+            CoreMap map = home.InteriorMap!;
+            Pawn subject = home.Citizens.First(p => p.Spawned && !p.Dead
+                && p.ageTracker?.CurLifeStage?.developmentalStage == DevelopmentalStage.Adult);
+            Pawn other = home.Citizens.First(p => p.Spawned && !p.Dead && p != subject);
+            var offered = new HashSet<string>(LeverCatalogue.OrderableJobs().Select(j => j.DefName));
+            Assert.NotEmpty(offered);
+
+            var wrong = new List<string>();
+            foreach (JobDef job in DefDatabase<JobDef>.AllDefsListForReading)
+            {
+                MapCommandResult r = MapCommands.OrderJob(subject.thingIDNumber, job.defName, other.thingIDNumber);
+                bool accepted = r.Outcome == MapCommandOutcome.Done;
+                if (offered.Contains(job.defName) != accepted) wrong.Add(job.defName + ": " + r.Outcome + " " + r.Reason);
+                if (!accepted && !r.Reason.Contains("not something a person can be told to do")) wrong.Add(job.defName + ": reason " + r.Reason);
+                MapCommands.CancelOrder(subject.thingIDNumber);
+            }
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+            Assert.Equal(MapCommandOutcome.Refused, MapCommands.OrderJob(subject.thingIDNumber, "ExitMap", subject.Position).Outcome);
+            Assert.True(subject.Spawned && other.Spawned);
+        }
+
         /// <summary>Citizens neither on the map, nor dead, nor carried by someone on it: lifted out of the world
         /// by an order that took them for something it could pick up.</summary>
         private static IEnumerable<string> Vanished(CoreMap map, List<Pawn> present)
@@ -121,7 +158,8 @@ namespace SimWorld.Tests.PlayerIntervention
         /// <summary>
         /// Leaving the map is how a raid ends, and the job that does it took whoever reached its cell off the map
         /// with no way back. A player's order to "leave" walked a citizen to the edge and lost them for good: not
-        /// dead, not anywhere, and with no caravan to bring them home. The order now walks there and stops.
+        /// dead, not anywhere, and with no caravan to bring them home. The order command no longer takes it, and
+        /// the job itself, handed to a citizen as an order, now walks there and stops.
         /// </summary>
         [Fact]
         public void A_citizen_ordered_off_the_edge_of_the_map_stays_in_the_settlement()
@@ -135,7 +173,7 @@ namespace SimWorld.Tests.PlayerIntervention
             IntVec3 edge = global::SimWorld.AI.ApproachUtility.BestExitCell(walker, map, 40);
             Assert.True(edge.IsValid, "test setup: no reachable edge cell");
 
-            Assert.Equal(MapCommandOutcome.Done, MapCommands.OrderJob(walker.thingIDNumber, "ExitMap", edge).Outcome);
+            Start(walker, DefDatabase<JobDef>.GetNamed("ExitMap"), new LocalTargetInfo(edge));
             bool arrived = false;
             for (int i = 0; i < 12000 && walker.Spawned; i++)
             {

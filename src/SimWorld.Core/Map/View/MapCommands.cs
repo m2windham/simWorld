@@ -246,9 +246,12 @@ namespace SimWorld.Map.View
         /// <summary>
         /// Cancels whatever <see cref="Building.Blueprint"/> stands at <paramref name="cell"/> on the open
         /// settlement's map — the undo for <see cref="PlaceBlueprint"/>. A <see cref="Building.Frame"/>
-        /// already under construction is left alone: materials are already committed to it, so cancelling a
-        /// mere designation is not the same act as abandoning work in progress, and this method's name says
-        /// designation on purpose. The call is <see cref="MapCommandOutcome.Refused"/> there, with that reason.
+        /// already going up is cancelled too, through <see cref="Building.Frame.Cancel"/>: the work done on it
+        /// is lost and every material delivered to it is dropped back on its cell (RimWorld:
+        /// <c>Destroy(DestroyMode.Cancel)</c> on a frame). A half-built wall is still only stacked material;
+        /// stopping it is something a builder can always do. It used to be left standing and refused, and
+        /// since a frame is not a building it could not be deconstructed either: the player had no way at all
+        /// to stop a build they had started, and its materials were locked in it for good.
         ///
         /// <para/>Cancelling a cell with nothing designated on it is <see cref="MapCommandOutcome.NoChange"/>,
         /// not a failure — the world already matches what was asked for, the same treatment
@@ -272,12 +275,11 @@ namespace SimWorld.Map.View
             }
             for (int i = 0; i < here.Count; i++)
             {
-                // A frame is left alone (see above), but saying "nothing is marked there" over a half-built
-                // wall told the player something false, and their click looked lost.
                 if (here[i] is Frame frame)
                 {
-                    return MapCommandResult.Refused(
-                        frame.EntityToBuild.LabelCap + " is already being built, so it can no longer be cancelled.");
+                    string label = frame.EntityToBuild.LabelCap;
+                    frame.Cancel();
+                    return MapCommandResult.Done("Stopped building the " + label + "; its materials are back on the ground.");
                 }
             }
             return MapCommandResult.NoChange("Nothing is marked there.");

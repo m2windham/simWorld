@@ -26,12 +26,13 @@ namespace SimWorld.Tests.PlayerIntervention
         }
 
         /// <summary>
-        /// Cancelling is for plans; a frame with materials in it is left standing on purpose. But the answer used
-        /// to be "Nothing is marked there." over a half-built wall: false, and to the player a click that went
-        /// nowhere. It is now a refusal that says why.
+        /// A half-built wall is stacked material, and a builder can always stop and take it back. Cancelling one
+        /// was refused, and a frame is not a building so it could not be deconstructed either: the player had no
+        /// way to stop a build once started, and what had been delivered to it was locked in for good. Cancelling
+        /// now stops the build and drops every delivered unit back on the ground; only the work is lost.
         /// </summary>
         [Fact]
-        public void Cancelling_a_half_built_wall_says_why_it_stays()
+        public void Cancelling_a_half_built_wall_stops_it_and_gives_back_what_was_delivered()
         {
             Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "half-built-wall", subdivisionOverride: 3, soloStart: true, bandSize: 20);
             Settlement home = game.CivilizationTarget.Seat!;
@@ -43,12 +44,19 @@ namespace SimWorld.Tests.PlayerIntervention
                 .First(c => MapCommands.PlaceBlueprint("Wall", c).Outcome == MapCommandOutcome.Done);
             var blueprint = map.thingGrid.ThingsListAt(site).OfType<global::SimWorld.Building.Blueprint>().Single();
             global::SimWorld.Building.Frame frame = blueprint.ReplaceWithFrame();
+            ThingDef material = frame.TotalMaterialCost().First().thingDef;
+            frame.AddMaterial(material, 3);
+            int before = CountOnMap(map, material);
 
             MapCommandResult result = MapCommands.CancelDesignation(site);
 
-            Assert.Equal(MapCommandOutcome.Refused, result.Outcome);
-            Assert.Contains("being built", result.Reason);
-            Assert.True(frame.Spawned);
+            Assert.Equal(MapCommandOutcome.Done, result.Outcome);
+            Assert.False(frame.Spawned, "the half-built wall is still standing");
+            Assert.Equal(before + 3, CountOnMap(map, material));
+            Assert.Empty(SimInvariants.Check(map, home));
         }
+
+        private static int CountOnMap(CoreMap map, ThingDef def) =>
+            map.listerThings.AllThings.Where(t => t.def == def).Sum(t => t.stackCount);
     }
 }
