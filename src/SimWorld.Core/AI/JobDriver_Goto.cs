@@ -44,10 +44,30 @@ namespace SimWorld.AI
             leave.initAction = () =>
             {
                 Pawn actor = leave.Pawn;
+                // Only off an edge (RimWorld: JobDriver_Goto exits on arrival only when the pawn stands on the
+                // map's edge), and never on the player's own say-so. The givers always pick an edge cell, but
+                // MapCommands.OrderJob takes any job at any cell or thing, and this used to despawn whoever
+                // arrived wherever they arrived: a citizen ordered to "leave" at a deer in the middle of the
+                // map vanished on the spot, neither dead nor anywhere, gone from the settlement for good. A
+                // player has no way here to send a citizen off the map and bring them back (no caravans), so
+                // their order walks the citizen to the cell and stops, as Goto does.
+                if (job.playerForced || !OnEdge(actor))
+                {
+                    EndJobWith(job.playerForced ? JobCondition.Succeeded : JobCondition.Incompletable);
+                    return;
+                }
                 if (actor.mindState != null) actor.mindState.duty = null;
                 if (actor.Spawned) actor.DeSpawn();
             };
             yield return leave;
+        }
+
+        private static bool OnEdge(Pawn p)
+        {
+            Map.Map? map = p.Map;
+            if (map == null) return false;
+            IntVec3 c = p.Position;
+            return c.x <= 0 || c.z <= 0 || c.x >= map.Size.x - 1 || c.z >= map.Size.z - 1;
         }
     }
 }

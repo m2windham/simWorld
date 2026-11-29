@@ -87,16 +87,25 @@ namespace SimWorld.Building
         public override bool TryMakePreToilReservations() =>
             pawn.Map != null && pawn.Map.reservationManager.CanReserve(pawn, job.GetTarget(TargetIndex.A));
 
+        /// <summary>
+        /// True when the target is not a frame. The giver only hands out frames, but a player's order can name a
+        /// bare cell or anything at all (<c>MapCommands.OrderJob</c> leaves a wrong target to the driver), and a
+        /// frame a second builder finished becomes a different thing under the first one's feet. The work toil
+        /// cast unconditionally and threw out of the tick on any of those.
+        /// </summary>
+        private bool NotAFrame() => !(job.GetTarget(TargetIndex.A).Thing is Frame);
+
         public override IEnumerable<Toil> MakeNewToils()
         {
             yield return Toils_Reserve.Reserve(TargetIndex.A);
-            yield return Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch);
+            yield return Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch).FailOn(NotAFrame);
 
             var work = new Toil { defaultCompleteMode = ToilCompleteMode.Never };
             work.FailOnDespawnedOrNull(TargetIndex.A);
+            work.FailOn(NotAFrame);
             work.tickAction = () =>
             {
-                var frame = (Frame)work.Job.GetTarget(TargetIndex.A).Thing!;
+                if (!(work.Job.GetTarget(TargetIndex.A).Thing is Frame frame)) return;
                 int skillLevel = work.Pawn.skills?.GetSkill(SkillDefOf.Construction)?.Level ?? 0;
                 float speedFactor = WorkSpeedFactorFromConstructionLevel.Evaluate(skillLevel);
                 int bucketBefore = BuildProgressBucket(frame.PercentComplete);

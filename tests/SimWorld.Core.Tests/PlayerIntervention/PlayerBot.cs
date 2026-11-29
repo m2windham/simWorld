@@ -334,7 +334,7 @@ namespace SimWorld.Tests.PlayerIntervention
             IntVec3 cell = SomeBenchCell();
             string recipe = Pick(DefDatabase<RecipeDef>.AllDefsListForReading).defName;
             CoreMap? map = Map;
-            if (map != null && Chance(0.7f))
+            if (map != null && GenGrid.InBounds(cell, map) && Chance(0.7f))
             {
                 Thing? bench = map.thingGrid.ThingsListAt(cell).FirstOrDefault(t => t is ThingWithComps tw2 && tw2.GetComp<CompBillGiver>() != null);
                 if (bench != null)
