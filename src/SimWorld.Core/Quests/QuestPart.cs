@@ -56,6 +56,16 @@ namespace SimWorld.Quests
             State = QuestPartState.Disabled;
         }
 
+        /// <summary>
+        /// Called once when the offer is turned down or left to lapse (<see cref="Quest.Expire"/>), before the
+        /// parts are cleaned up. Most parts have nothing to do: an offer nobody took has not started. A part
+        /// whose quest promises a consequence for refusing (a demand's reprisal, <see cref="QuestPart_Tribute"/>)
+        /// is where that consequence has to happen, because nothing past this point ever wakes it.
+        /// </summary>
+        public virtual void Notify_OfferDeclined()
+        {
+        }
+
         /// <summary>Called every tick the owning quest is ongoing, regardless of this part's own state.</summary>
         public virtual void QuestPartTick()
         {

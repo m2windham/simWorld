@@ -114,11 +114,14 @@ namespace SimWorld.Quests
         }
 
         /// <summary>Lapses an unaccepted offer. A no-op once accepted or already ended. An offer left to lapse
-        /// is an offer declined, and counts against the script's return (<see cref="QuestManager.Notify_QuestDeclined"/>).</summary>
+        /// is an offer declined, and counts against the script's return (<see cref="QuestManager.Notify_QuestDeclined"/>).
+        /// Each part hears it first (<see cref="QuestPart.Notify_OfferDeclined"/>): a demand turned down, or
+        /// ignored until it lapsed, is where its reprisal happens.</summary>
         public void Expire()
         {
             if (state != QuestState.NotYetAccepted) return;
             state = QuestState.EndedOfferExpired;
+            foreach (QuestPart part in parts.ToArray()) part.Notify_OfferDeclined();
             CleanupQuestParts();
             if (root != null) Find.QuestManager.Notify_QuestDeclined(root, Find.TickManager.TicksGame);
         }
