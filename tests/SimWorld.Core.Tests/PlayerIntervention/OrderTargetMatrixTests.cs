@@ -66,6 +66,16 @@ namespace SimWorld.Tests.PlayerIntervention
             "Mine -> rock", "CutPlant -> plant", "Harvest -> plant", "Hunt -> animal",
         };
 
+        private static bool Gone(Thing t) => t.Destroyed || (t is Pawn p && p.Dead);
+
+        /// <summary>Whether the subject is doing the ordered job, on this target, right now.</summary>
+        private static bool OrderedJobOn(Pawn subject, string orderedDefName, Thing target)
+        {
+            global::SimWorld.AI.Job? doing = subject.jobs?.curJob;
+            return doing != null && doing.def.defName == orderedDefName
+                && (doing.targetA.Thing == target || doing.targetB.Thing == target);
+        }
+
         [Fact]
         public void Every_offered_order_at_every_kind_of_target_harms_only_what_it_is_for()
         {
@@ -96,7 +106,18 @@ namespace SimWorld.Tests.PlayerIntervention
                     var before = home.Citizens.ToDictionary(p => p, p => (p.Dead, p.Destroyed, p.health.hediffSet.hediffs.Count));
                     int hediffs = t is Pawn tp ? tp.health.hediffSet.hediffs.Count : 0;
                     MapCommandResult r = MapCommands.OrderJob(subject.thingIDNumber, job.DefName, t.thingIDNumber);
-                    for (int i = 0; i < 2000; i++) game.TickManager.DoSingleTick();
+                    // Whether the target left the world on a tick when the ordered job was working on it. A target
+                    // can leave by ordinary means within the window (an item eaten after the order gave up on it, a
+                    // wild animal bleeding out from a fight with another animal), and only what the ordered job did
+                    // is the order's doing.
+                    bool removedByOrder = false;
+                    for (int i = 0; i < 2000; i++)
+                    {
+                        bool gone = Gone(t);
+                        bool working = OrderedJobOn(subject, job.DefName, t);
+                        game.TickManager.DoSingleTick();
+                        if (!gone && Gone(t) && working) removedByOrder = true;
+                    }
                     string after = t.Destroyed ? "DESTROYED" : t is Pawn p2 && p2.Dead ? "DEAD" : t is Pawn p3 && p3.health.hediffSet.hediffs.Count > hediffs ? "HURT(+" + (p3.health.hediffSet.hediffs.Count - hediffs) + ")" : "ok";
                     var harmed = home.Citizens.Where(p => before.ContainsKey(p) && ((p.Dead && !before[p].Dead) || (p.Destroyed && !before[p].Destroyed))).Select(p => p.Label).ToList();
                     List<string> bad = SimInvariants.Check(map, home);
@@ -107,9 +128,9 @@ namespace SimWorld.Tests.PlayerIntervention
                         .Append(bad.Count > 0 ? " INVARIANT: " + string.Join("; ", bad.Take(3)) : "").Append('\n');
                     string pair = job.DefName + " -> " + kv.Key;
                     bool removed = after == "DESTROYED" || after == "DEAD";
-                    // An item can leave by ordinary means within the window (eaten, hauled into another stack);
-                    // the cell is still checked for invariants and lost citizens.
-                    if (removed && kv.Key != "item" && !MeantToRemove.Contains(pair)) wrong.Add(pair + ": " + after);
+                    // Only a removal the ordered job made is blamed on the order; the cell is still checked for
+                    // invariants and lost citizens either way.
+                    if (removed && removedByOrder && !MeantToRemove.Contains(pair)) wrong.Add(pair + ": " + after);
                     if (harmed.Count > 0) wrong.Add(pair + ": lost " + string.Join(",", harmed));
                     if (bad.Count > 0) wrong.Add(pair + ": " + string.Join("; ", bad.Take(3)));
                     MapCommands.CancelOrder(subject.thingIDNumber);
