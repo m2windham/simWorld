@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-30",
-  "testsTotal": 3850,
+  "testsTotal": 3873,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -885,7 +885,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Health · Data/Core/Defs (bodies, hediffs, damages)",
       "status": "verified",
-      "tests": 180,
+      "tests": 184,
       "items": [
         {
           "id": "health.body",
@@ -1000,6 +1000,11 @@
         {
           "id": "health.healers",
           "label": "The settlement lets its best healers doctor (HealerUtility; WorkGiver_Tend's routine giver asks it). Before, every citizen tended at whatever skill they had: on 20/99 over 390 days the mean tender had Medicine 2.9 while the best standing had 8.9, mean tend quality 0.26, 8 of 22 infections fatal. A tend now teaches Medicine (500 xp humanlike, 175 animal, half without medicine; recalled from Toils_Tend, not checked) and doctors claim one unit of a medicine stack each (ten claimants), not the whole stack. Open: medicine runs out; most tends after the first weeks have none (see health.medicalresearch) (HealerTests).",
+          "done": true
+        },
+        {
+          "id": "health.wildmedicine",
+          "label": "Wild comfrey (Plant_HealrootWild, RimWorld's wild healroot) grows at a twentieth of the food-plant density, needs no skill to gather and regrows. A 20-citizen band with nobody above Plants 6 never sowed the crop: medicine out by day 10, and on seed 101 six of the first seven raid deaths were infections in wounds tended without it (WildMedicineTests).",
           "done": true
         }
       ],
@@ -1453,11 +1458,11 @@
       "id": "combat",
       "n": 12,
       "rimworld": "Combat",
-      "translation": "Unchanged mechanics; armies are groups of full agents.",
+      "translation": "Unchanged mechanics; armies are groups of full agents. Nobody drafts: RimWorld's player calls every fighter out when the raid letter lands, and here the raid itself is the alarm (TurnOut). It ends when the raid turns to leave, so the town defends and does not pursue.",
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Combat · Map · Building · Factions · Health/Damage (armor)",
       "status": "verified",
-      "tests": 48,
+      "tests": 63,
       "items": [
         {
           "id": "combat.verbs",
@@ -1487,6 +1492,21 @@
         {
           "id": "combat.capture",
           "label": "Downed → captured → prisoner loop: CaptureUtility (downed + hostile-faction → Pawn_GuestTracker) and WardenUtility (resistance reduction → recruit, or release), GuestStatus/PrisonerInteractionModeDef kept as RimWorld's own names. Pawn_GuestTracker lives on the host Faction (Faction.prisoners), not on Pawn — Pawns/** is another lane's module and carries no such field; see Pawn_GuestTracker.cs's own remarks. The Warden WorkGiver/JobDriver that sends a colonist to actually carry this out is AI/Work content and code — see the ai system's own ai.warden entry.",
+          "done": true
+        },
+        {
+          "id": "combat.ownskill",
+          "label": "Fights are fought at each pawn's own Shooting and Melee (PawnCombatSkills; animals keep the old level 4), and fighting teaches them (CombatExperience: a shot or swing at a hostile teaches by the attack's length; a hunt teaches a little; a downed target nothing; rates recalled from RimWorld's verbs, not checked). Before, every fight in the game was fought at level 4 by both sides, and a town that met 22 raids in 200 days was no better a shot for it (CombatExperienceTests).",
+          "done": true
+        },
+        {
+          "id": "combat.turnout",
+          "label": "A raid turns out the town (TurnOut): while an assaulting lord has a raider on its feet and not leaving, every armed teenager or adult looks for it across the whole map, not within 40 cells; children fight only when cornered and take cover instead. Before, 8 to 19 of 25 armed citizens fought a raid, whoever happened to be near it (TurnOutTests).",
+          "done": true
+        },
+        {
+          "id": "combat.fallback",
+          "label": "A grown defender below half health falls back indoors while a raid presses (TurnOut.FallsBack): it stops seeking the raid across the map and takes cover, fighting only when a raider is at arm's length. With the town turned out, 7 of 18 raid deaths on seed 20/99 and 9 of 22 on 20/101 were defenders already at half health or less (FallBackTests).",
           "done": true
         }
       ],
@@ -1824,7 +1844,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Building",
       "status": "verified",
-      "tests": 398,
+      "tests": 402,
       "items": [
         {
           "id": "building.zones",
@@ -1989,6 +2009,11 @@
         {
           "id": "building.disrepair",
           "label": "A house in disrepair gives some comfort, not a sound home's (Doug: 'it'll provide SOME benefit but not as much as full home full repair'): Dwelling.IsInDisrepair, and BedThoughtUtility gives a damaged home a lesser bedroom stage. Pinned by DwellingDisrepairTests.",
+          "done": true
+        },
+        {
+          "id": "building.ledgerwood",
+          "label": "Wood the settlement holds in its ledger counts as on its way to a building site (WorkGiver_ConstructChopWood.WoodShortfall), up to what the sites lack beyond the map's own wood and never toward a hearth, which the ledger does not feed. Before, the felling and the ledger's issue both answered the same site. This alone does not keep the ledger's wood small: it also grows from trees felled by other work and from deconstruction refunds (LedgerWoodTests).",
           "done": true
         }
       ],
