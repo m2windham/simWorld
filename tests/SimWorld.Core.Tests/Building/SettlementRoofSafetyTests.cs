@@ -239,5 +239,87 @@ namespace SimWorld.Tests.Building
             Assert.Equal(0, rocks);
             Assert.All(hall.Cells, c => Assert.True(map.roofGrid.Roofed(c)));
         }
+
+        /// <summary>
+        /// Two crush deaths on day 190 of a 40-founder arc run (threats off, seed 201): a builder was
+        /// already at work on a wall of an old house in a mined hall when the next demolition pass found that wall
+        /// now held the rock up and withdrew its order. The driver asked again at the end only of work the
+        /// settlement still had ordered, so with the order gone it no longer asked, and the wall came down.
+        /// RimWorld ends a deconstruct job the moment its designation goes (<c>FailOnThingMissingDesignation</c>).
+        /// </summary>
+        [Fact]
+        public void A_wall_whose_order_is_withdrawn_mid_job_is_not_taken_down()
+        {
+            (Settlement settlement, CoreMap map, List<Pawn> citizens) = Opened("roof-order-withdrawn");
+            CellRect hall = ClearedBlock(map, citizens, 11);
+            RoofWithRock(map, hall);
+            CellRect footprint = hall.ContractedBy(2);
+            List<Thing> walls = Ring(map, footprint, citizens[0].Faction!);
+            SettlementConstructionInitiative.EnsureCompound(settlement, map);
+            SettlementCompound compound = map.settlementCompound!;
+            var old = new Dwelling(DefDatabase<DwellingDef>.AllDefsListForReading[0], footprint, Rot4.North) { id = 9003, beingDemolished = true };
+            compound.dwellings.Add(old);
+            DwellingPlanner.Demolish(map, compound);
+
+            // Take walls the guarded way until the first one that, with a neighbour gone, holds the rock.
+            Thing? target = null;
+            foreach (Thing wall in walls)
+            {
+                if (!RoofCollapseUtility.WouldCollapseRoofIfRemoved(wall)) continue;
+                target = wall;
+                break;
+            }
+            for (int pass = 0; target == null && pass < walls.Count; pass++)
+            {
+                foreach (Thing wall in walls.Where(w => w.Spawned).ToList())
+                {
+                    if (RoofCollapseUtility.WouldCollapseRoofIfRemoved(wall)) continue;
+                    // Stop one short: keep the order on a wall that is about to come to hold the rock.
+                    JobDriver_Deconstruct.Deconstruct(wall);
+                    target = walls.FirstOrDefault(w => w.Spawned && RoofCollapseUtility.WouldCollapseRoofIfRemoved(w)
+                        && map.designationManager.DesignationOn(w, PlayerDesignationDefOf.Deconstruct) != null);
+                    if (target != null) break;
+                }
+            }
+            Assert.NotNull(target);
+            Assert.NotNull(map.designationManager.DesignationOn(target!, PlayerDesignationDefOf.Deconstruct));
+
+            Pawn worker = citizens.First(p => !p.Downed);
+            MoveTo(worker, new IntVec3(hall.minX - 1, 0, hall.minZ - 1), map);
+            var job = new Job(DesignationJobDefOf.Deconstruct, target!);
+            worker.jobs.StartJob(job);
+            Find.TickManager.DoSingleTick();
+
+            // The next pass finds the wall now holds the rock and withdraws the order, with the builder at it.
+            DwellingPlanner.Demolish(map, compound);
+            Assert.Null(map.designationManager.DesignationOn(target!, PlayerDesignationDefOf.Deconstruct));
+            for (int i = 0; i < GenDate.TicksPerHour * 2 && worker.jobs.curJob == job; i++) Find.TickManager.DoSingleTick();
+
+            int rocks = map.listerThings.ThingsOfDef(RoofCollapseDefOf.CollapsedRocks).Count(t => hall.Contains(t.Position));
+            output.WriteLine($"target standing {target!.Spawned}, job still running {worker.jobs.curJob == job}, collapsed rock {rocks}");
+            Assert.True(target.Spawned, "the builder finished a wall whose order was withdrawn, and the rock came down");
+            Assert.NotSame(job, worker.jobs.curJob);
+            Assert.Equal(0, rocks);
+            Assert.All(hall.Cells, c => Assert.True(map.roofGrid.Roofed(c)));
+        }
+
+        /// <summary>A job the player orders straight at a wall carries no designation and still runs: only work
+        /// started under an order ends when the order goes.</summary>
+        [Fact]
+        public void A_direct_order_with_no_designation_still_takes_the_wall_down()
+        {
+            (Settlement _, CoreMap map, List<Pawn> citizens) = Opened("roof-direct-order");
+            CellRect block = ClearedBlock(map, citizens, 5);
+            Thing wall = GenSpawn.Spawn(ThingMaker.MakeThing(Def("Wall"), Def("WoodLog")), Center(block), map);
+            wall.SetFaction(citizens[0].Faction!);
+            Pawn worker = citizens.First(p => !p.Downed);
+            MoveTo(worker, Center(block) + new IntVec3(1, 0, 0), map);
+
+            var job = new Job(DesignationJobDefOf.Deconstruct, wall);
+            worker.jobs.StartJob(job);
+            for (int i = 0; i < GenDate.TicksPerHour * 2 && worker.jobs.curJob == job; i++) Find.TickManager.DoSingleTick();
+
+            Assert.False(wall.Spawned);
+        }
     }
 }
