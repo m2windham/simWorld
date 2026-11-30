@@ -7,11 +7,12 @@
     is the first rung and stays as it was. Each form fills the same need (Building.StorageForms, counted with the hut
     by StoneWallMaterials.EquivalentsOf) and replaces a standing store in place when the town renews it
     (Building.StructureRenewal). Like the hut each is one cell, impassable and roofed: the goods themselves are in the
-    ledger, and a store on the map is the town's capacity to keep them.
+    ledger, and a store on the map is the town's capacity to keep them. A later store holds more than an earlier one,
+    and more for its material, so a renewing town needs fewer of them and takes the spare old ones down.
 
     Made from stuff, as RimWorld's buildings are: the form is the era's, the material is what the town holds (a
     bulk metal, then cut stone, then wood, which a builder can always fell), so every era's store can be built from
-    what a town actually produces. Gates, sizes and costs are this port's own; RimWorld has no storage building
+    what a town actually produces. Gates, sizes, costs and what each holds (StorageStacks, Stats_Storage.xml) are this port's own; RimWorld has no storage building
     but the shelf (recalled). The labels are the real stores of each age, not RimWorld's.
   -->
 
@@ -26,6 +27,7 @@
     <statBases>
       <MaxHitPoints>190</MaxHitPoints>
       <WorkToBuild>420</WorkToBuild>
+      <StorageStacks>6</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Granaries</li>
@@ -68,6 +70,7 @@
     <statBases>
       <MaxHitPoints>230</MaxHitPoints>
       <WorkToBuild>520</WorkToBuild>
+      <StorageStacks>9</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Bureaucracy</li>
@@ -110,6 +113,7 @@
     <statBases>
       <MaxHitPoints>280</MaxHitPoints>
       <WorkToBuild>640</WorkToBuild>
+      <StorageStacks>12</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Markets</li>
@@ -152,6 +156,7 @@
     <statBases>
       <MaxHitPoints>330</MaxHitPoints>
       <WorkToBuild>760</WorkToBuild>
+      <StorageStacks>16</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Feudalism</li>
@@ -194,6 +199,7 @@
     <statBases>
       <MaxHitPoints>400</MaxHitPoints>
       <WorkToBuild>900</WorkToBuild>
+      <StorageStacks>24</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Railways</li>
@@ -236,6 +242,7 @@
     <statBases>
       <MaxHitPoints>470</MaxHitPoints>
       <WorkToBuild>1050</WorkToBuild>
+      <StorageStacks>32</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>GlobalMarkets</li>
@@ -278,6 +285,7 @@
     <statBases>
       <MaxHitPoints>550</MaxHitPoints>
       <WorkToBuild>1200</WorkToBuild>
+      <StorageStacks>40</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>AutonomousDrones</li>

@@ -63,6 +63,14 @@ namespace SimWorld.Map.View
     /// would sit in a queue nothing ever reads). Each of those means the order could never be carried out by
     /// any sequence of events, which is the only bar this surface applies.
     ///
+    /// <para/><b>Only the orders a person can be given.</b> A <see cref="JobDef"/> is the simulation's name for
+    /// whatever a pawn happens to be doing, and most of them are not instructions anybody could give: being
+    /// sick, lying downed, a raider leaving over the map edge, standing at a bill. The orders are the ones
+    /// <see cref="LeverCatalogue.OrderableJobs"/> lists, the same list the host offers, and any other job is
+    /// refused with the list in its reason. Before, the command took any job and left the driver to fail, so
+    /// "leave the map" walked a citizen off it for good and "eat" aimed at a neighbour removed them from the
+    /// world: there was no order there to give, only a mechanism reached through the wrong door.
+    ///
     /// <para/><b>Everything else is accepted, including orders that are plainly bad.</b> Ordering the
     /// settlement's only doctor to go dig rocks while somebody bleeds out succeeds. Ordering a citizen to walk
     /// into an empty corner and stand there succeeds. Ordering work the citizen's own standing priorities have
@@ -151,10 +159,9 @@ namespace SimWorld.Map.View
         /// the citizen is already carrying out is ended too; the think tree runs immediately afterwards, so
         /// they are back on their ordinary work priorities the same tick rather than standing idle.
         ///
-        /// <para/><b>Why this ends work in progress where <see cref="CancelDesignation"/> refuses to.</b> That
-        /// method leaves a <c>Building.Frame</c> alone on purpose — materials are already committed to it, so
-        /// abandoning it destroys something. An interrupted job commits nothing: <c>EndCurrentJob</c> releases
-        /// every reservation the citizen held and the world is exactly as it was. And this is the player
+        /// <para/><b>Why ending work in progress is safe here.</b> An interrupted job commits nothing:
+        /// <c>EndCurrentJob</c> releases every reservation the citizen held and the world is exactly as it was.
+        /// (<see cref="CancelDesignation"/> on a half-built frame likewise gives its materials back.) And this is the player
         /// withdrawing their <i>own</i> order, which is not the simulation second-guessing an act in flight —
         /// §5's "in-flight work is never pre-empted" is a rule about the machinery reconsidering, not about the
         /// player changing their mind.
@@ -237,6 +244,12 @@ namespace SimWorld.Map.View
 
             jobDef = string.IsNullOrEmpty(jobDefName) ? null : DefDatabase<JobDef>.GetNamedSilentFail(jobDefName);
             if (jobDef == null) return MapCommandResult.UnknownDef(jobDefName);
+            if (!LeverCatalogue.IsOrderable(jobDef.defName))
+            {
+                return MapCommandResult.Refused(
+                    (jobDef.label ?? jobDef.defName) + " is not something a person can be told to do. The orders are: "
+                    + LeverCatalogue.OrderableLabels() + ".");
+            }
 
             citizen = pawn;
             return null;

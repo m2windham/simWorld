@@ -136,6 +136,11 @@ namespace SimWorld.God.View
         /// <summary>See <see cref="CitizenLine.CurrentJobLabel"/>.</summary>
         public string? CurrentJobLabel { get; private set; }
 
+        /// <summary>Why they are not working, in one plain sentence ("Every kind of work is switched off for
+        /// Kel."), or null when they are busy, asleep, eating or otherwise accounted for. Filled while they are
+        /// idle, in a break or down; see <see cref="IdleReason"/>.</summary>
+        public string? WhyNotWorking { get; private set; }
+
         public string? MentalStateDefName { get; private set; }
 
         /// <summary>The mental state they are in, in words ("berserk"), or null.</summary>
@@ -166,6 +171,7 @@ namespace SimWorld.God.View
             MentalStateDefName = mental?.defName;
             MentalStateLabel = mental?.label ?? mental?.defName;
             RoleLabel = pawn.workSettings?.Role?.LabelCap;
+            WhyNotWorking = IdleReason.Of(pawn);
             Gear = Map.View.GearView.Of(pawn);
 
             Need_Mood? mood = pawn.needs?.mood;

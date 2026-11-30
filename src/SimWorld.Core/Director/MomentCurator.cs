@@ -32,7 +32,8 @@ namespace SimWorld.Director
     /// (each new record must beat every one before it), never more. The two halves are one number on purpose:
     /// a life is not a record for having ended, and a civilization that has watched someone reach ninety does
     /// not find an eighty-year-old remarkable afterwards. Loss has a record of its own:
-    /// <see cref="ConsiderDeathToll"/>, the worst day, one line per record-setting day.</item>
+    /// <see cref="ConsiderDeathToll"/>, the worst day, one line per record-setting day; and so has damage:
+    /// <see cref="ConsiderStructureToll"/>, the heaviest blow, one line per record-setting incident.</item>
     /// </list>
     /// </summary>
     public sealed class MomentCurator : IExposable
@@ -182,6 +183,43 @@ namespace SimWorld.Director
             return entry;
         }
 
+        /// <summary>Category of a heaviest-blow record line (<see cref="ConsiderStructureToll"/>).</summary>
+        public const string HeaviestBlowCategory = "Heaviest blow";
+
+        private int heaviestBlowStructures;
+
+        /// <summary>The most structures one incident has brought down, or 0 before any has brought one down.</summary>
+        public int HeaviestBlowStructures => heaviestBlowStructures;
+
+        /// <summary>
+        /// The "records" rule for damage, shaped like <see cref="ConsiderDeathToll"/>: one fired incident
+        /// (<paramref name="incident"/>, its chronicle line) brought down <paramref name="destroyed"/> of the
+        /// settlement's structures, and when that beats every incident before it the ratchet moves. A blow that is
+        /// already a moment (the first earthquake ever, under "first of its kind") only moves the ratchet; any
+        /// later record writes its own line, "Heaviest blow: the earthquake brought down 130 structures.", and
+        /// returns it for the chronicle. Without it a town flattened by its fourth earthquake, a third of every
+        /// wall and bed gone and every household sleeping out until the walls go back up, left nothing behind:
+        /// a repeat incident is not a first, and no one died, so no other rule could see it. Like the other
+        /// ratchets it fires less and less often the longer a game runs.
+        /// </summary>
+        public ChronicleEntry? ConsiderStructureToll(ChronicleEntry incident, int destroyed, string what)
+        {
+            if (incident == null) throw new ArgumentNullException(nameof(incident));
+            if (destroyed <= heaviestBlowStructures) return null;
+            heaviestBlowStructures = destroyed;
+            if (incident.isMoment) return null;
+
+            string noun = destroyed == 1 ? "structure" : "structures";
+            string line = HeaviestBlowCategory + ": the " + what + " brought down " + destroyed + " " + noun + ".";
+            var entry = new ChronicleEntry(incident.tick, line, incident.targetLabel, destroyed)
+            {
+                isMoment = true,
+                location = incident.location,
+            };
+            moments.Add(entry);
+            return entry;
+        }
+
         /// <summary>The worst-day line already written for <paramref name="day"/>, searched from the newest end;
         /// found again from <see cref="Moments"/> rather than held, so a reload needs nothing extra saved.</summary>
         private ChronicleEntry? WorstDayEntryFor(int day)
@@ -217,6 +255,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref tollDay, "tollDay", -1);
             Scribe_Values.Look(ref deathsOnTollDay, "deathsOnTollDay");
             Scribe_Values.Look(ref worstDayDeaths, "worstDayDeaths");
+            Scribe_Values.Look(ref heaviestBlowStructures, "heaviestBlowStructures");
 
             List<ChronicleEntry>? momentList = new List<ChronicleEntry>(moments);
             Scribe_Collections.Look(ref momentList, "moments", LookMode.Deep);

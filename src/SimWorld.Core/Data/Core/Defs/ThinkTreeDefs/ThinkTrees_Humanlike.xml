@@ -112,6 +112,9 @@
         <li Class="SimWorld.AI.ThinkNode_ConditionalStarving">
           <subNodes>
             <li Class="SimWorld.AI.JobGiver_GetFood" />
+            <!-- Nothing to eat: pick something that grows, whatever the work settings say. This port's own
+                 node, not RimWorld's; JobGiver_ForageWhenStarving says why. -->
+            <li Class="SimWorld.AI.JobGiver_ForageWhenStarving" />
           </subNodes>
         </li>
 

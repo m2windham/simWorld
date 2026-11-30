@@ -49,7 +49,8 @@ namespace SimWorld.AI
         /// <see cref="HuntUtility.HasHuntingWeapon"/> gate), violence disabled (RimWorld checks this too;
         /// <see cref="Pawn_WorkSettings"/> already zeroes the whole Hunting work type for such a pawn, so this
         /// is belt-and-braces rather than the only guard), and finally the food gate — the map-and-ledger
-        /// walk, kept last so it is only paid by a pawn who could actually hunt.
+        /// walk, kept last so it is only paid by a pawn who could actually hunt — and beside it the hide gate
+        /// (<see cref="LeatherHunting.WantsLeather(Map.Map)"/>): the tailor's leather bills send hunters out too.
         /// </summary>
         public override bool ShouldSkip(Pawn pawn, bool forced = false)
         {
@@ -64,17 +65,21 @@ namespace SimWorld.AI
             // The player's standing rule "only hunt what I mark" (DesignationManager.SettlementInitiativeOn);
             // the marked animals are WorkGiver_HunterHunt's either way.
             if (!map.designationManager.SettlementInitiativeOn(Designations.PlayerDesignationDefOf.Hunt)) return true;
-            return !HuntingInitiative.WantsMeat(map);
+            // Hides as well as meat: the tailor's standing leather bills open the gate too (LeatherHunting).
+            return !HuntingInitiative.WantsMeat(map) && !LeatherHunting.WantsLeather(map);
         }
 
         public override IEnumerable<Thing> PotentialWorkThingsGlobal(Pawn pawn)
         {
             Map.Map? map = pawn.Map;
             if (map == null) yield break;
+            // Out for hides alone, an animal with no hide is not worth the arrow.
+            bool hidesOnly = !HuntingInitiative.WantsMeat(map);
             IReadOnlyList<Thing> pawnsOnMap = map.listerThings.ThingsInGroup(ThingRequestGroup.Pawn);
             for (int i = 0; i < pawnsOnMap.Count; i++)
             {
-                if (pawnsOnMap[i] is Pawn animal && HuntUtility.IsHuntableAnimal(animal)) yield return animal;
+                if (pawnsOnMap[i] is Pawn animal && HuntUtility.IsHuntableAnimal(animal)
+                    && (!hidesOnly || LeatherHunting.YieldsLeather(animal))) yield return animal;
             }
         }
 

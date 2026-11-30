@@ -133,6 +133,7 @@
     <statBases>
       <MaxHitPoints>150</MaxHitPoints>
       <WorkToBuild>320</WorkToBuild>
+      <StorageStacks>3</StorageStacks>
     </statBases>
     <costList>
       <WoodLog>25</WoodLog>

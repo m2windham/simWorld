@@ -92,7 +92,8 @@ namespace SimWorld.Crafting
 
         /// <summary>Whether every ingredient of <paramref name="recipe"/> has some allowed def lying on the map, held
         /// in the settlement's ledger (which <c>Economy.SettlementBillStock</c> issues to a standing bill's bench),
-        /// or within the settlement's reach (<see cref="MaterialLadder.CanGet"/>: a vein, a smelting chain).</summary>
+        /// or within the settlement's reach (<see cref="MaterialLadder.CanGet"/>: a vein, a smelting chain; or
+        /// <see cref="LeatherHunting.OnTheHoof"/>: an animal to hunt for its hide).</summary>
         public static bool IngredientsInReach(Map.Map map, RecipeDef recipe)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -104,7 +105,7 @@ namespace SimWorld.Crafting
                 foreach (ThingDef def in recipe.ingredients[i].filter.AllowedThingDefs)
                 {
                     if (MaterialLadder.OnMap(map, def) > 0 || (settlement?.StoreCountOf(def) ?? 0) > 0
-                        || MaterialLadder.CanGet(map, def)) { any = true; break; }
+                        || MaterialLadder.CanGet(map, def) || LeatherHunting.OnTheHoof(map, def)) { any = true; break; }
                 }
                 if (!any) return false;
             }

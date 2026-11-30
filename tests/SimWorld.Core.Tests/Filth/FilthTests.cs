@@ -490,6 +490,53 @@ namespace SimWorld.Tests.Filth
         }
 
         [Fact]
+        public void Walking_the_open_ground_inside_a_painted_home_area_churns_up_no_dirt()
+        {
+            // A settlement paints its home area over the whole town, streets included. The open ground is
+            // then cleanable, so before the fix every step on it could make dirt and the town's cleaners spent
+            // their days (and rainstorms) scrubbing bare earth.
+            CoreMap map = NewMap(40, 40);
+            foreach (IntVec3 c in map.AllCells) map.areaManager.Home[c] = true;
+            Pawn pawn = SpawnHuman(map, new IntVec3(1, 0, 1));
+            pawn.workSettings.SetPriority(global::SimWorld.Work.WorkTypeDefOf.Cleaning, 0);
+            Assert.True(CleaningBounds.IsCleanable(map, new IntVec3(20, 0, 20)));
+
+            for (int lap = 0; lap < 6; lap++)
+            {
+                var target = lap % 2 == 0 ? new IntVec3(38, 0, 38) : new IntVec3(1, 0, 1);
+                pawn.jobs.StartJob(new global::SimWorld.AI.Job(global::SimWorld.AI.JobDefOf.GotoWander, target));
+                RunTicks(1500, pawn);
+            }
+
+            Assert.NotEqual(new IntVec3(1, 0, 1), pawn.Position);
+            Assert.Equal(0, FilthCount(map));
+        }
+
+        [Fact]
+        public void An_earth_floored_room_inside_a_painted_home_area_still_gets_dirty()
+        {
+            CoreMap map = NewMap(20, 20);
+            BuildRoom(map, new CellRect(2, 2, 12, 12));
+            foreach (IntVec3 c in map.AllCells) map.areaManager.Home[c] = true;
+            Pawn pawn = SpawnHuman(map, new IntVec3(4, 0, 4));
+            pawn.workSettings.SetPriority(global::SimWorld.Work.WorkTypeDefOf.Cleaning, 0);
+
+            for (int lap = 0; lap < 6; lap++)
+            {
+                var target = new IntVec3(lap % 2 == 0 ? 12 : 4, 0, lap % 2 == 0 ? 12 : 4);
+                pawn.jobs.StartJob(new global::SimWorld.AI.Job(global::SimWorld.AI.JobDefOf.GotoWander, target));
+                RunTicks(400, pawn);
+            }
+
+            Assert.True(FilthCount(map) > 0, "Living on an earth floor should still churn dirt up indoors.");
+            foreach (CoreFilth f in FilthMaker.AllFilthOn(map))
+            {
+                Room? room = map.roomTracker.RoomAt(f.Position);
+                Assert.True(room != null && !room.TouchesOutside, "Churned dirt belongs to the room's floor.");
+            }
+        }
+
+        [Fact]
         public void A_painted_home_area_takes_over_from_the_enclosed_room_fallback()
         {
             CoreMap map = NewMap(20, 20);
