@@ -39,7 +39,7 @@ namespace SimWorld.AI
             if (pawn.equipment == null || pawn.Map == null || !pawn.RaceProps.Humanlike) return null;
             Thing? held = pawn.equipment.Primary;
             if (held != null && !MayTradeUp(pawn, held)) return null;
-            if (pawn.WorkTagIsDisabled(WorkTags.Violent)) return null;
+            if (pawn.WorkTagIsDisabled(WorkTags.Violent) || !Crafting.ArmsBearers.OldEnough(pawn)) return null;
             // A bow holder with nothing better than a blade to trade for skips the scan when no better ranged
             // weapon lies anywhere on the map (one cached look per map per tick).
             if (held != null && Crafting.Armoury.IsRangedWeapon(held.def) && !Crafting.MaterialLadder.FightsBetterThanShoots(pawn)

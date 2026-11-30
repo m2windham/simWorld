@@ -54,10 +54,14 @@ namespace SimWorld.Tests.AI
             return p;
         }
 
-        /// <summary>A hunter with a bow who neither tames nor works at a bench, so the hunt is all it does.</summary>
+        /// <summary>A hunter with a bow who neither tames nor works at a bench, so the hunt is all it does. It shoots
+        /// at the untrained baseline: a pawn built directly has Shooting 0, and since every shot is taken at the
+        /// shooter's own skill (<see cref="SimWorld.Combat.PawnCombatSkills"/>) such a hunter wounds a husky in half a
+        /// day and kills none. What is under test here is when the town hunts, not how well its hunter shoots.</summary>
         private static Pawn SpawnHunter(CoreMap map, IntVec3 cell)
         {
             Pawn p = NewHuman("Hunter");
+            p.skills!.GetSkill(SkillDefOf.Shooting)!.Level = SimWorld.Combat.PawnCombatSkills.UntrainedLevel;
             p.equipment.AddEquipment((ThingWithComps)ThingMaker.MakeThing(Def("Bow_Short")));
             p.workSettings.Disable(WorkTypeDefOf.Handling);
             p.workSettings.Disable(WorkTypeDefOf.Tailoring);

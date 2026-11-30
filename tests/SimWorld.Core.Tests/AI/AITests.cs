@@ -93,19 +93,21 @@ namespace SimWorld.Tests.AI
             Assert.IsType<ThinkNode_Duty>(root.subNodes[3]);
             Assert.IsType<JobGiver_SeekSafeTemperature>(root.subNodes[4]);
             Assert.IsType<ThinkNode_ConditionalStarving>(root.subNodes[5]);
-            Assert.True(Assert.IsType<JobGiver_Work>(root.subNodes[6]).emergency);
-            Assert.IsType<ThinkNode_ConditionalHungry>(root.subNodes[7]);
-            Assert.IsType<ThinkNode_ConditionalTired>(root.subNodes[8]);
-            Assert.IsType<ThinkNode_ConditionalLowJoy>(root.subNodes[9]);
-            Assert.IsType<JobGiver_DirectedOrder>(root.subNodes[10]);
+            // A child gets indoors while raiders are on the map (Tests.AI.ChildTakeCoverTests).
+            Assert.IsType<JobGiver_ChildTakeCover>(root.subNodes[6]);
+            Assert.True(Assert.IsType<JobGiver_Work>(root.subNodes[7]).emergency);
+            Assert.IsType<ThinkNode_ConditionalHungry>(root.subNodes[8]);
+            Assert.IsType<ThinkNode_ConditionalTired>(root.subNodes[9]);
+            Assert.IsType<ThinkNode_ConditionalLowJoy>(root.subNodes[10]);
+            Assert.IsType<JobGiver_DirectedOrder>(root.subNodes[11]);
             // Dressing and arming between the directed order and the edicts (crafting.billcreators).
-            Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[11]);
-            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[12]);
-            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[13]);
-            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[14]).emergency);
-            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[15]);
-            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[16]);
-            Assert.Equal(17, root.subNodes.Count);
+            Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[12]);
+            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[13]);
+            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[14]);
+            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[15]).emergency);
+            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[16]);
+            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[17]);
+            Assert.Equal(18, root.subNodes.Count);
 
             // And the mental-state tier hands a brawling pawn a job rather than leaving the mental state to
             // swing a verb out of its own tick at range zero — see MentalState_SocialFighting.

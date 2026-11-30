@@ -110,7 +110,19 @@ namespace SimWorld.Building
             // comes back more slowly than the trees do.
             RegrowToward(map, tile, biome, tick, TreeDefOf.Plant_TreePoplar, DesiredTreeCount(map, tile),
                 chancePurpose: TreeChancePurpose, cellPurposeBase: TreeCellPurposeBase);
+            // Wild comfrey (WildMedicineTuning): the medicine a band gathers comes back too.
+            RegrowToward(map, tile, biome, tick, WildMedicineDefOf.Plant_HealrootWild, DesiredWildMedicinePlantCount(map, tile),
+                chancePurpose: MedicinePlantChancePurpose, cellPurposeBase: MedicinePlantCellPurposeBase);
         }
+
+        /// <summary>Purpose offsets for wild comfrey's rolls, above every pass before it, for the same reason.</summary>
+        private const int MedicinePlantChancePurpose = 500;
+
+        private const int MedicinePlantCellPurposeBase = 600;
+
+        /// <summary>How many wild comfrey plants this map's tile supports (<see cref="WildMedicineTuning"/>).</summary>
+        public static int DesiredWildMedicinePlantCount(Map.Map map, Tile tile) =>
+            map == null ? 0 : WildMedicineTuning.DesiredMedicinePlantCount(map.cellIndices.NumGridCells, tile);
 
         /// <summary>How many trees this map's tile supports: <see cref="MapGen.TreeTuning.DesiredTreeCount"/>,
         /// the formula <c>MapGen.GenStep_Trees</c> placed them with.</summary>

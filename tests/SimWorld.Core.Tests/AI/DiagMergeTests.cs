@@ -117,6 +117,9 @@ namespace SimWorld.Tests.AI
                 sb.Append("h").Append(hour).Append(" asleep ").Append(band.Count(p => !p.Dead && p.Spawned && p.Asleep)).Append(" awake: ");
                 foreach (var g in awake.GroupBy(p => (p.jobs?.curJob?.def.defName ?? "none") + "/" + p.ageTracker.CurLifeStage?.defName))
                     sb.Append(g.Key).Append('x').Append(g.Count()).Append(' ');
+                foreach (Pawn c in awake.Where(p => TurnOut.IsChild(p)))
+                    sb.Append(" [").Append(c.Label).Append(" cover ").Append(JobGiver_ChildTakeCover.ShouldTakeCover(c)).Append(" tgt ")
+                      .Append(AttackTargetFinder.BestAttackTarget(c, 1000f) is Pawn bt ? bt.Label + "/" + bt.def.defName + "/mh " + AttackTargetsUtility.IsManhunting(bt) + "/angry " + (bt.mindState?.angryAt?.Label ?? "-") : "none").Append(']');
                 sb.Append(" rest ").Append(string.Join(",", awake.Select(p => (p.needs.rest?.CurLevel ?? -1f).ToString("0.00"))));
                 var mh = home.InteriorMap!.mapPawns.AllPawnsSpawned.Where(p => !p.RaceProps.Humanlike && (AttackTargetsUtility.IsManhunting(p) || p.mindState?.angryAt != null)).ToList();
                 sb.Append(" angryAnimals ").Append(mh.Count).Append('\n');
@@ -162,6 +165,29 @@ namespace SimWorld.Tests.AI
                 sb.Append('\n');
             }
             Assert.Fail("DIAG FOOD\n" + sb);
+        }
+
+        [Fact]
+        public void Diag_nights()
+        {
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "night-sleep", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Settlement home = game.CivilizationTarget.Seat!;
+            Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(home.tile).Outcome);
+            List<Pawn> band = home.Citizens.Where(p => p.Spawned && p.RaceProps.Humanlike).ToList();
+            var night = new float[4]; var nn = new int[4]; var day = new float[4]; var dn = new int[4];
+            for (int i = 0; i < GenDate.TicksPerDay * 4; i++)
+            {
+                Find.TickManager.DoSingleTick();
+                if (i % 500 != 0) continue;
+                int d = i / GenDate.TicksPerDay;
+                int hour = GenDate.HourOfDay(Find.TickManager.TicksAbs, SimWorld.Building.PlantUtility.AssumedLongitudeDegrees);
+                int asleep = band.Count(p => !p.Dead && p.Spawned && p.Asleep);
+                if (hour <= 4) { night[d] += asleep; nn[d]++; }
+                else if (hour >= 10 && hour <= 16) { day[d] += asleep; dn[d]++; }
+            }
+            var sb = new StringBuilder();
+            for (int d = 0; d < 4; d++) sb.Append("day ").Append(d).Append(": night ").Append((night[d] / nn[d]).ToString("0.0")).Append(" day ").Append((day[d] / dn[d]).ToString("0.0")).Append('\n');
+            Assert.Fail("DIAG NIGHTS\n" + sb);
         }
     }
 }

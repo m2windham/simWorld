@@ -92,6 +92,12 @@ namespace SimWorld.Building
         /// (<see cref="heritageWall"/>), not the era's.</summary>
         public bool isHeritage;
 
+        /// <summary>The sleeping-memory stage its bedroom gave the last night it stood whole
+        /// (<see cref="AI.BedThoughtUtility"/>), or -1 before anybody slept in it whole. A house in disrepair sleeps
+        /// one stage below this, not below what its broken room reads as now: a room open to the sky has no
+        /// impressiveness and reads as mediocre, so an awful hovel would otherwise sleep better with a wall down.</summary>
+        public int wholeBedroomStage = -1;
+
         /// <summary>What a heritage house's walls are built of, taken from a standing wall when it was marked, so a
         /// lost wall goes back as it was. Null: the plan's own choice, as for any house.</summary>
         public ThingDef? heritageWall;
@@ -211,6 +217,50 @@ namespace SimWorld.Building
             return true;
         }
 
+        /// <summary>The share of a finished house's walls that must still stand for it to be a house in disrepair
+        /// (<see cref="IsInDisrepair"/>) rather than a ruin. Not sourced: RimWorld has no houses, only rooms, and a
+        /// room with a hole in it is simply outdoors. Half is the line where a household can still sleep in what is
+        /// left; the tests pin a house that lost one wall as lived in and one that lost most of them as not.</summary>
+        public const float DisrepairWallShareStanding = 0.5f;
+
+        /// <summary>
+        /// Whether this house once stood whole and has since lost part of itself (a quake, a raid, a fire) but is
+        /// still a home: at least <see cref="DisrepairWallShareStanding"/> of its walls and one of its beds stand.
+        /// Its household still lives there and counts as housed (<see cref="DwellingUtility.HousedCitizens"/>), but
+        /// a house that needs repair is a poorer night than a whole one (<see cref="AI.BedThoughtUtility"/>), is
+        /// not furnished or given a heater until it is put right, and its builders repair it before anything new
+        /// (<see cref="DwellingPlanner.Repair"/>).
+        /// <para/>
+        /// Translated: before this a house with one wall down was nobody's home, so every household of a town a
+        /// quake had shaken was homeless at once and the era's "under their own roof" gate fell with it, though
+        /// everybody still slept in the same beds behind the same three walls (repair lane).
+        /// </summary>
+        public bool IsInDisrepair(Map.Map map)
+        {
+            if (completedTick == Building.UnknownBuiltTick || beingDemolished) return false;
+            int walls = 0, wallsStanding = 0;
+            bool broken = false, bedStanding = false;
+            foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 _) in Parts)
+            {
+                bool built = IsBuilt(map, kind, cell);
+                if (!built) broken = true;
+                if (kind == DwellingPartKind.Wall)
+                {
+                    walls++;
+                    if (built) wallsStanding++;
+                }
+                else if (kind == DwellingPartKind.Bed && built)
+                {
+                    bedStanding = true;
+                }
+            }
+            return broken && bedStanding && wallsStanding >= walls * DisrepairWallShareStanding;
+        }
+
+        /// <summary>Whether a household can live here: the house is whole, or in disrepair
+        /// (<see cref="IsInDisrepair"/>).</summary>
+        public bool IsHabitable(Map.Map map) => IsComplete(map) || IsInDisrepair(map);
+
         /// <summary>The beds standing in this house, in the plan's order.</summary>
         public List<Thing> Beds(Map.Map map)
         {
@@ -286,6 +336,7 @@ namespace SimWorld.Building
             Scribe_Values.Look(ref replacesId, "replacesId", 0);
             Scribe_Values.Look(ref beingDemolished, "beingDemolished", false);
             Scribe_Values.Look(ref isHeritage, "isHeritage", false);
+            Scribe_Values.Look(ref wholeBedroomStage, "wholeBedroomStage", -1);
             Scribe_Defs.Look(ref heritageWall, "heritageWall");
             Scribe_Defs.Look(ref heritageWallStuff, "heritageWallStuff");
             interior = null;
@@ -456,8 +507,9 @@ namespace SimWorld.Building
         }
 
         /// <summary>How many of <paramref name="settlement"/>'s citizens have a bed in their own household's
-        /// finished house: per household that has one, its members up to the beds standing in it. The rest sleep
-        /// in the dormitory, and the dormitory's bed need counts only them.</summary>
+        /// finished house, whole or in disrepair (<see cref="Dwelling.IsHabitable"/>): per household that has one,
+        /// its members up to the beds standing in it. The rest sleep in the dormitory, and the dormitory's bed need
+        /// counts only them.</summary>
         public static int HousedCitizens(Settlement settlement, Map.Map map)
         {
             SortedDictionary<int, int> households = Households(settlement);
@@ -466,7 +518,7 @@ namespace SimWorld.Building
             for (int i = 0; i < dwellings.Count; i++)
             {
                 Dwelling d = dwellings[i];
-                if (!households.TryGetValue(d.householdId, out int members) || !d.IsComplete(map)) continue;
+                if (!households.TryGetValue(d.householdId, out int members) || !d.IsHabitable(map)) continue;
                 housed += Math.Min(members, d.Beds(map).Count);
             }
             return housed;
