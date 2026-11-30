@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 
 using SimWorld.Defs;
+using SimWorld.Map;
+using SimWorld.Things;
 using SimWorld.Weather;
 using SimWorld.World;
 
@@ -36,6 +38,15 @@ namespace SimWorld.Building
     /// huts for it, which took the wood and the hands its houses needed. Food carries no deterioration rate
     /// here; it spoils by rotting, which a roof does not stop (RimWorld's answer for food is a cold room, not a
     /// shed).
+    ///
+    /// <para/><b>A later store holds more.</b> Every store used to count as one hut, so a town kept about
+    /// forty of them whatever the era and renewed every one of them each time it learned a new form (2026-11-29
+    /// arcs: 107 of 109 stores renewed by day 600 on seed 201). A granary, a tithe barn and a warehouse are not
+    /// the same size of building, so each form now says what it holds (<see cref="StorageStatDefOf.StorageStacks"/>)
+    /// and the need on a map is counted in stacks against that (<see cref="TargetOn"/>). New stores go up in the
+    /// era's own form, and <see cref="StructureRenewal"/> takes the spare old ones down once the era's stores hold
+    /// the stock. The map-less path (<see cref="AbstractSettlementConstruction"/>) only ever builds huts and still
+    /// counts them by <see cref="Target"/>.
     /// </summary>
     public static class StorageHutNeed
     {
@@ -88,6 +99,78 @@ namespace SimWorld.Building
         {
             int stacks = StacksNeedingCover(settlement);
             return (stacks + StacksPerStorageHut - 1) / StacksPerStorageHut;
+        }
+    
+
+        /// <summary>Stacks one store of <paramref name="form"/> keeps (<see cref="StorageStatDefOf.StorageStacks"/>);
+        /// 0 for anything that is not a store.</summary>
+        public static int StacksIn(ThingDef? form)
+        {
+            if (form == null || !StorageForms.IsStorage(form)) return 0;
+            return (int)Math.Round(form.GetStatValueAbstract(StorageStatDefOf.StorageStacks));
+        }
+
+        /// <summary>
+        /// The town's stores on <paramref name="map"/>, standing or planned, outside any house: how many there are
+        /// and how many stacks they hold. A store being replaced in place counts once, as whichever of the two holds
+        /// more, since the old one stands until the new one is finished; its site still counts as one more store,
+        /// as every blueprint and frame does in the construction initiative's count, so the two stay comparable.
+        /// </summary>
+        public static (int Count, int Stacks) StoresOn(Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            int count = 0, stacks = 0;
+            IReadOnlyList<ThingDef> forms = StorageForms.All;
+            for (int f = 0; f < forms.Count; f++)
+            {
+                IReadOnlyList<Thing> built = map.listerThings.ThingsOfDef(forms[f]);
+                for (int i = 0; i < built.Count; i++)
+                {
+                    if (InAHouse(map, built[i])) continue;
+                    count++;
+                    stacks += StacksIn(forms[f]);
+                }
+            }
+            CountSites(map, map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint), ref count, ref stacks);
+            CountSites(map, map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame), ref count, ref stacks);
+            return (count, stacks);
+        }
+
+        private static void CountSites(Map.Map map, IReadOnlyList<Thing> sites, ref int count, ref int stacks)
+        {
+            for (int i = 0; i < sites.Count; i++)
+            {
+                ThingDef? form = sites[i] switch { Blueprint bp => bp.EntityToBuild, Frame fr => fr.EntityToBuild, _ => null };
+                if (!StorageForms.IsStorage(form) || InAHouse(map, sites[i])) continue;
+                Building? replacing = GenConstruct.ThingToReplace(sites[i]);
+                if (replacing != null && StorageForms.IsStorage(replacing.def))
+                {
+                    // Counted as a store, as the construction initiative counts every site, but its stacks only
+                    // as what it adds to the one it replaces.
+                    count++;
+                    stacks += Math.Max(0, StacksIn(form) - StacksIn(replacing.def));
+                    continue;
+                }
+                count++;
+                stacks += StacksIn(form);
+            }
+        }
+
+        private static bool InAHouse(Map.Map map, Thing t) => t.Spawned && DwellingUtility.DwellingAt(map, t.Position) != null;
+
+        /// <summary>
+        /// How many stores <paramref name="settlement"/> wants on <paramref name="map"/>, in the count
+        /// <see cref="SettlementConstructionInitiative"/> compares with the stores standing or planned: those it has,
+        /// and as many more of the era's own form (<see cref="StorageForms.Newest"/>) as the stacks they do not yet
+        /// hold take. Never fewer than it has: taking spare stores down is <see cref="StructureRenewal"/>'s.
+        /// </summary>
+        public static int TargetOn(Settlement settlement, Map.Map map)
+        {
+            int needed = StacksNeedingCover(settlement);
+            (int count, int stacks) = StoresOn(map);
+            int perNew = Math.Max(1, StacksIn(StorageForms.Newest()));
+            int more = needed > stacks ? (needed - stacks + perNew - 1) / perNew : 0;
+            return count + more;
         }
     }
 }

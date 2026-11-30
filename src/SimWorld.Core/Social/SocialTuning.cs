@@ -117,12 +117,13 @@ namespace SimWorld.Social
         public const float RomanceCompatibilityAcceptWeight = 0.25f;
 
         /// <summary>
-        /// Memory balance above which a couple never breaks up. Measured on their social memories alone —
+        /// Memory balance at or above which a couple never breaks up. Measured on their social memories alone —
         /// what they have actually done to each other — rather than on total opinion, which also carries the
         /// <c>Lover</c> relation's own +20 and the pair's stable compatibility factor. Both of those would
         /// make the gate say something else: the first that a couple is happy because they are a couple, the
         /// second that two people who happen to click can never fall out. Zero, so a couple parts once the
-        /// ledger between them has gone negative.
+        /// ledger between them has gone negative, and never while it is empty: two people with nothing
+        /// between them have not fallen out.
         /// </summary>
         public const float BreakupMaxMemoryOpinion = 0f;
 
