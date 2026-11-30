@@ -222,8 +222,10 @@ namespace SimWorld.Building
                 if (map.settlementCompound != null) needs.Add(new Need(CompoundThingDefOf.Door, 1));
             }
 
-            // Storage for what the ledger holds, counted in stacks: see StorageHutNeed.
-            int storageTarget = StorageHutNeed.Target(settlement);
+            // Storage for what the ledger holds, counted in stacks against what the stores standing hold: see
+            // StorageHutNeed. The need is named by the hut, where the compound keeps its store sites; PlaceBlueprint
+            // raises the era's own form there.
+            int storageTarget = StorageHutNeed.TargetOn(settlement, map);
             if (storageTarget > 0) needs.Add(new Need(ConstructionThingDefOf.StorageHut, storageTarget));
 
             return needs;
@@ -802,6 +804,8 @@ namespace SimWorld.Building
 
         private static void PlaceBlueprint(Map.Map map, ThingDef entityDef, IntVec3 cell, Rot4 rot)
         {
+            // A new store is the era's own: a town that knows the tithe barn does not put up a hut to renew later.
+            if (ReferenceEquals(entityDef, ConstructionThingDefOf.StorageHut)) entityDef = StorageForms.Newest();
             ThingDef? blueprintDef = GenConstruct.BlueprintDefFor(entityDef);
             if (blueprintDef == null) return; // No Blueprint content authored for this Def — nothing to place.
             var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);

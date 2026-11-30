@@ -323,6 +323,11 @@ namespace SimWorld.Tests.AI
         public void A_child_downed_in_the_heated_dormitory_is_not_carried_home_to_a_house_open_to_the_frost()
         {
             Village v = NewWinterVillage("cold-bed-rescue", 2, dormitoryHearth: true);
+            // The cold snap leaves the open air within a degree or two of a child's safe minimum, so whether the opened
+            // house is frost to a child used to hang on the weather the village rolled and the hour of day: one random
+            // draw more or less anywhere upstream tipped this test either way. Start in a frosty hour. (Waiting after the
+            // wall comes down instead lets the builders put it back.)
+            for (int hour = 0; hour < 24 && v.Map.outdoorTemperature >= -1f; hour++) Run(v.Game, GenDate.TicksPerHour);
             WarmDormitory(v, 3f); // above a child in a shirt's safe minimum (2 C)
             OpenToTheFrost(v, v.House);
             Pawn rescuer = v.Settlement.Citizens.First(p => p.Spawned && !p.Downed && p.relations.familyId != v.Housed);
@@ -335,6 +340,8 @@ namespace SimWorld.Tests.AI
             child.health.AddHediff(cold);
             Run(v.Game, 1);
             Assert.True(child.Downed, "the child is not downed");
+            Assert.False(RestUtility.IsSafeTemperatureBed(child, v.House.Beds(v.Map).First()),
+                "the opened house is not cold enough to harm the child: out " + v.Map.outdoorTemperature);
             Thing? to = WorkGiver_RescueDowned.BedFor(child, rescuer);
             Assert.True(InDormitory(v, to), "the downed child would be carried to " + (to == null ? "nowhere" : to.Position.ToString()));
 

@@ -59,7 +59,7 @@ namespace SimWorld.Building
             if (WaitReason(settlement, map) == null)
             {
                 int budget = RenewalTuning.MaxUnderway(LivingCitizens(settlement));
-                StructureRenewal.Renew(map, budget);
+                StructureRenewal.Renew(map, budget, settlement);
                 MaterialLadder.UpgradeStanding(map, budget);
             }
             return renewed;
