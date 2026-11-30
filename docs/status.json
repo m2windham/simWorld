@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-30",
-  "testsTotal": 3978,
+  "testsTotal": 3983,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1642,7 +1642,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Research · Data/Core/Defs (tabs, eras, projects) · tools/content/gen_techtree.py",
       "status": "verified",
-      "tests": 117,
+      "tests": 122,
       "items": [
         {
           "id": "research.dag",
@@ -1747,6 +1747,11 @@
         {
           "id": "research.sitting",
           "label": "A research job is one sitting of 4000 ticks (RimWorld JobDriver_Research's Delay toil, recalled), then the think tree is asked again. The toil ran until the project finished, so a researcher on a project of thousands of points sat at the bench for months and starved there beside a full granary: the measured 'starving beside banked food' of era-arc.md 4. Pinned by ResearchWorkTests.A_hungry_researcher_on_a_long_project_leaves_the_bench_to_eat.",
+          "done": true
+        },
+        {
+          "id": "research.benchhandover",
+          "label": "The settlement's researcher gets the bench back from a stand-in. Every citizen keeps research on so a bench does not sit idle while the scholar sleeps, but reservations were first come, first served, so a scholar or Elder coming back found the one bench held by someone with a fraction of the skill and went wandering. Once streets stopped needing sweeping (PR 111) idle hands found the bench far more often and research fell about a tenth on every seed. WorkGiver_Research now stands down a stand-in whose research priority is lower than the arriving pawn's; equal priorities never bump, so a town with no role holder behaves as RimWorld (ResearchBenchHandoverTests).",
           "done": true
         }
       ],
