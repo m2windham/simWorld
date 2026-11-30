@@ -158,7 +158,7 @@ namespace SimWorld.Crafting
                     if (pawn.apparel != null && !pawn.apparel.WouldConflictWithWorn(product)) return true;
                 }
                 else if (pawn.equipment != null && pawn.equipment.Primary == null
-                    && !pawn.WorkTagIsDisabled(WorkTags.Violent))
+                    && !pawn.WorkTagIsDisabled(WorkTags.Violent) && ArmsBearers.OldEnough(pawn))
                 {
                     return true;
                 }

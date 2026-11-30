@@ -168,7 +168,7 @@ namespace SimWorld.Crafting
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn p = citizens[i];
-                if (p.equipment == null || p.WorkTagIsDisabled(WorkTags.Violent)) continue;
+                if (p.equipment == null || p.WorkTagIsDisabled(WorkTags.Violent) || !ArmsBearers.OldEnough(p)) continue;
                 Thing? held = p.equipment.Primary;
                 if (held == null ? !MaterialLadder.FightsBetterThanShoots(p) : IsBetterRanged(weapon, held.def)) n++;
             }
@@ -465,7 +465,7 @@ namespace SimWorld.Crafting
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn p = citizens[i];
-                if (p.apparel == null) continue;
+                if (p.apparel == null || !ArmsBearers.OldEnough(p)) continue;
                 float gain = score;
                 bool replaces = false;
                 IReadOnlyList<ThingWithComps> worn = p.apparel.WornApparel;

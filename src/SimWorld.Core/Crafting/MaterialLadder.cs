@@ -492,7 +492,7 @@ namespace SimWorld.Crafting
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn p = citizens[i];
-                if (p.equipment == null || p.WorkTagIsDisabled(WorkTags.Violent)) continue;
+                if (p.equipment == null || p.WorkTagIsDisabled(WorkTags.Violent) || !ArmsBearers.OldEnough(p)) continue;
                 Thing? held = p.equipment.Primary;
                 if (held == null) n++;
                 else if (unarmedOnly) continue;
