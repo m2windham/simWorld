@@ -31,16 +31,12 @@ namespace SimWorld.Needs
         /// <summary>
         /// How much faster a real bed (<see cref="Building.ConstructionThingDefOf.Bed"/>, via
         /// <c>AI.JobDriver_LayDown</c>) rests a pawn than <see cref="lastRestEffectiveness"/>'s own bare-
-        /// ground default of 1. RimWorld's ratio, not its literal: a bed rests at 1.0 against 0.8 on the ground
-        /// or a sleeping spot (recalled from RimWorld's defs, not checked against its source), and this port's
-        /// ground is 1, so a bed is 1.25. Pinned by tests asserting a bed rests a pawn faster than the ground
-        /// rather than trusting this literal.
-        /// <para/>It was 1.5, chosen only to sit above the ground, and that made a night in bed five hours: a
-        /// band tired by 9 pm was up hauling from 2 am, and half of it was awake in the small hours on every
-        /// night measured (<c>NightSleepTests</c>), which is the playtest's "hauling at midnight" again. At 1.25
-        /// a night runs about six hours and the band is still in bed at 3 or 4 am.
+        /// ground default of 1 — not sourced from RimWorld's real bed-effectiveness value (decompiled source
+        /// unavailable in this environment; CLAUDE.md's rule for an unsourced constant), chosen only to sit
+        /// clearly above the ground so building a bed is worth doing, and pinned by a test asserting a bed
+        /// rests a pawn faster than the ground rather than trusting this literal.
         /// </summary>
-        public const float BedRestEffectiveness = 1.25f;
+        public const float BedRestEffectiveness = 1.5f;
 
         private int ticksAtZero;
 
