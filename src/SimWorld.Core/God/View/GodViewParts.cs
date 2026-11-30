@@ -532,6 +532,15 @@ namespace SimWorld.God.View
         /// <summary>Whether the storyteller kept this as a landmark rather than passing news.</summary>
         public bool IsMoment { get; }
 
+        /// <summary>
+        /// Why it happened, as one plain sentence, or null when the writer did not know. On a
+        /// <see cref="ChronicleKind.Death"/> line it says who or what killed them and what set it in motion —
+        /// "Ash bled to death from wounds taken during the raid." — where <see cref="Text"/> only says that
+        /// they died. Show it under the line or on hover. A death written before this existed has none, and the
+        /// host shows nothing rather than guessing one from <see cref="DeathCause"/>.
+        /// </summary>
+        public string? Reason { get; private set; }
+
         /// <summary>The last <paramref name="count"/> entries, oldest first.</summary>
         internal static List<ChronicleLine> TailOf(IReadOnlyList<ChronicleEntry> entries, int count)
         {
@@ -559,7 +568,10 @@ namespace SimWorld.God.View
             return new ChronicleLine(
                 e.tick, Describe(e), e.isMoment, kind,
                 kind == ChronicleKind.Incident ? e.incidentDefName : null,
-                e.deathCause, involved, EventLocationView.Of(e.location));
+                e.deathCause, involved, EventLocationView.Of(e.location))
+            {
+                Reason = string.IsNullOrEmpty(e.reason) ? null : e.reason,
+            };
         }
 
         private static string Describe(ChronicleEntry entry)

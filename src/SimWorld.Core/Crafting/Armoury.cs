@@ -92,7 +92,8 @@ namespace SimWorld.Crafting
 
         /// <summary>Whether every ingredient of <paramref name="recipe"/> has some allowed def lying on the map, held
         /// in the settlement's ledger (which <c>Economy.SettlementBillStock</c> issues to a standing bill's bench),
-        /// or within the settlement's reach (<see cref="MaterialLadder.CanGet"/>: a vein, a smelting chain).</summary>
+        /// or within the settlement's reach (<see cref="MaterialLadder.CanGet"/>: a vein, a smelting chain; or
+        /// <see cref="LeatherHunting.OnTheHoof"/>: an animal to hunt for its hide).</summary>
         public static bool IngredientsInReach(Map.Map map, RecipeDef recipe)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -104,7 +105,7 @@ namespace SimWorld.Crafting
                 foreach (ThingDef def in recipe.ingredients[i].filter.AllowedThingDefs)
                 {
                     if (MaterialLadder.OnMap(map, def) > 0 || (settlement?.StoreCountOf(def) ?? 0) > 0
-                        || MaterialLadder.CanGet(map, def)) { any = true; break; }
+                        || MaterialLadder.CanGet(map, def) || LeatherHunting.OnTheHoof(map, def)) { any = true; break; }
                 }
                 if (!any) return false;
             }
@@ -168,7 +169,7 @@ namespace SimWorld.Crafting
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn p = citizens[i];
-                if (p.equipment == null || p.WorkTagIsDisabled(WorkTags.Violent)) continue;
+                if (p.equipment == null || p.WorkTagIsDisabled(WorkTags.Violent) || !ArmsBearers.OldEnough(p)) continue;
                 Thing? held = p.equipment.Primary;
                 if (held == null ? !MaterialLadder.FightsBetterThanShoots(p) : IsBetterRanged(weapon, held.def)) n++;
             }
@@ -465,7 +466,7 @@ namespace SimWorld.Crafting
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn p = citizens[i];
-                if (p.apparel == null) continue;
+                if (p.apparel == null || !ArmsBearers.OldEnough(p)) continue;
                 float gain = score;
                 bool replaces = false;
                 IReadOnlyList<ThingWithComps> worn = p.apparel.WornApparel;

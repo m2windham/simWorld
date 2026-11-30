@@ -37,6 +37,17 @@ namespace SimWorld.Filth
     /// dirty, thresholds collect tracked-in dirt, cleaning always has work. What is lost is outdoor dirt
     /// nobody was ever going to look at, and with it the leak.
     /// <para/>
+    /// <b>The home area made that bound too wide, so ground churned up underfoot is indoors only.</b> Once the
+    /// settlement paints its home area (<c>AutoHomeAreaMaker</c>), <see cref="CleaningBounds"/> is that area,
+    /// and it covers the town's open ground as well as its houses. Every street step then had its 5% chance
+    /// of making dirt, and a town of twenty kept several hundred piles of outdoor dirt standing: its cleaners
+    /// spent their days, nights and rainstorms scrubbing bare earth, and most of the town went to bed
+    /// drenched (2026-11-29 arcs: <c>Clean</c> the top job in the open while it rained, at every hour; outdoor
+    /// dirt up to 940 piles by day 20 on 20/99). RimWorld never makes terrain dirt on natural ground at all:
+    /// it carries dirt off soil and drops it on floors (recalled). So the churn here is kept to an enclosed
+    /// room — the earth floor of a pit house still gets dirty, the lane outside does not — and the tracked-in
+    /// and animal cases are unchanged.
+    /// <para/>
     /// <b>Every rate below is SimWorld's own.</b> RimWorld's own pickup/drop chances are not sourced here, so
     /// the tests pin behaviour — walking on a dirt floor eventually dirties it, walking in from outside
     /// eventually dirties the floor inside, a pawn standing still dirties nothing — rather than any of these
@@ -74,9 +85,10 @@ namespace SimWorld.Filth
             ThingDef? generatedHere = FilthMaker.FilthFromTerrain(TerrainAt(map, newCell));
             ThingDef? generatedThere = FilthMaker.FilthFromTerrain(TerrainAt(map, oldCell));
 
-            // 1. Bare ground churned up underfoot. This is the half of RimWorld's mechanism that is ported
-            //    unchanged: TerrainDef.generatedFilth, read from the filth end.
-            if (generatedHere != null && Rand.Chance(TerrainFilthChance))
+            // 1. Bare ground churned up underfoot, indoors only (see the class remarks on the home area):
+            //    an earth-floored room gets dirty from being lived in, and the open ground of the town does
+            //    not. Checked before the roll, so walking in the open draws nothing.
+            if (generatedHere != null && IsEnclosed(map, newCell) && Rand.Chance(TerrainFilthChance))
             {
                 FilthMaker.TryMakeFilth(newCell, map, generatedHere, pawn.Label);
             }
@@ -95,6 +107,14 @@ namespace SimWorld.Filth
             {
                 FilthMaker.TryMakeFilth(newCell, map, FilthDefOf.Filth_AnimalFilth, pawn.Label);
             }
+        }
+
+        /// <summary>Whether <paramref name="c"/> is inside a room that does not touch the outside: the floor
+        /// of a house, not the street in front of it.</summary>
+        internal static bool IsEnclosed(Map.Map map, IntVec3 c)
+        {
+            Room? room = map.roomTracker.RoomAt(c);
+            return room != null && !room.TouchesOutside;
         }
 
         private static TerrainDef? TerrainAt(Map.Map map, IntVec3 c) =>

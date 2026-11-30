@@ -140,6 +140,12 @@ namespace SimWorld.God.View
         /// answer, produced by the same <c>GodCommands.TreatyRefusal</c> the command checks.</summary>
         public IReadOnlyList<TreatyOfferView> TreatyOffers { get; }
 
+        /// <summary>What turned them against us, as a sentence to show beside <see cref="Goodwill"/>:
+        /// "Things soured when you refused their tribute, 3 days ago." Null when there is nothing the simulation
+        /// can name (they are not against us, or their standing fell only by slow drift). See
+        /// <see cref="Factions.FactionGrievance"/>.</summary>
+        public string? Grievance { get; private init; }
+
         /// <summary>Every other non-hidden civilization's relation with <paramref name="player"/>, in
         /// <paramref name="all"/>'s own order. Empty (not throwing) when <paramref name="player"/> is null — no
         /// player civilization yet means nothing to read a relation from, the same "not started" reading
@@ -168,10 +174,17 @@ namespace SimWorld.God.View
                     TreatyView.AllOf(relation, now),
                     treatyRefusal == null,
                     treatyRefusal ?? "Ready to sign.",
-                    TreatyOfferView.AllFor(player, other)));
+                    TreatyOfferView.AllFor(player, other))
+                {
+                    Grievance = GrievanceSentence(Grievances.Against(player, other), now),
+                });
             }
             return views;
         }
+
+        /// <summary>"Things soured when you refused their tribute, 3 days ago."</summary>
+        private static string? GrievanceSentence(FactionGrievance? grievance, int now) =>
+            grievance == null ? null : "Things soured when " + grievance.ActAndWhen(now) + ".";
 
         private static DiplomaticStanding ToStanding(FactionRelationKind kind) => kind switch
         {

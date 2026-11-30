@@ -57,6 +57,11 @@ namespace SimWorld.Factions
         /// RimWorld: trading moves no goodwill).</summary>
         public float tradeTrustValue;
 
+        /// <summary>What turned this civilization against the player, or null: kept only on a relation between
+        /// the player and another civilization (see <see cref="FactionGrievance"/> for what counts and when it
+        /// is forgotten). Kept the same on both sides, like <see cref="baseGoodwill"/>.</summary>
+        public FactionGrievance? grievance;
+
         /// <summary>For Scribe's deep-load construction.</summary>
         public FactionRelation()
         {
@@ -80,6 +85,7 @@ namespace SimWorld.Factions
             Scribe_Values.Look(ref warStartTick, "warStartTick");
             Scribe_Values.Look(ref tradeTrustDay, "tradeTrustDay", -1);
             Scribe_Values.Look(ref tradeTrustValue, "tradeTrustValue");
+            Scribe_Deep.Look(ref grievance, "grievance");
 
             List<Treaty>? t = new List<Treaty>(treaties);
             Scribe_Collections.Look(ref t, "treaties", LookMode.Deep);

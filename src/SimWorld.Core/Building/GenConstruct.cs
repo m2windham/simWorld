@@ -121,6 +121,9 @@ namespace SimWorld.Building
         /// The delivering pawn is ignored, as in RimWorld, and stepped aside once its frame is up
         /// (<see cref="StepOffUnwalkableCell"/>): a Touch path to the site is satisfied by standing on it, so
         /// a hauler who picked its load up from the site's own cell delivers from there.
+        /// <para/>
+        /// A pawn who would be shut into a small hollow by the frame counts as in the way too, the delivering pawn
+        /// included (<see cref="SealedPocket"/>).
         /// </summary>
         public static Pawn? FirstBlockingPawn(Blueprint blueprint, Pawn? pawnToIgnore)
         {
@@ -135,7 +138,8 @@ namespace SimWorld.Building
                     if (here[i] is Pawn pawn && !ReferenceEquals(pawn, pawnToIgnore)) return pawn;
                 }
             }
-            return null;
+            // Nor across the mouth of a hollow somebody is standing in (SealedPocket).
+            return SealedPocket.FirstPawnSealedIn(blueprint);
         }
 
         /// <summary>

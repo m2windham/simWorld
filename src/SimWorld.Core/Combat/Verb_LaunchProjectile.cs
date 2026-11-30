@@ -50,6 +50,7 @@ namespace SimWorld.Combat
 
         protected override void TryCastShot(Pawn target, float distance)
         {
+            CombatExperience.Notify_Shot(caster, target, verbProps);
             IReadOnlyList<CoverInfo> cover = CoverLookup != null ? CoverLookup(caster, target) : DefaultCover(target);
             ShotReport report = ShotReport.HitReportFor(caster, this, target, distance, cover);
             bool hit = Rand.Chance(report.TotalEstimatedHitChance);

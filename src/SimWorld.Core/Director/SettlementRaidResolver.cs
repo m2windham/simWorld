@@ -214,7 +214,13 @@ namespace SimWorld.Director
             citizensToKill = Math.Min(citizensToKill, liveMuster);
             int cohortToLose = Math.Min(defenderDeaths - citizensToKill, cohortMuster);
 
-            int citizensKilled = KillCitizens(settlement, citizensToKill, rand, ProvenanceOf(raiders));
+            // These deaths carry no blow and no wound, so the raid itself is named for whoever reads why they
+            // died (DeathReason).
+            int citizensKilled;
+            using (DeathReason.During(RaidPhrase(attacker, settlement)))
+            {
+                citizensKilled = KillCitizens(settlement, citizensToKill, rand, ProvenanceOf(raiders));
+            }
             int cohortLost = cohortToLose > 0 ? settlement.RemoveStatisticalPeople(cohortToLose) : 0;
 
             // RimWorld's adaptation drops when the player loses people, which is what makes the next raid
@@ -344,6 +350,15 @@ namespace SimWorld.Director
         /// reconciles the settlement so its population stops counting them immediately rather than at the next
         /// rare sync. Returns how many actually died.
         /// </summary>
+        /// <summary>"in a raid by the Ashen Band on Ashfell": completes "was killed ..." in
+        /// <see cref="DeathReason"/>.</summary>
+        internal static string RaidPhrase(Faction? attacker, Settlement settlement)
+        {
+            string by = attacker == null || string.IsNullOrEmpty(attacker.name) ? "" : " by " + attacker.name;
+            string on = string.IsNullOrEmpty(settlement.name) ? "" : " on " + settlement.name;
+            return "in a raid" + by + on;
+        }
+
         private static int KillCitizens(Settlement settlement, int count, RandomStream rand, string? source)
         {
             if (count <= 0) return 0;

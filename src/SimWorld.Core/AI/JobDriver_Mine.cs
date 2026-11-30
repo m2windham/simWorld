@@ -23,24 +23,44 @@ namespace SimWorld.AI
         /// to a flat constant, pinned by this module's own tests rather than by a sourced number.</summary>
         public const int MineDurationTicks = 300;
 
+        /// <summary>
+        /// Only rock is mined. The work givers only ever hand this job out for a mineable edifice, but a player's
+        /// direct order (<c>Map.View.MapCommands.OrderJob</c>) takes any target and leaves it to the job to fail
+        /// when it cannot be done, and the host aims an order at whoever stands on the clicked cell. Without this,
+        /// "mine" aimed at a neighbour, a muffalo, a berry bush or the miner themselves ran to the end and removed
+        /// the target outright with <see cref="DestroyMode.KillFinalize"/>: a person erased, not killed, left on the
+        /// roster and on the map as a destroyed thing. RimWorld cannot get there, because its order menu offers
+        /// mining only on a cell that holds a mineable rock; this is the same rule, held by the job instead of the
+        /// menu. A rock that is already gone is the existing despawn check's case.
+        /// </summary>
+        private bool NotMineable()
+        {
+            Thing? target = job.GetTarget(TargetIndex.A).Thing;
+            return target == null || !target.def.mineable;
+        }
+
         public override bool TryMakePreToilReservations() =>
             pawn.Map != null && pawn.Map.reservationManager.CanReserve(pawn, job.GetTarget(TargetIndex.A));
 
         public override IEnumerable<Toil> MakeNewToils()
         {
-            yield return Toils_Reserve.Reserve(TargetIndex.A);
+            Toil reserve = Toils_Reserve.Reserve(TargetIndex.A);
+            reserve.FailOn(NotMineable);
+            yield return reserve;
 
             Toil gotoRock = Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch);
+            gotoRock.FailOn(NotMineable);
             yield return gotoRock;
 
             Toil dig = Toils_General.Wait(MineDurationTicks);
             dig.FailOnDespawnedOrNull(TargetIndex.A);
+            dig.FailOn(NotMineable);
             yield return dig;
 
             yield return Toils_General.Do(() =>
             {
                 Thing? rock = job.GetTarget(TargetIndex.A).Thing;
-                if (rock == null || rock.Destroyed) return;
+                if (rock == null || rock.Destroyed || NotMineable()) return;
                 // Asked again, here, where the map is the one the collapse would actually see. The gate
                 // WorkGiver_Miner applies when it hands this job out goes stale while the miner walks: a
                 // settlement mines with twenty-five people at once on the same seam, and one neighbour taken

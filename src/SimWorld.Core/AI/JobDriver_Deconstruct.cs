@@ -32,18 +32,30 @@ namespace SimWorld.AI
 
         public override IEnumerable<Toil> MakeNewToils()
         {
+            // A job started under an order ends the moment the order goes (RimWorld: FailOnThingMissingDesignation).
+            // The settlement's demolition withdraws its order from a wall that has come to hold a roof up
+            // (DwellingPlanner.Demolish), and the guard below asks only while the order stands, so without this a
+            // builder already at the wall finished it unasked and brought the roof down: a 40-founder arc run
+            // (threats off, seed 201) lost two people to the rock over an old house this way on day 190. A job
+            // the player orders straight at a wall (MapCommands.OrderJob) starts with no order and is not touched.
+            Thing? target = job.GetTarget(TargetIndex.A).Thing;
+            bool ordered = target != null && IsDesignated(target);
+            Func<bool> orderWithdrawn = () => ordered && !IsDesignated(target!);
+
             yield return Toils_Reserve.Reserve(TargetIndex.A);
-            yield return Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch);
+            yield return Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch).FailOn(orderWithdrawn);
 
             var work = new Toil { defaultCompleteMode = ToilCompleteMode.Never };
             work.FailOnDespawnedOrNull(TargetIndex.A);
+            work.FailOn(orderWithdrawn);
             float workDone = 0f;
             work.tickAction = () =>
             {
-                Thing building = work.Job.GetTarget(TargetIndex.A).Thing!;
+                Thing? building = work.Job.GetTarget(TargetIndex.A).Thing;
                 // Only a building comes down this way; anything else ordered here (MapCommands.OrderJob takes any
-                // job on any thing) ends the job rather than being destroyed.
-                if (building.def.category != ThingCategory.Building || building.def.mineable)
+                // job on any thing, or on a bare cell, which has no thing at all) ends the job rather than being
+                // destroyed or throwing.
+                if (building == null || building.def.category != ThingCategory.Building || building.def.mineable)
                 {
                     EndJobWith(JobCondition.Incompletable);
                     return;
@@ -64,6 +76,9 @@ namespace SimWorld.AI
             };
             yield return work;
         }
+
+        private static bool IsDesignated(Thing building) =>
+            building.Map?.designationManager.DesignationOn(building, Designations.PlayerDesignationDefOf.Deconstruct) != null;
 
         private static bool IsSettlementWork(Thing building) =>
             building.Map?.designationManager.DesignationOn(building, Designations.PlayerDesignationDefOf.Deconstruct) is Designations.Designation des

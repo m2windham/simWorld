@@ -88,8 +88,8 @@ namespace SimWorld.Map.View
         /// <c>TargetIndex.A</c>, <c>TendPatient</c> fetching medicine for itself when slot B is empty. A JobDef
         /// missing from content is left out rather than listed.
         ///
-        /// <para/>This is advice for a picker, not a gate: <see cref="MapCommands.OrderJob(int, string, int)"/>
-        /// still takes any JobDef, as its own doc requires.
+        /// <para/>It is also the gate: <see cref="MapCommands.OrderJob(int, string, int)"/> refuses any job not
+        /// on it (see <see cref="IsOrderable"/>), because a job off this list is a mechanism, not an order.
         /// </summary>
         public static IReadOnlyList<OrderableJob> OrderableJobs()
         {
@@ -149,6 +149,26 @@ namespace SimWorld.Map.View
             ("Clean", OrderTargetKind.Thing, "filth to clean", "Cleaning"),
             ("Repair", OrderTargetKind.Thing, "a damaged building", "Construction"),
         };
+
+        /// <summary>Whether <paramref name="jobDefName"/> is one of the orders a person can be given: the gate
+        /// <see cref="MapCommands.OrderJob(int, string, int)"/> applies.</summary>
+        public static bool IsOrderable(string jobDefName)
+        {
+            for (int i = 0; i < Orderable.Length; i++)
+            {
+                if (Orderable[i].DefName == jobDefName) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The orders, as the player reads them, for a refusal's reason.</summary>
+        internal static string OrderableLabels()
+        {
+            IReadOnlyList<OrderableJob> jobs = OrderableJobs();
+            var labels = new List<string>(jobs.Count);
+            for (int i = 0; i < jobs.Count; i++) labels.Add(jobs[i].Label.ToLowerInvariant());
+            return string.Join(", ", labels);
+        }
 
         internal static bool IsBillGiver(ThingDef def)
         {

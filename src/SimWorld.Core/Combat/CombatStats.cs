@@ -28,7 +28,9 @@ namespace SimWorld.Combat
     /// </summary>
     public static class CombatStats
     {
-        public static ICombatSkills Skills = new DefaultCombatSkills();
+        /// <summary>Each pawn's own skills (<see cref="PawnCombatSkills"/>); <see cref="DefaultCombatSkills"/> remains for a
+        /// caller that wants every pawn at the baseline.</summary>
+        public static ICombatSkills Skills = new PawnCombatSkills();
 
         private static readonly SimpleCurve ShootingAccuracyCurve = Curve((0f, 0.89f), (4f, 0.94f), (8f, 0.96f), (12f, 0.975f), (16f, 0.985f), (20f, 0.99f));
         private static readonly SimpleCurve MeleeHitChanceCurve = Curve((0f, 0.5f), (5f, 0.62f), (10f, 0.78f), (15f, 0.9f), (20f, 0.98f));

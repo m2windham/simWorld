@@ -767,6 +767,11 @@ namespace SimWorld.Sim
                 }
 
                 if (storyteller != null && civilizationTarget != null) storyteller.RegisterTarget(civilizationTarget);
+                // The target's settlements are not saved (they belong to the world), and the tick hook only
+                // re-attaches them every IncidentCycleLengthTicks. Without this a loaded game had no seat, no
+                // treasury and no wealth for up to that long: the first player action after a load that reads
+                // the seat found none.
+                if (civilizationTarget != null) SyncCivilizationTarget(this, civilizationTarget);
                 WireTickHooks();
                 if (world != null)
                 {

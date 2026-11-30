@@ -119,7 +119,11 @@ namespace SimWorld.Tests.AI
             Assert.True(starving < emergency, "a starving doctor eats first — the one need RimWorld lets outrank emergency work");
             Assert.True(emergency < hungry && emergency < tired && emergency < joy, "emergency work outranks hunger, sleep and recreation");
             Assert.True(joy < routine && tired < routine && hungry < routine, "routine work still waits for every need");
-            Assert.IsType<JobGiver_GetFood>(((ThinkNode_ConditionalStarving)nodes[starving]).subNodes.Single());
+            // Eat what there is first; only with nothing to eat, pick what grows (JobGiver_ForageWhenStarving).
+            List<ThinkNode> starvingTier = ((ThinkNode_ConditionalStarving)nodes[starving]).subNodes;
+            Assert.Equal(2, starvingTier.Count);
+            Assert.IsType<JobGiver_GetFood>(starvingTier[0]);
+            Assert.IsType<JobGiver_ForageWhenStarving>(starvingTier[1]);
         }
 
         // ---- what counts as urgent ----

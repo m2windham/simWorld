@@ -120,6 +120,7 @@ namespace SimWorld.Factions
             FactionRelation theirs = other.GetOrAddRelation(this);
             theirs.baseGoodwill = clamped;
             theirs.kind = kind;
+            Grievances.NoteGoodwillSet(this, other, clamped);
         }
 
         /// <summary>
@@ -185,6 +186,8 @@ namespace SimWorld.Factions
                 other.GetOrAddRelation(this).kind = newKind;
             }
 
+            Grievances.NoteGoodwillChange(this, other, actualChange, reason, updated);
+
             GoodwillChanged?.Invoke(this, other, actualChange, reason);
             if (newKind != oldKind)
             {
@@ -228,7 +231,9 @@ namespace SimWorld.Factions
             if (HasActiveTreaty(other, t => t.nonAggression)) return false;
 
             SetWarState(other, WarState.War);
+            int before = GoodwillWith(other);
             TryAffectGoodwillWith(other, WarDeclarationGoodwillChange, canSendMessage: false, canSendHostilityLetter: false, reason: reason ?? "DeclaredWar");
+            Grievances.NoteWarDeclared(this, other, before - GoodwillWith(other));
             return true;
         }
 
