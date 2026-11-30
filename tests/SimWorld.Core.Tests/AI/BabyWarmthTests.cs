@@ -170,12 +170,13 @@ namespace SimWorld.Tests.AI
                 Assert.False(baby.Dead, "the baby died on hour " + hour + ": " + Line(v, baby, hour));
                 if (reachedAt < 0 && Comfortable(baby) && baby.InBed()) reachedAt = hour;
                 if (reachedAt >= 0) worst = System.Math.Max(worst, Hypothermia(baby));
-                if (hour % 12 == 0) output.WriteLine(Line(v, baby, hour));
+                if (hour % 12 == 0 || hour >= 70) output.WriteLine(Line(v, baby, hour) + " fuel " + string.Join("/", v.Map.listerThings.AllThings.Where(t => t.def == ShelterThingDefOf.Campfire).Select(t => ((ThingWithComps)t).GetComp<CompRefuelable>()!.Fuel.ToString("0"))) + " adults asleep " + v.Settlement.Citizens.Count(p => p.Spawned && p.Asleep));
             }
             Assert.True(reachedAt >= 0 && reachedAt <= reachHours,
                 "the baby was not lying anywhere warm within " + reachHours + " h (first at h" + reachedAt + ")");
             Assert.True(worst < 0.62f, "after it was warm, hypothermia reached " + worst + " (extreme from 0.62)");
             Assert.True(Hypothermia(baby) < 0.04f, "the baby ended the winter with hypothermia " + Hypothermia(baby));
+            Assert.Fail("DIAG pass, end " + Hypothermia(baby));
         }
 
         [Fact]
