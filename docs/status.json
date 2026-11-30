@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-29",
-  "testsTotal": 3828,
+  "testsTotal": 3829,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -890,7 +890,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Health · Data/Core/Defs (bodies, hediffs, damages)",
       "status": "verified",
-      "tests": 180,
+      "tests": 181,
       "items": [
         {
           "id": "health.body",
@@ -994,7 +994,7 @@
         },
         {
           "id": "health.healroot",
-          "label": "Healroot is sown when medicine runs out (CropDemandDef HealrootForMedicine, CropDemandWorker_Medicine, sowMinSkill). cotton-1: medicine out day 10, field day 28, first harvest day 44.",
+          "label": "Healroot is sown when medicine runs out (CropDemandDef HealrootForMedicine, CropDemandWorker_Medicine, sowMinSkill). cotton-1: medicine out day 10, field day 28, first harvest day 44. The field carries the shortfall plus one dose a citizen for what the town uses while the crop grows (CropDemandWorker_Medicine.UseWhileGrowing): sized to the shortfall alone, a raided town of 20 (seed 99, rivals from the start) grew 1.4 doses a day against 3 tends a day, tended over half the time without medicine, and lost 4 wounded to infection in 3 days.",
           "done": true
         },
         {

@@ -18,8 +18,22 @@ namespace SimWorld.Farming
     ///
     /// <para/><b>How much.</b> This port's own figures, there being no RimWorld player to port: the settlement
     /// wants <see cref="MedicinePerCitizenWanted"/> doses in hand per living citizen, and the field is one cell
-    /// per dose short (<see cref="CropDemandWorker.CellsFor"/>; healroot yields one dose a plant). At or above
-    /// the figure the field wants nothing, so <see cref="CropDemandFields"/> stops sowing it.
+    /// per dose short (<see cref="CropDemandWorker.CellsFor"/>; healroot yields one dose a plant), plus what the
+    /// town uses while it grows (below). At or above the figure the field wants nothing, so
+    /// <see cref="CropDemandFields"/> stops sowing it.
+    ///
+    /// <para/><b>And what the town uses while it grows.</b> A dose sown today is a dose in hand only once the crop
+    /// is in, and healroot is RimWorld's slowest crop (seven growing days, nearer two calendar weeks with nights
+    /// and resowing). Sized to the shortfall alone, the field restocked exactly what was missing on the day it
+    /// was sown while the town went on tending through the whole wait, so the harvest was spent before it
+    /// landed. On the 2026-11-30 arcs, seed 99 (band 20) in a world with rivals from the start: a field of 20 to
+    /// 25 plants made about 1.4 doses a day against about 3 tends a day; half to two thirds of all tending was
+    /// done with no medicine, at a tend quality too low to let the body beat an infection, and four people
+    /// wounded in one raid died of infected wounds within three days. So the field also carries
+    /// <see cref="UsePerCitizenPerCrop"/> doses a citizen for the use expected while it grows
+    /// (<see cref="UseWhileGrowing"/>). Still nothing is sown while the town holds its
+    /// <see cref="MedicinePerCitizenWanted"/>, so a quiet town that tends little stops sowing as soon as it is
+    /// stocked, and one at war keeps its field.
     ///
     /// <para/><b>Who.</b> Nothing is wanted until a pawn on the map can sow the crop: healroot needs Plants
     /// <see cref="PlantProperties.sowMinSkill"/>, RimWorld's own gate, and a field nobody may sow is a field
@@ -31,16 +45,31 @@ namespace SimWorld.Farming
         /// about one each (<c>Scenarios.xml</c>), so "fewer than we started with" is when it sows.</summary>
         public const float MedicinePerCitizenWanted = 1f;
 
+        /// <summary>Doses a citizen uses while one healroot crop grows, which the field sows on top of the shortfall.
+        /// This port's own, measured rather than sourced: a town of about twenty under raids tended about three
+        /// times a day, two doses a citizen over a crop's two calendar weeks, and about a third of that in a quiet
+        /// town. One sits between them. Pinned by tests as behaviour (the field outgrows the shortfall), not as the
+        /// literal.</summary>
+        public const float UsePerCitizenPerCrop = 1f;
+
         public override int CellsWanted(Map.Map map, Settlement? settlement)
         {
             if (settlement == null) return 0;
             int missing = MedicineWanted(settlement) - MedicineInHand(settlement, map);
             if (missing <= 0 || !AnyoneCanSow(map, def.crop)) return 0;
-            return CellsFor(missing);
+            return CellsFor(missing + UseWhileGrowing(settlement));
         }
 
+        /// <summary>Doses the settlement is expected to use while one crop of the medicine grows:
+        /// <see cref="UsePerCitizenPerCrop"/> for each living citizen.</summary>
+        public static int UseWhileGrowing(Settlement settlement) =>
+            (int)Math.Ceiling(LivingCitizens(settlement) * UsePerCitizenPerCrop);
+
         /// <summary>Doses this settlement wants in hand.</summary>
-        public static int MedicineWanted(Settlement settlement)
+        public static int MedicineWanted(Settlement settlement) =>
+            (int)Math.Ceiling(LivingCitizens(settlement) * MedicinePerCitizenWanted);
+
+        private static int LivingCitizens(Settlement settlement)
         {
             int living = 0;
             IReadOnlyList<Pawn> citizens = settlement.Citizens;
@@ -48,7 +77,7 @@ namespace SimWorld.Farming
             {
                 if (!citizens[i].Dead) living++;
             }
-            return (int)Math.Ceiling(living * MedicinePerCitizenWanted);
+            return living;
         }
 
         /// <summary>Medicine the settlement holds: what is on its map plus what is in its ledger.</summary>
