@@ -23,6 +23,9 @@ namespace SimWorld.AI
     /// enclosed room. Cornered is still cornered: the fight tier sits above this one, so a raider who walks in on a
     /// child is still swung at. Below the starving tier, so a long siege never keeps a child from food it needs.
     /// Gives nothing with no raider on the map, or with no enclosed room the child can reach.
+    /// <para/>
+    /// A grown defender hurt below half while a raid presses (<see cref="TurnOut.FallsBack"/>) takes the same
+    /// cover, as a RimWorld player pulls a wounded colonist back from the line.
     /// </summary>
     public sealed class JobGiver_ChildTakeCover : ThinkNode_JobGiver
     {
@@ -45,10 +48,11 @@ namespace SimWorld.AI
         }
 
         /// <summary>Whether <paramref name="pawn"/> is a child on its feet with a raider it could reach anywhere on
-        /// its map.</summary>
+        /// its map, or a grown defender falling back from a raid.</summary>
         public static bool ShouldTakeCover(Pawn pawn)
         {
             if (pawn == null || !pawn.Spawned || pawn.Dead || pawn.Downed || !pawn.RaceProps.Humanlike) return false;
+            if (TurnOut.FallsBack(pawn)) return true;
             if (!ReferenceEquals(pawn.ageTracker?.CurLifeStage, LifeStageDefOf.HumanlikeChild)) return false;
             Map.Map map = pawn.Map!;
             float wholeMap = map.Size.x + map.Size.z;

@@ -53,6 +53,31 @@ namespace SimWorld.AI
             return false;
         }
 
+        /// <summary>
+        /// Below this share of its health a grown defender falls back from a raid: it stops looking for raiders
+        /// across the map, gets indoors as a child does (<see cref="JobGiver_ChildTakeCover"/>), and fights only
+        /// when cornered. This port's own figure, not RimWorld's, which leaves the call to its player: half.
+        /// </summary>
+        public const float FallBackHealth = 0.5f;
+
+        /// <summary>
+        /// Whether <paramref name="pawn"/> is a grown humanlike on its feet, hurt below
+        /// <see cref="FallBackHealth"/>, with a raid still pressing on its map.
+        /// <para/>
+        /// <b>Why.</b> Measured on the metal lane's arc runs with the town turned out (seed 20/99, 600 days): 48
+        /// raids, about half of each band downed and the rest sent off, and still 18 defenders killed, 7 of them
+        /// already at half health or less a second before, still trading blows (seed 20/101: 9 of 22). A RimWorld
+        /// player pulls a badly hurt colonist back from the line; nobody drafts here, so the wounded pull
+        /// themselves back.
+        /// </summary>
+        public static bool FallsBack(Pawn pawn)
+        {
+            if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            if (!pawn.Spawned || pawn.Dead || pawn.Downed || !pawn.RaceProps.Humanlike || IsChild(pawn)) return false;
+            if (pawn.health.summaryHealth.SummaryHealthPercent >= FallBackHealth) return false;
+            return UnderRaid(pawn);
+        }
+
         /// <summary>A child (the <c>HumanlikeChild</c> life stage): hides, and fights only when cornered.</summary>
         public static bool IsChild(Pawn pawn) =>
             ReferenceEquals(pawn.ageTracker?.CurLifeStage, LifeStageDefOf.HumanlikeChild);
