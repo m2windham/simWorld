@@ -81,6 +81,19 @@ namespace SimWorld.Health
         }
 
         /// <summary>
+        /// Sets <see cref="Severity"/> without re-deriving the pawn's state, for a caller that runs the state
+        /// check itself straight afterwards with more to hand than the setter has. The one caller is
+        /// <see cref="Hediff_Injury.TryMergeWith"/>: a blow that lands on a wound already there grows that wound,
+        /// and the death check for it belongs to <see cref="Pawn_HealthTracker.AddHediff(Hediff, BodyPartRecord?, DamageInfo?)"/>,
+        /// which carries the blow. Run from the setter, it killed the pawn with no <see cref="DamageInfo"/>, so a
+        /// citizen beaten to death in a brawl died "of bruise", with no killer on the record (RimWorld's setter
+        /// re-checks only on a stage change or a lethal severity, which an injury never has, so there the blow is
+        /// the one recorded). The caller owns the cache too: <see cref="HediffSet.AddDirect"/> dirties it.
+        /// </summary>
+        protected void SetSeverityWithoutStateCheck(float value) =>
+            severityInt = GenMath.Clamp(value, def.minSeverity, def.maxSeverity);
+
+        /// <summary>
         /// True when this hediff's own severity (not just which stage it falls in) feeds a cached derived
         /// quantity — currently only <see cref="Hediff_Injury"/>, whose part-health contribution, pain and
         /// bleed rate are all literally Severity, not CurStage. Everything else (diseases, added parts,
@@ -577,7 +590,8 @@ namespace SimWorld.Health
             // One wound from two blows belongs to whichever blow made more of it (ties keep the one already
             // here) — never simply the latest, which would hand a large wound to a scratch. See WoundProvenance.
             if (injury.Severity > Severity) sourceIncident = injury.sourceIncident;
-            Severity += injury.Severity;
+            // Not the Severity setter: its state check would kill with no blow to name (see the helper).
+            SetSeverityWithoutStateCheck(Severity + injury.Severity);
             ageTicks = 0;
             return true;
         }
