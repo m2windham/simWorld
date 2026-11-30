@@ -187,7 +187,7 @@ namespace SimWorld.Tests.AI
                         if (p.Dead || !p.Spawned) continue;
                         if (p.Asleep != wasAsleep[p])
                         {
-                            sb.Append("d").Append(i / GenDate.TicksPerDay).Append(" h").Append(hour).Append(' ').Append(p.LabelShort)
+                            sb.Append("d").Append(i / GenDate.TicksPerDay).Append(" h").Append(hour).Append(' ').Append(p.Label)
                               .Append(p.Asleep ? " SLEEPS" : " WAKES").Append(" rest ").Append(p.needs.rest?.CurLevel.ToString("0.00"))
                               .Append(p.Asleep ? "" : " -> " + (p.jobs?.curJob?.def.defName ?? "none")).Append('\n');
                             wasAsleep[p] = p.Asleep;
