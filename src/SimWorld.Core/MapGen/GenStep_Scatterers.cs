@@ -43,6 +43,14 @@ namespace SimWorld.MapGen
             {
                 ScatterThings(ctx, rand, foodCellsPerItem, Building.WildFoodDefOf.Plant_Berry, requireFertile: true);
             }
+
+            // Wild comfrey, the medicine a band has before it has a herbalist (Building.WildMedicineTuning).
+            // Last, so every scatter above draws exactly as it did before it was added.
+            float medicineCellsPerItem = Building.WildMedicineTuning.MedicinePlantCellsPerItem(tile);
+            if (medicineCellsPerItem > 0f)
+            {
+                ScatterThings(ctx, rand, medicineCellsPerItem, Building.WildMedicineDefOf.Plant_HealrootWild, requireFertile: true);
+            }
         }
 
         private static ThingDef PickChunkDef(RandomStream rand) =>

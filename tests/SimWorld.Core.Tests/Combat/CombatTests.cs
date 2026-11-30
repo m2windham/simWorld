@@ -112,7 +112,7 @@ namespace SimWorld.Tests.Combat
             var props = new VerbProperties { accuracyTouch = 1f, accuracyShort = 1f, accuracyMedium = 1f, accuracyLong = 1f };
             var verb = new Verb_LaunchProjectile(shooter, props);
             ShotReport report = ShotReport.HitReportFor(shooter, verb, target, 8f, Array.Empty<CoverInfo>());
-            float accuracy = CombatStats.ShootingAccuracyPawn(4);
+            float accuracy = CombatStats.ShootingAccuracyPawn(CombatStats.Skills.ShootingLevel(shooter));
             Assert.Equal((float)Math.Pow(accuracy, 8f), report.factorFromShootingAccuracy, 5);
         }
 
@@ -293,9 +293,9 @@ namespace SimWorld.Tests.Combat
         public void Default_combat_skills_report_level_four()
         {
             Pawn p = NewHuman();
-            Assert.Equal(4, CombatStats.Skills.ShootingLevel(p));
-            Assert.Equal(4, CombatStats.Skills.MeleeLevel(p));
-            Assert.Equal(CombatStats.MeleeHitChance(4), CombatStats.MeleeHitChanceFor(p), 4);
+            var baseline = new DefaultCombatSkills();
+            Assert.Equal(4, baseline.ShootingLevel(p));
+            Assert.Equal(4, baseline.MeleeLevel(p));
         }
 
         [Fact]

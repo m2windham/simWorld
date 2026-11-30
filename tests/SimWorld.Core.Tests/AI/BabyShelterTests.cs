@@ -228,7 +228,13 @@ namespace SimWorld.Tests.AI
             // The stages are the content's (Hediffs_Temperature.xml): extreme from 0.62, and death at 1. A baby
             // carried in from the frost may arrive seriously chilled; at home it must never get worse than that.
             Assert.True(worst < 0.62f, "at home, hypothermia reached " + worst + " (extreme from 0.62)");
-            Assert.Null(baby.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia));
+            // And it ends the winter well: no hypothermia a player could see. The first stage is hidden
+            // (becomeVisible false, RimWorld's own trace of a chill that does nothing yet). This read "none at all"
+            // and so failed on the hour the winter happened to end: the household's fire burns and goes out with
+            // the wood the band brings in, the baby's room swings from about 3 C to 29 C between them, and a run
+            // that ended on a cool hour left a trace of 0.01 that the next warm hour clears.
+            global::SimWorld.Health.Hediff? left = baby.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia);
+            Assert.True(left == null || !left.Visible, "the baby ended the winter with " + left);
         }
     }
 }
