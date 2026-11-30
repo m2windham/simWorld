@@ -22,9 +22,8 @@ namespace SimWorld.Tests.Building
     /// <summary>
     /// Wood in the settlement's ledger is wood on its way to a building site: the felling decision
     /// (<see cref="WorkGiver_ConstructChopWood.WoodShortfall(CoreMap, ThingDef)"/>) counts what
-    /// <see cref="SettlementBuildStock"/> will issue, and no more. Measured on an arc run (seed 20/101, threats on):
-    /// by day 300 the ledger had banked 34,836 logs felled and left lying on the map and issued 12,562 back, the
-    /// two having answered the same sites twice.
+    /// <see cref="SettlementBuildStock"/> will issue, and no more, so a site the ledger is about to supply is not
+    /// felled for as well.
     /// </summary>
     public class LedgerWoodTests : ContentTestBase
     {

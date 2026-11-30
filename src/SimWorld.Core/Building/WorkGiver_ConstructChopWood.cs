@@ -235,9 +235,10 @@ namespace SimWorld.Building
         /// <b>And what the ledger will issue.</b> Wood the map's settlement holds in its ledger is on its way to
         /// the sites too: <see cref="Economy.SettlementBuildStock"/> issues it onto the map for exactly what the
         /// blueprints and frames still lack. Counted only up to that, never toward a hearth, which the ledger does
-        /// not feed. Before this the two answered the same site twice. Measured on the metal lane's arc run (seed
-        /// 20/101, threats on): by day 300 the ledger had banked 34,836 logs of felled wood lying on the map and
-        /// issued 12,562 back to sites, and the storyteller sizes its raids by the wealth that pile counts as.
+        /// not feed. Before this the two answered the same site twice: a site the ledger was about to supply was
+        /// felled for as well. This does not by itself keep the ledger's wood small; on the metal lane's arc run
+        /// (seed 20/101, threats on) its pile also grows from trees felled by other work and from what
+        /// deconstruction and failed construction hand back, and it stayed in the thousands with this in place.
         /// </summary>
         public static int WoodShortfall(Map.Map map, ThingDef material) =>
             WoodShortfall(map, material, HuntingInitiative.SettlementFor(map));
