@@ -58,8 +58,6 @@ namespace SimWorld.Crafting
             if (map == null) throw new ArgumentNullException(nameof(map));
 
             List<Pawn> citizens = CitizensOn(map);
-            // Steel a planned generator still waits for is not the armoury's (Crafting.PowerFirst).
-            Dictionary<ThingDef, int> owedToPlants = PowerFirst.MetalOwedToPlants(map);
             // Benches only: every CompBillGiver building, in Building's order, without the rock (perf, tick-cost lane).
             IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.PotentialBillGiver);
             for (int b = 0; b < buildings.Count; b++)
@@ -87,12 +85,12 @@ namespace SimWorld.Crafting
                     // (Crafting.Armoury, era-arc finding 5).
                     if (Armoury.TryPlanRangedBill(map, buildings[b].def, recipe, citizens, out int rangedLacking))
                     {
-                        UpdateBill(comp, recipe, PowerFirst.HoldsBack(map, recipe, owedToPlants) ? 0 : rangedLacking);
+                        UpdateBill(comp, recipe, rangedLacking);
                         continue;
                     }
                     if (Armoury.TryPlanArmourBill(map, recipe, citizens, out int armourLacking))
                     {
-                        UpdateBill(comp, recipe, PowerFirst.HoldsBack(map, recipe, owedToPlants) ? 0 : armourLacking);
+                        UpdateBill(comp, recipe, armourLacking);
                         continue;
                     }
                     UpdateBill(comp, recipe, Lacking(recipe, citizens));
@@ -158,7 +156,7 @@ namespace SimWorld.Crafting
                     if (pawn.apparel != null && !pawn.apparel.WouldConflictWithWorn(product)) return true;
                 }
                 else if (pawn.equipment != null && pawn.equipment.Primary == null
-                    && !pawn.WorkTagIsDisabled(WorkTags.Violent) && ArmsBearers.OldEnough(pawn))
+                    && !pawn.WorkTagIsDisabled(WorkTags.Violent))
                 {
                     return true;
                 }

@@ -117,9 +117,6 @@ namespace SimWorld.Tests.AI
                 sb.Append("h").Append(hour).Append(" asleep ").Append(band.Count(p => !p.Dead && p.Spawned && p.Asleep)).Append(" awake: ");
                 foreach (var g in awake.GroupBy(p => (p.jobs?.curJob?.def.defName ?? "none") + "/" + p.ageTracker.CurLifeStage?.defName))
                     sb.Append(g.Key).Append('x').Append(g.Count()).Append(' ');
-                foreach (Pawn c in awake.Where(p => TurnOut.IsChild(p)))
-                    sb.Append(" [").Append(c.Label).Append(" cover ").Append(JobGiver_ChildTakeCover.ShouldTakeCover(c)).Append(" tgt ")
-                      .Append(AttackTargetFinder.BestAttackTarget(c, 1000f) is Pawn bt ? bt.Label + "/" + bt.def.defName + "/mh " + AttackTargetsUtility.IsManhunting(bt) + "/angry " + (bt.mindState?.angryAt?.Label ?? "-") : "none").Append(']');
                 sb.Append(" rest ").Append(string.Join(",", awake.Select(p => (p.needs.rest?.CurLevel ?? -1f).ToString("0.00"))));
                 var mh = home.InteriorMap!.mapPawns.AllPawnsSpawned.Where(p => !p.RaceProps.Humanlike && (AttackTargetsUtility.IsManhunting(p) || p.mindState?.angryAt != null)).ToList();
                 sb.Append(" angryAnimals ").Append(mh.Count).Append('\n');

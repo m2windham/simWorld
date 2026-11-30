@@ -238,11 +238,6 @@ namespace SimWorld.Map
             Crafting.SmeltingInitiative.TickMap(this);
             // The rock it wants dug: Mine designations by need (AI.MiningInitiative, same cadence).
             AI.MiningInitiative.TickMap(this);
-            // New seams in the hills for a town that knows a metal and has run out of its ore (AI.ProspectingInitiative).
-            AI.ProspectingInitiative.TickMap(this);
-
-            // And where no seam can be found, a caravan buys the ore from a neighbour with some.
-            Economy.MetalImport.TickMap(this);
 
             // Raids: each lord notices who it has lost and whether that, or the clock, ends the assault.
             lordManager.LordManagerTick();

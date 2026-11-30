@@ -40,8 +40,7 @@ namespace SimWorld.AI
     /// <item><b>The bedroom is staged by its room</b> (comfort lane), RimWorld's
     /// <c>Thought_MemoryRoomImpressiveness</c>: the impressiveness of the room the bed stands in
     /// (<see cref="RoomStats"/>), so a household that moves from a pit house to a furnished stone town house
-    /// sleeps better for it. The barracks is not staged. A house in disrepair (<see cref="Dwelling.IsInDisrepair"/>)
-    /// sleeps one stage below its room until it is repaired.</item>
+    /// sleeps better for it. The barracks is not staged.</item>
     /// </list>
     /// </summary>
     public static class BedThoughtUtility
@@ -71,32 +70,8 @@ namespace SimWorld.AI
             }
             var memory = (Thought_Memory)Activator.CreateInstance(SleepThoughtDefOf.SleptInBedroom.ThoughtClass)!;
             memory.def = SleepThoughtDefOf.SleptInBedroom;
-            memory.forcedStage = Math.Min(HomeStage(bed), memory.def.stages.Count - 1);
+            memory.forcedStage = Math.Min(BedroomStage(bed), memory.def.stages.Count - 1);
             memories.TryGainMemory(memory);
-        }
-
-        /// <summary>
-        /// The bedroom stage of a night in <paramref name="bed"/>, a bed in its sleeper's own house. A whole house
-        /// gives its room's stage (<see cref="BedroomStage"/>) and remembers it. A house that needs repair
-        /// (<see cref="Dwelling.IsInDisrepair"/>) is still home, a better night than the dormitory's barracks, but a
-        /// poorer one than the same house whole: one stage below what it gave whole (repair lane); a hovel, already
-        /// the lowest stage, can sleep no worse. Translated:
-        /// RimWorld has no houses to fall into disrepair; a room with a hole in it is simply outdoors.
-        /// </summary>
-        public static int HomeStage(Thing bed)
-        {
-            int stage = BedroomStage(bed);
-            Map.Map? map = bed.Map;
-            Dwelling? house = DwellingUtility.DwellingOfBed(bed);
-            if (map == null || house == null) return stage;
-            if (house.IsComplete(map))
-            {
-                house.wholeBedroomStage = stage;
-                return stage;
-            }
-            if (!house.IsInDisrepair(map)) return stage;
-            int whole = house.wholeBedroomStage >= 0 ? house.wholeBedroomStage : Math.Min(stage, RoomStats.MediocreStage);
-            return Math.Max(0, whole - 1);
         }
 
         /// <summary>The impressiveness stage of the room <paramref name="bed"/> stands in (comfort lane,
