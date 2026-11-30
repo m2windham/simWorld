@@ -38,12 +38,15 @@ namespace SimWorld.Tests.AI
             Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(home.tile).Outcome);
             List<Pawn> band = home.Citizens.Where(p => p.Spawned && p.RaceProps.Humanlike).ToList();
 
-            // A day to settle, then a day counted: asleep in the night block (0h-4h) against the working day (10h-16h).
+            // Two days to settle, then a day counted: asleep in the night block (0h-4h) against the working day
+            // (10h-16h). The band arrives at midnight and naps through its first morning, so the first nights find
+            // many rested and up before dawn: on the merged 2026-11 build nights one to three averaged about 8.6,
+            // 10.0 and 11.8 asleep of 20. What is under test is the settled clock, not the arrival.
             int night = 0, nightSamples = 0, day = 0, daySamples = 0;
-            for (int i = 0; i < GenDate.TicksPerDay * 2; i++)
+            for (int i = 0; i < GenDate.TicksPerDay * 3; i++)
             {
                 Find.TickManager.DoSingleTick();
-                if (i < GenDate.TicksPerDay || i % 500 != 0) continue;
+                if (i < GenDate.TicksPerDay * 2 || i % 500 != 0) continue;
                 int hour = GenDate.HourOfDay(Find.TickManager.TicksAbs, SimWorld.Building.PlantUtility.AssumedLongitudeDegrees);
                 int asleep = band.Count(p => !p.Dead && p.Spawned && p.Asleep);
                 if (hour <= 4) { night += asleep; nightSamples++; }
