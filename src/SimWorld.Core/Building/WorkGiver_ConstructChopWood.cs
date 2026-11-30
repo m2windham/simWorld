@@ -231,8 +231,20 @@ namespace SimWorld.Building
         /// Loose stacks count wherever they lie, reachable or not and whoever has reserved them: a stack a
         /// hauler has reserved is on its way to a site already, and a stack nobody can reach is rare enough on
         /// a settlement's own map that pretending it is not there costs a tree at worst.
+        /// <para/>
+        /// <b>And what the ledger will issue.</b> Wood the map's settlement holds in its ledger is on its way to
+        /// the sites too: <see cref="Economy.SettlementBuildStock"/> issues it onto the map for exactly what the
+        /// blueprints and frames still lack. Counted only up to that, never toward a hearth, which the ledger does
+        /// not feed. Before this the two answered the same site twice. Measured on the metal lane's arc run (seed
+        /// 20/101, threats on): by day 300 the ledger had banked 34,836 logs of felled wood lying on the map and
+        /// issued 12,562 back to sites, and the storyteller sizes its raids by the wealth that pile counts as.
         /// </summary>
-        public static int WoodShortfall(Map.Map map, ThingDef material)
+        public static int WoodShortfall(Map.Map map, ThingDef material) =>
+            WoodShortfall(map, material, HuntingInitiative.SettlementFor(map));
+
+        /// <summary><see cref="WoodShortfall(Map.Map, ThingDef)"/> for a map whose owning settlement is
+        /// <paramref name="settlement"/> (null: none, so no ledger to count).</summary>
+        public static int WoodShortfall(Map.Map map, ThingDef material, World.Settlement? settlement)
         {
             int needed = 0;
             IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);
@@ -245,6 +257,7 @@ namespace SimWorld.Building
             {
                 if (frames[i] is Frame f) needed += f.MaterialStillNeeded(material);
             }
+            int forSites = needed;
             needed += FuelWanted(map, material);
             if (needed <= 0) return 0;
 
@@ -254,6 +267,9 @@ namespace SimWorld.Building
             {
                 if (stacks[i].Spawned) onItsWay += stacks[i].stackCount;
             }
+            // What the ledger will issue: the sites' lack beyond what lies on the map, as SettlementBuildStock
+            // reckons it, and no more than it holds.
+            if (settlement != null && forSites > onItsWay) onItsWay += Math.Min(settlement.StoreCountOf(material), forSites - onItsWay);
             IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawns;
             for (int i = 0; i < pawns.Count; i++)
             {
