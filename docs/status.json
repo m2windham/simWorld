@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-29",
-  "testsTotal": 3823,
+  "testsTotal": 3828,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1116,7 +1116,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/AI",
       "status": "verified",
-      "tests": 204,
+      "tests": 209,
       "items": [
         {
           "id": "ai.thinktree",
@@ -1186,6 +1186,11 @@
         {
           "id": "ai.hunt.ledger",
           "label": "The hunting gate reads the settlement's whole food, map plus ledger (HuntingInitiative.ShortOfFood, the same figure FarmingTuning.DaysOfFoodStored reads). SettlementStockInitiative issues the ledger to the map up to the larder, so the map alone sat at the larder until the ledger was empty and the gate did not track what the settlement had to eat (era-arc 9.6, 11.1). Open: band 20 seed 99 emptied its store in years 4 to 6 of the arc, cause not traced (era-arc 11.4). Pinned by HuntingAITests.Food_in_the_ledger_closes_the_gate_now_that_the_ledger_is_issued_to_the_map and The_gate_reads_the_map_and_the_ledger_together.",
+          "done": true
+        },
+        {
+          "id": "ai.hunt.hides",
+          "label": "A settlement hunts for hides as well as for meat (AI/LeatherHunting.cs). Leather comes only from butchering and the town hunted only while short of food, so once its fields fed it the first months' hides were all it ever had: 42 hide coats for 59 people on seed 4242, and 8 of 29 in armour on day 210 under raids in a populated world (2026-11-30 arcs). The hunt gate now also opens while the leather held, map plus ledger, cannot pay for the standing leather bills; out for hides alone a hunter takes only animals with a hide; and a leather recipe stays in reach while a wild animal that yields it stands on the map (Armoury.IngredientsInReach), so the bill is not dropped the day the last hide is used. Translation: a RimWorld player marks animals for hunting when the tailor runs out of hides. Pinned by LeatherHuntingTests (5).",
           "done": true
         },
         {
