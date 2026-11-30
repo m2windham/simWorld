@@ -1458,7 +1458,7 @@
       "id": "combat",
       "n": 12,
       "rimworld": "Combat",
-      "translation": "Unchanged mechanics; armies are groups of full agents. Nobody drafts: RimWorld's player calls every fighter out when the raid letter lands, and here the raid itself is the alarm (TurnOut). It ends when the raid turns to leave, so the town defends and does not pursue.",
+      "translation": "Unchanged mechanics; armies are groups of full agents. Nobody drafts: RimWorld's player calls every fighter out when the raid letter lands, and here the raid itself is the alarm (TurnOut). It ends when the raid turns to leave, so the town defends and does not pursue. The two other moves a player drafts by hand were built and measured and left out (raid deaths at day 270, threats on, nine seeds 99 and 101 to 108): a bowman stepping back from a clubman toward an armed friend cost lives (21 against 12 on seeds 99, 101 and 102), because nothing in this port makes a hit stagger and a clubman follows step for step; defenders covering the friend in trouble first (focus fire) did not help (33 against 28).",
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Combat · Map · Building · Factions · Health/Damage (armor)",
       "status": "verified",
