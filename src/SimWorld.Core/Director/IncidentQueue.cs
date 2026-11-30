@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SimWorld.Factions;
 using SimWorld.Sim;
 
 namespace SimWorld.Director
@@ -10,6 +11,12 @@ namespace SimWorld.Director
         public float points;
         public bool forced;
         public IIncidentTarget? target;
+
+        /// <summary>The faction the incident is to be carried out by (<see cref="IncidentParms.faction"/>), or
+        /// null to let the worker choose as it does for any firing. A reprisal raid is queued by the one faction
+        /// that was refused (<see cref="Quests.QuestPart_Tribute"/>); without this it would arrive under whatever
+        /// enemy the raid worker happened to draw.</summary>
+        public Faction? faction;
         public int fireTick;
 
         public QueuedIncident()
@@ -22,11 +29,12 @@ namespace SimWorld.Director
             points = firingIncident.parms.points;
             forced = firingIncident.parms.forced;
             target = firingIncident.parms.target;
+            faction = firingIncident.parms.faction;
             this.fireTick = fireTick;
         }
 
         public FiringIncident ToFiringIncident() =>
-            new FiringIncident(def, null, new IncidentParms { target = target!, points = points, forced = forced });
+            new FiringIncident(def, null, new IncidentParms { target = target!, points = points, forced = forced, faction = faction });
 
         public void ExposeData()
         {
@@ -36,6 +44,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref points, "points");
             Scribe_Values.Look(ref forced, "forced");
             Scribe_References.Look(ref target, "target");
+            Scribe_References.Look(ref faction, "faction");
             Scribe_Values.Look(ref fireTick, "fireTick");
         }
     }

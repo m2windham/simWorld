@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-11-30",
-  "testsTotal": 3956,
+  "testsTotal": 3978,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2099,7 +2099,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Quests · Scenario · Letters (quests.moments' curator lives in src/SimWorld.Core/Director — see director.chronicle)",
       "status": "verified",
-      "tests": 46,
+      "tests": 68,
       "items": [
         {
           "id": "quests.scenario",
@@ -2144,6 +2144,16 @@
         {
           "id": "quests.tribute",
           "label": "A tribute demand that can be answered. Quest_Tribute shipped for four batches as a script that set demandSilver from the threat points, sent a letter, waited out the offer and ended Fail — always, identically, whether the civilization was rich or destitute. Nothing read demandSilver, no coin moved either way, and refusing cost nothing, so 'or threatens reprisal' in its own description had no mechanism behind it: the exact mirror of the reward-sink defect, with value unable to leave the civilization as it had been unable to enter. QuestPart_Tribute answers out of the same seat a reward is paid into (QuestCivilization, extracted from the reward sink so both directions provably touch one ledger), and QuestNode_Tribute branches at runtime, which QuestNode_IsSet/IsTrue cannot — they branch during generation, before the quest has run. All or nothing, since a part-payment would need a fraction-to-goodwill rule nobody could source; paid if affordable, since there is no player-input model at this seam; the reprisal applied by the tribute part rather than through QuestPart_Reward, because that part feeds Quest.RewardsSummary and a reprisal is not a reward; and deliberately not scaled by questRewardValueFactor, which is a factor on reward value, not on a cost.",
+          "done": true
+        },
+        {
+          "id": "quests.offerterms",
+          "label": "A quest offer says who sends it, what it asks, what it pays, the risk and what refusing does, read off its own parts (QuestOfferTerms) so the words cannot drift from what Accept and Reject do; the god view hands the same terms, with the treasury and time left read live, on PendingLetterView.Quest (QuestOfferView)",
+          "done": true
+        },
+        {
+          "id": "quests.reprisal",
+          "label": "Refusing a tribute brings the reprisal its letter promises, in proportion. An unmet demand (turned down, left to lapse, or accepted with too little in the treasury when it falls due) costs goodwillOnRefusal with the rival every time. If that leaves the rival hostile and FactionRaidRules.CanRaidYet passes, the rival raids once, QuestPart_Tribute.ReprisalRaidDelayTicks later (2 days, unsourced), with raid points equal to the silver it demanded, so a bigger demand brings a bigger raid; a rival on middling terms only loses goodwill, and paying brings nothing. A 'Reprisal coming' letter warns. The letter's Risk and If-you-refuse lines read the same test the reprisal runs (QuestPart_Tribute.RefusalWouldBringRaid). A queued incident now carries its faction through a save.",
           "done": true
         }
       ],

@@ -1,8 +1,10 @@
 using System.Globalization;
 
 using SimWorld.Defs;
+using SimWorld.Director;
 using SimWorld.Economy;
 using SimWorld.Factions;
+using SimWorld.Letters;
 using SimWorld.Sim;
 using SimWorld.World;
 
@@ -49,6 +51,21 @@ namespace SimWorld.Quests
     /// <see cref="QuestManager.QuestManagerTick"/>, so drawing from the ambient <see cref="Rand"/> stream
     /// would shift every subsequent roll in the game by the accident of when an offer happened to expire.
     ///
+    /// <para/><b>The reprisal.</b> A demand that goes unmet — turned down, ignored until the offer lapsed
+    /// (<see cref="Notify_OfferDeclined"/>), or accepted with a treasury too short when it fell due — gets one
+    /// answer, sized to the demand and to how the demander already stands with the civilization:
+    /// <list type="bullet">
+    /// <item>goodwill with them falls by <see cref="goodwillOnRefusal"/>, every time; and</item>
+    /// <item>if that leaves them hostile, and they are able to raid yet (<see cref="FactionRaidRules.CanRaidYet"/>),
+    /// they raid once, <see cref="ReprisalRaidDelayTicks"/> later, at the demand's own figure as raid points —
+    /// the threat points the demand was set from, so a larger demand brings a larger raid. The raid is the
+    /// ordinary <see cref="IncidentWorker_RaidEnemy"/> carried out by that faction, through the storyteller's
+    /// own queue.</item>
+    /// </list>
+    /// A rival on good or middling terms only sulks; repeated refusals walk it toward hostility, and then the
+    /// next refusal is answered with force. Nothing here makes a neutral rival hostile in one step or invents
+    /// a war: that would be a punishment out of proportion to one unpaid demand.
+    ///
     /// <para/><b>Translation, recorded.</b> RimWorld has nothing to port 1:1 here. Its equivalent demands are
     /// satisfied by physically loading goods onto a caravan and sending it to the quest giver, and this port
     /// has no caravan-to-quest-giver flow — one civilization, many settlements, and mostly no maps. So the
@@ -80,6 +97,11 @@ namespace SimWorld.Quests
         /// promises. Negative, or the refusal costs nothing and the demand is theatre again.</summary>
         public float goodwillOnRefusal;
 
+        /// <summary>How long after the refusal a reprisal raid arrives: two days. This port's own figure, with
+        /// nothing in RimWorld to source it from — long enough to be warned and get ready, short enough that the
+        /// raid reads as the answer to the refusal. Tests pin that it comes later, not this literal.</summary>
+        public const int ReprisalRaidDelayTicks = 2 * GenDate.TicksPerDay;
+
         public string outSignalPaid = "";
 
         public string outSignalRefused = "";
@@ -109,12 +131,103 @@ namespace SimWorld.Quests
 
             int goodwill = ApplyGoodwill(paid ? goodwillOnPayment : goodwillOnRefusal,
                 paid ? PaidReason : RefusedReason);
+            int raidTick = paid ? -1 : QueueReprisalRaid();
 
-            Outcome = new TributeOutcome(paid, demanded, handedOver, held, goodwill, treasury?.name ?? "");
+            Outcome = new TributeOutcome(paid, demanded, handedOver, held, goodwill, treasury?.name ?? "", raidTick, declined: false);
             RecordChronicle(Outcome.Value);
+            if (raidTick >= 0) WarnOfRaid();
 
             string outSignal = paid ? outSignalPaid : outSignalRefused;
             if (outSignal.Length > 0) quest.SendSignal(outSignal);
+        }
+
+        /// <summary>The offer was turned down, or left until it lapsed: the demand went unmet, so the reprisal
+        /// follows now — the same one an accepted demand the treasury could not cover brings. Before this an
+        /// offer declined ended with the parts cleaned up and nothing else, so refusing was free and the
+        /// "or threatens reprisal" in the quest's own description was not true of the one answer most players
+        /// would give.</summary>
+        public override void Notify_OfferDeclined()
+        {
+            if (Outcome.HasValue) return;
+            int demanded = Rounded(silverDemanded);
+            if (demanded <= 0) return;
+
+            Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
+            int held = treasury != null && EconomyThingDefOf.Silver != null
+                ? treasury.StoreCountOf(EconomyThingDefOf.Silver)
+                : 0;
+
+            int goodwill = ApplyGoodwill(goodwillOnRefusal, RefusedReason);
+            int raidTick = QueueReprisalRaid();
+
+            Outcome = new TributeOutcome(false, demanded, 0, held, goodwill, treasury?.name ?? "", raidTick, declined: true);
+            RecordChronicle(Outcome.Value);
+            if (raidTick >= 0) WarnOfRaid();
+        }
+
+        /// <summary>The faction making the demand as it stands in this world, or null with none of its kind (a
+        /// solo start) or no player faction to be refused by.</summary>
+        public Faction? DemandingFaction()
+        {
+            if (string.IsNullOrEmpty(factionDefName)) return null;
+            FactionManager factions = Find.FactionManager;
+            Faction? player = factions.OfPlayer;
+            if (player == null) return null;
+            FactionDef? def = DefDatabase<FactionDef>.GetNamedSilentFail(factionDefName!);
+            if (def == null) return null;
+            Faction? other = factions.FirstFactionOfDef(def);
+            return other == null || ReferenceEquals(other, player) ? null : other;
+        }
+
+        /// <summary>
+        /// Whether refusing now would bring a raid as well as the goodwill loss: the demander would be hostile
+        /// once <see cref="goodwillOnRefusal"/> is applied, can raid yet, and there is a civilization to raid
+        /// and a demand to size it by. Read by the offer's own words (<see cref="QuestOfferTerms.IfRefusedText"/>)
+        /// so the letter says what refusing does on the day it is read.
+        /// </summary>
+        public bool RefusalWouldBringRaid()
+        {
+            Faction? other = DemandingFaction();
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (other == null || player == null) return false;
+            if (Rounded(silverDemanded) <= 0 || QuestCivilization.Current == null) return false;
+            int after = GenMath.Clamp(player.GoodwillWith(other) + Rounded(goodwillOnRefusal), -100, 100);
+            bool hostileAfter = player.HostileTo(other) || Faction.KindFromGoodwill(after) == FactionRelationKind.Hostile;
+            return hostileAfter && FactionRaidRules.CanRaidYet(other);
+        }
+
+        /// <summary>Queues the reprisal raid when the demander is hostile now (after the goodwill loss) and can
+        /// raid yet; returns the tick it arrives, or -1 when no raid is coming. No roll here — the raid's own
+        /// rolls happen when it fires, through <see cref="Storyteller.TryFire"/>, like any queued incident.</summary>
+        private int QueueReprisalRaid()
+        {
+            Faction? other = DemandingFaction();
+            Faction? player = Find.FactionManager.OfPlayer;
+            CivilizationTarget? target = QuestCivilization.Current;
+            int points = Rounded(silverDemanded);
+            if (other == null || player == null || target == null || points <= 0) return -1;
+            if (!player.HostileTo(other) || !FactionRaidRules.CanRaidYet(other)) return -1;
+
+            int fireTick = Find.TickManager.TicksGame + ReprisalRaidDelayTicks;
+            var parms = new IncidentParms { target = target, points = points, forced = true, faction = other };
+            Find.Storyteller.incidentQueue.Add(new FiringIncident(IncidentDefOf.RaidEnemy, null, parms), fireTick);
+            return fireTick;
+        }
+
+        /// <summary>A raid that arrives unannounced two days after a refusal reads as the storyteller's, not as
+        /// the answer to it. One letter says which it is.</summary>
+        private void WarnOfRaid()
+        {
+            Faction? other = DemandingFaction();
+            string who = other != null && other.name.Length > 0 ? other.name : "The rival";
+            LetterDef def = DefDatabase<LetterDef>.GetNamedSilentFail("ThreatSmall") ?? LetterDefOf.NegativeEvent;
+            Find.LetterStack.ReceiveLetter(new StandardLetter
+            {
+                def = def,
+                label = "Reprisal coming",
+                text = who + " takes the unpaid tribute as an insult. Their raiders will arrive in "
+                       + GenDate.ToStringTicksToPeriod(ReprisalRaidDelayTicks) + ".",
+            });
         }
 
         /// <summary>Moves the player civilization's relation with the demanding faction. Returns what actually
@@ -124,18 +237,10 @@ namespace SimWorld.Quests
         private int ApplyGoodwill(float amount, string reason)
         {
             int change = Rounded(amount);
-            if (change == 0 || string.IsNullOrEmpty(factionDefName)) return 0;
-
-            FactionManager factions = Find.FactionManager;
-            Faction? player = factions.OfPlayer;
-            if (player == null) return 0;
-
-            FactionDef? def = DefDatabase<FactionDef>.GetNamedSilentFail(factionDefName!);
-            if (def == null) return 0;
-
-            Faction? other = factions.FirstFactionOfDef(def);
-            if (other == null || ReferenceEquals(other, player)) return 0;
-
+            if (change == 0) return 0;
+            Faction? player = Find.FactionManager.OfPlayer;
+            Faction? other = DemandingFaction();
+            if (player == null || other == null) return 0;
             return player.TryAffectGoodwillWith(other, change, reason: reason) ? change : 0;
         }
 
@@ -150,8 +255,9 @@ namespace SimWorld.Quests
                 ? "Tribute paid: " + Num(outcome.HandedOver) + " silver out of "
                   + (outcome.Recipient.Length > 0 ? outcome.Recipient + "'s stores" : "the treasury") + "."
                 : "Tribute refused: " + Num(outcome.Demanded) + " silver demanded, "
-                  + Num(outcome.Held) + " held"
-                  + (outcome.GoodwillApplied != 0 ? ", goodwill down " + Num(-outcome.GoodwillApplied) : "") + ".";
+                  + (outcome.Declined ? "offer turned down" : Num(outcome.Held) + " held")
+                  + (outcome.GoodwillApplied != 0 ? ", goodwill down " + Num(-outcome.GoodwillApplied) : "")
+                  + (outcome.RaidArrivalTick >= 0 ? ", a reprisal raid coming" : "") + ".";
 
             Find.Storyteller.RecordChronicle(line);
         }
@@ -179,8 +285,11 @@ namespace SimWorld.Quests
     /// </summary>
     public readonly struct TributeOutcome
     {
-        internal TributeOutcome(bool paid, int demanded, int handedOver, int held, int goodwillApplied, string recipient)
+        internal TributeOutcome(bool paid, int demanded, int handedOver, int held, int goodwillApplied, string recipient,
+            int raidArrivalTick = -1, bool declined = false)
         {
+            RaidArrivalTick = raidArrivalTick;
+            Declined = declined;
             Paid = paid;
             Demanded = demanded;
             HandedOver = handedOver;
@@ -209,8 +318,16 @@ namespace SimWorld.Quests
         /// <summary>The settlement that paid, or "" when the civilization had no settlement to pay from.</summary>
         public string Recipient { get; }
 
+        /// <summary>The tick the reprisal raid arrives, or -1 when none is coming (the demand was paid, or the
+        /// demander is not hostile, cannot raid yet, or is not in this world).</summary>
+        public int RaidArrivalTick { get; }
+
+        /// <summary>True when the offer itself was turned down or left to lapse, rather than accepted and then
+        /// not covered when it fell due.</summary>
+        public bool Declined { get; }
+
         /// <summary>True when this demand left the civilization measurably different — the property the whole
         /// class exists to make true.</summary>
-        public bool ChangedTheWorld => HandedOver > 0 || GoodwillApplied != 0;
+        public bool ChangedTheWorld => HandedOver > 0 || GoodwillApplied != 0 || RaidArrivalTick >= 0;
     }
 }
