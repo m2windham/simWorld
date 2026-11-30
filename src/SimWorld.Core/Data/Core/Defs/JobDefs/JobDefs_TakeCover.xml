@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A child getting indoors while raiders are on the map and staying there. Bound by
+       SimWorld.AI.TakeCoverJobDefOf; given by JobGiver_ChildTakeCover. -->
+
+  <JobDef>
+    <defName>GotoTakeCover</defName>
+    <label>take cover</label>
+    <driverClass>SimWorld.AI.JobDriver_GotoTakeCover</driverClass>
+    <reportString>running indoors.</reportString>
+  </JobDef>
+
+  <JobDef>
+    <defName>Wait_TakeCover</defName>
+    <label>hide from raiders</label>
+    <driverClass>SimWorld.AI.JobDriver_WaitTakeCover</driverClass>
+    <reportString>hiding from raiders.</reportString>
+  </JobDef>
+
+</Defs>

@@ -115,6 +115,14 @@
           </subNodes>
         </li>
 
+        <!--
+          A child gets indoors while raiders are on the map (SimWorld.AI.JobGiver_ChildTakeCover, the standing
+          form of a RimWorld player's safe area). Below the fight tier, so a cornered child still swings; below
+          starving, so a siege never keeps a child from food; above emergency and routine work, which is what had
+          children cleaning the yards while the raid went on.
+        -->
+        <li Class="SimWorld.AI.JobGiver_ChildTakeCover" />
+
         <li Class="SimWorld.AI.JobGiver_Work">
           <emergency>true</emergency>
         </li>
