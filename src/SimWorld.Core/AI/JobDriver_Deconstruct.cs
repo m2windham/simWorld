@@ -51,10 +51,11 @@ namespace SimWorld.AI
             float workDone = 0f;
             work.tickAction = () =>
             {
-                Thing building = work.Job.GetTarget(TargetIndex.A).Thing!;
+                Thing? building = work.Job.GetTarget(TargetIndex.A).Thing;
                 // Only a building comes down this way; anything else ordered here (MapCommands.OrderJob takes any
-                // job on any thing) ends the job rather than being destroyed.
-                if (building.def.category != ThingCategory.Building || building.def.mineable)
+                // job on any thing, or on a bare cell, which has no thing at all) ends the job rather than being
+                // destroyed or throwing.
+                if (building == null || building.def.category != ThingCategory.Building || building.def.mineable)
                 {
                     EndJobWith(JobCondition.Incompletable);
                     return;

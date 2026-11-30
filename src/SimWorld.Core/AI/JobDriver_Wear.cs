@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 
 using SimWorld.Map;
+using SimWorld.Defs;
 using SimWorld.Things;
 
 namespace SimWorld.AI
@@ -21,18 +22,32 @@ namespace SimWorld.AI
         public override bool TryMakePreToilReservations() =>
             pawn.Map != null && pawn.Map.reservationManager.CanReserve(pawn, job.GetTarget(TargetIndex.A));
 
+        /// <summary>
+        /// True when the target is not loose apparel. The giver only ever picks some, but a player's order can name
+        /// anything (<c>MapCommands.OrderJob</c> leaves a wrong target to the driver), and the last toil despawns
+        /// whatever it is handed: ordered at a person or a building, it lifted the target off the map and then
+        /// threw because it had no apparel properties, leaving the thing gone from the world.
+        /// </summary>
+        private bool NotApparel()
+        {
+            Thing? t = job.GetTarget(TargetIndex.A).Thing;
+            return t == null || t == pawn || t.def.category != ThingCategory.Item || !t.def.IsApparel;
+        }
+
         public override IEnumerable<Toil> MakeNewToils()
         {
             yield return Toils_Reserve.Reserve(TargetIndex.A);
             Toil gotoApparel = Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.OnCell);
             gotoApparel.FailOnDespawnedOrNull(TargetIndex.A);
+            gotoApparel.FailOn(NotApparel);
             yield return gotoApparel;
             Toil wait = Toils_General.Wait(WearDurationTicks);
             wait.FailOnDespawnedOrNull(TargetIndex.A);
+            wait.FailOn(NotApparel);
             yield return wait;
             yield return Toils_General.Do(() =>
             {
-                if (job.GetTarget(TargetIndex.A).Thing is not ThingWithComps apparel || !apparel.Spawned) return;
+                if (NotApparel() || job.GetTarget(TargetIndex.A).Thing is not ThingWithComps apparel || !apparel.Spawned) return;
                 Map.Map map = apparel.Map!;
                 apparel.DeSpawn();
                 DropConflicting(apparel, map);
