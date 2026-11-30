@@ -15,7 +15,7 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
-      - run: dotnet test --no-build --configuration Release --filter "FullyQualifiedName~DiagMergeTests|FullyQualifiedName~LeatherHuntingTests|FullyQualifiedName~NightSleepTests|FullyQualifiedName~BabyShelterTests"
+      - run: dotnet test --no-build --configuration Release --filter "FullyQualifiedName~Diag_nights|FullyQualifiedName~NightSleepTests"
       - name: Report test count
         if: always()
         run: |

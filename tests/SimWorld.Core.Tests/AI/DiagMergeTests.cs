@@ -174,19 +174,34 @@ namespace SimWorld.Tests.AI
             Settlement home = game.CivilizationTarget.Seat!;
             Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(home.tile).Outcome);
             List<Pawn> band = home.Citizens.Where(p => p.Spawned && p.RaceProps.Humanlike).ToList();
-            var night = new float[4]; var nn = new int[4]; var day = new float[4]; var dn = new int[4];
-            for (int i = 0; i < GenDate.TicksPerDay * 4; i++)
+            var sb = new StringBuilder();
+            var wasAsleep = band.ToDictionary(p => p, p => p.Asleep);
+            var jobsAwake = new Dictionary<string, int>();
+            for (int i = 0; i < GenDate.TicksPerDay * 3; i++)
             {
                 Find.TickManager.DoSingleTick();
-                if (i % 500 != 0) continue;
-                int d = i / GenDate.TicksPerDay;
                 int hour = GenDate.HourOfDay(Find.TickManager.TicksAbs, SimWorld.Building.PlantUtility.AssumedLongitudeDegrees);
-                int asleep = band.Count(p => !p.Dead && p.Spawned && p.Asleep);
-                if (hour <= 4) { night[d] += asleep; nn[d]++; }
-                else if (hour >= 10 && hour <= 16) { day[d] += asleep; dn[d]++; }
+                if (i >= GenDate.TicksPerDay && i % 100 == 0)
+                    foreach (Pawn p in band)
+                    {
+                        if (p.Dead || !p.Spawned) continue;
+                        if (p.Asleep != wasAsleep[p])
+                        {
+                            sb.Append("d").Append(i / GenDate.TicksPerDay).Append(" h").Append(hour).Append(' ').Append(p.LabelShort)
+                              .Append(p.Asleep ? " SLEEPS" : " WAKES").Append(" rest ").Append(p.needs.rest?.CurLevel.ToString("0.00"))
+                              .Append(p.Asleep ? "" : " -> " + (p.jobs?.curJob?.def.defName ?? "none")).Append('\n');
+                            wasAsleep[p] = p.Asleep;
+                        }
+                    }
+                if (i >= GenDate.TicksPerDay * 2 && i % 500 == 0 && hour <= 4)
+                    foreach (Pawn p in band.Where(p => !p.Dead && p.Spawned && !p.Asleep))
+                    {
+                        string k = (p.jobs?.curJob?.def.defName ?? "none") + " rest" + ((int)((p.needs.rest?.CurLevel ?? 0) * 10) / 10f).ToString("0.0");
+                        jobsAwake[k] = jobsAwake.TryGetValue(k, out int c) ? c + 1 : 1;
+                    }
             }
-            var sb = new StringBuilder();
-            for (int d = 0; d < 4; d++) sb.Append("day ").Append(d).Append(": night ").Append((night[d] / nn[d]).ToString("0.0")).Append(" day ").Append((day[d] / dn[d]).ToString("0.0")).Append('\n');
+            sb.Append("NIGHT 3 awake samples:\n");
+            foreach (var kv in jobsAwake.OrderByDescending(k => k.Value)) sb.Append(kv.Value).Append(' ').Append(kv.Key).Append('\n');
             Assert.Fail("DIAG NIGHTS\n" + sb);
         }
     }
