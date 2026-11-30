@@ -52,10 +52,52 @@ namespace SimWorld.AI
             if (thing.def != ResearchWorkDefOf.ResearchBench || thing.Destroyed || !thing.Spawned) return false;
             if (Find.ResearchManager.CurrentProj == null) return false;
             if (!Reachability.CanReach(pawn, thing, PathEndMode)) return false;
-            return pawn.Map!.reservationManager.CanReserve(pawn, thing);
+            return pawn.Map!.reservationManager.CanReserve(pawn, thing) || StandInAt(pawn, thing) != null;
         }
 
-        public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false) =>
-            new Job(ResearchWorkDefOf.Research, thing);
+        public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)
+        {
+            // Stand the stand-in down now, without letting it pick a new job yet: the job returned here starts
+            // in the same call and reserves the bench in its first toil, before the stand-in's next tick.
+            StandInAt(pawn, thing)?.jobs?.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
+            return new Job(ResearchWorkDefOf.Research, thing);
+        }
+
+        /// <summary>
+        /// The citizen sitting at <paramref name="bench"/> who should give it up to <paramref name="pawn"/>, or
+        /// null. That is someone researching there for whom research ranks lower than it does for
+        /// <paramref name="pawn"/>: whoever holds the settlement's research role (<c>Scholar</c>, the
+        /// <c>Elder</c> office) has it at <see cref="Pawn_WorkSettings.EmphasizedPriority"/>, everyone else at the
+        /// default.
+        /// <para/>
+        /// <b>Why, and why it departs from RimWorld.</b> RimWorld's reservations are first come, first served,
+        /// and a stand-in keeps the bench until its sitting ends; there the player fixes it by switching research
+        /// off for everyone but the researcher. Here no player sets work priorities: the civilization says who
+        /// researches by giving out the role, and every other citizen keeps research on at the default so a bench
+        /// does not sit empty while the scholar sleeps. Without this, the scholar who comes back finds the town's
+        /// one bench held by someone with a fraction of the skill and goes wandering; long runs showed that cost
+        /// a tenth of all research once streets stopped needing sweeping and idle hands found the bench. RimWorld
+        /// lets a forced job bump another pawn's claim (see <see cref="ReservationManager.CanReserve"/>'s
+        /// remarks); the role is this port's version of the player's order. Equal priorities never bump, so a
+        /// settlement with no role holder behaves exactly as RimWorld does.
+        /// </para>
+        /// </summary>
+        private Pawn? StandInAt(Pawn pawn, Thing bench)
+        {
+            Map.Map? map = pawn.Map;
+            if (map == null || pawn.workSettings == null) return null;
+            int mine = pawn.workSettings.GetPriorityOrDefault(def.workType);
+            if (mine <= 0) return null;
+            foreach (Pawn other in map.mapPawns.AllPawnsSpawned)
+            {
+                if (ReferenceEquals(other, pawn) || other.Dead) continue;
+                Job? job = other.jobs?.curJob;
+                if (job?.def != ResearchWorkDefOf.Research || job.targetA.Thing != bench) continue;
+                if (!map.reservationManager.IsReservedBy(other, bench)) continue;
+                int theirs = other.workSettings?.GetPriorityOrDefault(def.workType) ?? 0;
+                return theirs > mine ? other : null;
+            }
+            return null;
+        }
     }
 }
