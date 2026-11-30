@@ -39,11 +39,24 @@ namespace SimWorld.AI
             GenSpawn.Spawn(thing, pawn.Position, pawn.Map);
         }
 
+        /// <summary>
+        /// True when the target is not something to eat: no ingestible properties, or not a loose item at all.
+        /// The giver only hands out food, but a player's order can name anything (<c>MapCommands.OrderJob</c>
+        /// leaves a wrong target to the driver), and eating takes one off the stack and destroys what is left:
+        /// ordered at a person, a citizen "ate" them, taking them off the roster as destroyed but never dead.
+        /// </summary>
+        private bool NotFood()
+        {
+            Thing? t = job.GetTarget(TargetIndex.A).Thing;
+            return t == null || t is Pawns.Pawn || t.def.category != ThingCategory.Item || t.def.ingestible == null;
+        }
+
         public override IEnumerable<Toil> MakeNewToils()
         {
             yield return Toils_Reserve.Reserve(TargetIndex.A);
 
             Toil gotoFood = Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.OnCell);
+            gotoFood.FailOn(NotFood);
             yield return gotoFood;
 
             // The table is chosen where the food lies, as RimWorld searches from where the meal is picked up.
@@ -71,12 +84,13 @@ namespace SimWorld.AI
 
             Toil chew = Toils_General.Wait(IngestDurationTicks);
             chew.FailOnDespawnedOrNull(TargetIndex.A);
+            chew.FailOn(NotFood);
             yield return chew;
 
             yield return Toils_General.Do(() =>
             {
                 Thing? eaten = job.GetTarget(TargetIndex.A).Thing;
-                if (eaten == null || eaten.Destroyed) return;
+                if (eaten == null || eaten.Destroyed || NotFood()) return;
 
                 int count = SittingCount(eaten);
                 float nutrition = eaten.def.ingestible?.nutrition ?? 0f;
@@ -106,7 +120,7 @@ namespace SimWorld.AI
         private void PickUpSitting()
         {
             Thing? food = job.GetTarget(TargetIndex.A).Thing;
-            if (food == null || food.Destroyed || !food.Spawned)
+            if (food == null || food.Destroyed || !food.Spawned || NotFood())
             {
                 EndJobWith(JobCondition.Incompletable);
                 return;

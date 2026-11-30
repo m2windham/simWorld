@@ -1,8 +1,8 @@
 {
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
-  "updated": "2026-11-29",
-  "testsTotal": 3856,
+  "updated": "2026-11-30",
+  "testsTotal": 3891,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -747,7 +747,7 @@
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Needs · Thoughts · MindState · Pawns",
       "status": "verified",
-      "tests": 121,
+      "tests": 123,
       "items": [
         {
           "id": "needs.pawn",
@@ -802,6 +802,11 @@
         {
           "id": "needs.filth",
           "label": "Filth: Verse.Filth and FilthMaker, with cleaning bounded by the home area when one is set and any enclosed roofed room when none is — the home area shipped dormant, so bounding on it alone would have made every fire of the giver impossible. Feeds room cleanliness into surgery and a filthy-room thought",
+          "done": true
+        },
+        {
+          "id": "needs.filthstreets",
+          "label": "Ground churned up underfoot is made inside an enclosed room only: once the home area was painted it covered the town's open ground, every street step could make dirt, and a band of 20 kept hundreds of outdoor piles standing whose cleaners spent rainy nights scrubbing bare earth and went to bed soaked (2026-11-29 arcs). Tracked-in dirt and animal filth are unchanged; Pawn_FilthTracker.IsEnclosed",
           "done": true
         },
         {
@@ -885,7 +890,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Health · Data/Core/Defs (bodies, hediffs, damages)",
       "status": "verified",
-      "tests": 180,
+      "tests": 181,
       "items": [
         {
           "id": "health.body",
@@ -989,7 +994,7 @@
         },
         {
           "id": "health.healroot",
-          "label": "Healroot is sown when medicine runs out (CropDemandDef HealrootForMedicine, CropDemandWorker_Medicine, sowMinSkill). cotton-1: medicine out day 10, field day 28, first harvest day 44.",
+          "label": "Healroot is sown when medicine runs out (CropDemandDef HealrootForMedicine, CropDemandWorker_Medicine, sowMinSkill). cotton-1: medicine out day 10, field day 28, first harvest day 44. The field carries the shortfall plus one dose a citizen for what the town uses while the crop grows (CropDemandWorker_Medicine.UseWhileGrowing): sized to the shortfall alone, a raided town of 20 (seed 99, rivals from the start) grew 1.4 doses a day against 3 tends a day, tended over half the time without medicine, and lost 4 wounded to infection in 3 days.",
           "done": true
         },
         {
@@ -1111,7 +1116,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/AI",
       "status": "verified",
-      "tests": 204,
+      "tests": 209,
       "items": [
         {
           "id": "ai.thinktree",
@@ -1181,6 +1186,11 @@
         {
           "id": "ai.hunt.ledger",
           "label": "The hunting gate reads the settlement's whole food, map plus ledger (HuntingInitiative.ShortOfFood, the same figure FarmingTuning.DaysOfFoodStored reads). SettlementStockInitiative issues the ledger to the map up to the larder, so the map alone sat at the larder until the ledger was empty and the gate did not track what the settlement had to eat (era-arc 9.6, 11.1). Open: band 20 seed 99 emptied its store in years 4 to 6 of the arc, cause not traced (era-arc 11.4). Pinned by HuntingAITests.Food_in_the_ledger_closes_the_gate_now_that_the_ledger_is_issued_to_the_map and The_gate_reads_the_map_and_the_ledger_together.",
+          "done": true
+        },
+        {
+          "id": "ai.hunt.hides",
+          "label": "A settlement hunts for hides as well as for meat (AI/LeatherHunting.cs). Leather comes only from butchering and the town hunted only while short of food, so once its fields fed it the first months' hides were all it ever had: 42 hide coats for 59 people on seed 4242, and 8 of 29 in armour on day 210 under raids in a populated world (2026-11-30 arcs). The hunt gate now also opens while the leather held, map plus ledger, cannot pay for the standing leather bills; out for hides alone a hunter takes only animals with a hide; and a leather recipe stays in reach while a wild animal that yields it stands on the map (Armoury.IngredientsInReach), so the bill is not dropped the day the last hide is used. Translation: a RimWorld player marks animals for hunting when the tailor runs out of hides. Pinned by LeatherHuntingTests (5).",
           "done": true
         },
         {
@@ -1799,7 +1809,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Building",
       "status": "verified",
-      "tests": 401,
+      "tests": 407,
       "items": [
         {
           "id": "building.zones",
@@ -1864,6 +1874,16 @@
         {
           "id": "building.constructfailure",
           "label": "Construction behaves like RimWorld's once it actually runs: a frame never goes up around a pawn (GenConstruct.FirstBlockingPawn, RimWorld's FirstBlockingThing with pawnToIgnore), a hauler steps out of its own frame, and ConstructSuccessChance is RimWorld's table by skill (75% at 0 to 100% at 8), replacing an unsourced 50-100% curve that botched a disproportionate share of frames (BlockedBlueprintTests).",
+          "done": true
+        },
+        {
+          "id": "building.sealedpocket",
+          "label": "A wall never goes up across the mouth of a hollow with somebody in it (Building/SealedPocket, asked from GenConstruct.FirstBlockingPawn): seed 2024 walled a four-year-old into a limestone hollow and the child starved beside full stores on day 304. Translation: RimWorld has no such check because the player sees a walled-in colonist and knocks the wall down; here the settlement places its own walls, so the builders wait until the pocket (up to 1,024 cells) is empty. Doors are exempt",
+          "done": true
+        },
+        {
+          "id": "building.storagecapacity",
+          "label": "A later store holds more than an earlier one (StorageStacks stat, Stats_Storage.xml: the hut's 3 stacks up to the automated depot's 40, each form holding more per unit of material). The storage need on a map is counted in stacks against what the stores standing hold (StorageHutNeed.TargetOn), new stores go up in the era's own form, and StructureRenewal renews old stores only while the era's stores hold less than the stock and one store more, taking the spare old ones down. Translation: every form used to count as one hut, so a town kept about forty and renewed every one of them each era (seed 201: 107 of 109 by day 600). The map-less path still builds and counts huts",
           "done": true
         },
         {
@@ -1972,7 +1992,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Social · Social/Ideology",
       "status": "verified",
-      "tests": 75,
+      "tests": 77,
       "items": [
         {
           "id": "social.opinion",
@@ -1987,6 +2007,11 @@
         {
           "id": "social.romance",
           "label": "Courtship and its ending. Two more InteractionDefs rather than a sweep of their own: InteractionWorker_RomanceAttempt weighs zero for anyone married, related, too young, already together or not liked enough, and acceptance turns on opinion plus the pair's stable compatibility factor; InteractionWorker_Breakup is offered only to a couple whose social memories of each other have gone negative — measured on memories alone, because total opinion also carries the Lover relation's own +20 (a couple happy because they are a couple) and the compatibility factor (two people who click could never fall out). A marriage ends as a divorce: both spouse ids cleared and a mutual ExSpouse recorded, the shape widowhood already used, leaving the household standing because a household here is a lineage rather than a residence. Deliberately absent: infidelity (a married citizen never courts) and orientation (no pawn carries one, and a gate the data cannot support would be invented)",
+          "done": true
+        },
+        {
+          "id": "social.emptyledger",
+          "label": "A couple parts only once the memory ledger between them has gone negative, never while it is empty (InteractionWorker_Breakup). The sweep picks a partner at random from the whole town, so the ledger between two spouses is nearly always empty; counting empty as unhappy had founders married on day 0 divorcing on day 0 and up to 44% of a town carrying Divorced (-20 mood for 45 days) on the 2026-11-29 arcs. Pinned by EmptyLedgerBreakupTests: no parting offered on an empty ledger, and twelve new couples mostly still married after sixty days of the sweep with memories fading.",
           "done": true
         },
         {

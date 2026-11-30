@@ -203,7 +203,12 @@ namespace SimWorld.Social
         {
             bool together = RomanceUtility.AreMarried(initiator, recipient) || RomanceUtility.AreLovers(initiator, recipient);
             if (!together) return 0f;
-            if (SocialUtility.SocialMemoryOpinionOffset(initiator, recipient) > SocialTuning.BreakupMaxMemoryOpinion) return 0f;
+            // Strictly below: a couple with nothing between them in memory has not fallen out. With the gate at
+            // "at or below", every couple whose ledger was simply empty could part, and the ledger between two
+            // spouses is nearly always empty, because the sweep picks a partner at random from the whole town:
+            // founders married on day 0 divorced on day 0, and a third of a town carried Divorced (-20 for 45
+            // days) at any time on the 2026-11-29 arcs.
+            if (SocialUtility.SocialMemoryOpinionOffset(initiator, recipient) >= SocialTuning.BreakupMaxMemoryOpinion) return 0f;
 
             // A marriage is harder to leave than an affair — the same unhappiness ends one sooner than the
             // other. This port's own judgement; pinned by a test comparing the two weights, not the numbers.

@@ -177,13 +177,28 @@ namespace SimWorld.Director
         public bool TryFire(FiringIncident fi)
         {
             if (fi?.def?.Worker == null) return false;
+            int destroyedBefore = resourceImpact.TotalStructuresDestroyed;
             bool result = fi.def.Worker.TryExecute(fi.parms);
-            if (result) RecordChronicle(fi);
+            if (result)
+            {
+                ChronicleEntry entry = RecordChronicle(fi);
+                int destroyed = resourceImpact.TotalStructuresDestroyed - destroyedBefore;
+                if (destroyed > 0)
+                {
+                    string what = string.IsNullOrEmpty(fi.def.label) ? fi.def.defName : fi.def.label;
+                    ChronicleEntry? blow = moments.ConsiderStructureToll(entry, destroyed, what);
+                    if (blow != null)
+                    {
+                        chronicle.Add(blow);
+                        while (chronicle.Count > ChronicleCapacity) chronicle.RemoveAt(0);
+                    }
+                }
+            }
             IncidentFired?.Invoke(fi);
             return result;
         }
 
-        private void RecordChronicle(FiringIncident fi)
+        private ChronicleEntry RecordChronicle(FiringIncident fi)
         {
             var entry = new ChronicleEntry(Find.TickManager.TicksGame, fi.def.defName, DescribeTarget(fi.parms.target), fi.parms.points)
             {
@@ -194,6 +209,7 @@ namespace SimWorld.Director
             // Category = the incident's own defName: stable across every firing of the same incident, so this
             // flags "first raid ever", "first trader caravan ever" and so on — never one moment per firing.
             moments.Consider(entry, fi.def.defName);
+            return entry;
         }
 
         /// <summary>

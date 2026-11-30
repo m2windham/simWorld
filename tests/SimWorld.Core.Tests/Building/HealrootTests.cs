@@ -77,7 +77,7 @@ namespace SimWorld.Tests.Building
         }
 
         [Fact]
-        public void The_field_is_one_cell_per_dose_short_and_shrinks_as_stock_rises()
+        public void The_field_covers_the_shortfall_and_the_use_while_it_grows_and_shrinks_as_stock_rises()
         {
             CoreMap map = NewMap();
             Settlement town = SettlementWith(map, 5, plantsSkill: 10);
@@ -86,12 +86,32 @@ namespace SimWorld.Tests.Building
             CropDemandWorker worker = Healroot.Worker;
 
             int wanted = CropDemandWorker_Medicine.MedicineWanted(town);
-            Assert.Equal(wanted - 1, worker.CellsWanted(map, town));
+            int use = CropDemandWorker_Medicine.UseWhileGrowing(town);
+            Assert.True(use > 0);
+            Assert.Equal(wanted - 1 + use, worker.CellsWanted(map, town));
             stock.stackCount = 3;
-            Assert.Equal(wanted - 3, worker.CellsWanted(map, town));
+            Assert.Equal(wanted - 3 + use, worker.CellsWanted(map, town));
+            // Stocked: nothing sown, however much the town might use.
             stock.stackCount = wanted;
             Assert.Equal(0, worker.CellsWanted(map, town));
             Assert.Equal(0, worker.CellsWanted(map, null));
+        }
+
+        [Fact]
+        public void A_town_one_dose_short_sows_more_than_one_dose_and_a_bigger_town_sows_more()
+        {
+            // Sized to the shortfall alone, a town one dose short sowed one plant and was short again before it
+            // was harvested (2026-11-30 arcs: over half of a raided town's tending went without medicine).
+            CoreMap map = NewMap();
+            Settlement small = SettlementWith(map, 5, plantsSkill: 10);
+            PutMedicine(map, CropDemandWorker_Medicine.MedicineWanted(small) - 1);
+            int smallField = Healroot.Worker.CellsWanted(map, small);
+            Assert.True(smallField > 1, "a town one dose short sowed " + smallField + " plant(s)");
+
+            CoreMap map2 = NewMap();
+            Settlement big = SettlementWith(map2, 15, plantsSkill: 10);
+            PutMedicine(map2, CropDemandWorker_Medicine.MedicineWanted(big) - 1);
+            Assert.True(Healroot.Worker.CellsWanted(map2, big) > smallField);
         }
 
         [Fact]

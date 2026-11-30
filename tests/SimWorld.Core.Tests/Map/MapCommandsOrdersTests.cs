@@ -454,9 +454,9 @@ namespace SimWorld.Tests.Map
 
         /// <summary>
         /// Cancelling an order already in hand ends it and hands the citizen straight back to their own work,
-        /// in the same call — the revert half of the pattern, on the cancellation path. This is the one place
-        /// this surface deliberately differs from <c>CancelDesignation</c>, which leaves a Frame alone because
-        /// materials are committed to it; an interrupted job has committed nothing.
+        /// in the same call — the revert half of the pattern, on the cancellation path. An interrupted job has
+        /// committed nothing, so nothing comes back; <c>CancelDesignation</c> on a half-built frame gives its
+        /// delivered materials back.
         /// </summary>
         [Fact]
         public void Cancelling_ends_an_order_in_hand_and_hands_the_citizen_back_to_her_own_work()
