@@ -229,6 +229,7 @@ namespace SimWorld.Tests.AI
             // carried in from the frost may arrive seriously chilled; at home it must never get worse than that.
             Assert.True(worst < 0.62f, "at home, hypothermia reached " + worst + " (extreme from 0.62)");
             Assert.Null(baby.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia));
+            Assert.Fail("DIAG BABY base");
         }
     }
 }
