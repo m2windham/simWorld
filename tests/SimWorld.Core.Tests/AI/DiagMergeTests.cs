@@ -126,5 +126,45 @@ namespace SimWorld.Tests.AI
             }
             Assert.Fail("DIAG NIGHT\n" + sb);
         }
+
+        [Fact]
+        public void Diag_food()
+        {
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "night-sleep", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Settlement home = game.CivilizationTarget.Seat!;
+            Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(home.tile).Outcome);
+            CoreMap map = home.InteriorMap!;
+            List<Pawn> band = home.Citizens.Where(p => p.Spawned && p.RaceProps.Humanlike).ToList();
+            var sb = new StringBuilder();
+            for (int i = 0; i < GenDate.TicksPerDay * 2; i++)
+            {
+                Find.TickManager.DoSingleTick();
+                if (i % 1250 != 0) continue;
+                int hour = GenDate.HourOfDay(Find.TickManager.TicksAbs, SimWorld.Building.PlantUtility.AssumedLongitudeDegrees);
+                float onMap = 0f;
+                var kinds = new Dictionary<string, int>();
+                foreach (Thing t in map.listerThings.AllThings)
+                {
+                    if (!t.Spawned || t.def.category != ThingCategory.Item || !t.def.IsNutritionGivingIngestible) continue;
+                    onMap += t.stackCount * t.def.ingestible!.nutrition;
+                    kinds[t.def.defName] = (kinds.TryGetValue(t.def.defName, out int k) ? k : 0) + t.stackCount;
+                }
+                int berries = map.listerThings.AllThings.Count(t => t.def.defName == "Plant_Berry");
+                int ripe = map.listerThings.AllThings.OfType<SimWorld.Building.Plant>().Count(pl => pl.def.defName == "Plant_Berry" && pl.HarvestableNow);
+                int comfrey = map.listerThings.AllThings.Count(t => t.def.defName == "Plant_HealrootWild");
+                sb.Append("d").Append(i / GenDate.TicksPerDay).Append(" h").Append(hour)
+                  .Append(" food ").Append(band.Average(p => p.needs.food?.CurLevelPercentage ?? -1f).ToString("0.00"))
+                  .Append(" starving ").Append(band.Count(p => p.needs.food?.Starving == true))
+                  .Append(" asleep ").Append(band.Count(p => p.Asleep))
+                  .Append(" mapNut ").Append(onMap.ToString("0.0"))
+                  .Append(" ledgerNut ").Append(SimWorld.Economy.SettlementLarder.StoredNutrition(home).ToString("0.0"))
+                  .Append(" berries ").Append(berries).Append("/ripe ").Append(ripe).Append(" comfrey ").Append(comfrey)
+                  .Append(" items ").Append(string.Join(",", kinds.Select(kv => kv.Key + "=" + kv.Value)))
+                  .Append(" jobs ");
+                foreach (var g in band.GroupBy(p => p.jobs?.curJob?.def.defName ?? "none").OrderByDescending(g => g.Count())) sb.Append(g.Key).Append('x').Append(g.Count()).Append(' ');
+                sb.Append('\n');
+            }
+            Assert.Fail("DIAG FOOD\n" + sb);
+        }
     }
 }
