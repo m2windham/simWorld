@@ -76,7 +76,12 @@ namespace SimWorld.AI
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             if (Group.LordUtility.IsLeaving(pawn)) return CombatAITuning.MeleeReachCells;
             if (!pawn.RaceProps.Humanlike) return CombatAITuning.TargetAcquireRadius;
-            if (AttackVerbUtility.HasEquippedWeapon(pawn) || IsMustered(pawn)) return CombatAITuning.TargetAcquireRadius;
+            // A child fights only when cornered, and a raid turns out every armed grown citizen (TurnOut).
+            if (TurnOut.IsChild(pawn)) return CombatAITuning.MeleeReachCells;
+            if (AttackVerbUtility.HasEquippedWeapon(pawn) || IsMustered(pawn))
+            {
+                return pawn.Map != null && TurnOut.UnderRaid(pawn) ? TurnOut.WholeMap(pawn.Map) : CombatAITuning.TargetAcquireRadius;
+            }
             return CombatAITuning.MeleeReachCells;
         }
 
