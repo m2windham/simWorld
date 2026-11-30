@@ -53,6 +53,7 @@ namespace SimWorld.Combat
 
         protected override void TryCastShot(Pawn target, float distance)
         {
+            CombatExperience.Notify_Swing(CasterPawn, target, verbProps);
             if (!Rand.Chance(GetHitChance()))
             {
                 LastResult = new MeleeAttackResult(MeleeAttackOutcome.Missed);
