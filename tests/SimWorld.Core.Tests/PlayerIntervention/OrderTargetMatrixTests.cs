@@ -83,6 +83,10 @@ namespace SimWorld.Tests.PlayerIntervention
             Settlement home = game.CivilizationTarget.Seat!;
             GodCommands.OpenSettlement(home.tile);
             CoreMap map = home.InteriorMap!;
+            // The settlement's own hunters stay home, so the only hunting on this map is the order under test.
+            // Since the town hunts for hides as well as meat (LeatherHunting), a hunter out for leather shot the
+            // matrix's animal inside a later order's window and the death was read as that order's doing.
+            map.designationManager.SetSettlementInitiative(global::SimWorld.Designations.PlayerDesignationDefOf.Hunt, false);
             for (int i = 0; i < 200; i++) game.TickManager.DoSingleTick();
 
             var sb = new StringBuilder();
@@ -128,8 +132,9 @@ namespace SimWorld.Tests.PlayerIntervention
                         .Append(bad.Count > 0 ? " INVARIANT: " + string.Join("; ", bad.Take(3)) : "").Append('\n');
                     string pair = job.DefName + " -> " + kv.Key;
                     bool removed = after == "DESTROYED" || after == "DEAD";
-                    // Only a removal the ordered job made is blamed on the order; the cell is still checked for
-                    // invariants and lost citizens either way.
+                    // Only a removal the ordered job made is blamed on the order: a refused order never runs, and an
+                    // item eaten or a wild animal killed in the window by something else is not its doing. The cell
+                    // is still checked for invariants and lost citizens either way.
                     if (removed && removedByOrder && !MeantToRemove.Contains(pair)) wrong.Add(pair + ": " + after);
                     if (harmed.Count > 0) wrong.Add(pair + ": lost " + string.Join(",", harmed));
                     if (bad.Count > 0) wrong.Add(pair + ": " + string.Join("; ", bad.Take(3)));
