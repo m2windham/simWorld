@@ -37,10 +37,10 @@
       QuestPart_Tribute's translation note) — so the tests pin the ordering and the direction, never these
       literals.
 
-      Who demands it (QuestNode_GetTributeDemander, TributeDemanders): any faction that really exists, can raid
-      you now, is not your ally or bound by a pact, and is either clearly stronger than you or an enemy not
-      hopelessly weaker. It used to be the first OutlanderCivilization in the world, which on a solo start does
-      not exist until the industrial era. The demand is the threat points scaled by the strength gap, and the
+      Who demands it (QuestNode_GetTributeDemander, TributeDemanders): any faction that really exists, is not
+      your ally or bound by a pact, and is either clearly stronger than you or an enemy not hopelessly weaker. It
+      used to be the first OutlanderCivilization in the world, which on a solo start does not exist until the
+      industrial era. The demand is the civilization's threat points scaled by the strength gap, and the
       reprisal raid is sized to the demand. If the demander is gone by the day the demand falls due, the demand
       lapses: nothing is paid and nothing is punished.
     -->

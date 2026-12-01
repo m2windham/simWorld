@@ -1,3 +1,4 @@
+using SimWorld.Director;
 using SimWorld.Sim;
 
 namespace SimWorld.Quests
@@ -21,6 +22,14 @@ namespace SimWorld.Quests
     ///
     /// <para/>The dry run fails when nobody could demand anything at these points, so the script is not offered
     /// at all (PR 116's rule: a demand needs someone real to make it).
+    ///
+    /// <para/><b>Points.</b> A quest offer reaches here through <see cref="IncidentWorker_GiveQuest"/>, whose
+    /// category is not a threat, so <see cref="StorytellerUtility.DefaultParmsNow"/> hands it no points and the
+    /// slate's <c>points</c> is 0. Before this node, every tribute in a running game demanded 0 silver for that
+    /// reason. A tribute is a threat priced in silver, so when the slate carries no points this node reads the
+    /// civilization's threat points now (<see cref="StorytellerUtility.DefaultThreatPointsNow"/>), the same
+    /// figure a raid on it would be sized by. Points the slate does carry (a test, or a caller that priced the
+    /// threat itself) are used as given.
     /// </summary>
     public sealed class QuestNode_GetTributeDemander : QuestNode
     {
@@ -31,18 +40,28 @@ namespace SimWorld.Quests
         public string demandStoreAs = "demandSilver";
 
         protected override bool TestRunInt(Slate slate) =>
-            TributeDemanders.CandidatesFor(slate.Get(pointsRef, 0f)).Count > 0;
+            TributeDemanders.CandidatesFor(Points(slate)).Count > 0;
 
         protected override void RunInt()
         {
             Slate slate = QuestGen.slate;
-            float points = slate.Get(pointsRef, 0f);
+            float points = Points(slate);
             if (!TributeDemanders.TryPick(points, Rand.Current, out TributeDemanders.Candidate picked)) return;
 
             slate.Set(storeAs, picked.Faction.loadID);
             slate.Set(storeAs + "_name", picked.Faction.name);
             slate.Set(storeAs + "_reason", TributeDemanders.ReasonText(picked));
             slate.Set(demandStoreAs, points * picked.Factor);
+        }
+
+        /// <summary>The threat the demand is priced from: the slate's points, or, when it carries none, the
+        /// civilization's threat points now. 0 with neither.</summary>
+        private float Points(Slate slate)
+        {
+            float points = slate.Get(pointsRef, 0f);
+            if (points > 0f) return points;
+            CivilizationTarget? civilization = QuestCivilization.Current;
+            return civilization != null ? StorytellerUtility.DefaultThreatPointsNow(civilization) : 0f;
         }
     }
 }

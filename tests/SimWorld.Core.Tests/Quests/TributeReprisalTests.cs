@@ -128,6 +128,22 @@ namespace SimWorld.Tests.Quests
             Assert.NotNull(DemandOf(quest).Outcome);
         }
 
+        // ---- what it is priced from ----
+
+        [Fact]
+        public void An_offer_that_carries_no_points_prices_the_demand_from_the_civilizations_threat_now()
+        {
+            TwoFactions();
+            (CivilizationTarget target, _) = CivilizationHolding(500);
+            float threat = StorytellerUtility.DefaultThreatPointsNow(target);
+            Assert.True(threat > 0f);
+
+            int silver = QuestOfferTerms.SilverDemanded(Generate(0f));
+            float factor = TributeDemanders.DemandFactor(TributeStrength.RivalPeople / (float)TributeStrength.PlayerPeople);
+            Assert.True(silver > 0, "a quest offer's own points are 0; the demand must not be for nothing");
+            Assert.Equal(TributeDemanders.Rounded(threat * factor), silver);
+        }
+
         // ---- the demander gone ----
 
         [Fact]
