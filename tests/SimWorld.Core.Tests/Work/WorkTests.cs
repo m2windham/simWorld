@@ -39,7 +39,8 @@ namespace SimWorld.Tests.Work
             Assert.Empty(Content.Result.Errors);
             Assert.Equal(12, DefDatabase<SkillDef>.DefCount);
             Assert.Equal(20, DefDatabase<WorkTypeDef>.DefCount);
-            // 47: the warmth lane added RefuelLitAndEmpty (BasicWorker) in its own WorkGiverDefs/WorkGivers_RefuelLitAndEmpty.xml.
+            // 48: the power lane added StokeGenerator (BasicWorker) in its own WorkGiverDefs/WorkGivers_StokeGenerator.xml.
+            // Before that, 47: the warmth lane added RefuelLitAndEmpty (BasicWorker) in its own WorkGiverDefs/WorkGivers_RefuelLitAndEmpty.xml.
             // Before that, 46 — playtest-bugs4 added ForageWild (wild food, split from GrowerHarvest) in its own
             // WorkGiverDefs/WorkGivers_Forage.xml. Before that, 45 — the renewal lane added DeconstructRenewal in its own WorkGiverDefs/WorkGivers_Renewal.xml.
             // Before that, 44 — the early-heat lane added ConstructDeliverResourcesToShells in its own
@@ -56,7 +57,7 @@ namespace SimWorld.Tests.Work
             // which had been a WorkGiver_Pending placeholder since there was no Corpse class for it to find.
             // Before that, 28 — the capture loop (system 12: Factions) adding WardenAttemptRecruit and wiring
             // WardenFeed. Work/** owns none of that content; only this literal count moves.
-            Assert.Equal(47, DefDatabase<WorkGiverDef>.DefCount);
+            Assert.Equal(48, DefDatabase<WorkGiverDef>.DefCount);
         }
 
         [Fact]

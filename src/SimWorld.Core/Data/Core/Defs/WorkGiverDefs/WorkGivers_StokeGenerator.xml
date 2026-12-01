@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Power lane: a generator burned down to its refuel line, running or on standby, is stoked ahead of routine work.
+       BasicWorker, just below refuelling a lit, empty fire (490). Not RimWorld's, which leaves all refuelling to Hauling
+       (WorkGivers_Refuel.xml). See SimWorld.Building.WorkGiver_StokeGenerator. Its own file (CLAUDE.md). -->
+
+  <WorkGiverDef>
+    <defName>StokeGenerator</defName>
+    <label>stoke generators</label>
+    <verb>stoke</verb>
+    <gerund>stoking</gerund>
+    <workType>BasicWorker</workType>
+    <priorityInType>489</priorityInType>
+    <giverClass>SimWorld.Building.WorkGiver_StokeGenerator</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

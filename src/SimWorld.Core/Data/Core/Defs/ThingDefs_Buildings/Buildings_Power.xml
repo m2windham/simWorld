@@ -71,6 +71,8 @@
       <li Class="SimWorld.Building.CompProperties_Refuelable">
         <fuelConsumptionRate>22.0</fuelConsumptionRate>
         <fuelCapacity>75.0</fuelCapacity>
+        <!-- Not RimWorld's: kept full while switched off, so it starts when the grid calls on it (see the field). -->
+        <refuelWhileSwitchedOff>true</refuelWhileSwitchedOff>
         <fuelFilter>
           <thingDefs>
             <li>WoodLog</li>
