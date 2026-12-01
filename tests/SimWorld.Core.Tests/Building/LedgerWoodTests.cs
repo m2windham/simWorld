@@ -20,10 +20,10 @@ using IntVec3 = SimWorld.Map.IntVec3;
 namespace SimWorld.Tests.Building
 {
     /// <summary>
-    /// Wood in the settlement's ledger is wood on its way to a building site: the felling decision
-    /// (<see cref="WorkGiver_ConstructChopWood.WoodShortfall(CoreMap, ThingDef)"/>) counts what
-    /// <see cref="SettlementBuildStock"/> will issue, and no more, so a site the ledger is about to supply is not
-    /// felled for as well.
+    /// Wood in the settlement's ledger is wood the town has: the felling decision
+    /// (<see cref="WorkGiver_ConstructChopWood.WoodShortfall(CoreMap, ThingDef)"/>) counts all of it, since the ledger
+    /// issues to the sites (<see cref="SettlementBuildStock"/>) and to the lit fires (<see cref="SettlementFuelStock"/>),
+    /// so neither a site nor a hearth the ledger can supply is felled for as well.
     /// </summary>
     public class LedgerWoodTests : ContentTestBase
     {
@@ -41,7 +41,7 @@ namespace SimWorld.Tests.Building
         private static Settlement Unattached() => new Settlement(WorldObjectDefOf.Settlement, 0, null, "Logham", 0);
 
         [Fact]
-        public void Ledger_wood_counts_toward_a_site_up_to_what_the_site_lacks()
+        public void Ledger_wood_counts_toward_a_site()
         {
             var map = new CoreMap(16, 16, SimWorld.Map.TerrainDefOf.Soil);
             SpawnBed(map, new IntVec3(4, 0, 4));
@@ -59,8 +59,11 @@ namespace SimWorld.Tests.Building
             Assert.Equal(BedWood, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, null));
         }
 
+        /// <summary>The ledger feeds a lit hearth now (<see cref="SettlementFuelStock"/>), so firewood banked there is
+        /// firewood the town has. Before, the woodcutters felled for every relit hearth while the last lot sat in the
+        /// ledger, and seed 2025 of the Dec 1 arc runs piled 62k logs.</summary>
         [Fact]
-        public void Ledger_wood_does_not_stand_in_for_a_hearths_fuel()
+        public void Ledger_wood_stands_in_for_a_hearths_fuel()
         {
             var map = new CoreMap(16, 16, SimWorld.Map.TerrainDefOf.Soil);
             var hearth = (ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Campfire"));
@@ -68,16 +71,21 @@ namespace SimWorld.Tests.Building
             CompRefuelable tank = hearth.GetComp<CompRefuelable>()!;
             tank.ConsumeFuel(tank.Fuel);
             Settlement town = Unattached();
-            town.AddStore(Wood, 1000);
 
             int fuelOnly = WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, null);
             Assert.True(fuelOnly > 0);
             Assert.Equal(fuelOnly, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, town));
 
-            // With a site as well, the ledger covers the site and the hearth is still felled for.
+            town.AddStore(Wood, fuelOnly / 2);
+            Assert.Equal(fuelOnly - fuelOnly / 2, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, town));
+
+            town.AddStore(Wood, 1000);
+            Assert.True(WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, town) <= 0);
+
+            // With a site as well, one pile covers both.
             SpawnBed(map, new IntVec3(9, 0, 9));
             Assert.Equal(fuelOnly + BedWood, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, null));
-            Assert.Equal(fuelOnly, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, town));
+            Assert.True(WorkGiver_ConstructChopWood.WoodShortfall(map, Wood, town) <= 0);
         }
 
         /// <summary>A founded town's own map, emptied of loose wood and of other sites, with a bed planned on open ground.</summary>
@@ -123,12 +131,13 @@ namespace SimWorld.Tests.Building
             Assert.True(withNoLedger >= BedWood);
 
             town.AddStore(Wood, BedWood * 3);
-            Assert.Equal(withNoLedger - BedWood, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood));
+            Assert.Equal(withNoLedger - BedWood * 3, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood));
 
-            // The ledger then supplies the site from what it holds, and the felling decision still sees enough.
+            // The ledger then supplies the site from what it holds: the wood has moved, not grown or shrunk, so the
+            // felling decision sees the same pile.
             SettlementBuildStock.IssueConstructionMaterialsFromStores(town, map);
             Assert.Equal(BedWood * 2, town.StoreCountOf(Wood));
-            Assert.Equal(withNoLedger - BedWood, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood));
+            Assert.Equal(withNoLedger - BedWood * 3, WorkGiver_ConstructChopWood.WoodShortfall(map, Wood));
         }
 
         [Fact]
