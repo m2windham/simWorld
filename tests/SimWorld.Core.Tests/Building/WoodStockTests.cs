@@ -139,6 +139,32 @@ namespace SimWorld.Tests.Building
             Assert.True(WoodStock.Target(map, Wood) < bothLit);
         }
 
+        /// <summary>The fire is stoked before anyone goes out for more: while a lit fire has burned down to its refuel
+        /// trigger, the season's reserve waits, so a woodcutter with logs at hand is not sent to the forest. Felling
+        /// ranks above hauling, and WarmthTests' cold baby lost its hearth to a reserve counted then.</summary>
+        [Fact]
+        public void The_reserve_waits_while_a_fire_wants_stoking()
+        {
+            CoreMap map = NewMap(20, 20);
+            Pawn cutter = SpawnBuilder(map, new IntVec3(1, 0, 1));
+            SpawnTree(map, new IntVec3(15, 0, 15));
+            ThingWithComps hearth = SpawnHearth(map, new IntVec3(6, 0, 6));
+            CompRefuelable tank = hearth.GetComp<CompRefuelable>()!;
+            tank.ConsumeFuel(tank.Fuel);
+            int wantNow = WorkGiver_ConstructChopWood.FuelWanted(map, Wood);
+            SpawnWood(map, new IntVec3(3, 0, 3), wantNow);
+
+            Assert.True(WoodStock.AnyFireWantsStoking(map, Wood));
+            Assert.Equal(wantNow, WoodStock.Target(map, Wood));
+            Assert.Null(ChopJobFor(cutter));
+
+            // Stoked, the woodpile for the season is cut.
+            tank.Refuel(tank.TargetFuelLevel);
+            Assert.False(WoodStock.AnyFireWantsStoking(map, Wood));
+            Assert.True(WoodStock.Target(map, Wood) > WorkGiver_ConstructChopWood.FuelWanted(map, Wood));
+            Assert.NotNull(ChopJobFor(cutter));
+        }
+
         [Fact]
         public void The_woodpile_is_one_pile_wherever_it_lies()
         {

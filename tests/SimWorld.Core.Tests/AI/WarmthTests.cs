@@ -218,7 +218,14 @@ namespace SimWorld.Tests.AI
             Assert.False(house.IsComplete(v.Map));
             IntVec3 inside = beds[1].GetSleepingSlotPos();
             Assert.False(RoomOf(v, inside).UsesOutdoorTemperature);
-            Newborn(v, v.First, inside);
+            Pawn baby = Newborn(v, v.First, inside);
+            // The cold baby, made so from the start (minor hypothermia, from 0.2 in Hediffs_Temperature.xml): the
+            // thermostat lights its family's hearth for it (SettlementClimate.SomeoneHomeIsCold). Left to the night,
+            // whether the baby reached that stage within 12 h hung on where everyone else happened to be working, so
+            // the test asked the weather rather than the refuelling.
+            Hediff cold = HediffMaker.MakeHediff(TemperatureDefOf.Hypothermia, baby);
+            cold.Severity = 0.25f;
+            baby.health.AddHediff(cold);
 
             ThingDef log = DefDatabase<ThingDef>.GetNamed("WoodLog");
             Pawn walker = v.Settlement.Citizens.First(p => p.Spawned && !p.Downed);

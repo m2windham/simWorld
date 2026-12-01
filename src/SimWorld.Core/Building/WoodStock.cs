@@ -37,7 +37,7 @@ namespace SimWorld.Building
     /// <item><description>What its lit fires lack, and a spare tank each to lie ready
     /// (<see cref="WorkGiver_ConstructChopWood.FuelWanted"/>, unchanged).</description></item>
     /// <item><description><see cref="ReserveDays"/> of what every fire switched on burns a day (<see cref="DailyBurn"/>):
-    /// the season's woodpile.</description></item>
+    /// the season's woodpile, cut once the fires are stoked (<see cref="AnyFireWantsStoking"/>).</description></item>
     /// </list>
     /// A town with nothing to build and no fire lit has a target of nothing, so its forest stands, as before.
     ///
@@ -62,9 +62,35 @@ namespace SimWorld.Building
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             if (wood == null) throw new ArgumentNullException(nameof(wood));
-            return SitesLack(map, wood)
-                + WorkGiver_ConstructChopWood.FuelWanted(map, wood)
-                + (int)Math.Ceiling(DailyBurn(map, wood) * ReserveDays);
+            int target = SitesLack(map, wood) + WorkGiver_ConstructChopWood.FuelWanted(map, wood);
+            if (!AnyFireWantsStoking(map, wood)) target += (int)Math.Ceiling(DailyBurn(map, wood) * ReserveDays);
+            return target;
+        }
+
+        /// <summary>
+        /// Whether a fire on <paramref name="map"/> that burns <paramref name="wood"/> and is switched on, or asked to be,
+        /// has burned down to its refuel trigger (<see cref="CompRefuelable.ShouldAutoRefuelNow"/>'s fuel test, also while
+        /// its flick is still pending). While one has, the
+        /// season's reserve waits: the fire is stoked from the woodpile before anyone goes out to cut more. Felling ranks
+        /// above hauling, so a reserve counted then sent the town's only hands to the forest while a cold baby's hearth
+        /// stood empty beside a pile of logs (WarmthTests' damaged house). What the fire itself lacks is still counted
+        /// (<see cref="WorkGiver_ConstructChopWood.FuelWanted"/>), so a fire with no wood anywhere is still felled for.
+        /// </summary>
+        public static bool AnyFireWantsStoking(Map.Map map, ThingDef wood)
+        {
+            IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial);
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                if (!(buildings[i] is ThingWithComps building) || !building.Spawned) continue;
+                CompRefuelable? tank = building.GetComp<CompRefuelable>();
+                if (tank == null || !tank.Props.fuelFilter.Allows(wood)) continue;
+                CompFlickable? flick = building.GetComp<CompFlickable>();
+                if (flick != null && !flick.SwitchIsOn && !flick.WantSwitchOn) continue;
+                // The tank's own trigger, read without its flick-pending guard: a hearth the thermostat has just asked
+                // to light is waiting on its flick, and it is the very fire to stoke first.
+                if (tank.TargetFuelLevel > 0f && !tank.IsFull && tank.FuelPercentOfTarget <= tank.Props.autoRefuelPercent) return true;
+            }
+            return false;
         }
 
         /// <summary>
