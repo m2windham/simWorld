@@ -167,7 +167,13 @@ namespace SimWorld.Quests
 
         /// <summary>The faction making the demand as it stands in this world, or null with none of its kind (a
         /// solo start) or no player faction to be refused by.</summary>
-        public Faction? DemandingFaction()
+        public Faction? DemandingFaction() => DemanderInWorld(factionDefName);
+
+        /// <summary>The faction of kind <paramref name="factionDefName"/> that would make a demand in this world
+        /// now, or null with none of that kind (a solo start has no rivals until one emerges), no player faction
+        /// to be refused by, or no kind named. The one lookup the demand's reprisal, its offer's words and its
+        /// generation dry run (<see cref="QuestNode_Tribute"/>) all go by.</summary>
+        public static Faction? DemanderInWorld(string? factionDefName)
         {
             if (string.IsNullOrEmpty(factionDefName)) return null;
             FactionManager factions = Find.FactionManager;

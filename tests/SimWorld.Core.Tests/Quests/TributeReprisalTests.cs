@@ -265,16 +265,51 @@ namespace SimWorld.Tests.Quests
             Assert.Empty(Find.Storyteller.incidentQueue.Queued);
         }
 
+        /// <summary>
+        /// A demand needs a demander. With no rival of the demanding kind in the world — the shipped solo start,
+        /// until one emerges — the tribute used to be offered anyway: "a rival civilization demands tribute or
+        /// threatens reprisal" from nobody, with an "If you refuse" line of "nothing happens" under it, true and
+        /// contradicting the sentence above it. Now the script is not offered until a rival exists to enforce it,
+        /// and once one does, the offer's refusal line is the reprisal.
+        /// </summary>
         [Fact]
-        public void With_no_rival_in_the_world_refusing_still_costs_nothing()
+        public void With_no_rival_in_the_world_no_tribute_is_demanded_until_one_exists()
         {
             Find.FactionManager.Add(new Faction(DefDatabase<FactionDef>.GetNamed("PlayerCivilization"), "Us", "F_Us"));
             (CivilizationTarget target, _) = CivilizationHolding(500);
-            (_, ChoiceLetter letter) = Offer(target);
+            QuestScriptDef tribute = DefDatabase<QuestScriptDef>.GetNamed("Quest_Tribute");
+            foreach (QuestScriptDef other in DefDatabase<QuestScriptDef>.AllDefsListForReading)
+            {
+                if (other != tribute) Find.QuestManager.Notify_QuestScriptFired(other, Find.TickManager.TicksGame);
+            }
+            IncidentDef give = DefDatabase<IncidentDef>.GetNamed("GiveQuest_Random");
+            var parms = new IncidentParms { target = target, points = 140f, forced = true };
 
-            Assert.StartsWith("nothing happens", IfRefused(letter));
-            Refuse(letter);
-            Assert.Empty(Find.Storyteller.incidentQueue.Queued);
+            Assert.False(tribute.CanRun(140f));
+            Assert.False(give.Worker.TryExecute(parms), "Nothing to offer: the tribute has nobody to make it.");
+            Assert.Empty(Find.QuestManager.QuestsListForReading);
+            Assert.Empty(Find.LetterStack.LettersListForReading);
+
+            // A rival of that kind appears (as one emerges in a solo game): now the demand can be made, and its
+            // refusal line says what refusing costs.
+            Find.FactionManager.Add(new Faction(DefDatabase<FactionDef>.GetNamed(Rival), RivalName, "F_Varn"));
+            Assert.True(tribute.CanRun(140f));
+            Assert.True(give.Worker.TryExecute(parms));
+            ChoiceLetter letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>().Last();
+            Assert.Same(tribute, letter.quest!.root);
+            Assert.StartsWith("goodwill with " + RivalName + " falls by " + Drop(DemandOf(letter.quest!)), IfRefused(letter));
+        }
+
+        /// <summary>The gate asks only of the tribute: an offer that needs no rival is still made in a world
+        /// with none.</summary>
+        [Fact]
+        public void An_offer_that_needs_no_rival_is_still_made_in_a_world_with_none()
+        {
+            Find.FactionManager.Add(new Faction(DefDatabase<FactionDef>.GetNamed("PlayerCivilization"), "Us", "F_Us"));
+            foreach (QuestScriptDef script in DefDatabase<QuestScriptDef>.AllDefsListForReading)
+            {
+                Assert.Equal(script.defName != "Quest_Tribute", script.CanRun(140f));
+            }
         }
 
         // ---- every way a demand goes unmet ----
