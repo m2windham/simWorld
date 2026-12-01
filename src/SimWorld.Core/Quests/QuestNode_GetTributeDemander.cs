@@ -1,0 +1,48 @@
+using SimWorld.Sim;
+
+namespace SimWorld.Quests
+{
+    /// <summary>
+    /// Picks who demands a tribute and sets the demand's size, before anything else in the quest is built
+    /// (RimWorld's quest scripts open the same way: a <c>QuestNode_GetFaction</c> chooses the asker and stores it
+    /// on the slate, and every later node reads it from there). Who may demand, how the figure scales and how one
+    /// is chosen are <see cref="TributeDemanders"/>'s.
+    ///
+    /// <para/>Writes, under <see cref="storeAs"/> plus a suffix:
+    /// <list type="bullet">
+    /// <item><c>storeAs</c>: the demander's <see cref="Factions.Faction.loadID"/>, which
+    /// <see cref="QuestNode_Tribute.factionRef"/> reads, so the part holds this one faction and not "the first of
+    /// its kind".</item>
+    /// <item><c>storeAs_name</c> and <c>storeAs_reason</c>: its name and why it can make the demand, for the
+    /// letter (<see cref="QuestNode_Letter"/> fills <c>[storeAs_name]</c> and <c>[storeAs_reason]</c>).</item>
+    /// <item><see cref="demandStoreAs"/>: the threat points from <see cref="pointsRef"/> times this demander's
+    /// <see cref="TributeDemanders.DemandFactor"/>.</item>
+    /// </list>
+    ///
+    /// <para/>The dry run fails when nobody could demand anything at these points, so the script is not offered
+    /// at all (PR 116's rule: a demand needs someone real to make it).
+    /// </summary>
+    public sealed class QuestNode_GetTributeDemander : QuestNode
+    {
+        public string storeAs = "demander";
+
+        public string pointsRef = "points";
+
+        public string demandStoreAs = "demandSilver";
+
+        protected override bool TestRunInt(Slate slate) =>
+            TributeDemanders.CandidatesFor(slate.Get(pointsRef, 0f)).Count > 0;
+
+        protected override void RunInt()
+        {
+            Slate slate = QuestGen.slate;
+            float points = slate.Get(pointsRef, 0f);
+            if (!TributeDemanders.TryPick(points, Rand.Current, out TributeDemanders.Candidate picked)) return;
+
+            slate.Set(storeAs, picked.Faction.loadID);
+            slate.Set(storeAs + "_name", picked.Faction.name);
+            slate.Set(storeAs + "_reason", TributeDemanders.ReasonText(picked));
+            slate.Set(demandStoreAs, points * picked.Factor);
+        }
+    }
+}

@@ -37,11 +37,18 @@ namespace SimWorld.Quests
             return null;
         }
 
-        /// <summary>The sender as it stands in this world (<see cref="FactionManager.FirstFactionOfDef"/>, the same
-        /// lookup a tribute's reprisal and a reward's goodwill use), or null when this world has none of that
+        /// <summary>The sender as it stands in this world: a demand's own demander
+        /// (<see cref="QuestPart_Tribute.DemandingFaction"/>, the faction its reprisal comes from), else the first
+        /// faction of the sender's kind (<see cref="FactionManager.FirstFactionOfDef"/>, the lookup a reward's
+        /// goodwill uses); null when this world has none of that
         /// kind — a solo start has no rivals — or the quest names no sender.</summary>
         public static Faction? Sender(Quest quest)
         {
+            // A demand names its own demander, one faction among perhaps several of its kind: the offer is from
+            // that one, the same faction the reprisal would come from.
+            QuestPart_Tribute? demand = Demand(quest);
+            if (demand != null && !string.IsNullOrEmpty(demand.factionLoadId)) return demand.DemandingFaction();
+
             string? defName = SenderFactionDefName(quest);
             if (defName == null) return null;
             FactionDef? def = DefDatabase<FactionDef>.GetNamedSilentFail(defName);

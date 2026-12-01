@@ -78,6 +78,7 @@ namespace SimWorld.Tests.Quests
             var other = new Faction(DefDatabase<FactionDef>.GetNamed(Rival), "Them", "F_Them");
             Find.FactionManager.Add(player);
             Find.FactionManager.Add(other);
+            TributeStrength.Pose(player, other);
         }
 
         private static Faction Player => Find.FactionManager.OfPlayer!;
@@ -342,6 +343,9 @@ namespace SimWorld.Tests.Quests
 
             Assert.Equal(before.silverDemanded, after.silverDemanded);
             Assert.Equal(before.factionDefName, after.factionDefName);
+            Assert.NotNull(before.factionLoadId);
+            Assert.Equal(before.factionLoadId, after.factionLoadId);
+            Assert.Equal(before.outSignalLapsed, after.outSignalLapsed);
             Assert.Equal(before.goodwillOnRefusal, after.goodwillOnRefusal);
             Assert.Equal(before.outSignalPaid, after.outSignalPaid);
             Assert.Equal(before.outSignalRefused, after.outSignalRefused);
