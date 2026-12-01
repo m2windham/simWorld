@@ -131,24 +131,14 @@ namespace SimWorld.Building
 
         /// <summary>
         /// <paramref name="wood"/> burned a day by every fire on <paramref name="map"/> that is switched on or asked to be
-        /// and burns it, at its full rate. A fire that burns only while used (<see cref="CompProperties_Refuelable.consumeFuelOnlyWhenUsed"/>)
-        /// is left out: its burn follows the work done at it, not the day.
+        /// and burns it, at its full rate: the settlement's standing draw on its woodpile, read from the ledger's own
+        /// figure (<see cref="Economy.SettlementFuelStock.DailyBurn"/>) so the felling and the issuing size the same
+        /// burn. A fire that burns only while used is left out there: its burn follows the work done at it.
         /// </summary>
         public static float DailyBurn(Map.Map map, ThingDef wood)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
-            float burn = 0f;
-            IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial);
-            for (int i = 0; i < buildings.Count; i++)
-            {
-                if (!(buildings[i] is ThingWithComps building) || !building.Spawned) continue;
-                CompRefuelable? tank = building.GetComp<CompRefuelable>();
-                if (tank == null || tank.Props.consumeFuelOnlyWhenUsed || !tank.Props.fuelFilter.Allows(wood)) continue;
-                CompFlickable? flick = building.GetComp<CompFlickable>();
-                if (flick != null && !flick.SwitchIsOn && !flick.WantSwitchOn) continue;
-                burn += tank.Props.fuelConsumptionRate;
-            }
-            return burn;
+            return Economy.SettlementFuelStock.DailyBurn(map).TryGetValue(wood, out float burn) ? burn : 0f;
         }
 
         /// <summary>What every <see cref="Blueprint"/> on <paramref name="map"/> costs and every <see cref="Frame"/>
