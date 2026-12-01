@@ -134,7 +134,7 @@ namespace SimWorld.Health
             int level = surgeon.skills?.GetSkill(Work.SkillDefOf.Medicine)?.Level ?? 0;
             float t = GenMath.Clamp01(level / (float)SurgeryTuning.MaxSkillLevel);
             float baseChance = GenMath.Lerp(SurgeryTuning.SuccessChanceAtSkillZero, SurgeryTuning.SuccessChanceAtMaxSkill, t);
-            return GenMath.Clamp01(baseChance * recipe.surgerySuccessChanceFactor);
+            return GenMath.Clamp01(baseChance * recipe.surgerySuccessChanceFactor * MedicalPractice.SurgerySuccessFactor());
         }
 
         public override void ApplyOnPawn(Pawn pawn, BodyPartRecord? part, Pawn? billDoer, List<ItemStack>? ingredients)

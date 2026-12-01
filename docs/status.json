@@ -886,11 +886,11 @@
       "id": "health",
       "n": 8,
       "rimworld": "Health System",
-      "translation": "Unchanged, except who doctors. RimWorld's player sets the best doctor or two to Doctor priority 1 on the work tab; a god game has no work tab, so the settlement does it: routine tending (DoctorTend) goes to its healers, the top ceil(n/6) Medicine skills among citizens able to doctor on the map (HealerUtility, stateless, recomputed per ask, so succession is automatic). Emergency tending, rescue and a direct order stay open to anyone. A landed tend teaches Medicine, so concentrating the work grows healers over the arc. A baby lies down because it cannot walk yet (LifeStageDef.alwaysDowned), not because it is hurt: Pawn_HealthTracker.DownedOtherThanByAge is what the health readout's 25% downed cap and the roster's 'down' read (playtest-bugs4; the third playtest's babies read '25%, down' for three years).",
+      "translation": "Unchanged, except who doctors. RimWorld's player sets the best doctor or two to Doctor priority 1 on the work tab; a god game has no work tab, so the settlement does it: routine tending (DoctorTend) goes to its healers, the top ceil(n/6) Medicine skills among citizens able to doctor on the map (HealerUtility, stateless, recomputed per ask, so succession is automatic). Emergency tending, rescue and a direct order stay open to anyone. A landed tend teaches Medicine, so concentrating the work grows healers over the arc. A baby lies down because it cannot walk yet (LifeStageDef.alwaysDowned), not because it is hurt: Pawn_HealthTracker.DownedOtherThanByAge is what the health readout's 25% downed cap and the roster's 'down' read (playtest-bugs4; the third playtest's babies read '25%, down' for three years). Medical knowledge is this port's own: RimWorld's research unlocks things and the knowledge changes nothing, but across eight eras what cut deaths was mostly knowledge (washing, antisepsis, asepsis, antibiotics, vaccines), so each MedicineHealth step carries a MedicalAdvanceDef that multiplies or offsets RimWorld's own numbers at the tend, the infection roll, the immunity race and the surgeon's odds.",
       "translationState": "decided",
       "module": "src/SimWorld.Core/Health · Data/Core/Defs (bodies, hediffs, damages)",
       "status": "verified",
-      "tests": 190,
+      "tests": 200,
       "items": [
         {
           "id": "health.body",
@@ -999,8 +999,8 @@
         },
         {
           "id": "health.medicalresearch",
-          "label": "GAP, for the era-unlocks lane: medical research changes no treatment. HerbalRemedies, BoneSetting, Anatomy, Hospitals, Antiseptics, GermTheory and Vaccination gate no medicine, recipe, bed or stat; the only reader of the MedicineHealth tag is a newborn's lifespan budget (Pawn_AgeTracker). MedicineIndustrial has no recipe and no hospital bed ships (MedicalTendQualityOffset is 0 on the one Bed). A Medieval or Information settlement tends with herbal medicine (potency 0.6, quality cap 0.7) exactly as a Paleolithic one does.",
-          "done": false
+          "label": "Medical research changes care (MedicalAdvanceDef, MedicalPractice, Data/Core/Defs/MedicalAdvanceDefs). Each step is read where care is decided: tended-wound infection chance (herbal, washing, wine, spirits, carbolic, sterile technique: 0.95 Stone to 0.16 Information, untended wounds unchanged), tend quality and the salve's ceiling, bone wounds left permanent (BoneSetting halves it), surgery success (Surgery, Anatomy, Antiseptics, Anesthesia), antibiotics on a tended infection (Biochemistry), vaccination of citizens against Flu and Plague, and wards: once Hospitals is known a casualty is carried to a bed in no household's house and tended and recovers better there. Microscope, Midwifery, Genomics and LifeExtension change no care, on purpose (see the XML). Arc 600 days, threats on, seeds 2025/99/7: wound-infection deaths 5 to 0 (all five were Information-era raid wounds on 2025); every remaining injury death on every seed was killed by the blow itself, so no medicine could reach it. Open: no medicine is manufactured (MedicineIndustrial has no recipe), no childbirth risk for Midwifery (MedicalPracticeTests).",
+          "done": true
         },
         {
           "id": "health.healers",
@@ -1010,7 +1010,8 @@
         {
           "id": "health.wildmedicine",
           "label": "Wild comfrey (Plant_HealrootWild, RimWorld's wild healroot) grows at a twentieth of the food-plant density, needs no skill to gather and regrows. A 20-citizen band with nobody above Plants 6 never sowed the crop: medicine out by day 10, and on seed 101 six of the first seven raid deaths were infections in wounds tended without it (WildMedicineTests).",
-          "done": true},
+          "done": true
+        },
         {
           "id": "health.mergedwound",
           "label": "A killing blow that lands on a wound already there records who struck it. Hediff_Injury.TryMergeWith raised the old wound's Severity through the setter, whose state check killed the pawn with no DamageInfo before AddHediff reached the check that carries the blow, so a citizen beaten to death in a brawl (long run, seed 99, band 20, rivals on, day 7) died 'of bruise': no killer, not violent, no witness thought. The merge now sets severity without the state check (Hediff.SetSeverityWithoutStateCheck), as RimWorld's setter only re-checks on a stage change or a lethal severity, neither of which an injury has. Brawling itself is unchanged: about 20 a month in both the merged and pre-112 code, and a brawl death about one in 600 town-days (MergedWoundDeathTests).",
