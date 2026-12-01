@@ -8,9 +8,10 @@ namespace SimWorld.Quests
     /// One step of a <see cref="QuestScriptDef.root"/> tree (RimWorld: <c>RimWorld.QuestGen.QuestNode</c>).
     /// <see cref="Run"/> executes it against the ambient <see cref="QuestGen.quest"/>/<see cref="QuestGen.slate"/>
     /// during <see cref="QuestGen.Generate"/> — usually by adding a <see cref="QuestPart"/> via <see cref="QuestGen.AddPart"/>.
-    /// <see cref="TestRun"/> is a side-effect-free dry run (SimWorld's compact node set has no node that needs
-    /// to fail generation yet, so every node accepts by default; kept for parity and for <see cref="QuestNode_Sequence"/>
-    /// to short-circuit).
+    /// <see cref="TestRun"/> is a side-effect-free dry run that says whether the node could run in this world now;
+    /// <see cref="QuestScriptDef.CanRun(float)"/> asks it of a script's root before the script is offered. Most nodes
+    /// accept by default; <see cref="QuestNode_Tribute"/> refuses when there is nobody to make the demand, and
+    /// <see cref="QuestNode_Sequence"/> and <see cref="QuestNode_Delay"/> pass the question on to their children.
     /// </summary>
     public abstract class QuestNode
     {
@@ -123,6 +124,9 @@ namespace SimWorld.Quests
         public string? delayTicksRef;
 
         public QuestNode? node;
+
+        /// <summary>A delay can always be waited out; whether the quest can run is what it delays.</summary>
+        protected override bool TestRunInt(Slate slate) => node == null || node.TestRun(slate);
 
         protected override void RunInt()
         {

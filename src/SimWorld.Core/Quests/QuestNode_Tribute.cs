@@ -36,6 +36,21 @@ namespace SimWorld.Quests
 
         public QuestNode? refusedNode;
 
+        /// <summary>
+        /// A demand needs someone to make it. With no faction of <see cref="factionDefName"/> in this world — the
+        /// shipped solo start, until a rival of that kind emerges — the offer would read "A rival civilization
+        /// demands tribute or threatens reprisal" from a sender who does not exist, and refusing it would do
+        /// nothing at all: an empty threat the player learns to ignore, and the letter's own "If you refuse"
+        /// line ("nothing happens") contradicting its first sentence. So the script is not offered until there
+        /// is a rival to enforce it (RimWorld's quest nodes that need a faction fail their test run the same
+        /// way when none can be found). Read off the same lookup the reprisal itself uses
+        /// (<see cref="QuestPart_Tribute.DemanderInWorld"/>), so the gate and the mechanism cannot disagree.
+        /// </summary>
+        protected override bool TestRunInt(Slate slate) =>
+            QuestPart_Tribute.DemanderInWorld(factionDefName) != null
+            && (paidNode == null || paidNode.TestRun(slate))
+            && (refusedNode == null || refusedNode.TestRun(slate));
+
         protected override void RunInt()
         {
             Slate slate = QuestGen.slate;

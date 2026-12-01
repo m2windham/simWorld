@@ -49,6 +49,20 @@ namespace SimWorld.Quests
         /// as no risk to the settlement.</summary>
         public string? riskText;
 
+        /// <summary>Whether this script could be generated in this world now (RimWorld:
+        /// <c>RimWorld.QuestScriptDef.CanRun</c>): a dry run of <see cref="root"/> over a slate holding
+        /// <paramref name="points"/>, as <see cref="Director.IncidentWorker_GiveQuest"/> would generate it. Changes
+        /// nothing and draws nothing.</summary>
+        public bool CanRun(float points)
+        {
+            var slate = new Slate();
+            slate.Set("points", points);
+            return CanRun(slate);
+        }
+
+        /// <summary>A dry run of <see cref="root"/> over <paramref name="slate"/>; false with no root.</summary>
+        public bool CanRun(Slate slate) => root != null && root.TestRun(slate);
+
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;

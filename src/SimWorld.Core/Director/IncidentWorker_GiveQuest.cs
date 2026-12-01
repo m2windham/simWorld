@@ -11,8 +11,9 @@ namespace SimWorld.Director
     /// <summary>
     /// Bridges the storyteller to the quest system (SimWorld addition — RimWorld's closest equivalents are
     /// the family of quest-generating incident workers, e.g. <c>RimWorld.IncidentWorker_GiveQuest_TradeRequest</c>).
-    /// Picks a <see cref="QuestScriptDef"/> whose point band covers this firing's <see cref="IncidentParms.points"/>
-    /// and whose per-script refire spacing (<see cref="QuestManager.CanFire"/>) has elapsed, weighted by
+    /// Picks a <see cref="QuestScriptDef"/> whose point band covers this firing's <see cref="IncidentParms.points"/>,
+    /// whose per-script refire spacing (<see cref="QuestManager.CanFire"/>) has elapsed, and whose root can run in
+    /// this world now (<see cref="QuestScriptDef.CanRun(float)"/>: a tribute needs a rival to demand it), weighted by
     /// <see cref="QuestScriptDef.rootSelectionWeight"/>; generates it, records the offer in the storyteller's
     /// chronicle, and either accepts it immediately (<see cref="QuestScriptDef.autoAccept"/>) or offers it
     /// through the <see cref="LetterDefOf.AcceptQuest"/> choice letter.
@@ -56,6 +57,7 @@ namespace SimWorld.Director
             {
                 if (parms.points < d.rootMinPoints || parms.points > d.rootMaxPoints) continue;
                 if (!Find.QuestManager.CanFire(d, now)) continue;
+                if (!d.CanRun(parms.points)) continue;
                 yield return d;
             }
         }
