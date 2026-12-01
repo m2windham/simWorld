@@ -111,22 +111,64 @@ namespace SimWorld.Tests.Economy
             Assert.Equal(1000 - wants, town.StoreCountOf(Wood));
         }
 
+        /// <summary>A generator on standby burns nothing, so it wants a full tank and no day's burn beside it; a hearth put
+        /// out for the summer wants nothing at all.</summary>
         [Fact]
-        public void A_generator_switched_off_wants_nothing_and_one_asked_to_come_on_does()
+        public void A_generator_on_standby_wants_a_full_tank_and_a_hearth_put_out_wants_nothing()
+        {
+            (CoreWorld _, Settlement town, CoreMap map) = BareTown();
+            var hearth = (ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Campfire"));
+            GenSpawn.Spawn(hearth, OpenCell(map), map);
+            hearth.GetComp<CompRefuelable>()!.ConsumeFuel(1000f);
+            CompFlickable hearthSwitch = hearth.GetComp<CompFlickable>()!;
+            hearthSwitch.SwitchIsOn = false;
+            hearthSwitch.SetWantSwitchOn(false);
+            town.AddStore(Wood, 1000);
+            Assert.Equal(0, SettlementFuelStock.IssueFuelFromStores(town, map));
+
+            ThingWithComps generator = SpawnGenerator(map, OpenCell(map, skip: 40));
+            CompFlickable flick = generator.GetComp<CompFlickable>()!;
+            flick.SwitchIsOn = false;
+            flick.SetWantSwitchOn(false);
+            CompRefuelable tank = generator.GetComp<CompRefuelable>()!;
+            Assert.Equal((int)tank.TargetFuelLevel, SettlementFuelStock.IssueFuelFromStores(town, map));
+
+            // The grid calls on it: a hauler has yet to throw the switch, and its day's burn is wanted as well.
+            flick.SetWantSwitchOn(true);
+            Assert.Equal(FullAndADay(tank) - (int)tank.TargetFuelLevel, SettlementFuelStock.IssueFuelFromStores(town, map));
+        }
+
+        /// <summary>A generator is stoked while switched off, so it can start the moment the grid calls on it; a hearth put
+        /// out is not (RimWorld's rule, kept for everything but a standby plant).</summary>
+        [Fact]
+        public void A_generator_is_stoked_on_standby_and_a_hearth_put_out_is_not()
         {
             (CoreWorld _, Settlement town, CoreMap map) = BareTown();
             ThingWithComps generator = SpawnGenerator(map, OpenCell(map));
             CompFlickable flick = generator.GetComp<CompFlickable>()!;
             flick.SwitchIsOn = false;
             flick.SetWantSwitchOn(false);
+            var hearth = (ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Campfire"));
+            GenSpawn.Spawn(hearth, OpenCell(map, skip: 40), map);
+            hearth.GetComp<CompRefuelable>()!.ConsumeFuel(1000f);
+            hearth.GetComp<CompFlickable>()!.SwitchIsOn = false;
+            hearth.GetComp<CompFlickable>()!.SetWantSwitchOn(false);
             town.AddStore(Wood, 1000);
+            SettlementFuelStock.IssueFuelFromStores(town, map);
 
-            Assert.Equal(0, SettlementFuelStock.IssueFuelFromStores(town, map));
-            Assert.Equal(1000, town.StoreCountOf(Wood));
+            Assert.True(generator.GetComp<CompRefuelable>()!.ShouldAutoRefuelNow);
+            Assert.False(hearth.GetComp<CompRefuelable>()!.ShouldAutoRefuelNow);
 
-            // The grid calls on it: still off, a hauler has yet to throw the switch, and its fuel is already wanted.
-            flick.SetWantSwitchOn(true);
-            Assert.True(SettlementFuelStock.IssueFuelFromStores(town, map) > 0);
+            Pawn stoker = town.Citizens.First(p => p.Spawned && p.Map == map);
+            generator.SetFaction(stoker.Faction);
+            var giver = new WorkGiver_StokeGenerator();
+            Assert.Contains(generator, giver.PotentialWorkThingsGlobal(stoker));
+            Assert.DoesNotContain(hearth, giver.PotentialWorkThingsGlobal(stoker));
+            Assert.True(giver.HasJobOnThing(stoker, generator));
+
+            // Once full it is no longer a target.
+            generator.GetComp<CompRefuelable>()!.Refuel(1000f);
+            Assert.DoesNotContain(generator, giver.PotentialWorkThingsGlobal(stoker));
         }
 
         [Fact]

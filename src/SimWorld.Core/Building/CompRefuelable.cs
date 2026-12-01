@@ -34,6 +34,16 @@ namespace SimWorld.Building
 
         public float minimumFueledThreshold;
 
+        /// <summary>
+        /// Kept topped up while switched off, as a standby generator is: fuel does not burn while the switch is off, so
+        /// a full tank costs nothing and the plant can start the moment the grid calls on it. Not RimWorld's, which
+        /// refuses any refuel while a flickable is off; there a player fills a generator before throwing its switch.
+        /// Here the settlement throws it (<see cref="SettlementPower"/>), and every switch-on found an empty firebox:
+        /// the Dec 1 600-day games' generators sat at 16 of 225 fuel, dark, with 300 logs on the map. False by default,
+        /// so a hearth put out for the summer is left cold.
+        /// </summary>
+        public bool refuelWhileSwitchedOff;
+
         public CompProperties_Refuelable()
         {
             compClass = typeof(CompRefuelable);
@@ -80,9 +90,10 @@ namespace SimWorld.Building
             FuelPercentOfTarget <= Props.autoRefuelPercent && !IsFull && TargetFuelLevel > 0f && ShouldAutoRefuelNowIgnoringFuelPct;
 
         /// <summary>RimWorld also refuses while a flickable is switched off, and while it is marked for flicking
-        /// or deconstruction; the flick half is ported (shelter lane), the deconstruct half is not.</summary>
+        /// or deconstruction; the flick half is ported (shelter lane), the deconstruct half is not. A standby burner
+        /// (<see cref="CompProperties_Refuelable.refuelWhileSwitchedOff"/>) is refuelled while off.</summary>
         public bool ShouldAutoRefuelNowIgnoringFuelPct =>
-            !parent.IsBurning() && FlickUtility.WantsToBeOn(parent)
+            !parent.IsBurning() && (Props.refuelWhileSwitchedOff || FlickUtility.WantsToBeOn(parent))
             && parent.Map?.designationManager.DesignationOn(parent, FlickDesignationDefOf.Flick) == null;
 
         public override void Initialize(CompProperties props)

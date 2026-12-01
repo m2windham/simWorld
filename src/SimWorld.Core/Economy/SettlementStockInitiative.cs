@@ -445,7 +445,8 @@ namespace SimWorld.Economy
         /// surplus twice across several stacks.
         /// </summary>
         /// <summary>Every fuel a refuelable building on <paramref name="map"/> burns while it is on or asked to
-        /// be (<see cref="CompFlickable"/>): a hearth switched off for the summer holds nothing back.</summary>
+        /// be (<see cref="CompFlickable"/>), or keeps topped up on standby (a generator): a hearth switched off for the
+        /// summer holds nothing back.</summary>
         private static HashSet<ThingDef> FuelWanted(Map.Map map)
         {
             var wanted = new HashSet<ThingDef>();
@@ -456,7 +457,7 @@ namespace SimWorld.Economy
                 CompRefuelable? refuelable = building?.GetComp<CompRefuelable>();
                 if (refuelable == null) continue;
                 CompFlickable? flick = building!.GetComp<CompFlickable>();
-                if (flick != null && !flick.SwitchIsOn && !flick.WantSwitchOn) continue;
+                if (flick != null && !flick.SwitchIsOn && !flick.WantSwitchOn && !refuelable.Props.refuelWhileSwitchedOff) continue;
                 foreach (ThingDef def in refuelable.Props.fuelFilter.AllowedThingDefs) wanted.Add(def);
             }
             return wanted;

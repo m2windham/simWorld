@@ -114,7 +114,9 @@ namespace SimWorld.Economy
         }
 
         /// <summary>Every spawned burner of the settlement's that is switched on or asked to be, with the fuel it would
-        /// take from the ledger and the units it wants: a full tank plus <see cref="ReserveDays"/> of its burn.</summary>
+        /// take from the ledger and the units it wants: a full tank plus <see cref="ReserveDays"/> of its burn. A
+        /// standby burner switched off (<see cref="CompProperties_Refuelable.refuelWhileSwitchedOff"/>) wants a full
+        /// tank only.</summary>
         private static List<(ThingWithComps, ThingDef, int)> BurnersWanting(Settlement settlement, Map.Map map)
         {
             var list = new List<(ThingWithComps, ThingDef, int)>();
@@ -125,11 +127,13 @@ namespace SimWorld.Economy
                 CompRefuelable? tank = building.GetComp<CompRefuelable>();
                 if (tank == null || building.IsBurning()) continue;
                 CompFlickable? flick = building.GetComp<CompFlickable>();
-                if (flick != null && !flick.SwitchIsOn && !flick.WantSwitchOn) continue;
+                bool burning = flick == null || flick.SwitchIsOn || flick.WantSwitchOn;
+                if (!burning && !tank.Props.refuelWhileSwitchedOff) continue;
 
                 ThingDef? fuel = LedgerFuel(settlement, tank);
                 if (fuel == null) continue;
-                float reserve = tank.Props.consumeFuelOnlyWhenUsed ? 0f : tank.Props.fuelConsumptionRate * ReserveDays;
+                // On standby it burns nothing, so it wants its tank full and no day's burn beside it.
+                float reserve = !burning || tank.Props.consumeFuelOnlyWhenUsed ? 0f : tank.Props.fuelConsumptionRate * ReserveDays;
                 int wants = (int)Math.Ceiling(tank.TargetFuelLevel - tank.Fuel + reserve - 0.0001f);
                 if (wants <= 0) continue;
                 list.Add((building, fuel, wants));
