@@ -75,11 +75,27 @@ namespace SimWorld.AI
         /// warmer. See <see cref="IsSafeTemperatureBed"/> for what "no danger" means here.
         /// </summary>
         public static Thing? FindBedFor(Pawn sleeper, Pawn traveler) =>
-            FindBedFor(sleeper, traveler, safeOnly: true) ?? FindBedFor(sleeper, traveler, safeOnly: false);
+            FindWardBedFor(sleeper, traveler)
+            ?? FindBedFor(sleeper, traveler, safeOnly: true) ?? FindBedFor(sleeper, traveler, safeOnly: false);
+
+        /// <summary>
+        /// A casualty goes to the ward first once the settlement keeps one (health.medicalresearch: a town that
+        /// knows hospitals keeps its sick in the beds of its communal hall, <see cref="Health.MedicalPractice.IsWardBed"/>).
+        /// Only a patient down from illness or injury, never a baby lying down because it cannot walk yet, and only
+        /// a ward bed out of the cold; with none, the search is the ordinary one.
+        /// </summary>
+        private static Thing? FindWardBedFor(Pawn sleeper, Pawn traveler)
+        {
+            if (!sleeper.health.DownedOtherThanByAge || !Health.MedicalPractice.KeepsWards()) return null;
+            return FindBedFor(sleeper, traveler, safeOnly: true, wardOnly: true);
+        }
 
         /// <summary>One pass of <see cref="FindBedFor(Pawn, Pawn)"/>: with <paramref name="safeOnly"/>, only a bed that
         /// is <see cref="IsSafeTemperatureBed"/> for the sleeper (RimWorld's <c>Danger.None</c> pass).</summary>
-        public static Thing? FindBedFor(Pawn sleeper, Pawn traveler, bool safeOnly)
+        public static Thing? FindBedFor(Pawn sleeper, Pawn traveler, bool safeOnly) =>
+            FindBedFor(sleeper, traveler, safeOnly, wardOnly: false);
+
+        private static Thing? FindBedFor(Pawn sleeper, Pawn traveler, bool safeOnly, bool wardOnly)
         {
             Map.Map? map = sleeper.Map;
             if (map == null || traveler.Map != map) return null;
@@ -100,6 +116,7 @@ namespace SimWorld.AI
                 // A bed in a household's house is that household's (shelter lane): nobody else sleeps in it,
                 // as a RimWorld pawn does not take a bed another colonist owns.
                 Dwelling? home = DwellingUtility.DwellingOfBed(bed);
+                if (wardOnly && home != null) continue;
                 if (home != null && home.householdId != family) continue;
                 if (OccupiedByAnother(bed, sleeper)) continue;
                 if (safeOnly && !IsSafeTemperatureBed(sleeper, bed)) continue;
