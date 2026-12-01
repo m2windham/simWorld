@@ -59,6 +59,7 @@ namespace SimWorld.Tests.Quests
             var rival = new Faction(DefDatabase<FactionDef>.GetNamed(Rival), RivalName, "F_Varn");
             Find.FactionManager.Add(player);
             Find.FactionManager.Add(rival);
+            TributeStrength.Pose(player, rival);
             return (player, rival);
         }
 
@@ -125,6 +126,54 @@ namespace SimWorld.Tests.Quests
                 quest.QuestTick();
             }
             Assert.NotNull(DemandOf(quest).Outcome);
+        }
+
+        // ---- what it is priced from ----
+
+        [Fact]
+        public void An_offer_that_carries_no_points_prices_the_demand_from_the_civilizations_threat_now()
+        {
+            TwoFactions();
+            (CivilizationTarget target, _) = CivilizationHolding(500);
+            float threat = StorytellerUtility.DefaultThreatPointsNow(target);
+            Assert.True(threat > 0f);
+
+            int silver = QuestOfferTerms.SilverDemanded(Generate(0f));
+            float factor = TributeDemanders.DemandFactor(TributeStrength.RivalPeople / (float)TributeStrength.PlayerPeople);
+            Assert.True(silver > 0, "a quest offer's own points are 0; the demand must not be for nothing");
+            Assert.Equal(TributeDemanders.Rounded(threat * factor), silver);
+        }
+
+        // ---- the demander gone ----
+
+        [Fact]
+        public void A_demand_whose_demander_is_gone_by_the_due_day_lapses_with_nothing_paid_or_punished()
+        {
+            (Faction player, Faction rival) = TwoFactions();
+            Standing(player, rival, -80);
+            PastEarliestRaidDay(rival);
+            (_, Settlement seat) = CivilizationHolding(500);
+            Quest quest = Generate();
+            int goodwill = player.GoodwillWith(rival);
+
+            int due = QuestOfferTerms.TicksAfterAcceptance(quest, DemandOf(quest));
+            quest.Accept();
+            rival.defeated = true; // conquered or collapsed while the demand was still running
+            for (int i = 0; i < due; i++)
+            {
+                Find.TickManager.DoSingleTick();
+                quest.QuestTick();
+            }
+
+            TributeOutcome outcome = DemandOf(quest).Outcome!.Value;
+            Assert.True(outcome.Lapsed);
+            Assert.False(outcome.Paid);
+            Assert.False(outcome.Declined);
+            Assert.Equal(500, seat.StoreCountOf(Silver));
+            Assert.Equal(goodwill, player.GoodwillWith(rival));
+            Assert.Empty(Find.Storyteller.incidentQueue.Queued);
+            Assert.Equal(QuestState.EndedInvalid, quest.State);
+            Assert.Contains(Find.LetterStack.LettersListForReading, l => l.label == "Tribute lapsed" && l.text.StartsWith(RivalName, System.StringComparison.Ordinal));
         }
 
         // ---- the raid ----
@@ -275,7 +324,8 @@ namespace SimWorld.Tests.Quests
         [Fact]
         public void With_no_rival_in_the_world_no_tribute_is_demanded_until_one_exists()
         {
-            Find.FactionManager.Add(new Faction(DefDatabase<FactionDef>.GetNamed("PlayerCivilization"), "Us", "F_Us"));
+            var player = new Faction(DefDatabase<FactionDef>.GetNamed("PlayerCivilization"), "Us", "F_Us");
+            Find.FactionManager.Add(player);
             (CivilizationTarget target, _) = CivilizationHolding(500);
             QuestScriptDef tribute = DefDatabase<QuestScriptDef>.GetNamed("Quest_Tribute");
             foreach (QuestScriptDef other in DefDatabase<QuestScriptDef>.AllDefsListForReading)
@@ -292,7 +342,9 @@ namespace SimWorld.Tests.Quests
 
             // A rival of that kind appears (as one emerges in a solo game): now the demand can be made, and its
             // refusal line says what refusing costs.
-            Find.FactionManager.Add(new Faction(DefDatabase<FactionDef>.GetNamed(Rival), RivalName, "F_Varn"));
+            var rival = new Faction(DefDatabase<FactionDef>.GetNamed(Rival), RivalName, "F_Varn");
+            Find.FactionManager.Add(rival);
+            TributeStrength.Pose(player, rival);
             Assert.True(tribute.CanRun(140f));
             Assert.True(give.Worker.TryExecute(parms));
             ChoiceLetter letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>().Last();

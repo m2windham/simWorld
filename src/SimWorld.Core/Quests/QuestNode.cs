@@ -161,9 +161,38 @@ namespace SimWorld.Quests
             {
                 inSignal = CurrentInSignal,
                 letterDef = letterDef,
-                label = label,
-                text = text,
+                label = Fill(label, QuestGen.slate),
+                text = Fill(text, QuestGen.slate),
             });
+        }
+
+        /// <summary>
+        /// Replaces each <c>[name]</c> in <paramref name="template"/> with the slate's string value of that name
+        /// (RimWorld's quest letters are written the same way, <c>[asker_nameFull]</c> and the like, filled from
+        /// the slate when the quest is generated). A bracketed word the slate has no string for is left as it is,
+        /// so a script that names a value nobody set shows the mistake rather than hiding it.
+        /// </summary>
+        internal static string Fill(string template, Slate slate)
+        {
+            if (string.IsNullOrEmpty(template) || template.IndexOf('[') < 0) return template;
+            var result = new System.Text.StringBuilder(template.Length);
+            int i = 0;
+            while (i < template.Length)
+            {
+                int open = template.IndexOf('[', i);
+                int close = open < 0 ? -1 : template.IndexOf(']', open + 1);
+                if (open < 0 || close < 0)
+                {
+                    result.Append(template, i, template.Length - i);
+                    break;
+                }
+                result.Append(template, i, open - i);
+                string name = template.Substring(open + 1, close - open - 1);
+                string? value = name.Length > 0 ? slate.Get<string>(name) : null;
+                result.Append(value ?? template.Substring(open, close - open + 1));
+                i = close + 1;
+            }
+            return result.ToString();
         }
     }
 

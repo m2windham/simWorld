@@ -53,6 +53,7 @@ namespace SimWorld.Tests.Quests
             var rival = new Faction(DefDatabase<FactionDef>.GetNamed(Rival), RivalName, "F_Varn");
             Find.FactionManager.Add(player);
             Find.FactionManager.Add(rival);
+            TributeStrength.Pose(player, rival);
             return (player, rival);
         }
 

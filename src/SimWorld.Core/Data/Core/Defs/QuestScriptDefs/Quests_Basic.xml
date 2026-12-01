@@ -10,7 +10,7 @@
   <QuestScriptDef>
     <defName>Quest_Tribute</defName>
     <label>tribute demand</label>
-    <description>A rival civilization demands tribute or threatens reprisal.</description>
+    <description>A power stronger than you, or an enemy, demands tribute or threatens reprisal.</description>
     <nameTemplate>Tribute demand</nameTemplate>
     <rootSelectionWeight>1.0</rootSelectionWeight>
     <rootMinPoints>0</rootMinPoints>
@@ -36,23 +36,31 @@
       Both goodwill figures are this port's own — RimWorld has no tribute quest to source them from (see
       QuestPart_Tribute's translation note) — so the tests pin the ordering and the direction, never these
       literals.
+
+      Who demands it (QuestNode_GetTributeDemander, TributeDemanders): any faction that really exists, is not
+      your ally or bound by a pact, and is either clearly stronger than you or an enemy not hopelessly weaker. It
+      used to be the first OutlanderCivilization in the world, which on a solo start does not exist until the
+      industrial era. The demand is the civilization's threat points scaled by the strength gap, and the
+      reprisal raid is sized to the demand. If the demander is gone by the day the demand falls due, the demand
+      lapses: nothing is paid and nothing is punished.
     -->
     <root Class="SimWorld.Quests.QuestNode_Sequence">
       <nodes>
-        <li Class="SimWorld.Quests.QuestNode_Set">
-          <name>demandSilver</name>
-          <valueRef>points</valueRef>
+        <li Class="SimWorld.Quests.QuestNode_GetTributeDemander">
+          <storeAs>demander</storeAs>
+          <pointsRef>points</pointsRef>
+          <demandStoreAs>demandSilver</demandStoreAs>
         </li>
         <li Class="SimWorld.Quests.QuestNode_Letter">
           <letterDef>ThreatSmall</letterDef>
           <label>Tribute demanded</label>
-          <text>A rival civilization demands tribute.</text>
+          <text>[demander_name] demands tribute. [demander_reason]</text>
         </li>
         <li Class="SimWorld.Quests.QuestNode_Delay">
           <delayTicksRef>expireTicks</delayTicksRef>
           <node Class="SimWorld.Quests.QuestNode_Tribute">
             <silverRef>demandSilver</silverRef>
-            <factionDefName>OutlanderCivilization</factionDefName>
+            <factionRef>demander</factionRef>
             <goodwillOnPayment>0</goodwillOnPayment>
             <goodwillOnRefusal>-15</goodwillOnRefusal>
             <paidNode Class="SimWorld.Quests.QuestNode_Sequence">
@@ -72,13 +80,25 @@
                 <li Class="SimWorld.Quests.QuestNode_Letter">
                   <letterDef>ThreatSmall</letterDef>
                   <label>Tribute refused</label>
-                  <text>The demand went unmet. The rival takes it badly.</text>
+                  <text>The demand went unmet. [demander_name] takes it badly.</text>
                 </li>
                 <li Class="SimWorld.Quests.QuestNode_End">
                   <outcome>Fail</outcome>
                 </li>
               </nodes>
             </refusedNode>
+            <lapsedNode Class="SimWorld.Quests.QuestNode_Sequence">
+              <nodes>
+                <li Class="SimWorld.Quests.QuestNode_Letter">
+                  <letterDef>NeutralEvent</letterDef>
+                  <label>Tribute lapsed</label>
+                  <text>[demander_name] is no more, and nobody is left to collect the tribute.</text>
+                </li>
+                <li Class="SimWorld.Quests.QuestNode_End">
+                  <outcome>Invalid</outcome>
+                </li>
+              </nodes>
+            </lapsedNode>
           </node>
         </li>
       </nodes>

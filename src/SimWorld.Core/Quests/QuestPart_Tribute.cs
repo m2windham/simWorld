@@ -89,6 +89,13 @@ namespace SimWorld.Quests
         /// <see cref="FactionManager.FirstFactionOfDef"/>, which answers in world-generation order).</summary>
         public string? factionDefName;
 
+        /// <summary>The one faction making this demand, by <see cref="Faction.loadID"/>, chosen when the quest was
+        /// generated (<see cref="QuestNode_GetTributeDemander"/>). Takes precedence over
+        /// <see cref="factionDefName"/>: a world can hold six tribes of one kind, and "the first of its kind" is
+        /// not who sent the envoys. Null on a demand built by kind alone (and on saves from before it existed),
+        /// which then resolves by <see cref="factionDefName"/> as it always did.</summary>
+        public string? factionLoadId;
+
         /// <summary>Goodwill applied when the tribute is paid. Zero by default: paying protection money buys
         /// the absence of a reprisal, not a friendship.</summary>
         public float goodwillOnPayment;
@@ -106,6 +113,11 @@ namespace SimWorld.Quests
 
         public string outSignalRefused = "";
 
+        /// <summary>Sent instead of either answer when the demander is gone by the day the demand falls due
+        /// (defeated, or no longer in the world): nobody is left to pay or to punish a refusal. Empty sends
+        /// nothing.</summary>
+        public string outSignalLapsed = "";
+
         /// <summary>What happened, for a test or the chronicle to read without re-deriving it. Null until the
         /// part has been enabled.</summary>
         public TributeOutcome? Outcome { get; private set; }
@@ -115,6 +127,16 @@ namespace SimWorld.Quests
             base.Enable(signal);
 
             int demanded = Rounded(silverDemanded);
+            if (DemanderGone())
+            {
+                // The demander was named when the demand was made and is no longer there to collect it. Handing
+                // the silver to nobody would be a loss with no cause, and a reprisal from nobody is impossible;
+                // in history a tributary whose overlord fell simply stopped paying.
+                Outcome = new TributeOutcome(false, demanded, 0, 0, 0, "", -1, declined: false, lapsed: true);
+                RecordChronicle(Outcome.Value);
+                if (outSignalLapsed.Length > 0) quest.SendSignal(outSignalLapsed);
+                return;
+            }
             Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
             int held = treasury != null && EconomyThingDefOf.Silver != null
                 ? treasury.StoreCountOf(EconomyThingDefOf.Silver)
@@ -149,6 +171,7 @@ namespace SimWorld.Quests
         public override void Notify_OfferDeclined()
         {
             if (Outcome.HasValue) return;
+            if (DemanderGone()) return; // nobody left to take the refusal badly.
             int demanded = Rounded(silverDemanded);
             if (demanded <= 0) return;
 
@@ -167,7 +190,22 @@ namespace SimWorld.Quests
 
         /// <summary>The faction making the demand as it stands in this world, or null with none of its kind (a
         /// solo start) or no player faction to be refused by.</summary>
-        public Faction? DemandingFaction() => DemanderInWorld(factionDefName);
+        public Faction? DemandingFaction()
+        {
+            if (string.IsNullOrEmpty(factionLoadId)) return DemanderInWorld(factionDefName);
+            FactionManager factions = Find.FactionManager;
+            Faction? player = factions.OfPlayer;
+            if (player == null) return null;
+            foreach (Faction f in factions.AllFactionsListForReading)
+            {
+                if (f.loadID != factionLoadId) continue;
+                return ReferenceEquals(f, player) || f.defeated ? null : f;
+            }
+            return null;
+        }
+
+        /// <summary>True when this demand named one faction and that faction is no longer there to make it.</summary>
+        public bool DemanderGone() => !string.IsNullOrEmpty(factionLoadId) && DemandingFaction() == null;
 
         /// <summary>The faction of kind <paramref name="factionDefName"/> that would make a demand in this world
         /// now, or null with none of that kind (a solo start has no rivals until one emerges), no player faction
@@ -257,7 +295,9 @@ namespace SimWorld.Quests
         {
             if (outcome.Demanded <= 0) return;
 
-            string line = outcome.Paid
+            string line = outcome.Lapsed
+                ? "Tribute lapsed: " + Num(outcome.Demanded) + " silver was demanded by a power that is no more."
+                : outcome.Paid
                 ? "Tribute paid: " + Num(outcome.HandedOver) + " silver out of "
                   + (outcome.Recipient.Length > 0 ? outcome.Recipient + "'s stores" : "the treasury") + "."
                 : "Tribute refused: " + Num(outcome.Demanded) + " silver demanded, "
@@ -277,10 +317,12 @@ namespace SimWorld.Quests
             base.ExposeData();
             Scribe_Values.Look(ref silverDemanded, "silverDemanded");
             Scribe_Values.Look(ref factionDefName, "factionDefName");
+            Scribe_Values.Look(ref factionLoadId, "factionLoadId");
             Scribe_Values.Look(ref goodwillOnPayment, "goodwillOnPayment");
             Scribe_Values.Look(ref goodwillOnRefusal, "goodwillOnRefusal");
             Scribe_Values.Look(ref outSignalPaid, "outSignalPaid", "");
             Scribe_Values.Look(ref outSignalRefused, "outSignalRefused", "");
+            Scribe_Values.Look(ref outSignalLapsed, "outSignalLapsed", "");
         }
     }
 
@@ -292,8 +334,9 @@ namespace SimWorld.Quests
     public readonly struct TributeOutcome
     {
         internal TributeOutcome(bool paid, int demanded, int handedOver, int held, int goodwillApplied, string recipient,
-            int raidArrivalTick = -1, bool declined = false)
+            int raidArrivalTick = -1, bool declined = false, bool lapsed = false)
         {
+            Lapsed = lapsed;
             RaidArrivalTick = raidArrivalTick;
             Declined = declined;
             Paid = paid;
@@ -331,6 +374,10 @@ namespace SimWorld.Quests
         /// <summary>True when the offer itself was turned down or left to lapse, rather than accepted and then
         /// not covered when it fell due.</summary>
         public bool Declined { get; }
+
+        /// <summary>True when the demander was gone by the day the demand fell due, so nothing was paid and
+        /// nothing was punished.</summary>
+        public bool Lapsed { get; }
 
         /// <summary>True when this demand left the civilization measurably different — the property the whole
         /// class exists to make true.</summary>
