@@ -158,6 +158,8 @@ namespace SimWorld.Economy
             // And what a blueprint or frame on the map is short of: banking leaves construction materials alone
             // while a site wants them, so this cannot undo it either.
             SettlementBuildStock.IssueConstructionMaterialsFromStores(settlement, map);
+            // And what a switched-on generator or hearth is short of; banking keeps fuel while a burner wants it.
+            SettlementFuelStock.IssueFuelFromStores(settlement, map);
 
             return banked;
         }
