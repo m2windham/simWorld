@@ -43,8 +43,8 @@ namespace SimWorld.Research
     }
 
     /// <summary>
-    /// The town's grid has carried power for <see cref="days"/> days since its founding: a net that made power
-    /// while something drew on it (<see cref="IndustryRecord.PoweredDays"/>). The first engine to turn is the
+    /// The town's grid has been in service for <see cref="days"/> days since its founding: a plant that could run
+    /// with a load wired to it (<see cref="IndustryRecord.PoweredDays"/>, <see cref="IndustryRecord.GridWorking"/>). The first engine to turn is the
     /// industrial age's proof; a grid kept running for a season is the information age's foundation, since
     /// nothing electronic runs on a generator lit once.
     /// </summary>
@@ -58,6 +58,6 @@ namespace SimWorld.Research
 
         public override float Current(EraConditionContext context) => context.Industry.PoweredDays;
 
-        public override string Label => "Power on the grid for " + days + " days";
+        public override string Label => "A grid in service for " + days + " days";
     }
 }

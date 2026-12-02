@@ -64,11 +64,16 @@
     provisional until the CI arcs in docs/design/era-progression.md section 6 report how long each era holds.
       SticksAndStones: half the people sleep under their own roof. The first killer was the weather.
       Agrarian:        10 days of food in store. A surplus frees hands from the fields.
-      Bronze:          a smithy stands. The age is the smith's.
-      Classical:       15 days of food, and three in four people housed.
-      Medieval:        24 people. A kingdom needs subjects.
-      Industrial:      28 people and 20 days of food.
-      Information:     32 people.
+      Bronze:          a smithy stands, and 50 bronze cast. The age is the smith's, and bronze in common use.
+      Classical:       15 days of food, three in four people housed, and 100 iron smelted. Iron displaced bronze.
+      Medieval:        24 people, and 60 steel made. A kingdom needs subjects; steel at all is the next step.
+      Industrial:      28 people, 20 days of food, 500 steel made and a grid in service 60 days. Steel in quantity,
+                       and engines doing work.
+      Information:     32 people and a grid in service 240 days. Electronics assume power that stays on.
+    INDUSTRY, NOT KNOWLEDGE (era-progression.md section 2, backlog item 3). The material and power milestones read
+    Research.IndustryRecord: what the town has made at its own benches (not what it holds, not what it bought) and
+    the days its grid was in service. Without them research alone carried the town to Exotic by about day 540 with
+    muskets in hand. Coal is not asked: nothing in the port burns it yet.
   -->
 
   <EraDef>
@@ -198,11 +203,11 @@
         <things>
           <li>Steel</li>
         </things>
-        <count>300</count>
+        <count>500</count>
         <verb>made</verb>
       </li>
       <li Class="SimWorld.Research.EraCondition_PoweredDays">
-        <days>15</days>
+        <days>60</days>
       </li>
     </conditions>
   </EraDef>
@@ -221,7 +226,7 @@
         <count>32</count>
       </li>
       <li Class="SimWorld.Research.EraCondition_PoweredDays">
-        <days>120</days>
+        <days>240</days>
       </li>
     </conditions>
   </EraDef>

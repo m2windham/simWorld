@@ -84,7 +84,7 @@ namespace SimWorld.Tests.Research
         }
 
         [Fact]
-        public void A_grid_works_only_when_it_makes_power_and_something_draws_on_it()
+        public void A_grid_is_in_service_when_a_plant_can_run_and_a_load_is_wired_to_it_asking_or_not()
         {
             var map = new CoreMap(8, 4, TerrainDefOf.Soil);
             ThingWithComps generator = Spawn(map, new IntVec3(0, 0, 0), "WoodFiredGenerator");
@@ -92,9 +92,16 @@ namespace SimWorld.Tests.Research
             Tick(map, 10);
             Assert.False(IndustryRecord.GridWorking(map), "an engine in a shed, with nothing wired to it, is not a grid");
 
-            Spawn(map, new IntVec3(1, 0, 0), "Heater");
+            ThingWithComps heater = Spawn(map, new IntVec3(1, 0, 0), "Heater");
             Tick(map, 10);
             Assert.True(IndustryRecord.GridWorking(map));
+
+            // Summer: the heater is switched off and nothing asks for power, but the town still has its grid.
+            heater.GetComp<CompFlickable>()!.SwitchIsOn = false;
+            generator.GetComp<CompFlickable>()!.SwitchIsOn = false;
+            Tick(map, 10);
+            Assert.Equal(0f, map.powerNetManager.Nets.Sum(n => n.Demand()));
+            Assert.True(IndustryRecord.GridWorking(map), "a grid idle on a warm day is still a grid");
 
             CompRefuelable tank = generator.GetComp<CompRefuelable>()!;
             tank.ConsumeFuel(tank.Fuel);
@@ -180,7 +187,7 @@ namespace SimWorld.Tests.Research
                 Assert.Equal("50 steel smelted: 30 made so far", made.Text);
                 EraConditionLine grid = outlook.Conditions.Single(c => c.Unit == EraConditionUnit.PoweredDays);
                 Assert.False(grid.IsMet);
-                Assert.Equal("Power on the grid for 5 days: 0 days so far", grid.Text);
+                Assert.Equal("A grid in service for 5 days: 0 days so far", grid.Text);
 
                 Find.ResearchManager.Industry.Notify_Made(Def("Steel"), 20);
                 for (int i = 0; i <= GodTuning.GodTickIntervalTicks; i++) Find.TickManager.DoSingleTick();

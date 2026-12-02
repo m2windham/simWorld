@@ -20,8 +20,9 @@ namespace SimWorld.Research
     ///
     /// <para/><b>What is counted.</b> <see cref="Notify_Made"/>: every product of a finished bill
     /// (<see cref="Crafting.JobDriver_DoBill"/>), on any map the civilization works. <see cref="Sample"/>: once
-    /// per god tick, whether any power net on a measured settlement both made power and had something drawing on
-    /// it. A generator stoked with nothing wired to it is an engine in a shed; a grid is power made and used.
+    /// per god tick, whether any power net on a measured settlement is in service (<see cref="GridWorking"/>). A
+    /// generator stoked with nothing wired to it is an engine in a shed; a grid is a plant that can run and a load
+    /// wired to it.
     ///
     /// <para/>SimWorld's own: RimWorld has no eras, and keeps no such record (its <c>RecordsUtility</c> counts per
     /// pawn, and nothing reads it for progression).
@@ -43,7 +44,7 @@ namespace SimWorld.Research
             return made.TryGetValue(def.defName, out int n) ? n : 0;
         }
 
-        /// <summary>Days the town's grid carried power: a net that made power while something drew on it.</summary>
+        /// <summary>Days the town's grid was in service (<see cref="GridWorking"/>).</summary>
         public float PoweredDays => poweredTicks / (float)GenDate.TicksPerDay;
 
         /// <summary>A bill finished and put <paramref name="count"/> of <paramref name="def"/> on the floor.</summary>
@@ -76,14 +77,33 @@ namespace SimWorld.Research
             }
         }
 
-        /// <summary>A net on <paramref name="map"/> makes power and something on it asks for some.</summary>
+        /// <summary>
+        /// A net on <paramref name="map"/> is in service: a plant on it could make power now (fuel in the tank, or
+        /// no tank at all) and something that draws power is wired to it. Whether the heaters are asking this
+        /// hour does not matter: a town's grid is still its grid on a July afternoon when nothing is switched on,
+        /// as real towns were electrified the year round and not only in winter. An engine in a shed with nothing
+        /// wired to it is not a grid, and neither is a generator gone cold with every log burned.
+        /// </summary>
         public static bool GridWorking(Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             IReadOnlyList<PowerNet> nets = map.powerNetManager.Nets;
             for (int i = 0; i < nets.Count; i++)
             {
-                if (nets[i].Generation() > 0f && nets[i].Demand() > 0f) return true;
+                bool canMake = false, load = false;
+                foreach (CompPowerTrader trader in nets[i].Traders())
+                {
+                    if (trader.IsProducer)
+                    {
+                        CompRefuelable? fuel = trader.parent.GetComp<CompRefuelable>();
+                        if (fuel == null || fuel.HasFuel) canMake = true;
+                    }
+                    else if (trader.BasePowerConsumption > 0f)
+                    {
+                        load = true;
+                    }
+                }
+                if (canMake && load) return true;
             }
             return false;
         }
