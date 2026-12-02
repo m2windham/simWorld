@@ -23,6 +23,16 @@ namespace SimWorld.Research
         /// <summary>The era the civilization is in (<see cref="CurrentEra"/>). Null until first read, and then
         /// derived from research alone: a new game, or a save from before the era was kept.</summary>
         private EraDef? currentEra;
+        private IndustryRecord industry = new IndustryRecord();
+
+        /// <summary>What the civilization has made at its own benches and how long its grid has run: what the
+        /// industry era conditions read (<see cref="EraCondition_Made"/>, <see cref="EraCondition_PoweredDays"/>).</summary>
+        public IndustryRecord Industry => industry;
+
+        /// <summary>The god tick's sample of the town's grid (<see cref="IndustryRecord.Sample"/>), over the
+        /// settlements an era condition measures.</summary>
+        public void IndustryTick() =>
+            industry.Sample(EraConditionContext.MeasuredSettlements(), Find.TickManager.TicksGame);
 
         /// <summary>Raised whenever a project finishes, whether from work, <see cref="FinishProject"/>, or debug.</summary>
         public event Action<ResearchProjectDef>? ProjectFinished;
@@ -361,6 +371,11 @@ namespace SimWorld.Research
             Scribe_Values.Look(ref researcherTechLevel, "researcherTechLevel", TechLevel.Neolithic);
             // Absent from a save made before the era was kept: left null, and the first read derives it.
             Scribe_Defs.Look(ref currentEra, "currentEra");
+            // Absent from a save made before the record was kept: an empty record, so a town loaded mid-age
+            // starts counting its industry from the load.
+            IndustryRecord? record = industry;
+            Scribe_Deep.Look(ref record, "industry");
+            if (Scribe.mode == LoadSaveMode.LoadingVars) industry = record ?? new IndustryRecord();
         }
 
         /// <summary>Saves/loads a single research project reference by defName, resolving against

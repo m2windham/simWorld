@@ -164,6 +164,8 @@ namespace SimWorld.Crafting
                     Thing spawned = ThingMaker.MakeThing(product.Def, product.Stuff, product.Quality);
                     spawned.stackCount = product.Count;
                     GenSpawn.Spawn(spawned, dropAt, map);
+                    // What the town made with its own hands: the record the industry era gates read.
+                    Find.ResearchManager.Industry.Notify_Made(product.Def, product.Count);
                 }
 
                 bill.Notify_IterationCompleted(work.Pawn, consumed);
