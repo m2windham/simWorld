@@ -133,6 +133,7 @@ namespace SimWorld.Building
             RenewalInitiative.TickSettlement(settlement, map);
             SettlementPower.Tick(settlement, map);
             SettlementClimate.Tick(settlement, map);
+            DormitoryPackUp.Tick(settlement, map);
             HouseFurnishing.Tick(settlement, map);
 
             List<Need> needs = ComputeNeeds(settlement, map);
