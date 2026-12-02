@@ -29,6 +29,10 @@ namespace SimWorld.Crafting
     /// and not yet put on is counted against the next citizen, and the moment it is worn both the stock and
     /// the need drop by one together.
     ///
+    /// <para/><b>Worn-out gear counts as a gap.</b> A citizen whose piece in that place is worn past
+    /// <see cref="ApparelWear.WornFraction"/>, and who would change into a new one, is counted too
+    /// (<see cref="WantsReplacing"/>), so tailors and smiths keep a town's clothes and armour up as they wear out.
+    ///
     /// <para/><b>Never a zero target.</b> No bill is queued while nobody lacks the product, and a standing one
     /// is deleted when the last gap closes, so a bench never holds a bill nothing will consume.
     ///
@@ -62,6 +66,8 @@ namespace SimWorld.Crafting
             Dictionary<ThingDef, int> owedToPlants = PowerFirst.MetalOwedToPlants(map);
             // Benches only: every CompBillGiver building, in Building's order, without the rock (perf, tick-cost lane).
             IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.PotentialBillGiver);
+            // Worn-out clothes are replaced before armour takes the same material (Crafting.ClothesFirst).
+            HashSet<ThingDef> owedToClothes = ClothesFirst.OwedToClothes(buildings, citizens);
             for (int b = 0; b < buildings.Count; b++)
             {
                 if (!buildings[b].Spawned) continue;
@@ -92,7 +98,8 @@ namespace SimWorld.Crafting
                     }
                     if (Armoury.TryPlanArmourBill(map, recipe, citizens, out int armourLacking))
                     {
-                        UpdateBill(comp, recipe, PowerFirst.HoldsBack(map, recipe, owedToPlants) ? 0 : armourLacking);
+                        bool heldBack = PowerFirst.HoldsBack(map, recipe, owedToPlants) || ClothesFirst.HoldsBack(recipe, owedToClothes);
+                        UpdateBill(comp, recipe, heldBack ? 0 : armourLacking);
                         continue;
                     }
                     UpdateBill(comp, recipe, Lacking(recipe, citizens));
@@ -155,7 +162,9 @@ namespace SimWorld.Crafting
                 if (product == null) continue;
                 if (product.IsApparel)
                 {
-                    if (pawn.apparel != null && !pawn.apparel.WouldConflictWithWorn(product)) return true;
+                    if (pawn.apparel == null) continue;
+                    if (!pawn.apparel.WouldConflictWithWorn(product)) return true;
+                    if (WantsReplacing(pawn, product)) return true;
                 }
                 else if (pawn.equipment != null && pawn.equipment.Primary == null
                     && !pawn.WorkTagIsDisabled(WorkTags.Violent) && ArmsBearers.OldEnough(pawn))
@@ -164,6 +173,30 @@ namespace SimWorld.Crafting
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="pawn"/> is wearing, where <paramref name="product"/> would go, a piece worn past
+        /// <see cref="ApparelWear.WornFraction"/> that a new <paramref name="product"/> would be worth more than.
+        /// That is the same test <see cref="JobGiver_OptimizeApparel.ApparelScoreGain"/> uses to change out of a
+        /// worn piece, so the replacement is started as the old piece goes under half and is ready before it turns
+        /// to rags, and it is only made for somebody who will put it on (a cloth shirt is not made to replace
+        /// worn mail).
+        /// </summary>
+        public static bool WantsReplacing(Pawn pawn, ThingDef product)
+        {
+            if (pawn?.apparel == null || product?.apparel == null) return false;
+            bool worn = false;
+            float gain = Armoury.ArmourScore(product);
+            IReadOnlyList<ThingWithComps> wearing = pawn.apparel.WornApparel;
+            for (int i = 0; i < wearing.Count; i++)
+            {
+                ApparelProperties? props = wearing[i].def.apparel;
+                if (props == null || !props.ConflictsWith(product.apparel)) continue;
+                if (ApparelWear.IsWorn(wearing[i])) worn = true;
+                gain -= JobGiver_OptimizeApparel.ApparelScoreRaw(wearing[i]);
+            }
+            return worn && gain > 0f;
         }
 
         private static void UpdateBill(CompBillGiver comp, RecipeDef recipe, int lacking)

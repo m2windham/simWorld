@@ -18,6 +18,10 @@
     <label>armor - sharp</label>
     <defaultBaseValue>0</defaultBaseValue>
     <minValue>0</minValue>
+    <!-- A worn-out piece stops less (Pawns.ApparelWear). -->
+    <parts>
+      <li Class="SimWorld.Stats.StatPart_ApparelCondition" />
+    </parts>
   </StatDef>
 
   <StatDef>
@@ -25,6 +29,10 @@
     <label>armor - blunt</label>
     <defaultBaseValue>0</defaultBaseValue>
     <minValue>0</minValue>
+    <!-- A worn-out piece stops less (Pawns.ApparelWear). -->
+    <parts>
+      <li Class="SimWorld.Stats.StatPart_ApparelCondition" />
+    </parts>
   </StatDef>
 
   <StatDef>
@@ -32,6 +40,10 @@
     <label>armor - heat</label>
     <defaultBaseValue>0</defaultBaseValue>
     <minValue>0</minValue>
+    <!-- A worn-out piece stops less (Pawns.ApparelWear). -->
+    <parts>
+      <li Class="SimWorld.Stats.StatPart_ApparelCondition" />
+    </parts>
   </StatDef>
 
   <StatDef>

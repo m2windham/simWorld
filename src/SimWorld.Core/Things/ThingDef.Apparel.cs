@@ -19,6 +19,11 @@ namespace SimWorld.Defs
         /// <summary>Tags <see cref="Pawns.PawnKindDef.apparelTags"/> matches against (RimWorld: <c>ApparelProperties.tags</c>).</summary>
         public List<string>? tags;
 
+        /// <summary>Hit points lost per day of being worn (RimWorld: <c>ApparelProperties.wearPerDay</c>, there 0.4
+        /// by default). This port's figures are its own, set per garment so a work shirt is replaced about once a
+        /// game year and a mail shirt lasts years unless it is fought in; see <see cref="Pawns.ApparelWear"/>.</summary>
+        public float wearPerDay = 0.5f;
+
         public bool CoversBodyPartGroup(BodyPartGroupDef group) => bodyPartGroups != null && bodyPartGroups.Contains(group);
 
         /// <summary>Whether any covered group includes <paramref name="part"/> (RimWorld: <c>ApparelProperties.CoversBodyPart</c>, reached the same way <see cref="Combat.IArmorSource.Covers"/> is for armor).</summary>

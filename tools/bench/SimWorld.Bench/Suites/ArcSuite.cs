@@ -104,6 +104,7 @@ namespace SimWorld.Bench.Suites
             int momentsSeen = game.Storyteller.Moments.Count;
             ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             var power = new PowerReading();
+            var wear = new WearReading();
             var homeLife = new HomeLifeReading();
             var raids = new RaidReading(game);
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
@@ -135,6 +136,8 @@ namespace SimWorld.Bench.Suites
                     edicts.DayTick(day, rollup.MeanMood);
                 }
 
+                wear.Daily(game.CivilizationTarget.Seat ?? home);
+
                 if (opt.SaveAtDay > 0 && day == opt.SaveAtDay && opt.SavePath != null)
                 {
                     Scribe.SaveToFile(game, "game", opt.SavePath);
@@ -160,6 +163,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
+                Console.WriteLine("  " + wear.Line(current));
                 Console.WriteLine("  " + homeLife.Line(current));
                 Console.WriteLine("  " + raids.Line());
                 Console.WriteLine("  " + IndustryLine());

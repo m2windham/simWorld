@@ -65,7 +65,10 @@ namespace SimWorld.AI
                 ThingWithComps old = worn[i];
                 if (old.def.apparel == null || !old.def.apparel.ConflictsWith(apparel.def.apparel!)) continue;
                 pawn.apparel.RemoveApparel(old);
-                GenSpawn.Spawn(old, pawn.Position, map);
+                // A worn-out piece is cut up for rags, not left lying: nobody puts it back on, and lying about it
+                // would count as stock against the very bill that made its replacement (Pawns.ApparelWear).
+                if (Pawns.ApparelWear.IsWorn(old)) old.Destroy(DestroyMode.Vanish);
+                else GenSpawn.Spawn(old, pawn.Position, map);
             }
         }
     }

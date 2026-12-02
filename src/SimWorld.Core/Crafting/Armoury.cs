@@ -469,15 +469,18 @@ namespace SimWorld.Crafting
                 if (p.apparel == null || !ArmsBearers.OldEnough(p)) continue;
                 float gain = score;
                 bool replaces = false;
+                bool replacesWorn = false;
                 IReadOnlyList<ThingWithComps> worn = p.apparel.WornApparel;
                 for (int w = 0; w < worn.Count; w++)
                 {
                     if (worn[w].def.apparel == null || !worn[w].def.apparel!.ConflictsWith(armour.apparel)) continue;
                     gain -= JobGiver_OptimizeApparel.ApparelScoreRaw(worn[w]);
                     replaces = true;
+                    if (ApparelWear.IsWorn(worn[w])) replacesWorn = true;
                 }
                 if (!replaces) gain *= 10f;
-                if (gain >= JobGiver_OptimizeApparel.MinScoreGainToCare) n++;
+                // The same change-out-of-worn rule the wearer keeps (JobGiver_OptimizeApparel.ApparelScoreGain).
+                if (gain >= JobGiver_OptimizeApparel.MinScoreGainToCare || (replacesWorn && gain > 0f)) n++;
             }
             return n;
         }
