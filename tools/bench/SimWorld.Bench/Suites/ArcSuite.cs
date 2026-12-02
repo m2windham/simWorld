@@ -104,6 +104,7 @@ namespace SimWorld.Bench.Suites
             int momentsSeen = game.Storyteller.Moments.Count;
             ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             var power = new PowerReading();
+            var wear = new WearReading();
             var interval = Stopwatch.StartNew();
             long ticks = 0;
             int finishedSeen = 0;
@@ -123,6 +124,8 @@ namespace SimWorld.Bench.Suites
                     }
                     if (Find.TickManager.TicksGame % PowerReading.Every == 0) power.Sample(game.CivilizationTarget.Seat ?? home, Find.TickManager.TicksGame);
                 }
+
+                wear.Daily(game.CivilizationTarget.Seat ?? home);
 
                 if (opt.SaveAtDay > 0 && day == opt.SaveAtDay && opt.SavePath != null)
                 {
@@ -149,6 +152,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
+                Console.WriteLine("  " + wear.Line(current));
                 if (watch != null) Console.WriteLine(watch.CensusLine());
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
                 for (int m = momentsSeen; m < moments.Count; m++) Console.WriteLine("  moment " + Moment(moments[m]));
