@@ -86,6 +86,8 @@ has a player lever:
 | `EraCondition_FoodStores{days}` | Stored nutrition over citizens × `Need_Food.BaseFoodFallPerTick` per day | Break the sod, Lean rations |
 | `EraCondition_Population{count}` | Living citizens | Migration, mood |
 | `EraCondition_Building{things,count}` | `Settlement.StructureCount` | Great works, building priorities |
+| `EraCondition_Made{things,count,verb}` | `IndustryRecord.MadeCount`: units made at the town's own benches since its founding | Mining, prospecting, trade for ore, the armoury's bills |
+| `EraCondition_PoweredDays{days}` | `IndustryRecord.PoweredDays`: days a power net both made power and had something drawing on it | Electricity, the generator, its fuel |
 
 Conditions count as met when no settlement has an interior map. That covers headless research and unit
 tests: with nothing to measure, research alone decides.
