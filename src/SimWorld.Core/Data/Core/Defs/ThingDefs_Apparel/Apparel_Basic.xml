@@ -117,8 +117,8 @@
       <Insulation_Heat>6</Insulation_Heat>
     </statBases>
     <apparel>
-      <!-- Hit points lost per day worn (Pawns.ApparelWear): tanned hide outlasts woven cloth. SimWorld's own figure. -->
-      <wearPerDay>0.6</wearPerDay>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): tanned hide outlasts woven cloth several times over; due for replacing after about 200 days (3.3 game years). At 0.6 a town's hunting could not keep its people in hide and most went ragged. SimWorld's own figure. -->
+      <wearPerDay>0.25</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
         <li>Legs</li>
@@ -149,8 +149,8 @@
       <Insulation_Cold>30</Insulation_Cold>
     </statBases>
     <apparel>
-      <!-- Hit points lost per day worn (Pawns.ApparelWear): a heavy coat, replaced at half its hit points in about a game year and a half. SimWorld's own figure. -->
-      <wearPerDay>0.6</wearPerDay>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): a heavy hide coat lasts several winters, due for replacing after about 200 days (3.3 game years). At 0.6 a parka's 80 hides were needed every three game months a head, more than hunting brings in, and most citizens went ragged. SimWorld's own figure. -->
+      <wearPerDay>0.25</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
         <li>Arms</li>
