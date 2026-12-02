@@ -116,7 +116,8 @@ namespace SimWorld.Combat
                 if (rating <= 0f) continue; // no roll: keeps a no-armor pawn's Rand sequence untouched
 
                 DamageDef before = damageDef;
-                ApplyArmor(ref amount, armorPenetration, rating, null, ref damageDef, pawn, out _);
+                // A worn piece is the armour thing RimWorld hands ApplyArmor, so it takes its share of the blow.
+                ApplyArmor(ref amount, armorPenetration, rating, (source as ApparelArmorSource)?.Apparel, ref damageDef, pawn, out _);
                 if (!ReferenceEquals(damageDef, before)) diminished = true;
                 if (amount <= 0f)
                 {
@@ -130,13 +131,15 @@ namespace SimWorld.Combat
         /// <summary>
         /// One armor roll (RimWorld: <c>ArmorUtility.ApplyArmor</c>): <c>num = max(rating - penetration, 0)</c>;
         /// below <c>num * 0.5</c> the hit is deflected; below <c>num</c> it is halved (rounded randomly) and a
-        /// Sharp hit becomes Blunt; otherwise nothing changes. <paramref name="armorThing"/> stands in for the
-        /// worn apparel item (durability damage skipped: no Thing/apparel module yet, so it is always null).
+        /// Sharp hit becomes Blunt; otherwise nothing changes. <paramref name="armorThing"/> is the worn apparel
+        /// item rolling, or null for the pawn's own hide; a worn item first takes its share of the incoming damage
+        /// (<see cref="ApparelWear.WearFromHit"/>), deflected or not, without a draw from the stream.
         /// </summary>
         public static void ApplyArmor(ref float damAmount, float armorPenetration, float armorRating, object? armorThing, ref DamageDef damageDef, Pawn pawn, out bool metalArmor)
         {
             if (damageDef == null) throw new ArgumentNullException(nameof(damageDef));
             metalArmor = false;
+            if (armorThing is Things.Thing worn) ApparelWear.WearFromHit(worn, damAmount);
 
             float num = Math.Max(armorRating - armorPenetration, 0f);
             float roll = Rand.Value;

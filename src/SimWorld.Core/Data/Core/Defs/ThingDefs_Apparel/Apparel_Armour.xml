@@ -29,12 +29,16 @@
     <description>Layers of hardened, tanned hide, laced over the chest. Turns a glancing blade and a spent arrow.</description>
     <techLevel>Neolithic</techLevel>
     <statBases>
+      <!-- SimWorld's own: armour takes a beating before it is worn out. -->
+      <MaxHitPoints>120</MaxHitPoints>
       <MarketValue>40</MarketValue>
       <ArmorRating_Sharp>0.18</ArmorRating_Sharp>
       <ArmorRating_Blunt>0.1</ArmorRating_Blunt>
       <Insulation_Cold>6</Insulation_Cold>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): hardened hide, between a coat and metal. SimWorld's own figure. -->
+      <wearPerDay>0.4</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
       </bodyPartGroups>
@@ -59,11 +63,15 @@
       <li>Metallic</li>
     </stuffCategories>
     <statBases>
+      <!-- SimWorld's own: armour takes a beating before it is worn out. -->
+      <MaxHitPoints>200</MaxHitPoints>
       <MarketValue>90</MarketValue>
       <ArmorRating_Sharp>0.38</ArmorRating_Sharp>
       <ArmorRating_Blunt>0.12</ArmorRating_Blunt>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): mail lasts years unless it is fought in. SimWorld's own figure. -->
+      <wearPerDay>0.3</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
         <li>Arms</li>
@@ -89,12 +97,16 @@
       <li>Metallic</li>
     </stuffCategories>
     <statBases>
+      <!-- SimWorld's own: armour takes a beating before it is worn out. -->
+      <MaxHitPoints>250</MaxHitPoints>
       <MarketValue>180</MarketValue>
       <ArmorRating_Sharp>0.62</ArmorRating_Sharp>
       <ArmorRating_Blunt>0.25</ArmorRating_Blunt>
       <ArmorRating_Heat>0.1</ArmorRating_Heat>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): plate lasts years unless it is fought in. SimWorld's own figure. -->
+      <wearPerDay>0.3</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
         <li>Arms</li>

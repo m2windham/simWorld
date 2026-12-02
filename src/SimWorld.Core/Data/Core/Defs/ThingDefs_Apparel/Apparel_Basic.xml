@@ -52,6 +52,8 @@
       <Insulation_Heat>2</Insulation_Heat>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): a work shirt worn every day goes threadbare in about a game year. SimWorld's own figure. -->
+      <wearPerDay>1</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
       </bodyPartGroups>
@@ -82,6 +84,8 @@
       <Insulation_Heat>1</Insulation_Heat>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): as the shirt. SimWorld's own figure. -->
+      <wearPerDay>1</wearPerDay>
       <bodyPartGroups>
         <li>Legs</li>
       </bodyPartGroups>
@@ -113,6 +117,8 @@
       <Insulation_Heat>6</Insulation_Heat>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): tanned hide outlasts woven cloth. SimWorld's own figure. -->
+      <wearPerDay>0.6</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
         <li>Legs</li>
@@ -143,6 +149,8 @@
       <Insulation_Cold>30</Insulation_Cold>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): a heavy coat, replaced at half its hit points in about a game year and a half. SimWorld's own figure. -->
+      <wearPerDay>0.6</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
         <li>Arms</li>
@@ -167,6 +175,8 @@
       <li>Metallic</li>
     </stuffCategories>
     <statBases>
+      <!-- SimWorld's own: armour takes a beating before it is worn out. -->
+      <MaxHitPoints>150</MaxHitPoints>
       <MarketValue>65</MarketValue>
       <ArmorRating_Sharp>0.3</ArmorRating_Sharp>
       <ArmorRating_Blunt>0.2</ArmorRating_Blunt>
@@ -174,6 +184,8 @@
       <Insulation>0.1</Insulation>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): armour: everyday wear is slow, a fight is what marks it. SimWorld's own figure. -->
+      <wearPerDay>0.3</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
       </bodyPartGroups>
@@ -195,11 +207,15 @@
       <li>Metallic</li>
     </stuffCategories>
     <statBases>
+      <!-- SimWorld's own: armour takes a beating before it is worn out. -->
+      <MaxHitPoints>120</MaxHitPoints>
       <MarketValue>35</MarketValue>
       <ArmorRating_Sharp>0.25</ArmorRating_Sharp>
       <ArmorRating_Blunt>0.15</ArmorRating_Blunt>
     </statBases>
     <apparel>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): a helmet barely wears unless it is struck. SimWorld's own figure. -->
+      <wearPerDay>0.15</wearPerDay>
       <bodyPartGroups>
         <li>FullHead</li>
       </bodyPartGroups>

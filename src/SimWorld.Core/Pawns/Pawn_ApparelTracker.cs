@@ -92,6 +92,25 @@ namespace SimWorld.Pawns
             return true;
         }
 
+        /// <summary>Once a day, at this pawn's own phase, every worn piece takes its day of wear (RimWorld:
+        /// <c>Pawn_ApparelTracker.ApparelTrackerTick</c> calling <c>TakeWearoutDamageForDay</c>). Called from
+        /// <see cref="Pawn.Tick"/>, so only a citizen simulated in full wears gear out; see
+        /// <see cref="ApparelWear"/>.</summary>
+        public void ApparelTrackerTick()
+        {
+            if (worn.Count == 0 || !pawn.IsHashIntervalTick(GenDate.TicksPerDay)) return;
+            TakeWearoutDamageForDay(Find.TickManager.TicksGame / GenDate.TicksPerDay);
+        }
+
+        /// <summary>One day's wear on everything worn; public so a test can drive a day without ticking it.</summary>
+        public void TakeWearoutDamageForDay(int day)
+        {
+            for (int i = 0; i < worn.Count; i++)
+            {
+                ApparelWear.Wear(worn[i], ApparelWear.WearForDay(worn[i], day));
+            }
+        }
+
         private void RegisterArmor(ThingWithComps apparel)
         {
             var source = new ApparelArmorSource(apparel);

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Pawns.ApparelWear: a garment worn past a fifth of its hit points. SimWorld's own wording and figure. -->
+  <ThoughtDef>
+    <defName>ApparelThreadbare</defName>
+    <workerClass>SimWorld.Pawns.ThoughtWorker_ApparelThreadbare</workerClass>
+    <stages>
+      <li>
+        <label>threadbare clothes</label>
+        <description>What I'm wearing is more patch than cloth.</description>
+        <baseMoodEffect>-3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>

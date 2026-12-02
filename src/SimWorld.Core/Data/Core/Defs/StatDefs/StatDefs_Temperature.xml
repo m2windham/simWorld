@@ -50,6 +50,10 @@
     <description>How many degrees this garment lowers its wearer's minimum comfortable temperature.</description>
     <defaultBaseValue>0</defaultBaseValue>
     <minValue>-2000</minValue>
+    <!-- A threadbare coat keeps you less warm (Pawns.ApparelWear). -->
+    <parts>
+      <li Class="SimWorld.Stats.StatPart_ApparelCondition" />
+    </parts>
   </StatDef>
 
   <StatDef>
@@ -58,6 +62,10 @@
     <description>How many degrees this garment raises its wearer's maximum comfortable temperature.</description>
     <defaultBaseValue>0</defaultBaseValue>
     <minValue>-2000</minValue>
+    <!-- A threadbare coat keeps you less warm (Pawns.ApparelWear). -->
+    <parts>
+      <li Class="SimWorld.Stats.StatPart_ApparelCondition" />
+    </parts>
   </StatDef>
 
 </Defs>

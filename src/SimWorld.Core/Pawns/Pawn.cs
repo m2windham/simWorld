@@ -421,6 +421,7 @@ namespace SimWorld.Pawns
             skills.SkillsTick();
             ageTracker.AgeTick();
             training.TrainingTrackerTick();
+            apparel.ApparelTrackerTick();
             // Jobs run last: a job's think-tree choice and its toils' FailOn checks should see this tick's
             // fresh needs/health/mind-state numbers rather than last tick's, and nothing else this tick
             // reacts to a job starting, ending, or a pawn moving, so nothing needs to run after it.
