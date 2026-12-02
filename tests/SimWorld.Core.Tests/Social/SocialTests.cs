@@ -258,21 +258,48 @@ namespace SimWorld.Tests.Social
             Pawn y = NewHuman("Y");
             SocialUtility.AddMutualRelation(x, y, PawnRelationDefOf.Friend);
             SocialUtility.AddMutualRelation(x, y, PawnRelationDefOf.Lover);
-            float baseline = InteractionDefOf.Insult.Worker.RandomSelectionWeight(x, y);
-            Assert.Equal(SocialTuning.InsultBaseWeight, baseline);
+            float friendly = InteractionDefOf.Insult.Worker.RandomSelectionWeight(x, y);
+            Assert.True(friendly > 0f, "an insult between people who get on is unlikely, not impossible");
+            Assert.True(friendly < SocialTuning.InsultBaseWeight, $"people who like each other insult each other less than strangers do: {friendly}");
 
             // Same pair, only the initiator's mood changes: isolates the mood factor from the opinion factor.
             x.needs.mood!.CurLevel = 0f;
             float lowMoodWeight = InteractionDefOf.Insult.Worker.RandomSelectionWeight(x, y);
-            Assert.Equal(SocialTuning.InsultBaseWeight * SocialTuning.InsultLowMoodWeightFactor, lowMoodWeight);
+            Assert.Equal(friendly * SocialTuning.InsultLowMoodWeightFactor, lowMoodWeight, 4);
 
             // Rival alone (-18) stays negative even against the best-case +15 compatibility swing.
             Pawn rivalA = NewHuman("RA");
             Pawn rivalB = NewHuman("RB");
             SocialUtility.AddMutualRelation(rivalA, rivalB, PawnRelationDefOf.Rival);
             Assert.True(rivalA.relations.OpinionOf(rivalB) < 0);
-            float lowOpinionWeight = InteractionDefOf.Insult.Worker.RandomSelectionWeight(rivalA, rivalB);
-            Assert.Equal(SocialTuning.InsultBaseWeight * SocialTuning.InsultLowOpinionWeightFactor, lowOpinionWeight);
+            float rival = InteractionDefOf.Insult.Worker.RandomSelectionWeight(rivalA, rivalB);
+            Assert.True(rival > SocialTuning.InsultBaseWeight, $"a rival is likelier to be insulted than a stranger: {rival}");
+        }
+
+        /// <summary>
+        /// The opinion factor is a slope, not a step (RimWorld's <c>NegativeInteractionUtility</c> curve). It used
+        /// to be a flat ×6 for any opinion below zero, which the compatibility factor alone hands to nearly half
+        /// of all pairs: two people who had never spoken were six times likelier to trade insults than two who
+        /// had, and one insult's −8 opinion flipped the next pair over the step. Now a mild dislike barely moves
+        /// it and a deep one moves it a lot, which is how a grudge actually builds.
+        /// </summary>
+        [Fact]
+        public void A_grudge_builds_gradually_rather_than_flipping_at_zero()
+        {
+            float Factor(float opinion) => SocialTuning.NegativeInteractionOpinionFactor(opinion);
+
+            Assert.Equal(1f, Factor(0f), 4);
+            Assert.InRange(Factor(-5f), 1f, 1.5f);                 // a stranger who grates: barely more
+            Assert.True(Factor(-50f) > 2f * Factor(-5f));          // a real enemy: much more
+            Assert.True(Factor(-100f) >= Factor(-50f));
+            Assert.True(Factor(50f) < 0.5f);                       // a good friend: hardly ever
+            Assert.True(Factor(100f) <= Factor(50f));
+
+            // Slight shares the same factor (RimWorld weighs both through one NegativeInteractionChanceFactor).
+            Pawn a = NewHuman("SA");
+            Pawn b = NewHuman("SB");
+            float opinion = a.relations.OpinionOf(b);
+            Assert.Equal(SocialTuning.SlightBaseWeight * Factor(opinion), InteractionDefOf.Slight.Worker.RandomSelectionWeight(a, b), 4);
         }
 
         // ---- interaction effects: the loop closing (opinion moves, and shows up in mood) ----

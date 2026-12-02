@@ -49,19 +49,52 @@ namespace SimWorld.Social
 
         public const float DeepTalkBaseWeight = 4f;
 
-        public const float InsultBaseWeight = 1f;
+        /// <summary>
+        /// Base selection weight for an insult. RimWorld's ratio, not its literal: its Insult weighs 0.007
+        /// against Chitchat's 1 (recalled, not read), and this port's chitchat weighs
+        /// <see cref="ChitchatBaseWeight"/>, so the insult is 0.07 here. It used to be 1, a tenth of chitchat
+        /// with no source behind it, and with the old flat ×6 for any negative opinion it left 59-76% of every
+        /// town carrying <c>Insulted</c> at every sample of three 600-day games (2026-12-01 arcs, seeds 99, 102,
+        /// 2025): the largest negative thought in the game. People in a real village mostly go a day without
+        /// being insulted; a few standing grudges are normal, a whole town stung every day is not.
+        /// </summary>
+        public const float InsultBaseWeight = 0.07f;
 
-        /// <summary>Multiplies insult's weight when the initiator already dislikes the recipient (RimWorld: insult is far likelier from someone who already has poor opinion of the target).</summary>
-        public const float InsultLowOpinionWeightFactor = 6f;
+        /// <summary>
+        /// How much the initiator's opinion of the recipient scales an insult's or a slight's weight (RimWorld:
+        /// <c>NegativeInteractionUtility.OpinionFactorCurve</c>, recalled, not read). Continuous, so a stranger
+        /// who mildly grates is barely likelier to be insulted than anyone else (×1.2 at −5), a real enemy is
+        /// (×4 at −50), and a good friend almost never is (×0.1 at +50).
+        /// <para/>
+        /// It replaces a flat ×6 for <i>any</i> opinion below zero (×2.5 for a slight). That step was the larger
+        /// half of the problem: the compatibility factor alone puts about 45% of all pairs below zero, so nearly
+        /// half the town faced six times the insult weight from people they had never exchanged a word with,
+        /// and every insult's own −8 opinion pushed one more pair over the step. Friends got the base weight,
+        /// the same as strangers.
+        /// </summary>
+        public static readonly SimpleCurve NegativeInteractionOpinionFactorCurve = new SimpleCurve(new[]
+        {
+            new CurvePoint(-100f, 6f),
+            new CurvePoint(-50f, 4f),
+            new CurvePoint(-25f, 2f),
+            new CurvePoint(0f, 1f),
+            new CurvePoint(50f, 0.1f),
+            new CurvePoint(100f, 0f),
+        });
 
-        /// <summary>Mood (0-1) below which a pawn is frustrated enough to raise insult's weight further.</summary>
+        /// <summary>Reads <see cref="NegativeInteractionOpinionFactorCurve"/> for an initiator's opinion of the recipient.</summary>
+        public static float NegativeInteractionOpinionFactor(float opinion) => NegativeInteractionOpinionFactorCurve.Evaluate(opinion);
+
+        /// <summary>Mood (0-1) below which a pawn is frustrated enough to raise insult's weight further. This
+        /// port's own addition (RimWorld's insult weight has no mood term): miserable people are snappier.</summary>
         public const float InsultLowMoodThreshold = 0.4f;
 
         public const float InsultLowMoodWeightFactor = 3f;
 
-        public const float SlightBaseWeight = 2f;
-
-        public const float SlightLowOpinionWeightFactor = 2.5f;
+        /// <summary>Base selection weight for a slight (a snub): RimWorld's 0.02 against Chitchat's 1 (recalled),
+        /// at this port's chitchat scale. It used to be 2, ten times that ratio, and left about a fifth to two
+        /// thirds of a town given the cold shoulder at any moment.</summary>
+        public const float SlightBaseWeight = 0.2f;
 
         // The insult's social-fight base chance used to live here as InsultSocialFightBaseChance. It is now
         // InteractionDef.socialFightBaseChance in content, where RimWorld keeps it, so Slight carries its own

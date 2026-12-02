@@ -43,8 +43,7 @@ namespace SimWorld.Social
     {
         public override float RandomSelectionWeight(Pawn initiator, Pawn recipient)
         {
-            float weight = SocialTuning.InsultBaseWeight;
-            if (initiator.relations.OpinionOf(recipient) < 0) weight *= SocialTuning.InsultLowOpinionWeightFactor;
+            float weight = SocialTuning.InsultBaseWeight * SocialTuning.NegativeInteractionOpinionFactor(initiator.relations.OpinionOf(recipient));
             float mood = initiator.needs.mood?.CurLevelPercentage ?? 0.5f;
             if (mood < SocialTuning.InsultLowMoodThreshold) weight *= SocialTuning.InsultLowMoodWeightFactor;
             return weight;
@@ -67,9 +66,7 @@ namespace SimWorld.Social
     {
         public override float RandomSelectionWeight(Pawn initiator, Pawn recipient)
         {
-            float weight = SocialTuning.SlightBaseWeight;
-            if (initiator.relations.OpinionOf(recipient) < 0) weight *= SocialTuning.SlightLowOpinionWeightFactor;
-            return weight;
+            return SocialTuning.SlightBaseWeight * SocialTuning.NegativeInteractionOpinionFactor(initiator.relations.OpinionOf(recipient));
         }
 
         public override void Interacted(Pawn initiator, Pawn recipient)
