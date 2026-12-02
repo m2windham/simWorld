@@ -120,11 +120,11 @@ The rival clock uses the same timing (`FactionAdvancement.DayReached`).
 | --- | --- | --- | --- | --- | --- | --- |
 | Sticks and stones | A band with fire, stone tools and the hunt | Half the people housed | Edicts: Hunter's mandate, Raise the roofs. Houses: windbreak hut, pit house | Stone-age raiders (rivals have mastered nothing) | 0.25 | 0 |
 | Agrarian | Farming, storage, permanence | Food in store for 10 days | Edicts: Break the sod, Lean rations, Harvest feast. House: longhouse | Raiders still stone-armed; the world clock is in Agrarian by day 15 | 1 | 15 |
-| Bronze age | Smelting; the smith's fire | A smithy stands | Edict: Great works (needs a Steward). House: town house. Hunter's mandate and Raise the roofs retired | Rivals have mastered Agrarian, which has no raider kinds of its own, so still the stone-age band | 1.5 | 75 |
-| Classical | Law, scholars, planned streets | 15 days of food and three in four housed | Edict: Patronage of learning. House: courtyard house | Bronze-age kinds (bowmen, legionaries) | 2 | 165 |
-| Medieval | Iron, castles | 24 people | Edict: Iron discipline. House: stone town house | Classical kinds (longbowmen, men-at-arms) | 2.5 | 285 |
-| Industrial | Steam and the factory | 28 people and 20 days of food | Edict: Industrial mobilization. House: terrace house | Medieval kinds (crossbows, early rifles) | 3 | 435 |
-| Information | Electronics and orbit | 32 people | House: suburban house. No new edict yet (section 5) | Industrial kinds | 3.5 | 615 |
+| Bronze age | Smelting; the smith's fire | A smithy stands and 50 bronze cast | Edict: Great works (needs a Steward). House: town house. Hunter's mandate and Raise the roofs retired | Rivals have mastered Agrarian, which has no raider kinds of its own, so still the stone-age band | 1.5 | 75 |
+| Classical | Law, scholars, planned streets | 15 days of food, three in four housed, 100 iron smelted | Edict: Patronage of learning. House: courtyard house | Bronze-age kinds (bowmen, legionaries) | 2 | 165 |
+| Medieval | Iron, castles | 24 people and 60 steel made | Edict: Iron discipline. House: stone town house | Classical kinds (longbowmen, men-at-arms) | 2.5 | 285 |
+| Industrial | Steam and the factory | 28 people, 20 days of food, 500 steel made, a grid in service 60 days | Edict: Industrial mobilization. House: terrace house | Medieval kinds (crossbows, early rifles) | 3 | 435 |
+| Information | Electronics and orbit | 32 people and a grid in service 240 days | House: suburban house. No new edict yet (section 5) | Industrial kinds | 3.5 | 615 |
 | Exotic | The procedural tail | (last era) | House: arcology apartment | Information-era kinds | 4 | 825 |
 
 Take Hunter's mandate as a lever for an era, not a whole era of play. Take Agrarian and Bronze as the first
@@ -170,10 +170,10 @@ Reaching an era changes four things.
 
 ### Industry, not knowledge
 
-Backlog item 3 (lane G). Measured on seeds 99 and 102, 600 days, threats on: the town reached Exotic around
-day 540, against a designed ladder that lives in Exotic from about day 825. At Information and Exotic it
-still fought with muskets, it had made almost no steel, and the bloomery queue held thousands of orders it
-could not fill. Research had outrun industry. A real age is not what the scholars know but what the
+Backlog item 3 (lane G). Measured on seeds 99 and 102, 600 days, threats on, before this change: the town
+reached Exotic on day 546 (seed 99), against a designed ladder that lives in Exotic from about day 825. At Information and Exotic it
+still fought with muskets, it held no steel (about 600 bars made in ten years, all spent), it ran no grid,
+and the bloomery queue held thousands of orders it could not fill. Research had outrun industry. A real age is not what the scholars know but what the
 furnaces and the grid do: the Iron Age is iron in every hand, and the industrial revolution is the steel
 and the engines, not the books that described them.
 
@@ -184,15 +184,21 @@ So from Bronze on, each era's way out asks for one or two material milestones ne
 | Bronze | 50 bronze cast | The Bronze Age ended where bronze was in common use, not where someone first alloyed it. |
 | Classical | 100 iron smelted | Iron working spread for centuries before iron displaced bronze in tools and arms; the medieval world was an iron one. |
 | Medieval | 60 steel made | Cementation and crucible steel were rare and dear; a town making some steel at all is a town ready for the next step. |
-| Industrial | 300 steel made and 15 days of power on the grid | The industrial revolution was steel in quantity and engines doing work. |
-| Information | 120 days of power on the grid | Electronics, computing and communications all assume a grid that stays up. |
+| Industrial | 500 steel made and a grid in service for 60 days | The industrial revolution was steel in quantity and engines doing work. |
+| Information | A grid in service for 240 days | Electronics, computing and communications all assume a grid that stays up. |
 
 **Counted, not held.** `IndustryRecord` (on `ResearchManager`, saved with it) counts every product of a finished
 bill (`JobDriver_DoBill`) by `defName`, and, once per god tick, credits the gap to the grid if any measured
-settlement has a power net that makes power and has something drawing on it. Steel goes into walls and guns
+settlement has a net in service: a plant that could run now (fuel in its tank, or none needed) with a load
+wired to it. A grid idle on a summer afternoon is still the town's grid; the first draft counted only hours a
+heater drew power, and a temperate town's grid then earned nothing from spring to autumn. Steel goes into walls and guns
 as fast as it is smelted, so a stock count would punish the town that used its metal. Bought metal is not
 counted: an industrial age makes its own steel. Ore bought by caravan (`MetalImport`) and smelted at home
 does count, as it did for Britain, which imported Swedish iron to feed its forges.
+
+**Where it can stall.** The only loads the town wires are its house heaters: the electric smelter is never
+placed and the cooler is passive. A town on a map that never wants heat would build no grid and wait in
+Industrial. Neither measured seed is such a map; the fix is a first load that is not a heater (section 5).
 
 **Why these and not coal.** Coal has veins and a world deposit layer, but nothing burns it: the generator is
 wood-fired and there is no coke for the blast furnace. A coal milestone would gate on a supply chain the port
@@ -287,6 +293,14 @@ The rest, for this lane or the next:
 7. **`ScenPart_StartingEra` sets the research tech level to the start era's.** Under this model it should
    be the mastered era's. Left alone because the Industrial start represents a crashed industrial crew
    whose know-how is a floor. Revisit when that scenario is reworked.
+8. **A first load that is not a heater.** The industry gates (section 2) count a grid only when a load is wired
+   to it, and the only load the town places is a house heater. Placing the electric smelter (the industrial
+   steel route, `Smelt_Steel`, never built today) as the grid's first load would electrify a town on a warm
+   map too.
+9. **Coal.** Coal has veins and a world layer but nothing burns it. A coal-fired generator or coke for the
+   blast furnace would give it a use, and then a coal milestone could join the Industrial gate.
+10. **The bloomery's bill queue.** It grows by thousands of orders the town cannot fill; it should stop
+    queueing past what its ore can feed.
 
 ## 6. Measurement (GitHub Actions, not the dev PC)
 
