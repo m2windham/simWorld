@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SimWorld.Defs;
+using SimWorld.Sim;
 
 namespace SimWorld.Research
 {
@@ -32,7 +33,7 @@ namespace SimWorld.Research
         /// </summary>
         public static float CostFactorFor(ResearchProjectDef project)
         {
-            if (project.era != null) return project.era.researchCostFactor;
+            if (project.era != null) return IsMastered(project.era) ? 1f : project.era.researchCostFactor;
             if (!EndlessResearch.IsGenerated(project)) return 1f;
             EraDef? last = null;
             IReadOnlyList<EraDef> eras = DefDatabase<EraDef>.AllDefsListForReading;
@@ -41,6 +42,28 @@ namespace SimWorld.Research
                 if (last == null || eras[i].order > last.order) last = eras[i];
             }
             return last?.researchCostFactor ?? 1f;
+        }
+
+        /// <summary>
+        /// True once the civilization has left <paramref name="era"/> behind: it is the mastered era
+        /// (<see cref="ResearchManager.MasteredEra"/>) or one before it. What is left of such an era is priced at
+        /// RimWorld's rate (<see cref="CostFactorFor"/>).
+        /// <para/><b>Why.</b> An era turns on its spine (<see cref="EraDef.IsComplete"/>), and the agenda works the
+        /// spine first (<see cref="ResearchAgenda.GateWork"/>), so a town leaves each era with about half its
+        /// projects, the leaves, still to learn, and learns them in the next one. Priced at their own era's
+        /// multiplier those leftovers ran the next era long, and the era they came from ran short: Agrarian lasted
+        /// 24 days against an intended 60, Bronze 102 against 90, and every era from Medieval on arrived three to five
+        /// months early (backlog item 33). Real towns work the same way round: breaking new ground is the dear part
+        /// of an age, and catching up on the crafts of one already mastered is cheap, because the foundations are
+        /// laid and the knowledge is in the neighbours' hands and the traders' packs. So the era's multiplier is the
+        /// price of the frontier, and <c>Eras.xml</c> derives it from the frontier's own work, the gate.
+        /// </summary>
+        public static bool IsMastered(EraDef era)
+        {
+            // Behind the era the town is in, which is the mastered era or earlier; read from the kept era, not
+            // MasteredEra, which sorts the ladder on every read and this runs on every research tick.
+            EraDef? current = Find.ResearchManager.CurrentEra;
+            return current != null && era.order < current.order;
         }
 
         /// <summary>

@@ -25,9 +25,9 @@
     2026-11-24 the era was the last one complete, so a fresh start was "in" an era it had not learned and an
     Agrarian village start refused its own edicts.
 
-    PACING. intendedYears is the years a nominal settlement of 25 spends IN the era, learning it. A year is 60
-    days. Intent: an evening of play (about 300 days at speed 5) crosses four era turns, and the whole ladder is
-    learned in about eighteen years, with Exotic lived in from about year 14 and the endless tail behind it.
+    PACING. intendedYears is the years a settlement spends IN the era, learning it. A year is 60 days. Intent: an
+    evening of play (about 300 days at speed 5) crosses four era turns, and the whole ladder is learned in about
+    eighteen years, with Exotic lived in from about year 14 and the endless tail behind it.
       SticksAndStones 0.25 (the starting kit and the first roofs), Agrarian 1, Bronze 1.5, Classical 2,
       Medieval 2.5, Industrial 3, Information 3.5, Exotic 4.
     The world enters each era on the same clock (Factions.FactionAdvancement): Agrarian day 15, Bronze 75,
@@ -37,27 +37,34 @@
     Medieval. Halved, the turns come every 25-60 minutes early and each one now says what it changed.
 
     citizensPerScholar sets the research benches a settlement wants in its current era (one per that many
-    citizens, rounded, at least one). Not sourced. The values moved one era later with the model, so the benches
-    a settlement has while it learns each era are the ones the pacing was measured with: 1, 1, 1, 1, 1, 2, 3, 4
-    for a settlement of 25.
+    citizens, rounded, at least one). Not sourced. A bigger and later town keeps more scholars: measured on
+    seeds 99 and 102 (2026-12-02), a town of 20 to 42 kept 1, 1, 1, 1.5-1.9, 2, 3-3.8 and 5 benches from Sticks and
+    stones to Information.
 
-    researchCostFactor multiplies every project in the era, on top of RimWorld's tech-level factor (research is
-    priced at the tech level of the era mastered, ResearchManager.AdvanceTechLevelToEra). Derived, not tuned per
-    seed: the days in era X pay for X's research at the points the settlement earns while in it,
-      factor(X) = days(X) x points per day(X) / (authored cost of X x tech factor(X))
-    Points per day are measured (docs/research/era-arc.md section 10.3): about 600 with one bench, about 390 a
-    bench with two, and 390 a bench assumed beyond. Every factor is the previous derivation's at half the days:
-      SticksAndStones               4,500 x 1.0, the starting kit       -> 1.0
-      Agrarian                     12,100 x 1.0, 60 d,    600/day -> 3.0
-      Bronze                       21,110 x 1.5, 90 d,    600/day -> 1.7
-      Classical                    38,060 x 1.0, 120 d,   600/day -> 1.9
-      Medieval                     60,930 x 1.0, 150 d,   600/day -> 1.5
-      Industrial                  120,210 x 1.5, 180 d,   780/day -> 0.78
-      Information                 161,370 x 1.5, 210 d, 1,170/day -> 1.0
-      Exotic                      163,680 x 2.0, 240 d, 1,560/day -> 1.15
-    Industrial is priced under RimWorld's rate: its authored tree is the largest and the settlement has two
-    benches for it. Generated endless projects carry the last era's factor (Research.EraPacing.CostFactorFor).
-    EraPacingTests recomputes the nominal days from the loaded content and pins them to the intent.
+    researchCostFactor is the price of the FRONTIER. It multiplies a project of this era, on top of RimWorld's
+    tech-level factor (research is priced at the tech level of the era mastered,
+    ResearchManager.AdvanceTechLevelToEra), while the town is in this era or before it. Once the town has left
+    the era, whatever is left of it costs RimWorld's price (Research.EraPacing.IsMastered): breaking new ground
+    is the dear part of an age, and catching up on the crafts of one already mastered is cheap.
+    That matters because an era turns on its spine, not on all of it (EraDef.IsComplete), and the agenda works
+    the spine first (ResearchAgenda.GateWork). So a town leaves each era with about half its projects (the
+    leaves) still to learn and learns them in the next one. Until 2026-12-02 the factors assumed the whole era
+    was learned inside it, and measured on seeds 99 and 102 Agrarian lasted 24-32 days against 60, the leftovers
+    then ran Bronze long, and Medieval to Exotic came three to five months early (backlog item 33).
+    Derived, not tuned per seed: EraPacingTests replays the real agenda over the loaded content against the
+    research a measured town earns, and each factor is the one that turns the next era on its intended day
+    (Exotic's: the ladder fully learned at year 17.75). The town in the replay is the one the 600-day arcs
+    showed: 20 citizens founding, about 30 by day 150, 35 by day 300 and 40 by day 600 (20 + 22(1 - e^(-day/250))),
+    earning about 300 points a day in its first fortnight and 450 to day 45 while its scholars learn their craft,
+    then 550 with one bench and 240 for each bench beyond (raw points: 255-515 a day early, 536-668 with one
+    bench, 754-788 with two, 1,069-1,193 with three to four, 1,532-1,582 with five).
+      SticksAndStones  1.0, the starting kit, at RimWorld's price
+      Agrarian         7.48   Bronze 2.57   Classical 4.89   Medieval 4.13
+      Industrial       1.95   Information 1.91   Exotic 1.22
+    The factors are uneven because the spines are, and so is RimWorld's tech factor: Agrarian's spine is a third
+    of its era and is nearly all the town has to learn in its first year, while Bronze's is half its era and
+    already carries a tech factor of 1.5. Generated endless projects carry the last era's factor
+    (Research.EraPacing.CostFactorFor).
 
     CONDITIONS (Research.EraCondition). Each reads state the settlement's own machinery produces, so an unwatched
     town can clear it, and each has a player lever. Not sourced: the bars are this port's, and the later ones are
@@ -98,7 +105,7 @@
     <description>Farming, storage, and permanent settlement replace the hunt and the chase. Fields are sown, granaries filled, and the first longhouses raised.</description>
     <order>1</order>
     <techLevel>Neolithic</techLevel>
-    <researchCostFactor>3.0</researchCostFactor>
+    <researchCostFactor>7.48</researchCostFactor>
     <citizensPerScholar>25</citizensPerScholar>
     <intendedYears>1</intendedYears>
     <conditions>
@@ -114,7 +121,7 @@
     <description>Smelting and alloying open the door to tools and weapons stone cannot match. The smith's fire becomes the heart of the town.</description>
     <order>2</order>
     <techLevel>Medieval</techLevel>
-    <researchCostFactor>1.7</researchCostFactor>
+    <researchCostFactor>2.57</researchCostFactor>
     <citizensPerScholar>25</citizensPerScholar>
     <intendedYears>1.5</intendedYears>
     <conditions>
@@ -140,7 +147,7 @@
     <description>Law, mathematics, and monumental building organize a civilization at scale. Scholars are kept, and the town is planned in streets.</description>
     <order>3</order>
     <techLevel>Medieval</techLevel>
-    <researchCostFactor>1.9</researchCostFactor>
+    <researchCostFactor>4.89</researchCostFactor>
     <citizensPerScholar>20</citizensPerScholar>
     <intendedYears>2</intendedYears>
     <conditions>
@@ -166,7 +173,7 @@
     <description>Iron and steel, castles and cathedrals, and the long road toward gunpowder.</description>
     <order>4</order>
     <techLevel>Medieval</techLevel>
-    <researchCostFactor>1.5</researchCostFactor>
+    <researchCostFactor>4.13</researchCostFactor>
     <citizensPerScholar>18</citizensPerScholar>
     <intendedYears>2.5</intendedYears>
     <conditions>
@@ -189,7 +196,7 @@
     <description>Steam, steel mills, and the factory line remake how a civilization builds.</description>
     <order>5</order>
     <techLevel>Industrial</techLevel>
-    <researchCostFactor>0.78</researchCostFactor>
+    <researchCostFactor>1.95</researchCostFactor>
     <citizensPerScholar>12</citizensPerScholar>
     <intendedYears>3</intendedYears>
     <conditions>
@@ -218,7 +225,7 @@
     <description>Electronics, computing, and orbit turn a civilization's knowledge outward.</description>
     <order>6</order>
     <techLevel>Spacer</techLevel>
-    <researchCostFactor>1.0</researchCostFactor>
+    <researchCostFactor>1.91</researchCostFactor>
     <citizensPerScholar>8</citizensPerScholar>
     <intendedYears>3.5</intendedYears>
     <conditions>
@@ -237,7 +244,7 @@
     <description>Beyond the authored tree: the far end of the ladder, where SimWorld's later procedural extension picks up.</description>
     <order>7</order>
     <techLevel>Archotech</techLevel>
-    <researchCostFactor>1.15</researchCostFactor>
+    <researchCostFactor>1.22</researchCostFactor>
     <citizensPerScholar>6</citizensPerScholar>
     <intendedYears>4</intendedYears>
   </EraDef>
