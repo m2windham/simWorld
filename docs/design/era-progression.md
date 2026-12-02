@@ -191,6 +191,23 @@ on the design ladder.
 
 The replay is research alone. A town's conditions can only hold an era longer.
 
+In the arc (`tools/bench --suite arc --days 900 --threats true`, 2026-12-02), the same two seeds the pricing was
+measured on came in on these days. Before is the 600-day run on the old prices; neither seed reached Exotic.
+
+| | Agrarian | Bronze | Classical | Medieval | Industrial | Information | Exotic |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Design | 15 | 75 | 165 | 285 | 435 | 615 | 825 |
+| Seed 99, before | 12 | 36 | 138 | 197 | 286 | 467 | |
+| Seed 99, now | 12 | 65 | 172 | 276 | 409 | 642 | 822 |
+| Seed 102, before | 16 | 48 | 175 | 227 | 323 | 483 | |
+| Seed 102, now | 16 | 85 | 215 | 344 | 482 | 697 | 877 |
+
+Seed 99 lands within a month of the ladder all the way up. Seed 102 finished the Bronze spine on day 174, on
+pace, and then waited 41 days to cast its fifty bronze, with no tin on its map. It kept that gap and then waited
+on its grid in Industrial, so it reached Exotic seven weeks late. That gap comes from the conditions, as the
+gates intend, not from research pricing. No era ran out of things to study, because the town catches up on
+leftovers while a condition holds it.
+
 `citizensPerScholar` moved one era later (25, 25, 25, 20, 18, 12, 8, 6). This keeps the bench count of the
 era being learned where it was.
 
