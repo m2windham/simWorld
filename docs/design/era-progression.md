@@ -132,22 +132,64 @@ real stretch: a year and a half at most before the first metal raids.
 
 ### Pricing
 
-`researchCostFactor` was re-derived from the new intent:
+An era's `researchCostFactor` is the price of the frontier. It applies to the era's projects while the town is
+in that era or before it. Once the town has left the era, whatever is left of it costs RimWorld's price
+(`EraPacing.IsMastered`).
 
-| Era | Factor |
-| --- | --- |
-| Sticks and stones | 1.0 |
-| Agrarian | 3.0 |
-| Bronze | 1.7 |
-| Classical | 1.9 |
-| Medieval | 1.5 |
-| Industrial | 0.78 |
-| Information | 1.0 |
-| Exotic | 1.15 |
+**Why the frontier, and not the whole era.** Backlog item 33 (lane K), measured on seeds 99 and 102 over 600
+days. An era turns on its research spine, and the agenda works the spine first (playtest 4), so a town leaves
+each era with about half its projects still to learn. Those leftovers, the leaves, were learned in the next
+era at the old era's price. The first derivation assumed the whole era was learned inside it, so the leftovers
+ran each following era long and the era they came from short. Agrarian lasted 24 to 32 days against 60, and
+Bronze 102 to 127 against 90. Medieval, Industrial and Information each arrived three to five months early.
 
-Sticks and stones stays at RimWorld's price: priced up, the band waited two months for a roof
-(`docs/research/era-arc.md`). Industrial comes in under 1 because it is the largest authored tree and the
-first era with two benches.
+Real towns work the other way round. Breaking new ground is the dear part of an age. Catching up on the crafts
+of an age already mastered is cheap: the foundations are laid, and the knowledge is in the neighbours' hands and
+the traders' packs.
+
+**What the town earns.** The arc's research line (`tools/bench`, `ResearchReading`) reads who studies, for
+how long and at what speed:
+
+- Research is the lowest-priority work, so spare hands keep the one bench busy about 18 hours a day.
+- Nearly everyone takes a turn, and the people who sit longest reach Intellectual 15 to 19 by the Bronze age.
+- Points per day: 255 to 515 in the first two eras while the scholars learn their craft, then 536 to 668
+  with one bench.
+- The town grows (20 at founding, about 30 by day 150 and 40 by day 600), and `citizensPerScholar` gives it
+  more benches than the nominal 25 the first derivation assumed: 1.5 to 2 in Classical and Medieval, 3 to 4 in
+  Industrial, 5 in Information.
+- The extra benches run part-time: 754 to 788 points a day with two, 1,069 to 1,193 with three or four, and
+  1,532 to 1,582 with five, against an assumed 780, 1,170 and 1,950.
+
+**The derivation.** `EraPacingTests` plays the real agenda over the loaded content against that measured
+town. Each factor is the one that turns the next era on its intended day, and Exotic's is the one that finishes
+the authored ladder at year 17.75.
+
+| Era | Factor before | Factor now |
+| --- | --- | --- |
+| Sticks and stones | 1.0 | 1.0 |
+| Agrarian | 3.0 | 7.48 |
+| Bronze | 1.7 | 2.57 |
+| Classical | 1.9 | 4.89 |
+| Medieval | 1.5 | 4.13 |
+| Industrial | 0.78 | 1.95 |
+| Information | 1.0 | 1.91 |
+| Exotic | 1.15 | 1.22 |
+
+The factors are uneven because the spines are, and so is RimWorld's tech factor. Agrarian's spine is a third of
+its era and is nearly all a young town has to learn in its first year. Bronze's spine is half its era and
+already carries a tech factor of 1.5. Sticks and stones stays at RimWorld's price: priced up, the band waited
+two months for a roof (`docs/research/era-arc.md`).
+
+Replayed the old way, the research alone brought each era in on these days. Replayed now, it brings them in
+on the design ladder.
+
+| | Agrarian | Bronze | Classical | Medieval | Industrial | Information | Exotic | Ladder learned |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Design | 15 | 75 | 165 | 285 | 435 | 615 | 825 | 1,065 |
+| Before | 4 | 42 | 136 | 202 | 297 | 409 | 532 | |
+| Now | 4 | 75 | 165 | 284 | 435 | 614 | 825 | 1,065 |
+
+The replay is research alone. A town's conditions can only hold an era longer.
 
 `citizensPerScholar` moved one era later (25, 25, 25, 20, 18, 12, 8, 6). This keeps the bench count of the
 era being learned where it was.
