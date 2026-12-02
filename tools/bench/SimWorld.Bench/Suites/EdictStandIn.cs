@@ -46,8 +46,12 @@ namespace SimWorld.Bench.Suites
                 return;
             }
 
+            // Only what this age offers: an edict of a later age, or one this age has outgrown, is no candidate.
+            // Trying one anyway would trade an institution away for nothing every decision.
+            int era = Find.ResearchManager.CurrentEra?.order ?? 0;
             List<EdictDef> candidates = DefDatabase<EdictDef>.AllDefsListForReading
                 .Where(Standing)
+                .Where(e => e.requiredEra!.order <= era && (e.obsoleteEra == null || e.obsoleteEra.order > era))
                 .Where(e => !god.IsIssued(e))
                 .Where(e => meanMood >= ContentAbove || Mood(e) >= 0f)
                 .OrderByDescending(e => e.requiredEra!.order).ThenByDescending(Mood).ThenBy(e => e.defName)
