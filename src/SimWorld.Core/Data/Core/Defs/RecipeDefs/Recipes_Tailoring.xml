@@ -14,8 +14,9 @@
     adult garment and a child wears it. OutfittingInitiative already sizes each bill by the citizens with nothing
     on that layer, so these need no code.
 
-    The robe and the parka are of tanned hide, so they wait for Tanning ("cured hide resists rot and cold"), as the
-    hide coat does (Recipes_Armoury.xml), and like it they are made of no stuff. RimWorld's parka needs its own
+    The robe is of tanned hide and the parka of hide, cloth or wool (see its recipe). Both wait for Tanning
+    ("cured hide resists rot and cold"), as the hide coat does (Recipes_Armoury.xml), and like it they are made
+    of no stuff. RimWorld's parka needs its own
     research (recalled); here Tanning stands in for it. Pants are cloth, as the shirt is. The parka's 80 is
     RimWorld's cost in stuff (recalled); the other counts and every work amount are this port's own, set beside the
     hide coat's and the shirt's, not sourced.
@@ -66,9 +67,17 @@
     <jobString>Tailoring a parka.</jobString>
     <workAmount>1500</workAmount>
     <workSkill>Crafting</workSkill>
+    <!--
+      Hide, cloth or wool (health check after batch 2). Gear wear (#122) makes a parka wear out, and on leather
+      alone it was never made again: hunting kept no more than about 40 hides on hand, the robe's bill took them
+      40 at a time, and 80 never lay together. In every 600-day arc the ragged parkas climbed all game while
+      cloth piled up beside them (seed 2025: 15 ragged parkas at day 600, 1,000+ cloth in store; seed 102: 16).
+      People short of hides sew warm coats from what they have, quilted cloth and wool, and RimWorld's own parka
+      takes any fabric or leather (its def's stuffCategories, which this one keeps). Made of no stuff still.
+    -->
     <ingredients>
       <li>
-        <filter><thingDefs><li>Leather_Plain</li></thingDefs></filter>
+        <filter><thingDefs><li>Leather_Plain</li><li>Cloth</li><li>WoolAnimal</li></thingDefs></filter>
         <count>80</count>
       </li>
     </ingredients>
