@@ -66,6 +66,8 @@ namespace SimWorld.Crafting
             Dictionary<ThingDef, int> owedToPlants = PowerFirst.MetalOwedToPlants(map);
             // Benches only: every CompBillGiver building, in Building's order, without the rock (perf, tick-cost lane).
             IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.PotentialBillGiver);
+            // Worn-out clothes are replaced before armour takes the same material (Crafting.ClothesFirst).
+            HashSet<ThingDef> owedToClothes = ClothesFirst.OwedToClothes(buildings, citizens);
             for (int b = 0; b < buildings.Count; b++)
             {
                 if (!buildings[b].Spawned) continue;
@@ -96,7 +98,8 @@ namespace SimWorld.Crafting
                     }
                     if (Armoury.TryPlanArmourBill(map, recipe, citizens, out int armourLacking))
                     {
-                        UpdateBill(comp, recipe, PowerFirst.HoldsBack(map, recipe, owedToPlants) ? 0 : armourLacking);
+                        bool heldBack = PowerFirst.HoldsBack(map, recipe, owedToPlants) || ClothesFirst.HoldsBack(recipe, owedToClothes);
+                        UpdateBill(comp, recipe, heldBack ? 0 : armourLacking);
                         continue;
                     }
                     UpdateBill(comp, recipe, Lacking(recipe, citizens));

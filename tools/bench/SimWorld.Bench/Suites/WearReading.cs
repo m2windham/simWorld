@@ -110,8 +110,16 @@ namespace SimWorld.Bench.Suites
                 + " armour " + Avg(armour) + " (run average " + runAvg + "), under half " + wornOut
                 + ", ragged " + ragged + " on " + raggedPeople + " citizens; since start made clothes " + madeClothes
                 + " armour " + madeArmour + ", worn pieces cut up clothes " + cutUpClothes + " armour " + cutUpArmour
-                + ", sound pieces changed out of " + droppedSound;
+                + ", sound pieces changed out of " + droppedSound
+                + "; ragged by kind [" + ByKind(worn.Where(a => Condition(a) < 0.2f).Select(a => (Thing)a)) + "]"
+                + ", spare on the map [" + ByKind(map.listerThings.ThingsInGroup(ThingRequestGroup.Item)
+                    .Where(t => t.Spawned && t.def.IsApparel).Select(t => (Thing)t), spare: true) + "]";
         }
+
+        private static string ByKind(IEnumerable<Thing> things, bool spare = false) =>
+            string.Join(", ", things.GroupBy(t => t.def.defName).OrderBy(g => g.Key, System.StringComparer.Ordinal)
+                .Select(g => g.Key.Replace("Apparel_", "") + " " + g.Count()
+                    + (spare ? " (" + g.Count(t => Condition(t) >= 0.5f) + " sound)" : "")));
 
         private static string Pct(double v) => (v * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
     }

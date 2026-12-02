@@ -277,6 +277,31 @@ namespace SimWorld.Tests.Pawns
         }
 
         [Fact]
+        public void Leather_armour_waits_while_a_worn_out_parka_needs_the_same_hides()
+        {
+            CoreMap map = NewMap();
+            var bench = (ThingWithComps)ThingMaker.MakeThing(Def("TableTailor"));
+            GenSpawn.Spawn(bench, new IntVec3(8, 0, 8), map);
+            Find.ResearchManager.FinishProject(DefDatabase<SimWorld.Research.ResearchProjectDef>.GetNamed("Tanning"));
+            Pawn pawn = NewHuman();
+            GenSpawn.Spawn(pawn, new IntVec3(2, 0, 2), map);
+            ThingWithComps parka = Wearing(pawn, "Apparel_Parka", "Leather_Plain");
+            var benches = new List<Thing> { bench };
+            var citizens = new List<Pawn> { pawn };
+            CoreRecipeDef hideArmour = DefDatabase<CoreRecipeDef>.GetNamed("Make_Apparel_HideArmor");
+            CoreRecipeDef mail = DefDatabase<CoreRecipeDef>.GetNamed("Make_Apparel_ChainShirt");
+
+            Assert.False(ClothesFirst.HoldsBack(hideArmour, ClothesFirst.OwedToClothes(benches, citizens)));
+
+            SetCondition(parka, 0.3f);
+            HashSet<ThingDef> owed = ClothesFirst.OwedToClothes(benches, citizens);
+            Assert.Contains(Def("Leather_Plain"), owed);
+            Assert.True(ClothesFirst.HoldsBack(hideArmour, owed));
+            // Mail takes metal, not hides: the coat does not hold the smith up.
+            Assert.False(ClothesFirst.HoldsBack(mail, owed));
+        }
+
+        [Fact]
         public void Battered_mail_is_counted_for_the_smith_and_sound_mail_is_not()
         {
             ThingDef mailDef = Def("Apparel_ChainShirt");
