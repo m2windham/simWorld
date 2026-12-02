@@ -55,20 +55,20 @@ namespace SimWorld.Research
         }
 
         /// <summary>
-        /// Credits the ticks since the last sample to the grid if any measured settlement has a working grid now.
-        /// The first sample only starts the clock. Called from <see cref="God.GodManager.GodTick"/>.
+        /// Credits the ticks since the last sample to the grid if any of <paramref name="maps"/> (the measured
+        /// settlements' interiors) has a working grid now. The first sample only starts the clock. Called from
+        /// <see cref="God.GodManager.GodTick"/> through <see cref="ResearchManager.IndustryTick"/>.
         /// </summary>
-        public void Sample(IReadOnlyList<World.Settlement> settlements, int now)
+        public void Sample(IReadOnlyList<Map.Map> maps, int now)
         {
-            if (settlements == null) throw new ArgumentNullException(nameof(settlements));
+            if (maps == null) throw new ArgumentNullException(nameof(maps));
             int last = lastSampleTick;
             lastSampleTick = now;
             if (last < 0 || now <= last) return;
             int gap = Math.Min(now - last, MaxSampleGapTicks);
-            for (int i = 0; i < settlements.Count; i++)
+            for (int i = 0; i < maps.Count; i++)
             {
-                Map.Map? map = settlements[i].InteriorMap;
-                if (map != null && GridWorking(map))
+                if (GridWorking(maps[i]))
                 {
                     poweredTicks += gap;
                     return;

@@ -31,8 +31,13 @@ namespace SimWorld.Research
 
         /// <summary>The god tick's sample of the town's grid (<see cref="IndustryRecord.Sample"/>), over the
         /// settlements an era condition measures.</summary>
-        public void IndustryTick() =>
-            industry.Sample(EraConditionContext.MeasuredSettlements(), Find.TickManager.TicksGame);
+        public void IndustryTick()
+        {
+            List<World.Settlement> settlements = EraConditionContext.MeasuredSettlements();
+            var maps = new List<Map.Map>(settlements.Count);
+            for (int i = 0; i < settlements.Count; i++) maps.Add(settlements[i].InteriorMap!);
+            industry.Sample(maps, Find.TickManager.TicksGame);
+        }
 
         /// <summary>Raised whenever a project finishes, whether from work, <see cref="FinishProject"/>, or debug.</summary>
         public event Action<ResearchProjectDef>? ProjectFinished;

@@ -119,6 +119,13 @@
         </things>
         <label>a smithy</label>
       </li>
+      <li Class="SimWorld.Research.EraCondition_Made">
+        <things>
+          <li>Bronze</li>
+        </things>
+        <count>50</count>
+        <verb>cast</verb>
+      </li>
     </conditions>
   </EraDef>
 
@@ -138,6 +145,13 @@
       <li Class="SimWorld.Research.EraCondition_Housed">
         <share>0.75</share>
       </li>
+      <li Class="SimWorld.Research.EraCondition_Made">
+        <things>
+          <li>Iron</li>
+        </things>
+        <count>100</count>
+        <verb>smelted</verb>
+      </li>
     </conditions>
   </EraDef>
 
@@ -153,6 +167,13 @@
     <conditions>
       <li Class="SimWorld.Research.EraCondition_Population">
         <count>24</count>
+      </li>
+      <li Class="SimWorld.Research.EraCondition_Made">
+        <things>
+          <li>Steel</li>
+        </things>
+        <count>60</count>
+        <verb>made</verb>
       </li>
     </conditions>
   </EraDef>
@@ -173,6 +194,16 @@
       <li Class="SimWorld.Research.EraCondition_FoodStores">
         <days>20</days>
       </li>
+      <li Class="SimWorld.Research.EraCondition_Made">
+        <things>
+          <li>Steel</li>
+        </things>
+        <count>300</count>
+        <verb>made</verb>
+      </li>
+      <li Class="SimWorld.Research.EraCondition_PoweredDays">
+        <days>15</days>
+      </li>
     </conditions>
   </EraDef>
 
@@ -188,6 +219,9 @@
     <conditions>
       <li Class="SimWorld.Research.EraCondition_Population">
         <count>32</count>
+      </li>
+      <li Class="SimWorld.Research.EraCondition_PoweredDays">
+        <days>120</days>
       </li>
     </conditions>
   </EraDef>
