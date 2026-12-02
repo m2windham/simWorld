@@ -106,6 +106,7 @@ namespace SimWorld.Bench.Suites
             var power = new PowerReading();
             var wear = new WearReading();
             var homeLife = new HomeLifeReading();
+            var study = new ResearchReading();
             var raids = new RaidReading(game);
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             var interval = Stopwatch.StartNew();
@@ -127,6 +128,7 @@ namespace SimWorld.Bench.Suites
                     }
                     if (Find.TickManager.TicksGame % PowerReading.Every == 0) power.Sample(game.CivilizationTarget.Seat ?? home, Find.TickManager.TicksGame);
                     if (Find.TickManager.TicksGame % HomeLifeReading.Every == 0) homeLife.Sample(game.CivilizationTarget.Seat ?? home);
+                    if (Find.TickManager.TicksGame % ResearchReading.Every == 0) study.Sample(game.CivilizationTarget.Seat ?? home);
                 }
 
                 raids.DayTick();
@@ -168,6 +170,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + raids.Line());
                 Console.WriteLine("  " + IndustryLine());
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
+                Console.WriteLine("  " + study.Line());
                 if (watch != null) Console.WriteLine(watch.CensusLine());
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
                 for (int m = momentsSeen; m < moments.Count; m++) Console.WriteLine("  moment " + Moment(moments[m]));
@@ -195,6 +198,8 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine();
                 Console.WriteLine(edicts.Summary());
             }
+            Console.WriteLine();
+            Console.WriteLine(study.Summary());
             Console.WriteLine();
             Console.WriteLine(DwellingReading.Line(game.CivilizationTarget.Seat ?? home));
         }
