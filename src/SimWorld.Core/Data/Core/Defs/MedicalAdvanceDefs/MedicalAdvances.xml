@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    What each medical research step changes about care (system: Health, item health.medicalresearch). Read by
+    SimWorld.Health.MedicalPractice. Factors multiply across finished steps; offsets add. Every value is this
+    port's own, sized against the historical record cited beside it and pinned by MedicalPracticeTests as
+    behaviour (later eras infect less, never zero), not as these literals.
+
+    The shape the numbers follow, tended wounds only (an untended wound is as dangerous in every era):
+      Stone Age  0.95   honey, poultices
+      Agrarian   0.81   washing and bandaging (Edwin Smith papyrus, c. 1600 BC)
+      Classical  0.73   clean water, wine on wounds (Hippocratic Corpus; Roman aqueducts)
+      Medieval   0.65   distilled spirits on wounds (Theodoric of Lucca, 13th c.)
+      Industrial 0.26   carbolic antisepsis: Lister's amputation deaths fell from about 45% to about 15%
+                        (Lancet, 1870), a factor of about 0.35, read here as 0.4 on the infection itself
+      Information 0.16  asepsis: steam sterilisation and gloves (1880s-90s), about another 0.6
+    Antibiotics act on an infection already caught, so they are an immunity factor, not part of this line.
+
+    Nothing here makes injury safe: bleeding, destroyed parts and untended wounds kill as before, and an
+    infection still has to be fought by the body, only from a stronger position.
+
+    Not given an effect, on purpose:
+      Microscope (Industrial): seeing bacteria changed no treatment by itself; Leeuwenhoek saw them in the
+        1670s and wound care was unchanged for two centuries. It is the step germ theory stands on.
+      Midwifery (Bronze): this port has no childbirth risk for it to lower (backlog).
+      Genomics, LifeExtension (Exotic): already counted by a newborn's lifespan budget (Pawn_AgeTracker reads
+        the MedicineHealth track); no wound or disease mechanic of theirs exists yet.
+  -->
+
+  <!-- Stone Age -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_HerbalRemedies</defName>
+    <label>herbal remedies</label>
+    <description>Knowing which plants ease pain and close a wound: a healer dresses it better, and honey and some poultices keep it a little cleaner.</description>
+    <research>HerbalRemedies</research>
+    <tendQualityOffset>0.05</tendQualityOffset>
+    <tendedWoundInfectionFactor>0.95</tendedWoundInfectionFactor>
+  </MedicalAdvanceDef>
+
+  <MedicalAdvanceDef>
+    <defName>Advance_BoneSetting</defName>
+    <label>bone setting</label>
+    <description>A broken bone splinted and held still knits straight: half as many bone wounds leave a lasting injury.</description>
+    <research>BoneSetting</research>
+    <bonePermanentInjuryFactor>0.5</bonePermanentInjuryFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Agrarian -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_WoundCare</defName>
+    <label>wound care</label>
+    <description>Cleaning a wound before binding it, as the oldest surgical texts teach, keeps out much of what would fester.</description>
+    <research>WoundCare</research>
+    <tendQualityOffset>0.05</tendQualityOffset>
+    <tendedWoundInfectionFactor>0.85</tendedWoundInfectionFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Classical -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Medicine</defName>
+    <label>medicine</label>
+    <description>Written case and remedy: a trained healer does more with the same salve than one working from memory.</description>
+    <research>Medicine</research>
+    <tendQualityMaxOffset>0.05</tendQualityMaxOffset>
+  </MedicalAdvanceDef>
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Surgery</defName>
+    <label>surgery</label>
+    <description>Cutting by written precedent rather than guesswork: operations go right more often.</description>
+    <research>Surgery</research>
+    <surgerySuccessFactor>1.05</surgerySuccessFactor>
+  </MedicalAdvanceDef>
+
+  <MedicalAdvanceDef>
+    <defName>Advance_PublicHygiene</defName>
+    <label>public hygiene</label>
+    <description>Clean water to wash a wound in, and wine poured over it, as Hippocratic and Roman practice had it.</description>
+    <research>PublicHygiene</research>
+    <tendedWoundInfectionFactor>0.9</tendedWoundInfectionFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Medieval -->
+
+  <!--
+    Hospitals: the sick are kept in a ward, a bed in the settlement's communal hall rather than a family's house,
+    and casualties are carried there first. The offsets are RimWorld's hospital bed against its ordinary bed
+    (MedicalTendQualityOffset 0.10; ImmunityGainSpeedFactor 1.11 against 1.07). No infection benefit, and that is
+    the history too: before antisepsis, crowded wards bred "hospital gangrene"; what a medieval hospital gave was
+    rest, food and nursing.
+  -->
+  <MedicalAdvanceDef>
+    <defName>Advance_Hospitals</defName>
+    <label>hospitals</label>
+    <description>The sick are kept and nursed in a ward of the communal hall, and the wounded are carried there first.</description>
+    <research>Hospitals</research>
+    <wardTendQualityOffset>0.10</wardTendQualityOffset>
+    <wardImmunityFactor>1.04</wardImmunityFactor>
+  </MedicalAdvanceDef>
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Anatomy</defName>
+    <label>anatomy</label>
+    <description>Knowing what lies under the skin: wounds are closed properly and surgeons cut where they mean to.</description>
+    <research>Anatomy</research>
+    <tendQualityMaxOffset>0.05</tendQualityMaxOffset>
+    <surgerySuccessFactor>1.1</surgerySuccessFactor>
+  </MedicalAdvanceDef>
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Pharmacology</defName>
+    <label>pharmacology</label>
+    <description>Distilled spirits and measured preparations: a dressing soaked in strong spirit festers less.</description>
+    <research>Pharmacology</research>
+    <tendedWoundInfectionFactor>0.9</tendedWoundInfectionFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Industrial -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Antiseptics</defName>
+    <label>antiseptics</label>
+    <description>Carbolic acid on the wound, the dressing and the surgeon's hands: most wounds that would have festered now heal clean.</description>
+    <research>Antiseptics</research>
+    <tendedWoundInfectionFactor>0.4</tendedWoundInfectionFactor>
+    <tendQualityMaxOffset>0.05</tendQualityMaxOffset>
+    <surgerySuccessFactor>1.1</surgerySuccessFactor>
+  </MedicalAdvanceDef>
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Anesthesia</defName>
+    <label>anesthesia</label>
+    <description>A patient who feels nothing lies still, and a surgeon who need not race can operate carefully.</description>
+    <research>Anesthesia</research>
+    <surgerySuccessFactor>1.1</surgerySuccessFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Information -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_GermTheory</defName>
+    <label>germ theory</label>
+    <description>Knowing what causes infection: instruments and dressings are sterilised, not merely cleaned.</description>
+    <research>GermTheory</research>
+    <tendedWoundInfectionFactor>0.6</tendedWoundInfectionFactor>
+  </MedicalAdvanceDef>
+
+  <!--
+    Vaccination: plague vaccine (Haffkine, 1897), influenza vaccine (1940s). A vaccinated body meets the disease
+    already trained, read here as immunity built three times as fast, so a vaccinated citizen who does catch it
+    shakes it off in days. Only the settlement's own people are vaccinated.
+  -->
+  <MedicalAdvanceDef>
+    <defName>Advance_Vaccination</defName>
+    <label>vaccination</label>
+    <description>The settlement's people are vaccinated against flu and plague, and throw them off quickly if they catch them.</description>
+    <research>Vaccination</research>
+    <vaccinatedAgainst>
+      <li>Flu</li>
+      <li>Plague</li>
+    </vaccinatedAgainst>
+    <vaccineImmunityFactor>3</vaccineImmunityFactor>
+  </MedicalAdvanceDef>
+
+  <!--
+    Biochemistry: antibiotics (sulfonamides 1935, penicillin mass-produced from 1943). Given as part of treating an
+    infection, so only a tended infection gets them. 1.5 takes WoundInfection's immunity gain (0.644 a day) past
+    its untreated severity climb (0.84 a day) even in the open, so a treated infection is almost always beaten,
+    as it has been since the 1940s; an untreated one kills as it always did.
+  -->
+  <MedicalAdvanceDef>
+    <defName>Advance_Biochemistry</defName>
+    <label>biochemistry</label>
+    <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread.</description>
+    <research>Biochemistry</research>
+    <tendedInfectionImmunityFactor>1.5</tendedInfectionImmunityFactor>
+  </MedicalAdvanceDef>
+
+</Defs>

@@ -442,6 +442,8 @@ namespace SimWorld.Health
         {
             float partFactor = parent.Part?.def.permanentInjuryChanceFactor ?? 1f;
             float chance = Props.becomePermanentChanceFactor * partFactor * HealthTuning.BecomePermanentBaseChance;
+            // A bone the settlement knows how to set and splint knits straight (health.medicalresearch).
+            if (parent.Part != null && parent.Part.def.solid) chance *= MedicalPractice.BonePermanentInjuryFactor();
             if (Rand.Chance(chance))
             {
                 permanentDamageThreshold = Rand.Range(1f, Math.Max(1f, parent.Severity * 0.7f));
@@ -517,6 +519,9 @@ namespace SimWorld.Health
             if (parent.IsTended)
             {
                 chance *= TendedChanceFactor(parent.TendQuality);
+                // The settlement's medical knowledge (health.medicalresearch) is applied when the wound is
+                // dressed: washing, spirits, carbolic, sterile technique. An untended wound gets none of it.
+                chance *= MedicalPractice.TendedWoundInfectionFactor();
             }
             if (Rand.Chance(chance))
             {

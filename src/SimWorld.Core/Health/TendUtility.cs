@@ -54,9 +54,13 @@ namespace SimWorld.Health
             Thing? bed = patient?.CurrentBed();
             if (bed != null) quality += bed.GetStatValue(HealthStatDefOf.MedicalTendQualityOffset);
 
+            // What the settlement knows (health.medicalresearch): added where the bed's offset is, and the
+            // ceiling raised by it, so a healer who knows anatomy does more with the same salve.
+            quality += MedicalPractice.TendQualityOffset() + MedicalPractice.WardTendQualityOffset(patient);
+
             if (doctor != null && patient != null && ReferenceEquals(doctor, patient)) quality *= SelfTendQualityFactor;
 
-            return GenMath.Clamp(quality, 0f, medicineQualityMax);
+            return GenMath.Clamp(quality, 0f, MedicalPractice.RaisedTendQualityMax(medicineQualityMax));
         }
 
         /// <summary>Tends the pawn once at a quality the caller already worked out. Returns the hediffs
@@ -98,7 +102,8 @@ namespace SimWorld.Health
             // medicine MedicalQualityMax, or NoMedicineQualityMax). Each hediff rolls quality +/- 0.25 and
             // clamps to this; passing the base as its own ceiling cut off every roll above it, so a tend
             // could only ever come out worse than the doctor's skill said, never better.
-            float maxQuality = medicine != null ? medicine.def.GetStatValue(HealthStatDefOf.MedicalQualityMax) : MaxQualityNoMedicine;
+            float maxQuality = MedicalPractice.RaisedTendQualityMax(
+                medicine != null ? medicine.def.GetStatValue(HealthStatDefOf.MedicalQualityMax) : MaxQualityNoMedicine);
             var toTend = new List<Hediff>();
             GetOptimalHediffsToTendWithSingleTreatment(patient, usingMedicine: true, toTend);
             for (int i = 0; i < toTend.Count; i++)

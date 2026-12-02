@@ -26,7 +26,7 @@ namespace SimWorld.Health
             if (props == null) return 0f;
             float perDay = sick ? props.immunityPerDaySick : props.immunityPerDayNotSick;
             float perTick = perDay / GenDate.TicksPerDay;
-            if (sick) perTick *= pawn.ImmunityGainSpeed;
+            if (sick) perTick *= pawn.ImmunityGainSpeed * MedicalPractice.ImmunityGainFactor(pawn, hediffDef);
             return perTick;
         }
 
