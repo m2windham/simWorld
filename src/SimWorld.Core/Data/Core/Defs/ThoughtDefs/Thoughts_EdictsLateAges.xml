@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Mood while a later age's edict is in force (EdictDefs/Edicts_LateAges.xml). Situational, so each comes and
+       goes with its edict (ThoughtWorker_UnderEdict). -->
+
+  <ThoughtDef>
+    <defName>UnderGuildApprenticeship</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>bound apprentices</label>
+        <description>Seven years at a master's bench for my keep and no wage.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderUniversityCharter</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>town and gown</label>
+        <description>The scholars pay no dues and answer to nobody here. Why should they be different?</description>
+        <baseMoodEffect>-3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderPublicHealthAct</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>health inspectors</label>
+        <description>An inspector at the door again, about the drains.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderFactoryActs</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>ten-hour day</label>
+        <description>Home while it is still light. I had forgotten what that was like.</description>
+        <baseMoodEffect>5</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderBroadcastPropaganda</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>good news on every channel</label>
+        <description>Things have never been better. Everyone says so.</description>
+        <baseMoodEffect>6</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderUniversalHealthcare</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>health levy</label>
+        <description>Another slice off every pay packet for the health service.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderFourDayWeek</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>four-day week</label>
+        <description>Three days of my own, every week.</description>
+        <baseMoodEffect>6</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>UnderNeuralTutoring</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <stages>
+      <li>
+        <label>tutor in my ear</label>
+        <description>It never stops teaching. I never stop being taught.</description>
+        <baseMoodEffect>-4</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>

@@ -10,7 +10,8 @@ namespace SimWorld.God
     public static class GodTuning
     {
         /// <summary>
-        /// How many standing edicts a civilization can hold active at once. Deliberately small: a god view
+        /// How many standing edicts a civilization can hold active at once in its first ages; later ages hold more
+        /// (<see cref="EdictSlotsIn"/>). Deliberately small: a god view
         /// that read every unlocked edict as "on" all the time would not be a choice, it would be a checklist.
         /// Three lets a civilization commit to a real trade-off (a labor push, a research direction, a
         /// tolerated hardship) without the slot budget itself becoming the whole game — not sourced from
@@ -18,6 +19,30 @@ namespace SimWorld.God
         /// <c>GodTests.Slot_budget_refuses_activation_past_the_cap</c> rather than trusted as a bare literal.
         /// </summary>
         public const int MaxActiveEdicts = 3;
+
+        /// <summary>
+        /// Edict slots by era, indexed by <see cref="Research.EraDef.order"/>: what <see cref="MaxActiveEdicts"/>
+        /// grows into as the civilization does (<see cref="EdictSlotsIn"/>). A larger state runs more institutions at
+        /// once because it has the means to run them: writing and a paid bureaucracy (Classical: the Roman and Han
+        /// civil administrations), a professional civil service and a statistical office (Industrial: the
+        /// Northcote-Trevelyan reforms, the national census), and the machine-kept records of the Information age.
+        /// The Medieval and Exotic ages add none: feudal rule was thinner than the empires before it, and the last
+        /// age already runs everything it can. A band of hunters holds three, as before. SimWorld's own figures,
+        /// not RimWorld's; pinned by <c>EdictSlotTests</c> on their shape (never fewer with a later era, more in the
+        /// last age than in the first), not on the literals.
+        /// </summary>
+        private static readonly int[] EdictSlotsByEraOrder = { 3, 3, 3, 4, 4, 5, 6, 6 };
+
+        /// <summary>How many edicts a civilization in <paramref name="era"/> can hold issued at once:
+        /// <see cref="MaxActiveEdicts"/> before any era, the last entry for an era past the table (an endless age).</summary>
+        public static int EdictSlotsIn(Research.EraDef? era)
+        {
+            if (era == null) return MaxActiveEdicts;
+            int order = era.order;
+            if (order < 0) return MaxActiveEdicts;
+            if (order >= EdictSlotsByEraOrder.Length) return EdictSlotsByEraOrder[EdictSlotsByEraOrder.Length - 1];
+            return EdictSlotsByEraOrder[order];
+        }
 
         /// <summary>
         /// Cadence for <see cref="GodManager.GodTick"/> and <see cref="GodRollup"/>'s recompute — the "rare or
