@@ -24,7 +24,7 @@ namespace SimWorld.Building
     /// The compound's walls stand: they are the town's, not the camp's. If houses are lost, the dormitory is built
     /// back up to the need by the same initiative, as before.
     /// <para/>
-    /// Translation, recorded in <c>docs/status.json</c> (shelter): RimWorld's player deconstructs a barracks by hand.
+    /// Translation, recorded in <c>docs/status.json</c> (building): RimWorld's player deconstructs a barracks by hand.
     /// Deterministic: the order is by position, nothing draws from <see cref="Sim.Rand"/>.
     /// </summary>
     public static class DormitoryPackUp
