@@ -196,6 +196,21 @@ as fast as it is smelted, so a stock count would punish the town that used its m
 counted: an industrial age makes its own steel. Ore bought by caravan (`MetalImport`) and smelted at home
 does count, as it did for Britain, which imported Swedish iron to feed its forges.
 
+**Measured** (600 days, threats on, `--suite arc --band 20 --solo false`). Day each era was reached:
+
+| Seed | | Agrarian | Bronze | Classical | Medieval | Industrial | Information | Exotic |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 99 | before | 12 | 36 | 137 | 196 | 293 | 411 | 546 |
+| 99 | after | 12 | 36 | 138 | 198 | 288 | 467 | not by 600 (grid 194 of 240 days) |
+| 102 | before | 16 | 48 | 174 | 225 | 321 | 421 | 527 |
+| 102 | after | 16 | 48 | 176 | 224 | 314 | 478 | not by 600 (grid 182 of 240 days) |
+
+On both seeds the power gates were the ones that held: the grid went into service around day 406 to 418,
+and the town left Industrial once it had run 60 days. The bronze, iron and steel milestones were met before
+each era's research was done (seed 99 had made 460 bronze, 190 iron and 1,208 steel at its turns), so they
+are floors for a metal-poor town rather than the pace on these maps. Exotic now comes around day 650,
+against about 546 before and the designed 825; the remaining gap is research pace in the early eras.
+
 **Where it can stall.** The only loads the town wires are its house heaters: the electric smelter is never
 placed and the cooler is passive. A town on a map that never wants heat would build no grid and wait in
 Industrial. Neither measured seed is such a map; the fix is a first load that is not a heater (section 5).
