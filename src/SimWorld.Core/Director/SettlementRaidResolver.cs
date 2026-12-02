@@ -429,7 +429,8 @@ namespace SimWorld.Director
         // ---- loot ----
 
         /// <summary>
-        /// Carries off a share of every store. The goods leave the world rather than moving into the raiding
+        /// Carries off a share of every store worth carrying (<see cref="RaidSpoils"/>): raiders leave the woodpile
+        /// and the quarried stone where they lie. The goods leave the world rather than moving into the raiding
         /// faction's ledger: a raiding party is a generated squad with no settlement behind it in this port,
         /// so there is nowhere for them to land that would not be inventing a faction-stores system on the way
         /// past. What the settlement lost is real either way, and that is the half this module owns.
@@ -444,7 +445,7 @@ namespace SimWorld.Director
             for (int i = 0; i < held.Count; i++)
             {
                 int have = held[i].Value;
-                if (have <= 0) continue;
+                if (have <= 0 || !RaidSpoils.WorthCarryingOff(held[i].Key)) continue;
                 int taken = Math.Min(have, Math.Max(1, (int)(have * fraction)));
                 settlement.AddStore(held[i].Key, -taken);
                 total += taken;
