@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    What raiders would not carry off (SimWorld translation, see Director/RaidSpoils.cs). A raid is sized from,
+    and loots, the rest of a settlement's goods. Bulk is what is heavy for its worth and is a town's work rather
+    than its treasure: timber, quarried stone, ore, coal and flint. Grain, meat, livestock products, metal,
+    cloth, leather, medicine, salt, jade and silver stay spoils, as they were in history.
+  -->
+  <RaidSpoilsDef>
+    <defName>RaidSpoils</defName>
+    <bulkCategories>
+      <li>StoneBlocks</li>
+    </bulkCategories>
+    <bulkThings>
+      <li>WoodLog</li>
+      <li>Coal</li>
+      <li>IronOre</li>
+      <li>CopperOre</li>
+      <li>Flint</li>
+      <li>ChunkSandstone</li>
+      <li>ChunkGranite</li>
+      <li>ChunkLimestone</li>
+    </bulkThings>
+  </RaidSpoilsDef>
+
+</Defs>

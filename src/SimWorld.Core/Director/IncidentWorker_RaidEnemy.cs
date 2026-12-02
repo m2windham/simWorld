@@ -86,7 +86,15 @@ namespace SimWorld.Director
         /// searching exhaustively for a cell a raid does not need to be on.</summary>
         private const int ClosewalkTries = 30;
 
-        protected override bool CanFireNowSub(IncidentParms parms) => parms.points > 0f && ResolveFaction(parms) != null;
+        /// <summary>
+        /// Points to spend, a faction to send, and no lull on (<see cref="RaidAftermath"/>): raiders who have just
+        /// stripped a town move on for a season. A forced firing is a decision someone else already made and
+        /// is not held back.
+        /// </summary>
+        protected override bool CanFireNowSub(IncidentParms parms) =>
+            parms.points > 0f
+            && (parms.forced || !Find.Storyteller.raidAftermath.InRespite(Find.TickManager.TicksGame))
+            && ResolveFaction(parms) != null;
 
         protected override bool TryExecuteWorker(IncidentParms parms)
         {

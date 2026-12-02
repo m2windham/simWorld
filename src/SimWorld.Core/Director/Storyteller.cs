@@ -85,6 +85,9 @@ namespace SimWorld.Director
         public StorytellerDef def = null!;
         public DifficultyDef difficulty = null!;
         public StoryWatcher_Adaptation adaptation = new StoryWatcher_Adaptation();
+
+        /// <summary>The lull after a raid that guts a town (<see cref="RaidAftermath"/>).</summary>
+        public RaidAftermath raidAftermath = new RaidAftermath();
         public IncidentQueue incidentQueue = new IncidentQueue();
 
         /// <summary>Decides which chronicle entries are worth remembering as a moment (tracker item
@@ -171,6 +174,7 @@ namespace SimWorld.Director
                 }
             }
             adaptation.AdaptationTick(difficulty);
+            raidAftermath.AftermathTick(Find.TickManager.TicksGame, deaths, StorytellerPawnEvents.LivingMemberCount);
         }
 
         /// <summary>Executes a firing incident, recording it in the chronicle on success and always raising <see cref="IncidentFired"/>.</summary>
@@ -324,6 +328,10 @@ namespace SimWorld.Director
             StoryWatcher_Adaptation? a = adaptation;
             Scribe_Deep.Look(ref a, "adaptation");
             adaptation = a ?? new StoryWatcher_Adaptation();
+
+            RaidAftermath? ra = raidAftermath;
+            Scribe_Deep.Look(ref ra, "raidAftermath");
+            raidAftermath = ra ?? new RaidAftermath();
 
             IncidentQueue? q = incidentQueue;
             Scribe_Deep.Look(ref q, "incidentQueue");

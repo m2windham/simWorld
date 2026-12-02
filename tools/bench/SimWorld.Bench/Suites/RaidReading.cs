@@ -28,16 +28,27 @@ namespace SimWorld.Bench.Suites
             public float Adaptation;
             public int DeathsBefore;
             public int? DeathsAfter;
+            public string Source = "";
         }
 
         private readonly List<Raid> pending = new List<Raid>();
         private readonly List<Raid> all = new List<Raid>();
         private int printedThrough;
+        private int wanderers;
+        private int wanderersTotal;
+        private object? lastWanderer;
 
         public RaidReading(Game game)
         {
             game.Storyteller.IncidentFired += fi =>
             {
+                if (fi?.def != null && fi.def.defName == "WandererJoin" && fi.def.Worker is IncidentWorker_WandererJoin w
+                    && w.LastWanderer != null && w.LastWanderer != lastWanderer)
+                {
+                    lastWanderer = w.LastWanderer;
+                    wanderers++;
+                    wanderersTotal++;
+                }
                 if (fi?.def == null || fi.def.defName != "RaidEnemy") return;
                 if (fi.def.Worker is not IncidentWorker_RaidEnemy worker || worker.LastRaidPawns == null) return;
                 var raid = new Raid
@@ -48,6 +59,7 @@ namespace SimWorld.Bench.Suites
                     Population = fi.parms.target?.PlayerPawnsForStoryteller.Count(p => !p.Dead) ?? 0,
                     Adaptation = Find.Storyteller.adaptation.TotalThreatPointsFactor(Find.Storyteller.difficulty),
                     DeathsBefore = CitizenDeaths(),
+                    Source = fi.source == null ? "queued" : fi.source.GetType().Name.Replace("StorytellerComp_", ""),
                 };
                 pending.Add(raid);
                 all.Add(raid);
@@ -81,12 +93,15 @@ namespace SimWorld.Bench.Suites
                     .Append(" x").Append(r.Raiders)
                     .Append(" pop ").Append(r.Population)
                     .Append(" adapt ").Append(r.Adaptation.ToString("0.00", CultureInfo.InvariantCulture))
-                    .Append(" lost ").Append(r.DeathsAfter ?? 0);
+                    .Append(" lost ").Append(r.DeathsAfter ?? 0)
+                    .Append(" by ").Append(r.Source);
                 n++;
                 printedThrough = i + 1;
             }
             if (n == 0) sb.Append(" none");
-            sb.Append(" (total ").Append(all.Count).Append(")");
+            sb.Append(" (total ").Append(all.Count).Append("); wanderers joined ").Append(wanderers)
+                .Append(" (total ").Append(wanderersTotal).Append(")");
+            wanderers = 0;
             return sb.ToString();
         }
 
@@ -110,7 +125,7 @@ namespace SimWorld.Bench.Suites
                     }
                 }
             }
-            return "raid summary: " + all.Count + " raids, " + lost + " citizens dead within 3 days of one, "
+            return "raid summary: " + all.Count + " raids, " + wanderersTotal + " wanderers joined, " + lost + " citizens dead within 3 days of one, "
                 + afterBigLoss + " came within 20 days of a raid that killed a fifth of the town; largest "
                 + (biggest == null ? "-" : biggest.Points.ToString("0", CultureInfo.InvariantCulture) + " pts on day "
                     + (biggest.Tick / GenDate.TicksPerDay));

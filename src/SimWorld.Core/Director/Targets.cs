@@ -177,7 +177,8 @@ namespace SimWorld.Director
         public int Tile { get => Seat?.tile ?? tile; set => tile = value; }
 
         /// <summary>
-        /// Market value of everything the civilization's settlements hold. This is the wealth term
+        /// Market value of what the civilization's settlements hold that a raiding party would carry off
+        /// (<see cref="RaidSpoils"/>: bulk goods such as timber, stone and ore are left out). This is the wealth term
         /// <see cref="StorytellerUtility"/> has always wanted and never had. <c>EraDef.threatPointsFactor</c>
         /// was written as a stand-in for it and was at first kept beside it as SimWorld's own idea; it has
         /// since been removed (2026-11), because with neither side's per-person strength changing by era it
@@ -194,13 +195,7 @@ namespace SimWorld.Director
             {
                 if (settlements.Count == 0) return wealth;
                 float total = 0f;
-                for (int i = 0; i < settlements.Count; i++)
-                {
-                    foreach (KeyValuePair<ThingDef, int> entry in settlements[i].Stores)
-                    {
-                        total += TradeUtility.BaseMarketValue(entry.Key) * entry.Value;
-                    }
-                }
+                for (int i = 0; i < settlements.Count; i++) total += RaidSpoils.ValueOf(settlements[i]);
                 return total;
             }
             set => wealth = value;
