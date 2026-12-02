@@ -59,10 +59,11 @@ namespace SimWorld.Tests.Pawns
             ThingWithComps parka = Wearing(pawn, "Apparel_Parka", "Cloth");
             int shirtMax = shirt.HitPoints, parkaMax = parka.HitPoints;
 
-            for (int day = 0; day < 20; day++) pawn.apparel.TakeWearoutDamageForDay(day);
+            for (int day = 0; day < 40; day++) pawn.apparel.TakeWearoutDamageForDay(day);
 
-            Assert.Equal(shirtMax - 20 * Def("Apparel_Shirt").apparel!.wearPerDay, shirt.HitPoints, 0);
-            float parkaExpected = 20 * Def("Apparel_Parka").apparel!.wearPerDay;
+            float shirtExpected = 40 * Def("Apparel_Shirt").apparel!.wearPerDay;
+            Assert.InRange(shirtMax - shirt.HitPoints, shirtExpected - 1f, shirtExpected + 1f);
+            float parkaExpected = 40 * Def("Apparel_Parka").apparel!.wearPerDay;
             Assert.InRange(parkaMax - parka.HitPoints, parkaExpected - 1f, parkaExpected + 1f);
             // A shirt wears faster than a heavy coat: cloth worn against the skin every day goes first.
             Assert.True(shirtMax - shirt.HitPoints > parkaMax - parka.HitPoints);
@@ -94,9 +95,11 @@ namespace SimWorld.Tests.Pawns
             ThingWithComps shirt = Wearing(pawn, "Apparel_Shirt", "Cloth");
             int before = shirt.HitPoints;
 
-            RunTicks(GenDate.TicksPerDay, pawn);
+            RunTicks(3 * GenDate.TicksPerDay, pawn);
 
-            Assert.Equal(before - 1, shirt.HitPoints);
+            // Three days at the shirt's rate, give or take the one hit point the fractional phase carries.
+            float expected = 3 * Def("Apparel_Shirt").apparel!.wearPerDay;
+            Assert.InRange(before - shirt.HitPoints, (int)expected, (int)expected + 1);
         }
 
         [Fact]
@@ -250,16 +253,27 @@ namespace SimWorld.Tests.Pawns
         }
 
         [Fact]
-        public void A_shirt_is_worn_on_past_half_and_replaced_only_once_it_wears_thin()
+        public void A_shirt_under_half_is_replaced_and_changed_out_of_before_it_turns_to_rags()
         {
             ThingDef shirtDef = Def("Apparel_Shirt");
             Pawn pawn = NewHuman();
             ThingWithComps shirt = Wearing(pawn, "Apparel_Shirt", "Cloth");
+            ThingWithComps spare = Make("Apparel_Shirt", "Cloth");
 
-            SetCondition(shirt, 0.45f);
+            SetCondition(shirt, 0.55f);
             Assert.False(OutfittingInitiative.WantsReplacing(pawn, shirtDef));
-            SetCondition(shirt, 0.15f);
+            Assert.True(JobGiver_OptimizeApparel.ApparelScoreGain(pawn, spare) < JobGiver_OptimizeApparel.MinScoreGainToCare);
+
+            // Under half, well short of ragged: the tailor starts the new one and the wearer will change into it.
+            // A plain shirt's own score would not carry it over the threshold until about a fifth.
+            SetCondition(shirt, 0.45f);
+            Assert.False(ApparelWear.IsRagged(shirt));
             Assert.True(OutfittingInitiative.WantsReplacing(pawn, shirtDef));
+            Assert.True(JobGiver_OptimizeApparel.ApparelScoreGain(pawn, spare) >= JobGiver_OptimizeApparel.MinScoreGainToCare);
+
+            // Never into a piece that is itself worn out.
+            SetCondition(spare, 0.4f);
+            Assert.True(JobGiver_OptimizeApparel.ApparelScoreGain(pawn, spare) < JobGiver_OptimizeApparel.MinScoreGainToCare);
         }
 
         [Fact]

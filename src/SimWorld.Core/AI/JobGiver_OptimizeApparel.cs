@@ -85,11 +85,19 @@ namespace SimWorld.AI
         /// What putting <paramref name="ap"/> on is worth to <paramref name="pawn"/> (RimWorld:
         /// <c>JobGiver_OptimizeApparel.ApparelScoreGain</c>): its own score, less the score of everything worn
         /// that it would have to replace, and ten times its score when it replaces nothing.
+        ///
+        /// <para/><b>Out of worn clothes.</b> RimWorld also has a pawn shed apparel whose hit points fall outside
+        /// its outfit policy's range. This port has no outfit policies, so it keeps one standing rule in their
+        /// place: a sound piece that would replace a piece worn under <see cref="ApparelWear.WornFraction"/>, and
+        /// is worth more than it, is always worth changing into. Without it a plain shirt (score 0.1) only beats a
+        /// worn one by <see cref="MinScoreGainToCare"/> at about a fifth of its hit points, and in 600-day runs two
+        /// citizens in three went about in rags with a new shirt in the stores.
         /// </summary>
         public static float ApparelScoreGain(Pawn pawn, ThingWithComps ap)
         {
             float score = ApparelScoreRaw(ap);
             bool replaces = false;
+            bool replacesWorn = false;
             IReadOnlyList<ThingWithComps> worn = pawn.apparel.WornApparel;
             for (int i = 0; i < worn.Count; i++)
             {
@@ -97,8 +105,10 @@ namespace SimWorld.AI
                 if (wornProps == null || !wornProps.ConflictsWith(ap.def.apparel!)) continue;
                 score -= ApparelScoreRaw(worn[i]);
                 replaces = true;
+                if (ApparelWear.IsWorn(worn[i])) replacesWorn = true;
             }
             if (!replaces) score *= 10f;
+            else if (replacesWorn && score > 0f && !ApparelWear.IsWorn(ap)) score = System.Math.Max(score, MinScoreGainToCare);
             return score;
         }
 

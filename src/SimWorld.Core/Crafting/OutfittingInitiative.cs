@@ -174,12 +174,11 @@ namespace SimWorld.Crafting
 
         /// <summary>
         /// Whether <paramref name="pawn"/> is wearing, where <paramref name="product"/> would go, a piece worn past
-        /// <see cref="ApparelWear.WornFraction"/> that a new <paramref name="product"/> would replace by
-        /// <see cref="JobGiver_OptimizeApparel"/>'s own reckoning (a gain of at least
-        /// <see cref="JobGiver_OptimizeApparel.MinScoreGainToCare"/>). Measured with the same yardstick the wearer
-        /// uses, a replacement is only made for somebody who will put it on: a shirt goes on being worn to a
-        /// quarter of its hit points, a coat or a robe is replaced at half, which is roughly how people treat a
-        /// shirt and a coat.
+        /// <see cref="ApparelWear.WornFraction"/> that a new <paramref name="product"/> would be worth more than.
+        /// That is the same test <see cref="JobGiver_OptimizeApparel.ApparelScoreGain"/> uses to change out of a
+        /// worn piece, so the replacement is started as the old piece goes under half and is ready before it turns
+        /// to rags, and it is only made for somebody who will put it on (a cloth shirt is not made to replace
+        /// worn mail).
         /// </summary>
         public static bool WantsReplacing(Pawn pawn, ThingDef product)
         {
@@ -194,7 +193,7 @@ namespace SimWorld.Crafting
                 if (ApparelWear.IsWorn(wearing[i])) worn = true;
                 gain -= JobGiver_OptimizeApparel.ApparelScoreRaw(wearing[i]);
             }
-            return worn && gain >= JobGiver_OptimizeApparel.MinScoreGainToCare;
+            return worn && gain > 0f;
         }
 
         private static void UpdateBill(CompBillGiver comp, RecipeDef recipe, int lacking)

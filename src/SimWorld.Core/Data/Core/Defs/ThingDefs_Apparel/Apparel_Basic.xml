@@ -52,8 +52,8 @@
       <Insulation_Heat>2</Insulation_Heat>
     </statBases>
     <apparel>
-      <!-- Hit points lost per day worn (Pawns.ApparelWear): a work shirt worn every day goes threadbare in about a game year. SimWorld's own figure. -->
-      <wearPerDay>1</wearPerDay>
+      <!-- Hit points lost per day worn (Pawns.ApparelWear): a work shirt worn every day is under half and due for replacing in about 71 days, 1.2 game years. SimWorld's own figure. -->
+      <wearPerDay>0.7</wearPerDay>
       <bodyPartGroups>
         <li>Torso</li>
       </bodyPartGroups>
@@ -85,7 +85,7 @@
     </statBases>
     <apparel>
       <!-- Hit points lost per day worn (Pawns.ApparelWear): as the shirt. SimWorld's own figure. -->
-      <wearPerDay>1</wearPerDay>
+      <wearPerDay>0.7</wearPerDay>
       <bodyPartGroups>
         <li>Legs</li>
       </bodyPartGroups>
