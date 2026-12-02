@@ -21,9 +21,6 @@ namespace SimWorld.Research
         /// <summary>How the thing was made, for the label ("smelted", "cast"). Content writes it.</summary>
         public string verb = "made";
 
-        /// <summary>The material's name in the label ("steel"); defaults to the first thing's label.</summary>
-        public string? label;
-
         public override EraConditionUnit Unit => EraConditionUnit.Made;
 
         public override float Target => count;
@@ -36,7 +33,7 @@ namespace SimWorld.Research
         }
 
         public override string Label =>
-            count + " " + (label ?? (things.Count > 0 ? things[0].label ?? things[0].defName : "goods")) + " " + verb;
+            count + " " + (things.Count > 0 ? things[0].label ?? things[0].defName : "goods") + " " + verb;
 
         public override IEnumerable<string> ConfigErrors()
         {
