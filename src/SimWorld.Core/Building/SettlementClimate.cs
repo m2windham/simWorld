@@ -97,7 +97,7 @@ namespace SimWorld.Building
                 // A powered heater carries the house (power lane): the hearth stays as the fallback, lit only when the
                 // power fails or somebody is colder than comfortable even with the heater running.
                 bool heated = SettlementPower.HeatsHouse(map, d);
-                bool someoneCold = SomeoneHomeIsCold(settlement, map, d, !heated && HearthWanted(map, d) ? HearthWarmthMargin : 0f);
+                bool someoneCold = SomeoneHomeIsCold(settlement, map, d, lit: !heated && HearthWanted(map, d));
                 bool wantCool = outlook.DailyMean > comfy.max;
                 placed += Tend(map, d, DwellingPartKind.HearthSpot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
                 placed += Tend(map, d, DwellingPartKind.CoolerSpot, ShelterThingDefOf.PassiveCooler, wantCool, wantCool);
@@ -130,7 +130,7 @@ namespace SimWorld.Building
                 }
                 Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
                 bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
-                bool someoneCold = SomeoneHomeIsCold(settlement, map, dwelling, lit ? HearthWarmthMargin : 0f, room);
+                bool someoneCold = SomeoneHomeIsCold(settlement, map, dwelling, lit, room);
                 placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
             }
             return placed;
@@ -146,8 +146,37 @@ namespace SimWorld.Building
         public const float HearthWarmthMargin = 5f;
 
         /// <summary>
+        /// The warmest a household feeds its hearth to (warmth lane, backlog item 27): the top of the band a lived-in
+        /// home is kept at, 18 to 21 C (the WHO's housing and health guidelines, 2018, recalled: 18 C as the floor for
+        /// a healthy home in a cold season; the NHS, recalled: 16 to 20 C for a baby's room). It is also RimWorld's
+        /// own heater default (<c>CompProperties_TempControl.defaultTargetTemperature</c>, 21 C, the shipped heater
+        /// def). Applied as the hearth's tended ceiling (<see cref="CompHeatPusherGated.TendedMaxTemperature"/>): the
+        /// campfire's own ceiling is 28 C, and a house warmed to it waited on somebody walking over to douse the fire.
+        /// </summary>
+        public const float HomeHeatCeiling = 21f;
+
+        /// <summary>The coolest a lit hearth is let go out at: the bottom of that band. Somebody who was cold enough
+        /// to light the fire is kept to at least this, though their own comfortable minimum, in a coat, sits lower;
+        /// nobody stokes a fire for a cold evening and puts it out at 9 C.</summary>
+        public const float HomeHeatFloor = 18f;
+
+        /// <summary>
+        /// The air <paramref name="p"/> needs before their home's hearth may go out. An unlit hearth is lit only for
+        /// somebody below their comfortable minimum, so the fire is not burnt for the merely cool; a lit one is fed
+        /// until they are <see cref="HearthWarmthMargin"/> above it, held inside the home band
+        /// (<see cref="HomeHeatFloor"/> to <see cref="HomeHeatCeiling"/>): a baby's hearth to 21 C, a robed adult's
+        /// to 18 C.
+        /// </summary>
+        internal static float WarmEnoughAt(Pawn p, bool lit)
+        {
+            float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
+            if (!lit) return comfyMin;
+            return Math.Max(comfyMin, Math.Clamp(comfyMin + HearthWarmthMargin, HomeHeatFloor, HomeHeatCeiling));
+        }
+
+        /// <summary>
         /// Whether a member of <paramref name="dwelling"/>'s household is at home in air colder than they find
-        /// comfortable, plus <paramref name="margin"/> (RimWorld: the heater's thermostat, <c>CompTempControl</c>, whose
+        /// comfortable, or, while its hearth is <paramref name="lit"/>, colder than <see cref="WarmEnoughAt"/> (RimWorld: the heater's thermostat, <c>CompTempControl</c>, whose
         /// target the player sets; here the settlement sets it, from whoever is most vulnerable in the house).
         /// <para/>
         /// <b>Why the people and not only the weather.</b> The season's mean says when a robed adult needs a fire,
@@ -164,7 +193,7 @@ namespace SimWorld.Building
         /// dormitory. Somebody of another household lying in one of the house's beds is counted (exposure3 lane): a baby with no house of its own,
         /// brought in from the cold (<see cref="AI.BabySafetyUtility"/>), is the house's most vulnerable person.
         /// </summary>
-        internal static bool SomeoneHomeIsCold(Settlement settlement, Map.Map map, Dwelling dwelling, float margin, RoomGroup? within = null)
+        internal static bool SomeoneHomeIsCold(Settlement settlement, Map.Map map, Dwelling dwelling, bool lit, RoomGroup? within = null)
         {
             IReadOnlyList<Pawn> citizens = settlement.Citizens;
             for (int i = 0; i < citizens.Count; i++)
@@ -179,8 +208,7 @@ namespace SimWorld.Building
                 if (p.relations.familyId != dwelling.householdId && !LiesInBedOf(p, dwelling)) continue;
                 // A damaged house's hearth warms only its own sealed room (TendDamaged).
                 if (within != null && !ReferenceEquals(map.roomTracker.RoomAt(p.Position)?.Group, within)) continue;
-                float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
-                if (TemperatureInjuryUtility.AmbientTemperature(p) < comfyMin + margin) return true;
+                if (TemperatureInjuryUtility.AmbientTemperature(p) < WarmEnoughAt(p, lit)) return true;
             }
             return false;
         }
@@ -251,7 +279,7 @@ namespace SimWorld.Building
             if (!GenGrid.InBounds(spot, map)) return 0;
             Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
             bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
-            bool someoneCold = SomeoneInDormitoryIsCold(settlement, map, compound, lit ? HearthWarmthMargin : 0f);
+            bool someoneCold = SomeoneInDormitoryIsCold(settlement, map, compound, lit);
             bool coldSeason = TryColdestComfort(settlement, out float comfyMin) && outlook.DailyMean < comfyMin;
             // A dormitory open to the sky, a quake's work or a ring not yet raised, is not heated: the fire would warm the
             // outdoors and eat the wood (warmth lane; TendDamaged).
@@ -277,9 +305,9 @@ namespace SimWorld.Building
         }
 
         /// <summary>Whether somebody in the dormitory (the compound's interior) is colder than they find comfortable,
-        /// plus <paramref name="margin"/>, or somebody with no finished house is out in the cold with hypothermia at the
+        /// or, while its hearth is <paramref name="lit"/>, colder than <see cref="WarmEnoughAt"/>, or somebody with no finished house is out in the cold with hypothermia at the
         /// minor stage.</summary>
-        internal static bool SomeoneInDormitoryIsCold(Settlement settlement, Map.Map map, SettlementCompound compound, float margin)
+        internal static bool SomeoneInDormitoryIsCold(Settlement settlement, Map.Map map, SettlementCompound compound, bool lit)
         {
             CellRect inside = compound.Interior;
             IReadOnlyList<Pawn> citizens = settlement.Citizens;
@@ -292,8 +320,7 @@ namespace SimWorld.Building
                     if (FreezingAway(p) && !HasFinishedHome(map, p)) return true;
                     continue;
                 }
-                float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
-                if (TemperatureInjuryUtility.AmbientTemperature(p) < comfyMin + margin) return true;
+                if (TemperatureInjuryUtility.AmbientTemperature(p) < WarmEnoughAt(p, lit)) return true;
             }
             return false;
         }
@@ -375,6 +402,9 @@ namespace SimWorld.Building
             }
             CompFlickable? flick = (device as ThingWithComps)?.GetComp<CompFlickable>();
             if (flick != null && flick.WantSwitchOn != wanted) flick.SetWantSwitchOn(wanted);
+            // A hearth is fed to the home band's top, never to the campfire's own 28 C.
+            if (ReferenceEquals(deviceDef, ShelterThingDefOf.Campfire) && (device as ThingWithComps)?.GetComp<CompHeatPusherGated>() is CompHeatPusherGated heat)
+                heat.TendedMaxTemperature = HomeHeatCeiling;
             return 0;
         }
 

@@ -40,13 +40,17 @@ namespace SimWorld.Building
 
         public CompProperties_HeatPusher Props => (CompProperties_HeatPusher)props;
 
+        /// <summary>No push once the ambient air is at or above this: the def's ceiling, unless a subclass is tended to
+        /// a lower one (<see cref="CompHeatPusherGated.TendedMaxTemperature"/>).</summary>
+        protected virtual float MaxTemperature => Props.heatPushMaxTemperature;
+
         protected virtual bool ShouldPushHeatNow
         {
             get
             {
                 if (!parent.Spawned || parent.Map == null) return false;
                 float ambient = RotUtility.AmbientTemperatureAt(parent.Map, parent.Position);
-                return ambient < Props.heatPushMaxTemperature && ambient > Props.heatPushMinTemperature;
+                return ambient < MaxTemperature && ambient > Props.heatPushMinTemperature;
             }
         }
 
@@ -101,6 +105,31 @@ namespace SimWorld.Building
     /// </summary>
     public class CompHeatPusherGated : CompHeatPusher
     {
+        private float tendedMaxTemperature = float.NaN;
+
+        /// <summary>
+        /// The room temperature the people who keep this fire feed it to, or NaN for a fire nobody tends to a target
+        /// (warmth lane, backlog item 27). RimWorld's campfire pushes heat until its room reaches its def's ceiling,
+        /// 28 C, and its player switches it off by hand; here the settlement is that player and sets the ceiling a
+        /// household actually keeps (<see cref="SettlementClimate.HomeHeatCeiling"/>), as people stop putting logs on
+        /// a hearth once the house is warm. Without it a hearth lit for a cold baby ran on to 28 C while the switch
+        /// waited for somebody to walk over and douse it. Never raises the def's ceiling.
+        /// </summary>
+        public float TendedMaxTemperature
+        {
+            get => tendedMaxTemperature;
+            set => tendedMaxTemperature = value;
+        }
+
+        protected override float MaxTemperature =>
+            float.IsNaN(tendedMaxTemperature) ? Props.heatPushMaxTemperature : System.Math.Min(Props.heatPushMaxTemperature, tendedMaxTemperature);
+
+        public override void PostExposeData()
+        {
+            base.PostExposeData();
+            Scribe_Values.Look(ref tendedMaxTemperature, "tendedMaxTemperature", float.NaN);
+        }
+
         protected override bool ShouldPushHeatNow
         {
             get
