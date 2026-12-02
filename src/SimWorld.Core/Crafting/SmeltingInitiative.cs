@@ -74,7 +74,7 @@ namespace SimWorld.Crafting
                 ThingWithComps? bench = EnsureBench(map, step.Key);
                 if (bench == null) continue;
                 EnsureStock(map, bench);
-                SetBill(bench.GetComp<CompBillGiver>()!, step.Key, step.Value);
+                SetBill(bench.GetComp<CompBillGiver>()!, step.Key, SmeltingOrderCap.Capped(map, step.Key, step.Value));
                 foreach (ThingDefCountClass product in step.Key.products!) RaiseNewerBench(map, product.thingDef);
             }
             DeleteOtherBills(map, plan);
