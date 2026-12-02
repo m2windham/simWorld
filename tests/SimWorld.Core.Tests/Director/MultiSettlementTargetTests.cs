@@ -101,7 +101,7 @@ namespace SimWorld.Tests.Director
             Assert.Equal(0f, target.PlayerWealthForStoryteller);
 
             ThingDef stored = DefDatabase<ThingDef>.AllDefsListForReading
-                .First(d => TradeUtility.BaseMarketValue(d) > 0f);
+                .First(d => TradeUtility.BaseMarketValue(d) > 0f && RaidSpoils.WorthCarryingOff(d));
             float unit = TradeUtility.BaseMarketValue(stored);
 
             a.AddStore(stored, 10);
