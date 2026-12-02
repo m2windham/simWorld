@@ -127,6 +127,41 @@ namespace SimWorld.Tests.Building
         }
 
         [Fact]
+        public void The_camp_is_not_struck_while_a_family_still_waits_for_its_house()
+        {
+            var map = new CoreMap(120, 120, TerrainDefOf.Soil);
+            Settlement settlement = Band(couples: 10);
+            for (int pass = 0; pass < 400; pass++)
+            {
+                Pass(settlement, map, pass);
+                Pawn builder = NewHuman("Builder");
+                foreach (Blueprint bp in map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).OfType<Blueprint>().ToList())
+                    bp.ReplaceWithFrame().CompleteConstruction(builder);
+            }
+            foreach (Thing bed in DormitoryBeds(map))
+                if (map.designationManager.DesignationOn(bed, PlayerDesignationDefOf.Deconstruct) is Designation d) map.designationManager.RemoveDesignation(d);
+
+            // A new couple sets up house and has none yet: they sleep in the camp, and it stands around them.
+            Pawn x = NewHuman("X"), y = NewHuman("Y");
+            settlement.AddCitizen(x);
+            settlement.AddCitizen(y);
+            Find.FamilyManager.FoundHousehold(x, y, 0);
+            Assert.Equal(2, Unhoused(settlement, map));
+            Assert.Equal(0, DormitoryPackUp.Tick(settlement, map));
+
+            // Their house goes up: now the camp is packed up to the spare places.
+            for (int pass = 400; pass < 800; pass++)
+            {
+                Pass(settlement, map, pass);
+                Pawn builder = NewHuman("Builder");
+                foreach (Blueprint bp in map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).OfType<Blueprint>().ToList())
+                    bp.ReplaceWithFrame().CompleteConstruction(builder);
+            }
+            Assert.Equal(0, Unhoused(settlement, map));
+            Assert.Equal(DormitoryPackUp.SpareBeds, DormitoryBeds(map).Count(b => !Marked(map, b)));
+        }
+
+        [Fact]
         public void A_bed_somebody_lies_in_is_not_taken_from_under_them()
         {
             var map = new CoreMap(120, 120, TerrainDefOf.Soil);

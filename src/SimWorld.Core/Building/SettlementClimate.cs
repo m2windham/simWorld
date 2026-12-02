@@ -202,7 +202,8 @@ namespace SimWorld.Building
                 if (p.Dead || !p.Spawned || p.Map != map) continue;
                 if (!dwelling.InteriorContains(p.Position))
                 {
-                    if (p.relations.familyId == dwelling.householdId && FreezingAway(p)) return true;
+                    if (p.relations.familyId == dwelling.householdId
+                        && (FreezingAway(p) || BabyAwayFromColdHome(map, dwelling, p, lit, within))) return true;
                     continue;
                 }
                 if (p.relations.familyId != dwelling.householdId && !LiesInBedOf(p, dwelling)) continue;
@@ -219,6 +220,27 @@ namespace SimWorld.Building
         private static bool FreezingAway(Pawn p) =>
             p.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia) is Hediff cold
             && cold.CurStageIndex >= (int)TemperatureInjuryStage.Minor;
+
+        /// <summary>
+        /// The household's baby lying away from home while home is colder than it needs (backlog item 10): the hearth
+        /// is lit so the baby can come home. A baby carried to a neighbour's bed on a cold night was left there for days,
+        /// because an empty house burns no wood and its hearth, out, was never refuelled, so the house never became safe
+        /// to carry it back to; in the 600-day seed-2025 arc a fifth of the hourly samples found a baby in another
+        /// family's bed. A real family lights its own fire and brings its infant home.
+        /// </summary>
+        private static bool BabyAwayFromColdHome(Map.Map map, Dwelling dwelling, Pawn p, bool lit, RoomGroup? within)
+        {
+            if (!AI.BabySafetyUtility.IsBabyOnMap(p)) return false;
+            RoomGroup? home = within;
+            if (home == null)
+            {
+                List<Thing> beds = dwelling.Beds(map);
+                if (beds.Count == 0) return false;
+                home = map.roomTracker.RoomAt(AI.BedUtility.GetSleepingSlotPos(beds[0]))?.Group;
+            }
+            if (home == null || home.UsesOutdoorTemperature) return false;
+            return home.Temperature < WarmEnoughAt(p, lit);
+        }
 
         /// <summary>Somebody of another household laid in one of <paramref name="dwelling"/>'s beds: a baby brought in
         /// from the cold (<see cref="AI.BabySafetyUtility"/>). The hearth burns for the most vulnerable person lying in
