@@ -269,7 +269,9 @@ namespace SimWorld.God
             if (lastGodTick != int.MinValue && now - lastGodTick < GodTuning.GodTickIntervalTicks) return;
             lastGodTick = now;
             // An era whose research was done turns here once the town meets its conditions
-            // (ResearchManager.TryAdvanceEra); a project finishing turns it too, without waiting for this.
+            // (ResearchManager.TryAdvanceEra); a project finishing turns it too, without waiting for this. The
+            // grid is sampled first, so the industry gates read the power it has just made.
+            Find.ResearchManager.IndustryTick();
             Find.ResearchManager.TryAdvanceEra();
             LapseEdictsThatRanTheirCourse(now);
             ReconcileSuspensions();

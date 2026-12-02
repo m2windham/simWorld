@@ -153,6 +153,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
                 Console.WriteLine("  " + raids.Line());
+                Console.WriteLine("  " + IndustryLine());
                 if (watch != null) Console.WriteLine(watch.CensusLine());
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
                 for (int m = momentsSeen; m < moments.Count; m++) Console.WriteLine("  moment " + Moment(moments[m]));
@@ -303,6 +304,20 @@ namespace SimWorld.Bench.Suites
                     + ", demolishing " + dwellings.Count(d => d.beingDemolished) + ")";
             }
             return string.Join("; ", conditions) + housing;
+        }
+
+        /// <summary>What the industry era gates read (<see cref="IndustryRecord"/>): metal made at the town's own
+        /// benches since the start, and the days its grid has carried power.</summary>
+        private static string IndustryLine()
+        {
+            IndustryRecord record = Find.ResearchManager.Industry;
+            var parts = new List<string>();
+            foreach (string name in new[] { "Copper", "Bronze", "Iron", "Steel" })
+            {
+                ThingDef? def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (def != null) parts.Add(name + " " + record.MadeCount(def));
+            }
+            return "industry: made " + string.Join(", ", parts) + "; grid powered " + Report.Num(record.PoweredDays, 1) + " days";
         }
 
         private static float StoresNutrition(SimWorld.World.Settlement home)

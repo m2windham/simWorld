@@ -37,6 +37,12 @@ namespace SimWorld.Research
         Days,
         People,
         Buildings,
+
+        /// <summary>Units of a material made at the town's own benches (<see cref="EraCondition_Made"/>).</summary>
+        Made,
+
+        /// <summary>Days the town's grid carried power (<see cref="EraCondition_PoweredDays"/>).</summary>
+        PoweredDays,
     }
 
     public abstract class EraCondition
@@ -69,9 +75,10 @@ namespace SimWorld.Research
     /// </summary>
     public sealed class EraConditionContext
     {
-        private EraConditionContext(List<World.Settlement> settlements)
+        private EraConditionContext(List<World.Settlement> settlements, IndustryRecord industry)
         {
             Settlements = settlements;
+            Industry = industry;
             for (int i = 0; i < settlements.Count; i++)
             {
                 World.Settlement s = settlements[i];
@@ -102,8 +109,15 @@ namespace SimWorld.Research
         /// <summary>Food on the maps and in the ledgers (<see cref="AI.HuntingInitiative.NutritionAvailable"/>).</summary>
         public float StoredNutrition { get; }
 
+        /// <summary>What the civilization has made and run (<see cref="ResearchManager.Industry"/>).</summary>
+        public IndustryRecord Industry { get; }
+
         /// <summary>The context now, from <see cref="Find.World"/>.</summary>
-        public static EraConditionContext Now()
+        public static EraConditionContext Now() =>
+            new EraConditionContext(MeasuredSettlements(), Find.ResearchManager.Industry);
+
+        /// <summary>Every settlement in the world with an interior map: the ones whose state can be read.</summary>
+        public static List<World.Settlement> MeasuredSettlements()
         {
             var settlements = new List<World.Settlement>();
             World.World? world = Find.World;
@@ -115,7 +129,7 @@ namespace SimWorld.Research
                     if (objects[i] is World.Settlement s && s.InteriorMap != null) settlements.Add(s);
                 }
             }
-            return new EraConditionContext(settlements);
+            return settlements;
         }
     }
 
