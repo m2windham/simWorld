@@ -71,7 +71,9 @@ namespace SimWorld.Factions
 
         /// <summary>
         /// The era the rival civilizations are in: the world's (<see cref="WorldEra"/>), but never more than one
-        /// era past the era the player's civilization is in (<see cref="ResearchManager.CurrentEra"/>).
+        /// era past the era the player's civilization is in (<see cref="ResearchManager.CurrentEra"/>), and for a
+        /// season after that civilization's own era turn no further past it than before the turn
+        /// (<see cref="ArmsLagTicks"/>).
         /// </summary>
         public static EraDef? RivalEra()
         {
@@ -80,7 +82,35 @@ namespace SimWorld.Factions
             ResearchManager research = Find.ResearchManager;
             EraDef? player = research.CurrentEra;
             if (player == null || world.order <= player.order + 1) return world;
+            // Within a season of the town's own era turn the bound stays where it stood before the turn: the
+            // rivals hold the era the town has just entered, not the one past it (ArmsLagTicks).
+            if (InArmsLag(Find.TickManager?.TicksGame ?? 0)) return player;
             return research.NextEra ?? world;
+        }
+
+        /// <summary>
+        /// How long after the player's civilization enters a new era the rivals' bound (<see cref="RivalEra"/>)
+        /// still holds where it stood before: one season.
+        ///
+        /// <para/><b>Why.</b> The bound is one era past the player's, so when the world's clock is ahead, the
+        /// town's own era turn used to lift every raider's arms an era the same tick: the day a town first
+        /// smelts steel its neighbours arrive carrying the age after it. No neighbour learns a new age's arms
+        /// from someone else's research overnight. Weapons spread by trade, capture and copying, and that took
+        /// years: the stirrup and gunpowder took centuries to cross Eurasia, the musket decades to reach the
+        /// peoples next to those who first carried it. A season is the game's compressed share of that lag,
+        /// the same span <see cref="Director.RaidAftermath"/> gives a sacked town to recover.
+        ///
+        /// <para/><b>Why not a raid lull.</b> era-progression.md section 5 proposed holding off raids for a few
+        /// days after a turn. Raiders did not stay home because a neighbour entered a new age, so this holds
+        /// back the raiders' arms and nothing else: raids come as they would, armed as they were.
+        /// </summary>
+        public const int ArmsLagTicks = GenDate.TicksPerQuadrum;
+
+        /// <summary>Whether the rivals' arms still lag the player's latest era turn at <paramref name="ticksGame"/>.</summary>
+        public static bool InArmsLag(int ticksGame)
+        {
+            int turned = Find.God.LastEraTurnTick;
+            return turned >= 0 && ticksGame >= turned && ticksGame - turned < ArmsLagTicks;
         }
 
         /// <summary>The era a civilization in <paramref name="era"/> fights with: the one before it, the era it has

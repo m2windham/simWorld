@@ -88,6 +88,10 @@ namespace SimWorld.Bench
         /// (<see cref="Suites.ExposureWatch"/>). Read-only: the run is the same run without it.</summary>
         public bool DeathDetail { get; set; }
 
+        /// <summary>--suite arc: "auto" lets a stand-in player issue edicts (<see cref="Suites.EdictStandIn"/>);
+        /// "none" (default) issues none, as every arc run before it.</summary>
+        public bool AutoEdicts { get; set; }
+
         /// <summary>--suite arc: save the whole game to <see cref="SavePath"/> at the end of this day (0: never).
         /// With <c>--days</c> equal to it, the run stops there.</summary>
         public int SaveAtDay { get; set; }

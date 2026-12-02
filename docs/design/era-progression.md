@@ -295,14 +295,16 @@ The rest, for this lane or the next:
 1. **Tune the conditions from CI.** Read the arc runs in section 6, look at how long each era holds on its
    conditions after its research is done, and move the bars. Tune the Housed share first: it decides the
    whole opening.
-2. **Era-turn raid grace.** For a few days after a turn, hold off raids armed with the new era's kinds. The
-   letter promises a new age; a stronger raid should not be the first thing it brings.
-3. **Edicts for Information and Exotic.** Neither era has an edict of its own yet. Both inherit Industrial
-   mobilization and Patronage of learning.
+2. **Era-turn raid grace.** Done as an arms lag, not a lull: raids keep coming, since no neighbour ever
+   paused for a town's new age, but for a season after the town's own turn its rivals stay armed with the age
+   the town has just entered (`FactionAdvancement.ArmsLagTicks`). Weapons spread by contact and copying.
+3. **Edicts for Information and Exotic.** Done, with two more each for the Medieval and Industrial ages
+   (`Edicts_LateAges.xml`). Defence and trade edicts wait on hooks: a watched raid has no muster to move,
+   no price reads an edict, and `WorkSpeedGlobal` moves no job yet.
 4. **Long days.** An edict that moves the timetable: fewer sleep hours, more work, and rest debt. This
    needs a timetable in the port first.
-5. **Edict slots scaled by era.** A fixed `GodTuning.MaxActiveEdicts` (three) crowds the later eras' roster.
-   One more slot at Classical and at Industrial is the obvious shape.
+5. **Edict slots scaled by era.** Done: 3/3/3/4/4/5/6/6 (`GodTuning.EdictSlotsIn`), one more at Classical,
+   Industrial and Information.
 6. **Ingredient delivery to benches.** A Patronage-of-learning town still stalls on any bench whose project
    needs materials.
 7. **`ScenPart_StartingEra` sets the research tech level to the start era's.** Under this model it should

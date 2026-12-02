@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Edicts for the later ages (backlog item 9, docs/design/era-progression.md section 5). Its own file, so no
+    other lane's edict file is touched (CLAUDE.md, "Add a file rather than edit a shared one").
+
+    A later society has more institutions and more ways to steer them, so each age from the Medieval on brings
+    choices of its own, not only buildings. Every one is an institution a real state ran, and every one carries the
+    trade-off that state paid for it. Each acts only through machinery the simulation already reads: the edict
+    tier's work push (prioritizedWork), a mood thought while in force, and stat changes on the civilization's own
+    people (EdictDef.statFactors / statOffsets, folded into StatWorker the way RimWorld folds an ideoligion's
+    precepts). The stats used are the ones something consumes: research speed (JobDriver_Research), global learning
+    factor (SkillRecord.Learn), immunity gain speed (the disease race), medical tend quality (TendUtility), rest
+    rate (Need_Rest) and breakdown threshold (mental breaks). Work speed is not used: no job reads it yet.
+
+    The figures are SimWorld's own judgement, sized so one edict is felt and none is free; pinned by tests on their
+    direction, not their literals.
+  -->
+
+  <!-- ===================== Medieval ===================== -->
+
+  <!-- The craft guilds bound a boy to a master for seven years, and turned out the skilled hands medieval towns ran
+       on. Masters taught; apprentices worked for keep and no wage, and resented it. -->
+  <EdictDef>
+    <defName>GuildApprenticeship</defName>
+    <label>guild apprenticeship</label>
+    <description>Every trade is taught by a master to apprentices bound for years. Skills grow faster, and the bound young resent their indentures.</description>
+    <requiredEra>Medieval</requiredEra>
+    <statFactors>
+      <GlobalLearningFactor>1.35</GlobalLearningFactor>
+    </statFactors>
+    <moodThought>UnderGuildApprenticeship</moodThought>
+  </EdictDef>
+
+  <!-- Bologna, Paris and Oxford were chartered as self-governing bodies of scholars, outside the town's law and
+       exempt from its dues. Learning moved faster than ever; the town paid for privileges it did not share, and
+       town and gown came to blows (Oxford, St Scholastica's Day, 1355). -->
+  <EdictDef>
+    <defName>UniversityCharter</defName>
+    <label>university charter</label>
+    <description>The scholars are chartered as a body of their own, free of the town's dues. Research goes faster, and the town resents the privilege.</description>
+    <requiredEra>Medieval</requiredEra>
+    <statFactors>
+      <ResearchSpeed>1.25</ResearchSpeed>
+    </statFactors>
+    <moodThought>UnderUniversityCharter</moodThought>
+  </EdictDef>
+
+  <!-- ===================== Industrial ===================== -->
+
+  <!-- Britain's Public Health Act of 1848, after the cholera: drains, scavenging and boards of health, and the
+       death rate fell. It was unpopular ("we prefer to take our chance of cholera", The Times, 1854), and the
+       cleaning was somebody's work. -->
+  <EdictDef>
+    <defName>PublicHealthAct</defName>
+    <label>public health act</label>
+    <description>Streets, drains and houses are kept clean by order, and inspectors see that they are. Sickness is shaken off sooner; the inspectors are not loved.</description>
+    <requiredEra>Industrial</requiredEra>
+    <prioritizedWork>
+      <li>Cleaning</li>
+    </prioritizedWork>
+    <statFactors>
+      <ImmunityGainSpeed>1.25</ImmunityGainSpeed>
+    </statFactors>
+    <moodThought>UnderPublicHealthAct</moodThought>
+  </EdictDef>
+
+  <!-- The Factory Acts, and the Ten Hours Act of 1847 most of all: a shorter working day by law. Workers were
+       rested and happier, and the mills ran fewer hours. Here the shorter day is the longer rest: rest comes back
+       slower, so more of the day goes to it and less to work. Outgrown by the four-day week. -->
+  <EdictDef>
+    <defName>FactoryActs</defName>
+    <label>ten-hour day</label>
+    <description>The working day is cut short by law. People are rested and happier, fewer break down, and less work gets done.</description>
+    <requiredEra>Industrial</requiredEra>
+    <obsoleteEra>Exotic</obsoleteEra>
+    <statFactors>
+      <RestRateMultiplier>0.8</RestRateMultiplier>
+    </statFactors>
+    <statOffsets>
+      <MentalBreakThreshold>-0.03</MentalBreakThreshold>
+    </statOffsets>
+    <moodThought>UnderFactoryActs</moodThought>
+  </EdictDef>
+
+  <!-- ===================== Information ===================== -->
+
+  <!-- State broadcasting in the age of radio and television: morale kept high by every set in every house, and
+       the line the state set kept off the air whatever disagreed with it. Its cost to inquiry is real: the
+       Soviet state's backing of Lysenko set its biology back a generation. -->
+  <EdictDef>
+    <defName>BroadcastPropaganda</defName>
+    <label>broadcast propaganda</label>
+    <description>Every screen and radio carries the state's line. Spirits are high; questions are not asked, and learning and research slow for it.</description>
+    <requiredEra>Information</requiredEra>
+    <statFactors>
+      <ResearchSpeed>0.85</ResearchSpeed>
+      <GlobalLearningFactor>0.85</GlobalLearningFactor>
+    </statFactors>
+    <moodThought>UnderBroadcastPropaganda</moodThought>
+  </EdictDef>
+
+  <!-- A national health service free at the point of use, as Britain's in 1948: care first and better care, paid
+       for by a levy on every wage. -->
+  <EdictDef>
+    <defName>UniversalHealthcare</defName>
+    <label>universal healthcare</label>
+    <description>Care is free to everyone who needs it and doctors put it first, paid for by a levy on every wage. The sick are tended sooner and better.</description>
+    <requiredEra>Information</requiredEra>
+    <prioritizedWork>
+      <li>Doctor</li>
+    </prioritizedWork>
+    <statFactors>
+      <MedicalTendQuality>1.2</MedicalTendQuality>
+    </statFactors>
+    <moodThought>UnderUniversalHealthcare</moodThought>
+  </EdictDef>
+
+  <!-- Mass higher education, as the GI Bill (1944) and the post-war university expansion: a generation sent to
+       study. Skills and discovery came faster; the hands in the lecture halls were not in the workshops. -->
+  <EdictDef>
+    <defName>MassHigherEducation</defName>
+    <label>mass higher education</label>
+    <description>A whole generation goes on to study. Learning and research come faster, and study comes before other work.</description>
+    <requiredEra>Information</requiredEra>
+    <prioritizedWork>
+      <li>Research</li>
+    </prioritizedWork>
+    <statFactors>
+      <GlobalLearningFactor>1.2</GlobalLearningFactor>
+      <ResearchSpeed>1.1</ResearchSpeed>
+    </statFactors>
+  </EdictDef>
+
+  <!-- ===================== Exotic ===================== -->
+
+  <!-- The four-day week, as the 2022 national trials ran it: the same pay for fewer days. Wellbeing rose and
+       burnout fell; fewer hours were worked. Like the ten-hour day it outgrows, the shorter week is the longer
+       rest. -->
+  <EdictDef>
+    <defName>FourDayWeek</defName>
+    <label>four-day week</label>
+    <description>Work stops after four days in seven. People are rested and content, fewer break down, and less work gets done.</description>
+    <requiredEra>Exotic</requiredEra>
+    <statFactors>
+      <RestRateMultiplier>0.75</RestRateMultiplier>
+    </statFactors>
+    <statOffsets>
+      <MentalBreakThreshold>-0.05</MentalBreakThreshold>
+    </statOffsets>
+    <moodThought>UnderFourDayWeek</moodThought>
+  </EdictDef>
+
+  <!-- Machine tutors wired to every learner: today's adaptive tutoring taken as far as it goes. Learning and
+       research race ahead; the hours of screens and prompts wear on the people taking them, as heavy screen time
+       is already known to. -->
+  <EdictDef>
+    <defName>NeuralTutoring</defName>
+    <label>neural tutoring</label>
+    <description>A machine tutor at every elbow, all day. Skills and research race ahead, and people are worn by the hours of it.</description>
+    <requiredEra>Exotic</requiredEra>
+    <statFactors>
+      <GlobalLearningFactor>1.5</GlobalLearningFactor>
+      <ResearchSpeed>1.2</ResearchSpeed>
+    </statFactors>
+    <moodThought>UnderNeuralTutoring</moodThought>
+  </EdictDef>
+
+</Defs>

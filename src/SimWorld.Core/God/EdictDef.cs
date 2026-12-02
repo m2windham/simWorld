@@ -166,6 +166,24 @@ namespace SimWorld.God
         /// </summary>
         public ThoughtDef? completedThought;
 
+        /// <summary>
+        /// Multipliers on the stats of every citizen this edict applies to, while it is in force: a university's
+        /// research speed, a public health act's immunity, a propaganda ministry's cost to learning. RimWorld's
+        /// nearest shape is an ideoligion precept's <c>statFactors</c>, which <c>StatWorker.GetValueUnfinalized</c>
+        /// folds into every believer's stats alongside traits and hediffs; an edict is the god's equivalent of a
+        /// precept the whole civilization keeps. Read live (<see cref="EdictStatUtility"/>), so rescinding the edict
+        /// leaves no trace. Only stats the simulation reads belong here: one nothing consumes would promise an
+        /// effect the player can never see.
+        /// </summary>
+        public List<StatModifier> statFactors = new List<StatModifier>();
+
+        /// <summary>Offsets on the same citizens' stats, the precept's <c>statOffsets</c> as
+        /// <see cref="statFactors"/> is its factors.</summary>
+        public List<StatModifier> statOffsets = new List<StatModifier>();
+
+        /// <summary>Whether this edict changes any stat at all, so the stat pass can skip it cheaply.</summary>
+        public bool ChangesStats => statFactors.Count > 0 || statOffsets.Count > 0;
+
         private EdictWorker? workerInt;
 
         /// <summary>Lazily constructed, cached worker instance (same pattern as <see cref="Work.WorkGiverDef.Worker"/>).</summary>
@@ -204,6 +222,16 @@ namespace SimWorld.God
             if (completedThought != null && completedThought.IsSituational)
             {
                 yield return "completedThought must be a memory (durationDays), not a situational thought.";
+            }
+            for (int i = 0; i < statFactors.Count; i++)
+            {
+                StatDef? stat = statFactors[i].stat;
+                if (stat == null) yield return "statFactors names no stat.";
+                else if (statFactors[i].value <= 0f) yield return "statFactors on " + stat.defName + " must be > 0.";
+            }
+            for (int i = 0; i < statOffsets.Count; i++)
+            {
+                if (statOffsets[i].stat == null) yield return "statOffsets names no stat.";
             }
             if (requiredEra != null && obsoleteEra != null && requiredEra.order >= obsoleteEra.order)
             {

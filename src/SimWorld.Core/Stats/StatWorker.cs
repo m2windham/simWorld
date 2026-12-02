@@ -9,8 +9,8 @@ namespace SimWorld.Stats
     /// <summary>
     /// Computes one <see cref="StatDef"/>'s value for a <see cref="StatRequest"/> (RimWorld: <c>RimWorld.StatWorker</c>).
     /// <see cref="GetValueUnfinalized"/>'s order mirrors RimWorld's real method: base value → skill-need
-    /// factors, then skill-need offsets → pawn offsets (trait, then hediff-stage, then gene) → pawn factors
-    /// (trait, then hediff-stage, then gene) → stuff factor/offset → capacity factors. The skill-need pass
+    /// factors, then skill-need offsets → pawn offsets (trait, then hediff-stage, then gene, then edict) → pawn factors
+    /// (trait, then hediff-stage, then gene, then edict) → stuff factor/offset → capacity factors. The skill-need pass
     /// reads <see cref="StatDef.skillNeedFactors"/>/<see cref="StatDef.skillNeedOffsets"/> off the pawn's own
     /// <see cref="Work.SkillRecord"/> levels (system: <c>work.stats</c>); their exact RimWorld ordering
     /// relative to each other (factors before offsets) is this port's best recollection rather than a source
@@ -74,6 +74,8 @@ namespace SimWorld.Stats
                     num += hediffs[i].CurStage?.statOffsets.GetStatOffsetFromList(stat) ?? 0f;
                 }
                 num += pawn.genes?.StatOffsetTotal(stat) ?? 0f;
+                // Edicts in force, as RimWorld folds an ideoligion's precepts in here (god.edicts).
+                num += God.EdictStatUtility.OffsetFor(pawn, stat);
 
                 // ---- factors: trait degree, then hediff stage, then genes (pawngen.genes) ----
                 if (traits != null)
@@ -88,6 +90,7 @@ namespace SimWorld.Stats
                     num *= hediffs[i].CurStage?.statFactors.GetStatFactorFromList(stat) ?? 1f;
                 }
                 num *= pawn.genes?.StatFactorTotal(stat) ?? 1f;
+                num *= God.EdictStatUtility.FactorFor(pawn, stat);
             }
 
             // ---- stuff factor/offset: applies to any def, pawn or not ----

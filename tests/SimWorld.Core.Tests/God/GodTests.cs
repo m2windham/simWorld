@@ -645,20 +645,31 @@ namespace SimWorld.Tests.God
         {
             _ = Find.God; // force the lazily-constructed subscription — see the sibling test's comment.
 
-            EraDef information = DefDatabase<EraDef>.GetNamed("Information"); // no edict requires Information exactly.
-            Assert.DoesNotContain(DefDatabase<EdictDef>.AllDefsListForReading, e => e.requiredEra == information);
-
-            foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading.Where(e => e.order < information.order - 1).OrderBy(e => e.order))
+            // Every age now brings edicts of its own, so the shipped content has no empty transition left. Make
+            // one for the length of this test: the Information age's edicts lose their gate, then get it back.
+            EraDef information = DefDatabase<EraDef>.GetNamed("Information");
+            List<EdictDef> informationEdicts = DefDatabase<EdictDef>.AllDefsListForReading.Where(e => e.requiredEra == information).ToList();
+            try
             {
-                FinishEra(era);
+                foreach (EdictDef e in informationEdicts) e.requiredEra = null;
+                Assert.DoesNotContain(DefDatabase<EdictDef>.AllDefsListForReading, e => e.requiredEra == information);
+
+                foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading.Where(e => e.order < information.order - 1).OrderBy(e => e.order))
+                {
+                    FinishEra(era);
+                }
+                int chronicleCountBefore = Find.Storyteller.Chronicle.Count;
+
+                FinishEra(DefDatabase<EraDef>.AllDefsListForReading.Single(e => e.order == information.order - 1));
+
+                Assert.Same(information, Find.ResearchManager.CurrentEra);
+                IEnumerable<ChronicleEntry> writtenForThisTransition = Find.Storyteller.Chronicle.Skip(chronicleCountBefore);
+                Assert.DoesNotContain(writtenForThisTransition, e => e.incidentDefName.StartsWith("New edicts available"));
             }
-            int chronicleCountBefore = Find.Storyteller.Chronicle.Count;
-
-            FinishEra(DefDatabase<EraDef>.AllDefsListForReading.Single(e => e.order == information.order - 1));
-
-            Assert.Same(information, Find.ResearchManager.CurrentEra);
-            IEnumerable<ChronicleEntry> writtenForThisTransition = Find.Storyteller.Chronicle.Skip(chronicleCountBefore);
-            Assert.DoesNotContain(writtenForThisTransition, e => e.incidentDefName.StartsWith("New edicts available"));
+            finally
+            {
+                foreach (EdictDef e in informationEdicts) e.requiredEra = information;
+            }
         }
 
         [Fact]
