@@ -72,7 +72,7 @@ namespace SimWorld.Tests.AI
         }
 
         [Fact]
-        public void A_worn_out_shirt_is_traded_for_a_whole_one_and_dropped()
+        public void A_worn_out_shirt_is_traded_for_a_whole_one_and_cut_up()
         {
             CoreMap map = NewMap();
             Pawn citizen = SpawnHuman(map, new IntVec3(1, 0, 1));
@@ -85,7 +85,10 @@ namespace SimWorld.Tests.AI
 
             Assert.Contains(whole, citizen.apparel.WornApparel);
             Assert.DoesNotContain(rag, citizen.apparel.WornApparel);
-            Assert.True(rag.Spawned, "the replaced piece is dropped where the citizen stood");
+            // Under half its hit points the old piece is cut up for rags rather than left lying, so it does not
+            // count as stock against its own replacement bill (ApparelWear, JobDriver_Wear.DropConflicting).
+            Assert.True(rag.Destroyed, "the worn-out piece is cut up, not dropped");
+            Assert.False(rag.Spawned);
         }
 
         [Fact]
