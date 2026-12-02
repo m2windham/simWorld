@@ -168,6 +168,42 @@ Reaching an era changes four things.
 - **What the town and its rivals use moves up.** The research tech level rises to the mastered era, and so
   do the rival arms ceiling (section 4) and the emergence ceiling.
 
+### Industry, not knowledge
+
+Backlog item 3 (lane G). Measured on seeds 99 and 102, 600 days, threats on: the town reached Exotic around
+day 540, against a designed ladder that lives in Exotic from about day 825. At Information and Exotic it
+still fought with muskets, it had made almost no steel, and the bloomery queue held thousands of orders it
+could not fill. Research had outrun industry. A real age is not what the scholars know but what the
+furnaces and the grid do: the Iron Age is iron in every hand, and the industrial revolution is the steel
+and the engines, not the books that described them.
+
+So from Bronze on, each era's way out asks for one or two material milestones next to its people and food:
+
+| Leaving | Milestone | Real-life reason |
+| --- | --- | --- |
+| Bronze | 50 bronze cast | The Bronze Age ended where bronze was in common use, not where someone first alloyed it. |
+| Classical | 100 iron smelted | Iron working spread for centuries before iron displaced bronze in tools and arms; the medieval world was an iron one. |
+| Medieval | 60 steel made | Cementation and crucible steel were rare and dear; a town making some steel at all is a town ready for the next step. |
+| Industrial | 300 steel made and 15 days of power on the grid | The industrial revolution was steel in quantity and engines doing work. |
+| Information | 120 days of power on the grid | Electronics, computing and communications all assume a grid that stays up. |
+
+**Counted, not held.** `IndustryRecord` (on `ResearchManager`, saved with it) counts every product of a finished
+bill (`JobDriver_DoBill`) by `defName`, and, once per god tick, credits the gap to the grid if any measured
+settlement has a power net that makes power and has something drawing on it. Steel goes into walls and guns
+as fast as it is smelted, so a stock count would punish the town that used its metal. Bought metal is not
+counted: an industrial age makes its own steel. Ore bought by caravan (`MetalImport`) and smelted at home
+does count, as it did for Britain, which imported Swedish iron to feed its forges.
+
+**Why these and not coal.** Coal has veins and a world deposit layer, but nothing burns it: the generator is
+wood-fired and there is no coke for the blast furnace. A coal milestone would gate on a supply chain the port
+does not have, so none is asked (section 5, follow-up).
+
+**Reachable.** `IndustryGateTests` checks from content that each `Made` milestone is made by a recipe whose
+research belongs to the era asking or one before it, that power is asked only once the generator can be
+built, and that the power and steel asked rise up the ladder. Iron ore comes from the map's veins, from
+prospecting (`ProspectingInitiative`) once iron working is known, and from caravans (`MetalImport`) once
+pack animals are; a map with no iron vein still reaches the iron gates.
+
 ## 3. The edicts
 
 The god sets direction. An edict is the strongest lever and should cost something. Each edict now states
