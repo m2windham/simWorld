@@ -45,7 +45,9 @@ namespace SimWorld.Building
     /// bed finished over one could not be slept in.
     /// <para/>
     /// <b>Bounded, not a clear-cut.</b> <see cref="WoodShortfall"/> counts a tree already being felled at its
-    /// expected yield, so the number of citizens felling at once is what the sites need, not everybody.
+    /// expected yield, so the number of citizens felling at once is what the sites need, not everybody. And it fells
+    /// only up to the settlement's stock target (<see cref="WoodStock"/>), counting the wood in its ledger, so once the
+    /// woodpile holds what the town builds and burns and a season besides, the woodcutters go to other work.
     /// </summary>
     public sealed class WorkGiver_ConstructChopWood : WorkGiver_Scanner
     {
@@ -222,23 +224,19 @@ namespace SimWorld.Building
         }
 
         /// <summary>
-        /// How much more <paramref name="material"/> this map's building sites need than is already on its way
-        /// to them: what every <see cref="Blueprint"/> costs and every <see cref="Frame"/> still lacks, less
-        /// every loose stack on the map, every stack a pawn is carrying, and the expected yield of every plant
-        /// being felled or harvested for it right now. Zero or less means felling another tree would only
-        /// leave wood lying about.
+        /// How much more <paramref name="material"/> the settlement on this map wants than it holds: its stock target
+        /// (<see cref="WoodStock.Target"/>: what every <see cref="Blueprint"/> costs and every <see cref="Frame"/> still
+        /// lacks, what the lit fires lack with a spare tank each, and a season of their burn) less everything it has or
+        /// has coming (<see cref="WoodStock.Held"/>: every loose stack on the map, every stack a pawn carries, the
+        /// expected yield of every tree being felled or harvested for it right now, and its ledger). Zero or less means
+        /// felling another tree would only pile wood the town does not need.
         /// <para/>
-        /// Loose stacks count wherever they lie, reachable or not and whoever has reserved them: a stack a
-        /// hauler has reserved is on its way to a site already, and a stack nobody can reach is rare enough on
-        /// a settlement's own map that pretending it is not there costs a tree at worst.
-        /// <para/>
-        /// <b>And what the ledger will issue.</b> Wood the map's settlement holds in its ledger is on its way to
-        /// the sites too: <see cref="Economy.SettlementBuildStock"/> issues it onto the map for exactly what the
-        /// blueprints and frames still lack. Counted only up to that, never toward a hearth, which the ledger does
-        /// not feed. Before this the two answered the same site twice: a site the ledger was about to supply was
-        /// felled for as well. This does not by itself keep the ledger's wood small; on the metal lane's arc run
-        /// (seed 20/101, threats on) its pile also grows from trees felled by other work and from what
-        /// deconstruction and failed construction hand back, and it stayed in the thousands with this in place.
+        /// <b>All of the ledger counts, toward fires as well as sites.</b> The ledger issues onto the map what the sites
+        /// lack (<see cref="Economy.SettlementBuildStock"/>) and what the switched-on fires lack
+        /// (<see cref="Economy.SettlementFuelStock"/>), so every log in it is wood the town has. Before the ledger fed
+        /// the fires, this counted it toward sites only, and the woodcutters felled for every relit hearth while the
+        /// last lot of firewood sat banked: seed 2025 of the Dec 1 arc runs piled 62k logs by day 600, most of its
+        /// wealth, and drew raids twice the size of the other seeds' (<see cref="WoodStock"/>'s doc has the measure).
         /// </summary>
         public static int WoodShortfall(Map.Map map, ThingDef material) =>
             WoodShortfall(map, material, HuntingInitiative.SettlementFor(map));
@@ -247,53 +245,9 @@ namespace SimWorld.Building
         /// <paramref name="settlement"/> (null: none, so no ledger to count).</summary>
         public static int WoodShortfall(Map.Map map, ThingDef material, World.Settlement? settlement)
         {
-            int needed = 0;
-            IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);
-            for (int i = 0; i < blueprints.Count; i++)
-            {
-                if (blueprints[i] is Blueprint bp) needed += bp.ThingCountNeeded(material);
-            }
-            IReadOnlyList<Thing> frames = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame);
-            for (int i = 0; i < frames.Count; i++)
-            {
-                if (frames[i] is Frame f) needed += f.MaterialStillNeeded(material);
-            }
-            int forSites = needed;
-            needed += FuelWanted(map, material);
-            if (needed <= 0) return 0;
-
-            int onItsWay = 0;
-            IReadOnlyList<Thing> stacks = map.listerThings.ThingsOfDef(material);
-            for (int i = 0; i < stacks.Count; i++)
-            {
-                if (stacks[i].Spawned) onItsWay += stacks[i].stackCount;
-            }
-            // What the ledger will issue: the sites' lack beyond what lies on the map, as SettlementBuildStock
-            // reckons it, and no more than it holds.
-            if (settlement != null && forSites > onItsWay) onItsWay += Math.Min(settlement.StoreCountOf(material), forSites - onItsWay);
-            IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawns;
-            for (int i = 0; i < pawns.Count; i++)
-            {
-                Pawn p = pawns[i];
-                Thing? carried = p.carryTracker?.CarriedThing;
-                if (carried != null && carried.def == material) onItsWay += carried.stackCount;
-
-                Job? job = p.jobs?.curJob;
-                if (job == null || (job.def != PlantCuttingJobDefOf.CutPlant && job.def != BuildingJobDefOf.Harvest)) continue;
-                if (job.targetA.Thing is Plant felled && felled.Spawned && felled.def.plant?.harvestedThingDef == material)
-                {
-                    onItsWay += ExpectedYield(felled);
-                }
-            }
-            return needed - onItsWay;
-        }
-
-        /// <summary>What <see cref="Plant.Harvest"/> will drop for <paramref name="plant"/> at its current
-        /// growth, before that method's random rounding.</summary>
-        private static int ExpectedYield(Plant plant)
-        {
-            PlantProperties props = plant.def.plant!;
-            return (int)(props.harvestYield * plant.Growth);
+            int wanted = WoodStock.Target(map, material);
+            if (wanted <= 0) return 0;
+            return wanted - WoodStock.Held(map, material, settlement);
         }
 
         /// <summary>The tree shares its cell with a <see cref="Blueprint"/> or a <see cref="Frame"/> — the
