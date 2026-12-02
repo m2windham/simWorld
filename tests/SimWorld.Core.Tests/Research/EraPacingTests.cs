@@ -28,20 +28,23 @@ namespace SimWorld.Tests.Research
     /// </summary>
     public class EraPacingTests : ContentTestBase
     {
-        /// <summary>The intended years a nominal settlement spends in each era, learning it, from
+        /// <summary>The intended years a settlement spends in each era, learning it, from
         /// <c>docs/design/era-progression.md</c> §2 and <c>Eras.xml</c>. The first era is the starting kit: its
         /// research is a few days, and its conditions (a roof over half the band) take the rest.</summary>
         private static readonly float[] IntendedYears = { 0.25f, 1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f };
 
-        /// <summary>The settlement the costs were derived for (<c>Eras.xml</c>): a founding band grown a little.</summary>
-        private const int NominalCitizens = 25;
-
-        /// <summary>Research points a settlement earns per day with <paramref name="benches"/> benches, as measured
-        /// (the derivation in <c>Eras.xml</c>): about 600 with one, about 390 a bench with two, and 390 a bench
-        /// assumed beyond that.</summary>
-        private static float PointsPerDay(int benches) => benches == 1 ? 600f : 390f * benches;
-
         private const float DaysPerYear = 60f;
+
+        /// <summary>The town the costs are derived for (<c>Eras.xml</c>), as the 600-day arcs on seeds 99 and 102
+        /// measured it (2026-12-02): 20 founding, about 30 by day 150, 35 by day 300 and 40 by day 600.</summary>
+        private static int MeasuredCitizens(int day) => (int)System.Math.Round(20 + 22 * (1 - System.Math.Exp(-day / 250.0)));
+
+        /// <summary>Raw research points that town earns in a day with <paramref name="benches"/> benches, as measured
+        /// (<c>tools/bench --suite arc</c>, the research line): about 300 in the first fortnight and 450 to day 45 while
+        /// its scholars learn their craft, then 550 with one bench and 240 for each bench beyond. Research is the
+        /// lowest-priority work, so a bench is staffed by spare hands and the second and later benches run part-time.</summary>
+        private static float MeasuredPointsPerDay(int day, int benches) =>
+            day < 15 ? 300f : day < 45 ? 450f : 550f + 240f * (benches - 1);
 
         private readonly ResearchManager manager;
 
@@ -120,39 +123,122 @@ namespace SimWorld.Tests.Research
         // ---- the shape it produces ----
 
         /// <summary>
-        /// Recomputes, from the loaded content, how long a nominal settlement spends in each era: the effective
-        /// cost of the era's own research, priced at the tech level of the era before it (the one mastered), over
-        /// the scholars the settlement keeps in it and the points each earns. Pinned to the intent within 10%, so
-        /// a project added to an era, or a ratio changed, that moves an era off its intended length fails here
-        /// rather than in a ten-hour arc run. The first era's research is its starting kit: it must fit well inside
-        /// the era, whose conditions take the rest.
+        /// Plays the real agenda (<see cref="ResearchAgenda"/>) over the loaded content, in slices of an hour, with the
+        /// research the measured town earns (<see cref="MeasuredCitizens"/>, <see cref="MeasuredPointsPerDay"/>, its
+        /// benches from <see cref="WorksInitiativeTuning.ResearchBenchesWanted(int, EraDef)"/>), and returns the day each
+        /// era was entered, then the day the authored ladder was all learned. Conditions count as met headless, so this
+        /// is the research pace alone; a town's conditions can only hold an era longer.
+        /// </summary>
+        private List<int> ReplayLadder(int maxDay = 1600)
+        {
+            var replay = new ResearchManager();
+            Find.ResearchManager = replay;
+            var entered = new List<int> { 0 };
+            int day = 0;
+            replay.EraReached += (from, to) => entered.Add(day);
+            List<ResearchProjectDef> authored = DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(p => p.era != null).ToList();
+            const int Slices = 24;
+            for (day = 1; day <= maxDay; day++)
+            {
+                int benches = WorksInitiativeTuning.ResearchBenchesWanted(MeasuredCitizens(day), replay.CurrentEra);
+                float perSlice = MeasuredPointsPerDay(day, benches) / Slices;
+                for (int s = 0; s < Slices; s++)
+                {
+                    ResearchAgenda.EnsureProject();
+                    replay.ResearchPerformed(perSlice, null);
+                }
+                if (entered.Count == OrderedEras().Count && authored.All(replay.IsFinished)) break;
+            }
+            entered.Add(day);
+            return entered;
+        }
+
+        /// <summary>
+        /// The pacing, end to end: the measured town enters each era near its intended day and spends about its
+        /// intended years in it (within 10%), and has learned the whole authored ladder about four years into Exotic.
+        /// Until 2026-12-02 the factors were derived as if the town learned all of an era inside it, but the era turns
+        /// on its spine and the agenda works the spine first, so the leaves were learned in the next era at their old
+        /// era's price: replayed the same way, Agrarian lasted 38 days, Bronze 94, and Information and Exotic came
+        /// on days 409 and 532 against 615 and 825 (backlog item 33). A project added to an era, a spine that moves or
+        /// a ratio changed that moves an era off its length fails here rather than in a ten-hour arc run.
         /// </summary>
         [Fact]
-        public void A_nominal_settlement_spends_the_intended_years_in_each_era()
+        public void The_measured_town_spends_the_intended_years_in_each_era()
         {
             List<EraDef> eras = OrderedEras();
             Assert.Equal(IntendedYears.Length, eras.Count);
+            List<int> entered = ReplayLadder();
+            Assert.Equal(eras.Count + 1, entered.Count);
 
-            float kit = EffectiveCost(eras[0], eras[0].techLevel) / PointsPerDay(1) / DaysPerYear;
-            Assert.True(kit <= IntendedYears[0] * 0.6f,
-                $"The starting kit takes {kit:0.00} years of the first era's {IntendedYears[0]}; its conditions need the rest.");
+            // The starting kit fits well inside the first era, whose conditions need the rest.
+            Assert.True(entered[1] <= IntendedYears[0] * DaysPerYear * 0.6f,
+                $"The starting kit takes {entered[1]} days of the first era's {IntendedYears[0] * DaysPerYear}.");
 
-            float total = IntendedYears[0];
-            for (int i = 1; i < IntendedYears.Length; i++)
+            float intendedDay = IntendedYears[0] * DaysPerYear;
+            for (int i = 1; i < eras.Count; i++)
             {
-                EraDef era = eras[i];
-                EraDef mastered = eras[i - 1];
-                float cost = EffectiveCost(era, mastered.techLevel);
-                int scholars = WorksInitiativeTuning.ResearchBenchesWanted(NominalCitizens, era);
-                float years = cost / PointsPerDay(scholars) / DaysPerYear;
-                total += years;
-
-                Assert.True(years >= IntendedYears[i] * 0.9f && years <= IntendedYears[i] * 1.1f,
-                    $"{era.defName} lasts {years:0.00} years for a nominal settlement; the intent is {IntendedYears[i]}.");
-                Assert.Equal(IntendedYears[i], era.intendedYears);
+                // Each era from its intended entry, so the first era's slack (conditions, not research) is not
+                // charged to the next.
+                int days = entered[i + 1] - System.Math.Max(entered[i], (int)intendedDay);
+                float intended = IntendedYears[i] * DaysPerYear;
+                Assert.True(days >= intended * 0.9f && days <= intended * 1.1f,
+                    $"{eras[i].defName} lasts {days} days for the measured town; the intent is {intended}. Entered: {string.Join(", ", entered)}.");
+                Assert.Equal(IntendedYears[i], eras[i].intendedYears);
+                intendedDay += intended;
             }
 
-            Assert.InRange(total, 15f, 22f);
+            Assert.InRange(entered[eras.Count] / DaysPerYear, 15f, 22f);
+        }
+
+        [Fact]
+        public void What_is_left_of_a_mastered_era_costs_RimWorlds_price()
+        {
+            // An era turns on its spine, so its leaves are learned in the next one. Catching up on an age already
+            // left is cheap; only the frontier carries the era's multiplier.
+            EraDef agrarian = DefDatabase<EraDef>.GetNamed("Agrarian");
+            ResearchProjectDef leaf = agrarian.Projects.First(p => !agrarian.SpineProjects.Contains(p));
+            Assert.True(agrarian.researchCostFactor > 1f);
+            Assert.Equal(agrarian.researchCostFactor, EraPacing.CostFactorFor(leaf));
+
+            // Into Bronze: every spine up to Agrarian learned, the leaf still not.
+            FinishForSetup(p => p.era != null && p.era.order <= agrarian.order && p.era.SpineProjects.Contains(p));
+            FinishForSetup(p => p.era != null && p.era.order < agrarian.order);
+            Assert.Equal("Bronze", manager.CurrentEra!.defName);
+            Assert.False(manager.IsFinished(leaf));
+
+            Assert.True(EraPacing.IsMastered(agrarian));
+            Assert.Equal(1f, EraPacing.CostFactorFor(leaf));
+            EraDef bronze = manager.CurrentEra;
+            Assert.False(EraPacing.IsMastered(bronze));
+            Assert.Equal(bronze.researchCostFactor, EraPacing.CostFactorFor(bronze.Projects[0]));
+        }
+
+        [Fact]
+        public void A_leftover_from_a_mastered_era_is_learned_for_less()
+        {
+            // The same points buy more of a leftover once its era is behind the town: the work it took in its own
+            // age shrinks by the era's multiplier.
+            EraDef agrarian = DefDatabase<EraDef>.GetNamed("Agrarian");
+            FinishForSetup(p => p.era != null && p.era.order < agrarian.order);
+            Assert.Same(agrarian, manager.CurrentEra);
+            ResearchProjectDef leaf = agrarian.Projects.First(p => !agrarian.SpineProjects.Contains(p) && p.CanStartNow);
+            manager.CurrentProj = leaf;
+            manager.ResearchPerformed(100f, null);
+            float inItsOwnAge = manager.GetProgress(leaf);
+
+            Find.ResearchManager = new ResearchManager();
+            ResearchManager later = Find.ResearchManager;
+            foreach (ResearchProjectDef p in DefDatabase<ResearchProjectDef>.AllDefsListForReading.ToList())
+            {
+                if (p.era == null || p == leaf) continue;
+                if (p.era.order < agrarian.order || (p.era == agrarian && agrarian.SpineProjects.Contains(p))) later.SetProjectFinishedForSetup(p);
+            }
+            Assert.True(EraPacing.IsMastered(agrarian));
+            later.CurrentProj = leaf;
+            later.ResearchPerformed(100f, null);
+            float caughtUp = later.GetProgress(leaf);
+
+            Assert.True(caughtUp > inItsOwnAge * 1.5f, $"A leftover gained {caughtUp} once its age was left, {inItsOwnAge} in it.");
         }
 
         // ---- the agenda ----
