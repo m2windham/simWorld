@@ -147,7 +147,7 @@ namespace SimWorld.God.View
         /// not. A view that only received the issuable ones could draw a menu but never explain it.</summary>
         public IReadOnlyList<EdictOption> Edicts { get; }
 
-        /// <summary>How many edicts can stand at once (<see cref="GodTuning.MaxActiveEdicts"/>). Carried so
+        /// <summary>How many edicts can stand at once (<see cref="GodManager.EdictSlots"/>, which grows with the era). Carried so
         /// a view can say "2 of 3" beside the list instead of leaving the player to find the cap by running
         /// into <see cref="EdictAvailability.NoSlotFree"/>.</summary>
         public int EdictSlotLimit { get; }
@@ -247,7 +247,7 @@ namespace SimWorld.God.View
                 settlementSummaries,
                 focusedTile,
                 BuildEdictOptions(god),
-                GodTuning.MaxActiveEdicts,
+                god.EdictSlots,
                 god.IssuedEdicts.Count,
                 ConditionLine.ActiveOn(world?.gameConditionManager),
                 ChronicleLine.TailOf(Find.Storyteller.Chronicle, recentHistoryCount),

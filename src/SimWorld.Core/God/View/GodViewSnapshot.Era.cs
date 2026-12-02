@@ -92,6 +92,8 @@ namespace SimWorld.God.View
                 EraConditionUnit.Share => (reading * 100f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "% now",
                 EraConditionUnit.Days => n + (n == "1" ? " day's" : " days'") + " worth held",
                 EraConditionUnit.People => n + (met ? " now" : " so far"),
+                EraConditionUnit.Made => n + " made" + (met ? "" : " so far"),
+                EraConditionUnit.PoweredDays => n + (n == "1" ? " day" : " days") + (met ? "" : " so far"),
                 _ => n + (n == "1" ? " stands" : " stand") + (met ? "" : " so far"),
             };
             return label + ": " + state;

@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+using SimWorld.Director;
+using SimWorld.Sim;
+
+namespace SimWorld.Bench.Suites
+{
+    /// <summary>
+    /// Every raid between two <see cref="ArcSuite"/> samples, one entry each: the day it came, the points it was
+    /// built from, how many raiders that bought, the head count and adaptation factor it was sized against, and
+    /// the people the town lost in the three days after it. The per-sample threat column reads the curve once a
+    /// month, which says nothing about whether a town that has just lost half its people is still being hit at
+    /// full size; this does. It hooks <see cref="Storyteller.IncidentFired"/> and reads, never writes.
+    /// </summary>
+    internal sealed class RaidReading
+    {
+        private const int DeathWindowTicks = 3 * GenDate.TicksPerDay;
+
+        private sealed class Raid
+        {
+            public int Tick;
+            public float Points;
+            public int Raiders;
+            public int Population;
+            public float Adaptation;
+            public int DeathsBefore;
+            public int? DeathsAfter;
+            public string Source = "";
+        }
+
+        private readonly List<Raid> pending = new List<Raid>();
+        private readonly List<Raid> all = new List<Raid>();
+        private int printedThrough;
+        private int wanderers;
+        private int wanderersTotal;
+        private object? lastWanderer;
+
+        public RaidReading(Game game)
+        {
+            game.Storyteller.IncidentFired += fi =>
+            {
+                if (fi?.def != null && fi.def.defName == "WandererJoin" && fi.def.Worker is IncidentWorker_WandererJoin w
+                    && w.LastWanderer != null && w.LastWanderer != lastWanderer)
+                {
+                    lastWanderer = w.LastWanderer;
+                    wanderers++;
+                    wanderersTotal++;
+                }
+                if (fi?.def == null || fi.def.defName != "RaidEnemy") return;
+                if (fi.def.Worker is not IncidentWorker_RaidEnemy worker || worker.LastRaidPawns == null) return;
+                var raid = new Raid
+                {
+                    Tick = Find.TickManager.TicksGame,
+                    Points = fi.parms.points,
+                    Raiders = worker.LastRaidPawns.Count,
+                    Population = fi.parms.target?.PlayerPawnsForStoryteller.Count(p => !p.Dead) ?? 0,
+                    Adaptation = Find.Storyteller.adaptation.TotalThreatPointsFactor(Find.Storyteller.difficulty),
+                    DeathsBefore = CitizenDeaths(),
+                    Source = fi.source == null ? "queued" : fi.source.GetType().Name.Replace("StorytellerComp_", ""),
+                };
+                pending.Add(raid);
+                all.Add(raid);
+            };
+        }
+
+        /// <summary>Call once a game day: closes the three-day death window of any raid old enough.</summary>
+        public void DayTick()
+        {
+            int now = Find.TickManager.TicksGame;
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                if (now - pending[i].Tick < DeathWindowTicks) continue;
+                pending[i].DeathsAfter = CitizenDeaths() - pending[i].DeathsBefore;
+                pending.RemoveAt(i);
+            }
+        }
+
+        /// <summary>The raids since the last call, oldest first.</summary>
+        public string Line()
+        {
+            var sb = new StringBuilder("raids:");
+            int n = 0;
+            for (int i = printedThrough; i < all.Count; i++)
+            {
+                Raid r = all[i];
+                if (r.DeathsAfter == null && pending.Contains(r)) break;
+                sb.Append(n == 0 ? " " : "; ")
+                    .Append("d").Append(r.Tick / GenDate.TicksPerDay)
+                    .Append(" pts ").Append(r.Points.ToString("0", CultureInfo.InvariantCulture))
+                    .Append(" x").Append(r.Raiders)
+                    .Append(" pop ").Append(r.Population)
+                    .Append(" adapt ").Append(r.Adaptation.ToString("0.00", CultureInfo.InvariantCulture))
+                    .Append(" lost ").Append(r.DeathsAfter ?? 0)
+                    .Append(" by ").Append(r.Source);
+                n++;
+                printedThrough = i + 1;
+            }
+            if (n == 0) sb.Append(" none");
+            sb.Append(" (total ").Append(all.Count).Append("); wanderers joined ").Append(wanderers)
+                .Append(" (total ").Append(wanderersTotal).Append(")");
+            wanderers = 0;
+            return sb.ToString();
+        }
+
+        /// <summary>One line over the whole run: raids, the deaths in their windows, the largest.</summary>
+        public string Summary()
+        {
+            int lost = all.Sum(r => r.DeathsAfter ?? 0);
+            Raid? biggest = all.OrderByDescending(r => r.Points).FirstOrDefault();
+            int afterBigLoss = 0;
+            for (int i = 0; i < all.Count; i++)
+            {
+                // A raid that came within 20 days of one that killed a fifth of the town.
+                for (int j = 0; j < i; j++)
+                {
+                    Raid prior = all[j];
+                    if ((prior.DeathsAfter ?? 0) * 5 >= prior.Population && prior.Population > 0
+                        && all[i].Tick - prior.Tick <= 20 * GenDate.TicksPerDay)
+                    {
+                        afterBigLoss++;
+                        break;
+                    }
+                }
+            }
+            return "raid summary: " + all.Count + " raids, " + wanderersTotal + " wanderers joined, " + lost + " citizens dead within 3 days of one, "
+                + afterBigLoss + " came within 20 days of a raid that killed a fifth of the town; largest "
+                + (biggest == null ? "-" : biggest.Points.ToString("0", CultureInfo.InvariantCulture) + " pts on day "
+                    + (biggest.Tick / GenDate.TicksPerDay));
+        }
+
+        private static int CitizenDeaths() => Find.Storyteller.deaths.Total;
+    }
+}

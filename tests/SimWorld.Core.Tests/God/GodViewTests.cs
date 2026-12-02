@@ -60,7 +60,7 @@ namespace SimWorld.Tests.God
 
         private static int FillEverySlot(GodManager god)
         {
-            while (god.ActiveEdicts.Count < GodTuning.MaxActiveEdicts)
+            while (god.ActiveEdicts.Count < god.EdictSlots)
             {
                 // One that rescinds nothing: a contradictory edict replaces another (EdictDef.Contradicts) and
                 // fills no slot, so taking it would loop here for ever; and an exclusive one leaves room for nothing.
@@ -149,9 +149,9 @@ namespace SimWorld.Tests.God
             GodManager god = Find.God;
 
             // Shipped content gates one edict per era rung, so a tribal start has exactly one issuable and
-            // the budget can never bind there. Industrial is the first rung with more edicts than slots.
+            // the budget can never bind there. By the Industrial rung more edicts are issuable than its slots hold.
             CompleteLadderThrough(Era("Industrial"));
-            Assert.Equal(GodTuning.MaxActiveEdicts, FillEverySlot(god));
+            Assert.Equal(god.EdictSlots, FillEverySlot(god));
 
             GodViewSnapshot snapshot = GodViewSnapshot.Capture();
             var blocked = snapshot.Edicts

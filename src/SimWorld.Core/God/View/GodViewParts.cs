@@ -333,6 +333,18 @@ namespace SimWorld.God.View
             }
             if (def.rationFood) lines.Add("People eat only once very hungry, so the stores last longer.");
             if (def.restDay) lines.Add("No routine work: the day is given to rest and leisure. Emergencies are still answered.");
+            // A stat it moves, in the stat's own words: "Research speed +25%." Factors read as the change they make;
+            // offsets are on fractional stats (the breakdown threshold is a share of mood), so they read as points.
+            for (int i = 0; i < def.statFactors.Count; i++)
+            {
+                StatModifier m = def.statFactors[i];
+                if (m.stat != null) lines.Add(StatLine(m.stat, (m.value - 1f) * 100f));
+            }
+            for (int i = 0; i < def.statOffsets.Count; i++)
+            {
+                StatModifier m = def.statOffsets[i];
+                if (m.stat != null) lines.Add(StatLine(m.stat, m.value * 100f));
+            }
             if (def.workerClass == typeof(EdictWorker_ExemptMinors)) lines.Add("Children are spared it.");
             if (def.researchFocus != null) lines.Add("Research turns to " + def.researchFocus.LabelCap + ".");
             float moodWhile = MoodOf(def.moodThought);
@@ -346,6 +358,12 @@ namespace SimWorld.God.View
             if (def.cooldownDays > 0f) lines.Add("Can be issued again " + Days(def.cooldownDays) + " after it ends.");
             if (def.requiredOffice != null) lines.Add("Needs a seated " + def.requiredOffice.role.LabelCap + ".");
             return lines;
+        }
+
+        private static string StatLine(StatDef stat, float percent)
+        {
+            string label = stat.label ?? stat.defName;
+            return char.ToUpperInvariant(label[0]) + label.Substring(1) + " " + Signed((float)System.Math.Round(percent)) + "%.";
         }
 
         private static float MoodOf(Thoughts.ThoughtDef? thought) =>
@@ -374,7 +392,7 @@ namespace SimWorld.God.View
             bool isActive = god.IsActive(def);
             int? lapse = god.TicksUntilLapse(def);
             return For(def, isActive, Sim.Find.ResearchManager.CurrentEra,
-                slotFree: god.IssuedEdicts.Count < GodTuning.MaxActiveEdicts,
+                slotFree: god.IssuedEdicts.Count < god.EdictSlots,
                 isSuspended: god.IsSuspended(def),
                 officeSeated: def.requiredOffice == null || GodManager.IsSeated(def.requiredOffice),
                 workNobodyMayDo: isActive ? GodViewSnapshot.NobodyMayDo(def) : null,

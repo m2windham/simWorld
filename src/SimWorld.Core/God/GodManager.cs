@@ -43,13 +43,29 @@ namespace SimWorld.God
         private Dictionary<string, int> availableAgainTick = new Dictionary<string, int>();
         private AttentionManager attention = new AttentionManager();
 
+        /// <summary>The tick the civilization last entered a new era, or -1 if it has not in this game. Saved.</summary>
+        private int lastEraTurnTick = -1;
+
+        /// <summary>
+        /// The tick the civilization last entered a new era in play, or -1 if it never has in this game. What the
+        /// rivals' arms lag reads (<see cref="Factions.FactionAdvancement.RivalEra"/>): a neighbour does not carry
+        /// the new age's weapons the day this town first makes them.
+        /// </summary>
+        public int LastEraTurnTick => lastEraTurnTick;
+
         /// <summary>The edicts in force right now: issued and not suspended. What every consumer of an
         /// edict's effect reads, so a suspended edict stops acting without any of them knowing why.</summary>
         public IReadOnlyList<EdictDef> ActiveEdicts => inForce;
 
-        /// <summary>Every issued edict, suspended ones included: what counts against
-        /// <see cref="GodTuning.MaxActiveEdicts"/>.</summary>
+        /// <summary>Every issued edict, suspended ones included: what counts against <see cref="EdictSlots"/>.</summary>
         public IReadOnlyList<EdictDef> IssuedEdicts => activeEdicts;
+
+        /// <summary>
+        /// How many edicts can be issued at once in the era the civilization is in now
+        /// (<see cref="GodTuning.EdictSlotsIn"/>). Slots only ever grow with the era; were one ever lost, nothing
+        /// issued would be rescinded for it, only nothing more issued until the count fell below it.
+        /// </summary>
+        public int EdictSlots => GodTuning.EdictSlotsIn(Find.ResearchManager.CurrentEra);
 
         /// <summary>Issued edicts waiting on a vacant seat.</summary>
         public IReadOnlyList<EdictDef> SuspendedEdicts => suspendedEdicts;
@@ -155,7 +171,7 @@ namespace SimWorld.God
         /// has reached <see cref="EdictDef.requiredEra"/> (via <see cref="ResearchManager.CurrentEra"/>'s own
         /// order, which walks the ladder from the start rather than taking the highest vacuously-complete era —
         /// see that property's own doc), it has not yet reached <see cref="EdictDef.obsoleteEra"/>, and a slot
-        /// remains under <see cref="GodTuning.MaxActiveEdicts"/>. In practice an edict past its own
+        /// remains under <see cref="EdictSlots"/>. In practice an edict past its own
         /// <see cref="EdictDef.obsoleteEra"/> is never found active in the first place — the era-transition
         /// handler deactivates it the moment that era is reached — but this still refuses a manual
         /// <see cref="Activate"/> for one that somehow is (defensive, not load-bearing).
@@ -164,7 +180,7 @@ namespace SimWorld.God
         {
             if (def == null) throw new ArgumentNullException(nameof(def));
             if (IsIssued(def)) return false;
-            if (activeEdicts.Count >= GodTuning.MaxActiveEdicts) return false;
+            if (activeEdicts.Count >= EdictSlots) return false;
             if (CooldownTicksLeft(def) > 0) return false;
             EraDef? current = Find.ResearchManager.CurrentEra;
             if (def.requiredEra != null)
@@ -269,7 +285,9 @@ namespace SimWorld.God
             if (lastGodTick != int.MinValue && now - lastGodTick < GodTuning.GodTickIntervalTicks) return;
             lastGodTick = now;
             // An era whose research was done turns here once the town meets its conditions
-            // (ResearchManager.TryAdvanceEra); a project finishing turns it too, without waiting for this.
+            // (ResearchManager.TryAdvanceEra); a project finishing turns it too, without waiting for this. The
+            // grid is sampled first, so the industry gates read the power it has just made.
+            Find.ResearchManager.IndustryTick();
             Find.ResearchManager.TryAdvanceEra();
             LapseEdictsThatRanTheirCourse(now);
             ReconcileSuspensions();
@@ -390,6 +408,7 @@ namespace SimWorld.God
         private void OnEraReached(EraDef? from, EraDef to)
         {
             _ = from; // Only the era just reached matters here — see DeactivateEdictsObsoleteAt/ChronicleNewlyUnlockedEdicts.
+            lastEraTurnTick = Find.TickManager.TicksGame;
 
             DeactivateEdictsObsoleteAt(to);
             ChronicleNewlyUnlockedEdicts(to);
@@ -448,6 +467,7 @@ namespace SimWorld.God
             suspendedEdicts = suspended ?? new List<EdictDef>();
             RebuildInForce();
             Scribe_Values.Look(ref lastGodTick, "lastGodTick", int.MinValue);
+            Scribe_Values.Look(ref lastEraTurnTick, "lastEraTurnTick", -1);
             Dictionary<string, int>? issued = issuedAtTick;
             Scribe_Collections.Look(ref issued, "issuedAtTick", LookMode.Value, LookMode.Value);
             issuedAtTick = issued ?? new Dictionary<string, int>();
