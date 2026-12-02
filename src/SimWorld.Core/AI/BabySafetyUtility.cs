@@ -52,6 +52,8 @@ namespace SimWorld.AI
             Map.Map? map = baby.Map;
             if (map == null || traveler.Map != map) return null;
             Thing? current = baby.CurrentBed();
+            bool tooWarm = IsTooWarm(baby);
+            FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(baby);
             Thing? best = null;
             int bestDistSq = int.MaxValue;
             IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
@@ -62,6 +64,9 @@ namespace SimWorld.AI
                 int distSq = (bed.Position - baby.Position).LengthHorizontalSquared;
                 if (distSq >= bestDistSq) continue;
                 if (!IsSafeFor(baby, bed, bed.GetSleepingSlotPos())) continue;
+                // Out of a room that is only too warm, a baby goes where the air is comfortable now, never to a cold bed
+                // on the promise of a hearth (WillWarm): see IsTooWarm.
+                if (tooWarm && !comfy.Includes(RotUtility.AmbientTemperatureAt(map, bed.GetSleepingSlotPos()))) continue;
                 if (!map.reservationManager.CanReserve(traveler, bed)) continue;
                 if (RestUtility.OccupiedByAnother(bed, baby)) continue;
                 if (!Reachability.CanReach(traveler, bed, PathEndMode.OnCell)) continue;
@@ -99,6 +104,7 @@ namespace SimWorld.AI
         {
             Map.Map? map = baby.Map;
             if (map == null || traveler.Map != map) return null;
+            if (IsTooWarm(baby)) return null; // warmer is the wrong way for a baby that is too warm
             Thing? current = baby.CurrentBed();
             float tooHot = TemperatureInjuryUtility.SafeTemperatureRange(baby).max;
             float atLeast = RotUtility.AmbientTemperatureAt(map, baby.Position) + WarmerByAtLeast;
@@ -123,6 +129,18 @@ namespace SimWorld.AI
             }
             return best;
         }
+
+        /// <summary>
+        /// A baby lying where the air is above its comfortable maximum: a room a hearth has run warm. RimWorld moves a
+        /// baby out of a crib's room that is too hot to a safe area; it never trades heat for frost. Before, the only
+        /// bed asked for was one "safe" by <see cref="IsSafeFor"/>, which counts a cold bed in a house whose hearth will
+        /// be lit (<see cref="SettlementClimate.WillWarm"/>), and a fallback that looked for warmer beds still. So a
+        /// baby in a home at 28 C was carried to a neighbour's bed at -3 C, and back when that was cold, all winter
+        /// (BabyShelterTests' hard winter, once the woodcutters' hours shifted who was free to carry it). A mother
+        /// lets the fire die down or moves the baby to a room that is comfortable now, nothing else.
+        /// </summary>
+        private static bool IsTooWarm(Pawn baby) =>
+            RotUtility.AmbientTemperatureAt(baby.Map!, baby.Position) > TemperatureInjuryUtility.ComfortableTemperatureRange(baby).max;
 
         private static bool IsSafeFor(Pawn baby, Thing? bed, IntVec3 cell)
         {
