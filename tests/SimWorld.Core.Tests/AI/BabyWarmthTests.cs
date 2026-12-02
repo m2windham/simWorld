@@ -325,14 +325,14 @@ namespace SimWorld.Tests.AI
                 Hediff? had = household[i].health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia);
                 if (had != null) had.Severity = 0.001f; // below the first stage (0.04, Hediffs_Temperature.xml)
             }
-            Assert.False(SettlementClimate.SomeoneHomeIsCold(v.Settlement, v.Map, v.House, 0f),
+            Assert.False(SettlementClimate.SomeoneHomeIsCold(v.Settlement, v.Map, v.House, lit: false),
                 "the hearth wants to burn with nobody home and nobody hurt by the cold");
 
             Pawn cold = household[0];
             Hediff hurt = HediffMaker.MakeHediff(TemperatureDefOf.Hypothermia, cold);
             hurt.Severity = 0.25f; // the minor stage (0.2 to 0.35, Hediffs_Temperature.xml)
             cold.health.AddHediff(hurt);
-            Assert.True(SettlementClimate.SomeoneHomeIsCold(v.Settlement, v.Map, v.House, 0f),
+            Assert.True(SettlementClimate.SomeoneHomeIsCold(v.Settlement, v.Map, v.House, lit: false),
                 "one of the house's own freezing away from home does not ask its hearth to burn");
 
             float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(cold).min;
@@ -366,7 +366,7 @@ namespace SimWorld.Tests.AI
                 p.Position = OpenGround(v).First();
             }
             Assert.True(TemperatureInjuryUtility.AmbientTemperature(baby) < TemperatureInjuryUtility.ComfortableTemperatureRange(baby).min);
-            Assert.True(SettlementClimate.SomeoneHomeIsCold(v.Settlement, v.Map, v.House, 0f),
+            Assert.True(SettlementClimate.SomeoneHomeIsCold(v.Settlement, v.Map, v.House, lit: false),
                 "a cold guest baby lying in the house does not ask its hearth to burn");
         }
     }

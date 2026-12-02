@@ -170,7 +170,7 @@ namespace SimWorld.Building
                 if (!(HeaterOf(map, d) is ThingWithComps heater) || heater.GetComp<CompFlickable>() is not CompFlickable flick) continue;
                 bool wanted = d.householdId != Pawn_RelationsTracker.None && !d.beingDemolished
                     && SettlementClimate.TryComfortOf(settlement, d.householdId, out FloatRange comfy)
-                    && (outlook.DailyMean < comfy.min || SettlementClimate.SomeoneHomeIsCold(settlement, map, d, 0f));
+                    && (outlook.DailyMean < comfy.min || SettlementClimate.SomeoneHomeIsCold(settlement, map, d, lit: false));
                 if (flick.WantSwitchOn != wanted) flick.SetWantSwitchOn(wanted);
             }
         }

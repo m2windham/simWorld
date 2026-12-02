@@ -104,6 +104,7 @@ namespace SimWorld.Bench.Suites
             int momentsSeen = game.Storyteller.Moments.Count;
             ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             var power = new PowerReading();
+            var homeLife = new HomeLifeReading();
             var raids = new RaidReading(game);
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             var interval = Stopwatch.StartNew();
@@ -124,6 +125,7 @@ namespace SimWorld.Bench.Suites
                         if (now % 2500 == 0) watch.SampleBabies(watched);
                     }
                     if (Find.TickManager.TicksGame % PowerReading.Every == 0) power.Sample(game.CivilizationTarget.Seat ?? home, Find.TickManager.TicksGame);
+                    if (Find.TickManager.TicksGame % HomeLifeReading.Every == 0) homeLife.Sample(game.CivilizationTarget.Seat ?? home);
                 }
 
                 raids.DayTick();
@@ -158,6 +160,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
+                Console.WriteLine("  " + homeLife.Line(current));
                 Console.WriteLine("  " + raids.Line());
                 Console.WriteLine("  " + IndustryLine());
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());

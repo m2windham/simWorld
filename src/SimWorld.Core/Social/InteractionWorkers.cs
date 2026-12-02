@@ -51,6 +51,7 @@ namespace SimWorld.Social
 
         public override void Interacted(Pawn initiator, Pawn recipient)
         {
+            SocialTally.Insulted();
             recipient.needs.mood?.thoughts.memories.TryGainMemory(SocialThoughtDefOf.Insulted, initiator);
             SocialFightUtility.TryStartSocialFight(def, initiator, recipient);
         }
@@ -71,6 +72,7 @@ namespace SimWorld.Social
 
         public override void Interacted(Pawn initiator, Pawn recipient)
         {
+            SocialTally.Slighted();
             recipient.needs.mood?.thoughts.memories.TryGainMemory(SocialThoughtDefOf.WasSlighted, initiator);
             SocialFightUtility.TryStartSocialFight(def, initiator, recipient);
         }
@@ -121,6 +123,7 @@ namespace SimWorld.Social
             {
                 initiatorFight.otherPawn = recipient;
             }
+            if (started || startedOther) SocialTally.FightStarted();
             return started;
         }
 

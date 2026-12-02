@@ -142,13 +142,30 @@ namespace SimWorld.AI
         private static bool IsTooWarm(Pawn baby) =>
             RotUtility.AmbientTemperatureAt(baby.Map!, baby.Position) > TemperatureInjuryUtility.ComfortableTemperatureRange(baby).max;
 
+        /// <summary>
+        /// Whether <paramref name="baby"/> is safe lying at <paramref name="cell"/> (in <paramref name="bed"/>, if any).
+        /// Comfortable air is safe; cold air is safe only in a bed a fuelled hearth will warm. Warm air is safe while it
+        /// is short of the heat that hurts (<see cref="TemperatureInjuryUtility.SafeTemperatureRange"/>: heatstroke
+        /// accrues only past it) and the baby is not already recovering from heatstroke, which it sheds only in
+        /// comfortable air.
+        /// <para/>
+        /// Backlog item 10: before, any air above the baby's comfortable maximum (26 C) counted as unsafe, so every hot
+        /// afternoon a baby was carried out of its own house to a cooler neighbour's bed and left there; in the 600-day
+        /// seed-2025 arc a fifth of the hourly samples found a baby in another family's bed, most of them with its own
+        /// house merely warm. A family does not hand its infant to the neighbours on a summer day: the baby stays home
+        /// and is moved only when the heat would harm it. Cold is unchanged: a baby takes hypothermia it cannot shed
+        /// below its comfortable minimum, and the exposure lanes' rules for it stand.
+        /// </summary>
         private static bool IsSafeFor(Pawn baby, Thing? bed, IntVec3 cell)
         {
             Map.Map map = baby.Map!;
             FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(baby);
             float air = RotUtility.AmbientTemperatureAt(map, cell);
             if (comfy.Includes(air)) return true;
-            if (air > comfy.max || bed == null) return false;
+            if (air > comfy.max)
+                return air <= TemperatureInjuryUtility.SafeTemperatureRange(baby).max
+                    && baby.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Heatstroke) == null;
+            if (bed == null) return false;
             return SettlementClimate.WillWarm(map, bed);
         }
     }
