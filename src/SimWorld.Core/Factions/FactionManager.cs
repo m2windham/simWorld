@@ -46,16 +46,21 @@ namespace SimWorld.Factions
 
         public void FactionManagerTick()
         {
-            // Snapshot: a tick could in principle mutate the list (a faction defeated mid-tick); never
-            // iterate the live list while that happens.
-            // The copy reuses one list rather than allocating a new one every tick of the game.
-            tickSnapshot.Clear();
-            tickSnapshot.AddRange(allFactions);
-            for (int i = 0; i < tickSnapshot.Count; i++)
+            // Faction.FactionTick does nothing on any tick but a goodwill-check tick, so only those ticks pay for
+            // the copy below. It used to copy the whole faction list on every tick of the game to call a method
+            // that returned at once (RimWorld's own loop copies nothing).
+            if (Find.TickManager.TicksGame % Faction.GoodwillCheckInterval == 0)
             {
-                tickSnapshot[i].FactionTick();
+                // Snapshot: a tick could in principle mutate the list (a faction defeated mid-tick); never
+                // iterate the live list while that happens. The copy reuses one list rather than allocating.
+                tickSnapshot.Clear();
+                tickSnapshot.AddRange(allFactions);
+                for (int i = 0; i < tickSnapshot.Count; i++)
+                {
+                    tickSnapshot[i].FactionTick();
+                }
+                tickSnapshot.Clear();
             }
-            tickSnapshot.Clear();
 
             DiplomacyAI.Tick(this);
         }
