@@ -108,7 +108,7 @@ namespace SimWorld.Bench.Suites
         /// <summary>One line over the whole run: raids, the deaths in their windows, the largest.</summary>
         public string Summary()
         {
-            int lost = all.Sum(r => r.DeathsAfter ?? 0);
+            int lost = DeathsAfterRaids;
             Raid? biggest = all.OrderByDescending(r => r.Points).FirstOrDefault();
             int afterBigLoss = 0;
             for (int i = 0; i < all.Count; i++)
@@ -130,6 +130,17 @@ namespace SimWorld.Bench.Suites
                 + (biggest == null ? "-" : biggest.Points.ToString("0", CultureInfo.InvariantCulture) + " pts on day "
                     + (biggest.Tick / GenDate.TicksPerDay));
         }
+
+        /// <summary>Raids seen so far (<c>arc-result</c>'s <c>raids</c>).</summary>
+        public int Count => all.Count;
+
+        /// <summary>Citizens dead within three days of a raid, the same sum <see cref="Summary"/> prints. A raid whose
+        /// three days had not run out when the run ended counts none, as it always has, so a log from before this
+        /// property and one from after it pool together.</summary>
+        public int DeathsAfterRaids => all.Sum(r => r.DeathsAfter ?? 0);
+
+        /// <summary>The points of the largest raid so far, 0 when none came.</summary>
+        public float LargestPoints => all.Count == 0 ? 0f : all.Max(r => r.Points);
 
         private static int CitizenDeaths() => Find.Storyteller.deaths.Total;
     }
