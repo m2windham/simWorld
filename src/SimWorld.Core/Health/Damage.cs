@@ -47,6 +47,15 @@ namespace SimWorld.Health
         /// <summary>Explosions punch through every apparel layer down to the skin; data only until apparel exists.</summary>
         public bool harmAllLayersUntilOutside;
 
+        /// <summary>
+        /// How far past an outside part's remaining health a hit must go, as a share of that part's full health,
+        /// before it takes the part off for certain (RimWorld: <c>DamageDef.overkillPctToDestroyPart</c>, default
+        /// <c>0~0.7</c>). Between the two ends the chance rises in a line; a hit that would only just finish a
+        /// limb usually leaves it hanging on at one point instead. See
+        /// <see cref="DamageWorker_AddInjury.ReduceDamageToPreserveOutsideParts"/>.
+        /// </summary>
+        public FloatRange overkillPctToDestroyPart = new FloatRange(0f, 0.7f);
+
         private DamageWorker? workerInt;
 
         public DamageWorker Worker
@@ -154,6 +163,8 @@ namespace SimWorld.Health
                 return;
             }
             if (amount <= 0f) return;
+            amount = ReduceDamageToPreserveOutsideParts(amount, part, pawn);
+            if (amount <= 0f) return;
 
             HediffDef hediffDef = ChooseHediffDef(damageDef, part);
             var injury = (Hediff_Injury)HediffMaker.MakeHediff(hediffDef, pawn, part);
@@ -172,6 +183,31 @@ namespace SimWorld.Health
             result.lastHitPart = part;
             result.wounded = true;
             result.diminished = diminished;
+        }
+
+        /// <summary>
+        /// A blow that would take off an arm, a leg, a hand or a finger usually does not (RimWorld:
+        /// <c>DamageWorker_AddInjury.ReduceDamageToPreserveOutsideParts</c>, ported 1:1). When the hit is enough
+        /// to finish an outside, non-core part, the overkill — what is left over past the part's remaining health,
+        /// as a share of its full health — is read through <see cref="DamageDef.overkillPctToDestroyPart"/>: with
+        /// that chance the part goes, and otherwise the hit is cut to leave it at one point.
+        ///
+        /// <para/><b>Why it matters, and the backlog item that found it (45).</b> This port had no such rule, so
+        /// any wound that summed past a leg's thirty points severed it. On seed 2025 nine adults of one town lay
+        /// bedridden with both legs gone, all raid damage, and they starved once the people who fed them died.
+        /// A real fight leaves people with broken and slashed legs far more often than with no legs at all;
+        /// losing one takes a blow that goes well past what the limb could take.
+        /// </summary>
+        public float ReduceDamageToPreserveOutsideParts(float postArmorDamage, BodyPartRecord part, Pawn pawn)
+        {
+            if (part.depth != BodyPartDepth.Outside || part.IsCorePart) return postArmorDamage;
+            float partHealth = pawn.health.hediffSet.GetPartHealth(part);
+            if (postArmorDamage < partHealth) return postArmorDamage;
+            float maxHealth = part.def.GetMaxHealth(pawn);
+            if (maxHealth <= 0f) return postArmorDamage;
+            float overkillPct = (postArmorDamage - partHealth) / maxHealth;
+            if (Rand.Chance(def.overkillPctToDestroyPart.InverseLerpThroughRange(overkillPct))) return postArmorDamage;
+            return partHealth - 1f;
         }
 
         protected virtual HediffDef ChooseHediffDef(DamageDef damageDef, BodyPartRecord part)
