@@ -1153,7 +1153,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/AI",
       "status": "verified",
-      "tests": 259,
+      "tests": 262,
       "items": [
         {
           "id": "ai.thinktree",
@@ -1828,7 +1828,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Factions · Economy · Caravans",
       "status": "verified",
-      "tests": 306,
+      "tests": 308,
       "items": [
         {
           "id": "economy.goodwill",
