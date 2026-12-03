@@ -38,11 +38,10 @@ namespace SimWorld.Pawns
         /// <summary>
         /// Scales what a pawn in this stage is worth (RimWorld: read by the market-value stat when the thing
         /// being priced is a pawn).
-        /// <para/><b>Nothing reads this yet, and the reason is upstream of this def.</b> No pawn in this port
-        /// has a market value at all: <c>TradeUtility</c> prices a <c>ThingDef</c> rather than a thing, no
-        /// race ThingDef carries a <c>MarketValue</c> statBase, <c>Tradeable</c> holds a def and a count with
-        /// nowhere to put a pawn, and the civilization's wealth term deliberately excludes people. A factor
-        /// has nothing to multiply until a pawn can be priced; see the wiring audit's baseline entry.
+        /// <para/>Read by <c>Director.RaidSpoils.ValueOfHead</c>, which prices a head of livestock as its race's
+        /// <c>MarketValue</c> times this (backlog 61). Nothing else prices a pawn yet: <c>TradeUtility</c> prices a
+        /// <c>ThingDef</c>, <c>Tradeable</c> holds a def and a count, and the civilization's wealth term still
+        /// excludes people.
         /// </summary>
         public float marketValueFactor = 1f;
 

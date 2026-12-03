@@ -24,8 +24,11 @@
     <label>husky</label>
     <description>A large, hardy working dog.</description>
     <!-- Cold-hardy: recalled RimWorld value, not read. ComfyTemperatureMax is the stat default. -->
+    <!-- MarketValue: recalled RimWorld value (husky 250), not read. A head of livestock is worth what a trader
+         would give for it; raiders count it as spoils (Director/RaidSpoils.cs, backlog 61). -->
     <statBases>
       <ComfyTemperatureMin>-40</ComfyTemperatureMin>
+      <MarketValue>250</MarketValue>
     </statBases>
     <race>
       <baseHealthScale>1</baseHealthScale>
@@ -59,8 +62,10 @@
     <label>woolly ox</label>
     <description>A large, shaggy pack animal. Placid enough to milk and shear once tamed, but warier of people than a dog.</description>
     <!-- Cold-hardy: recalled RimWorld value, not read. ComfyTemperatureMax is the stat default. -->
+    <!-- MarketValue: recalled RimWorld value (muffalo 300), not read. -->
     <statBases>
       <ComfyTemperatureMin>-55</ComfyTemperatureMin>
+      <MarketValue>300</MarketValue>
     </statBases>
     <race>
       <baseHealthScale>1.5</baseHealthScale>
@@ -109,6 +114,10 @@
     <defName>Chicken</defName>
     <label>chicken</label>
     <description>A small, flighty domestic fowl kept for eggs and meat.</description>
+    <!-- MarketValue: recalled RimWorld value (chicken 20), not read. -->
+    <statBases>
+      <MarketValue>20</MarketValue>
+    </statBases>
     <race>
       <baseHealthScale>0.35</baseHealthScale>
       <baseBodySize>0.30</baseBodySize>

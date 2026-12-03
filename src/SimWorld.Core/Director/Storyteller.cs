@@ -88,6 +88,12 @@ namespace SimWorld.Director
 
         /// <summary>The lull after a raid that guts a town (<see cref="RaidAftermath"/>).</summary>
         public RaidAftermath raidAftermath = new RaidAftermath();
+
+        /// <summary>Winter closes the raiding season before industry (<see cref="RaidingSeason"/>).</summary>
+        public RaidingSeason raidingSeason = new RaidingSeason();
+
+        /// <summary>A people that beats raids off is left alone for a while (<see cref="RaidReputation"/>).</summary>
+        public RaidReputation raidReputation = new RaidReputation();
         public IncidentQueue incidentQueue = new IncidentQueue();
 
         /// <summary>Decides which chronicle entries are worth remembering as a moment (tracker item
@@ -175,6 +181,12 @@ namespace SimWorld.Director
             }
             adaptation.AdaptationTick(difficulty);
             raidAftermath.AftermathTick(Find.TickManager.TicksGame, deaths, StorytellerPawnEvents.LivingMemberCount);
+            IIncidentTarget? civ = null;
+            for (int t = 0; t < allIncidentTargets.Count && civ == null; t++)
+            {
+                if (allIncidentTargets[t] is CivilizationTarget) civ = allIncidentTargets[t];
+            }
+            if (civ != null) raidingSeason.SeasonTick(civ);
         }
 
         /// <summary>Executes a firing incident, recording it in the chronicle on success and always raising <see cref="IncidentFired"/>.</summary>
@@ -332,6 +344,14 @@ namespace SimWorld.Director
             RaidAftermath? ra = raidAftermath;
             Scribe_Deep.Look(ref ra, "raidAftermath");
             raidAftermath = ra ?? new RaidAftermath();
+
+            RaidingSeason? rs = raidingSeason;
+            Scribe_Deep.Look(ref rs, "raidingSeason");
+            raidingSeason = rs ?? new RaidingSeason();
+
+            RaidReputation? rr = raidReputation;
+            Scribe_Deep.Look(ref rr, "raidReputation");
+            raidReputation = rr ?? new RaidReputation();
 
             IncidentQueue? q = incidentQueue;
             Scribe_Deep.Look(ref q, "incidentQueue");
