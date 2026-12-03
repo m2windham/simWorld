@@ -367,6 +367,9 @@ namespace SimWorld.Tests.Building
                 }
                 DwellingPlanner.Plan(v.Settlement, map, dormitoryCovered: false);
                 Assert.DoesNotContain(old, v.Compound.dwellings);
+                // A new house has a bed per member of its household, not every bed of its plan, so the old house's
+                // spare beds go with it; the dormitory takes up the slack, as SettlementConstructionInitiative does.
+                BedEveryone(v);
             }
             Assert.Fail("still renewing after 40 passes");
             return renewed;

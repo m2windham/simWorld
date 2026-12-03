@@ -45,30 +45,61 @@ namespace SimWorld.Building
             compound.EnsureDwellingIds();
             NoteCompletions(map, compound);
             Demolish(map, compound);
-            int placed = Repair(map);
+            SortedDictionary<int, int> households = DwellingUtility.Households(settlement);
+            int placed = Repair(map, households);
 
             DwellingDef? def = DwellingUtility.PreferredDwellingDef();
             if (def == null || !dormitoryCovered) return placed;
-            int households = DwellingUtility.Households(settlement).Count;
-            while (DwellingUtility.CountBuiltOrPlanned(map) < households && DwellingUtility.CountUnderway(map) < DwellingTuning.MaxUnderway)
+            (List<int> waiting, int spokenFor) = HouseholdsWaiting(map, households);
+            while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && DwellingUtility.CountUnderway(map) < DwellingTuning.MaxUnderway)
             {
                 Dwelling? dwelling = TryFindPlot(map, compound, def) ?? TryOpenStreet(map, compound, def);
                 if (dwelling == null) break;
+                // Built for the household that will move in: the lowest-id one waiting, as AssignHomes hands the
+                // oldest finished house to it, past those a house already going up is for.
+                if (spokenFor < waiting.Count) dwelling.bedsRequired = households[waiting[spokenFor]] + DwellingTuning.SpareBeds;
+                spokenFor++;
                 compound.dwellings.Add(dwelling);
-                placed += PlaceMissingParts(map, dwelling);
+                placed += PlaceMissingParts(map, dwelling, households);
             }
             return placed;
         }
 
+        /// <summary>The households with no house, by id (the order <see cref="DwellingUtility.AssignHomes"/> houses
+        /// them in), and how many houses already going up or standing empty are for the first of them.</summary>
+        private static (List<int> Waiting, int SpokenFor) HouseholdsWaiting(Map.Map map, SortedDictionary<int, int> households)
+        {
+            var housed = new HashSet<int>();
+            int unassigned = 0;
+            IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
+            for (int i = 0; i < dwellings.Count; i++)
+            {
+                Dwelling d = dwellings[i];
+                if (d.beingDemolished) continue;
+                if (d.householdId != Pawns.Pawn_RelationsTracker.None) housed.Add(d.householdId);
+                else if (d.replacesId == 0 && d.replacedById == 0) unassigned++;
+            }
+            var waiting = new List<int>();
+            foreach (int household in households.Keys)
+            {
+                if (!housed.Contains(household)) waiting.Add(household);
+            }
+            return (waiting, unassigned);
+        }
+
         /// <summary>Plans again every part of every house that is neither standing nor planned.</summary>
-        public static int Repair(Map.Map map)
+        public static int Repair(Map.Map map) => Repair(map, null);
+
+        /// <summary>Plans again every part of every house that is neither standing nor planned, and a bed on a spare
+        /// spot for a household that has outgrown its house's beds (<see cref="Dwelling.bedsRequired"/>).</summary>
+        public static int Repair(Map.Map map, SortedDictionary<int, int>? households)
         {
             int placed = 0;
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
             for (int i = 0; i < dwellings.Count; i++)
             {
                 if (dwellings[i].beingDemolished) continue;
-                placed += PlaceMissingParts(map, dwellings[i]);
+                placed += PlaceMissingParts(map, dwellings[i], households);
             }
             return placed;
         }
@@ -82,12 +113,13 @@ namespace SimWorld.Building
         /// RimWorld has no such step: a player who wants a better house builds it and moves the beds (recalled).
         /// The order, the new before the old, is the one that keeps everybody under a roof.
         /// </summary>
-        public static Dwelling? Renew(Map.Map map, Dwelling old, DwellingDef def)
+        public static Dwelling? Renew(Map.Map map, Dwelling old, DwellingDef def, int bedsRequired = Dwelling.AllBeds)
         {
             SettlementCompound? compound = map.settlementCompound;
             if (compound == null || old.replacedById != 0 || old.beingDemolished || old.isHeritage) return null;
             Dwelling? replacement = TryFindPlot(map, compound, def);
             if (replacement == null) return null;
+            replacement.bedsRequired = bedsRequired;
             compound.dwellings.Add(replacement);
             compound.EnsureDwellingIds();
             replacement.replacesId = old.id;
@@ -112,7 +144,7 @@ namespace SimWorld.Building
         /// step (recalled: its player deconstructs and rebuilds by hand); this is the spec's own fallback (§7.7),
         /// done a house at a time rather than part by part, since the rungs' plans do not share their walls.
         /// </summary>
-        public static Dwelling? RenewInPlace(Map.Map map, Dwelling old, DwellingDef def)
+        public static Dwelling? RenewInPlace(Map.Map map, Dwelling old, DwellingDef def, int bedsRequired = Dwelling.AllBeds)
         {
             SettlementCompound? compound = map.settlementCompound;
             if (compound == null || old.replacedById != 0 || old.beingDemolished || old.isHeritage) return null;
@@ -135,7 +167,7 @@ namespace SimWorld.Building
                 }
             }
 
-            var replacement = new Dwelling(def, footprint, plot.Value.Rot);
+            var replacement = new Dwelling(def, footprint, plot.Value.Rot) { bedsRequired = bedsRequired };
             compound.dwellings.Add(replacement);
             compound.EnsureDwellingIds();
             replacement.replacesId = old.id;
@@ -401,23 +433,42 @@ namespace SimWorld.Building
             return true;
         }
 
-        private static int PlaceMissingParts(Map.Map map, Dwelling dwelling)
+        private static int PlaceMissingParts(Map.Map map, Dwelling dwelling, SortedDictionary<int, int>? households = null)
         {
             if (WaitsForOldToClear(map, dwelling)) return 0;
             int placed = 0;
             foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 rot) in dwelling.Parts)
             {
-                if (Dwelling.IsBuilt(map, kind, cell) || SiteAt(map, cell)) continue;
-                (ThingDef def, ThingDef? stuff) = DwellingUtility.PartDef(map, dwelling, kind);
-                if (!GenConstruct.CanPlaceBlueprintAt(def, cell, map, out _, rot)) continue;
-                ThingDef? blueprintDef = GenConstruct.BlueprintDefFor(def);
-                if (blueprintDef == null) continue;
-                var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
-                blueprint.stuffToUse = stuff;
-                GenSpawn.Spawn(blueprint, cell, map, rot);
-                placed++;
+                if (TryPlace(map, dwelling, kind, cell, rot)) placed++;
+            }
+
+            // A household that has grown into the beds its house was built with gets one more on a spare spot each,
+            // keeping DwellingTuning.SpareBeds over its members while the plan has room.
+            if (households == null || dwelling.householdId == Pawns.Pawn_RelationsTracker.None) return placed;
+            if (!households.TryGetValue(dwelling.householdId, out int members)) return placed;
+            int wanted = members + DwellingTuning.SpareBeds;
+            if (wanted <= dwelling.RequiredBeds) return placed;
+            int spot = 0;
+            foreach ((IntVec3 cell, Rot4 rot) in dwelling.BedSpots)
+            {
+                if (spot++ < dwelling.RequiredBeds) continue;
+                if (spot > wanted) break;
+                if (TryPlace(map, dwelling, DwellingPartKind.Bed, cell, rot)) placed++;
             }
             return placed;
+        }
+
+        private static bool TryPlace(Map.Map map, Dwelling dwelling, DwellingPartKind kind, IntVec3 cell, Rot4 rot)
+        {
+            if (Dwelling.IsBuilt(map, kind, cell) || SiteAt(map, cell)) return false;
+            (ThingDef def, ThingDef? stuff) = DwellingUtility.PartDef(map, dwelling, kind);
+            if (!GenConstruct.CanPlaceBlueprintAt(def, cell, map, out _, rot)) return false;
+            ThingDef? blueprintDef = GenConstruct.BlueprintDefFor(def);
+            if (blueprintDef == null) return false;
+            var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
+            blueprint.stuffToUse = stuff;
+            GenSpawn.Spawn(blueprint, cell, map, rot);
+            return true;
         }
 
         /// <summary>Whether a blueprint or frame already stands on <paramref name="cell"/>.</summary>
