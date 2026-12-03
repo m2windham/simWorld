@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4352,
+  "testsTotal": 4369,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -907,7 +907,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Health · Data/Core/Defs (bodies, hediffs, damages)",
       "status": "verified",
-      "tests": 231,
+      "tests": 239,
       "items": [
         {
           "id": "health.body",
@@ -1042,6 +1042,11 @@
         {
           "id": "health.woundinfection",
           "label": "Wound infections run as RimWorld's do and can be lost before antiseptics (backlog 60, 65; ideas of main's #105). The chance follows the wound's severity (a tenth at 1 to all at 12); a part already infected, or a pawn already immune, gets no second infection; a tend covers its base hours plus RimWorld's 3-hour overlap and is renewable only in the overlap; a beaten disease is no longer tended; each case draws RimWorld's 0.8-1.2 immunity spread. Before, 0 of 32 infections in a 600-day run were fatal: tends came within 1-2 hours and every course was won. Dressing an infected wound now does half of RimWorld's tend until Antiseptics (WoundInfectionCourseTests).",
+          "done": true
+        },
+        {
+          "id": "health.exciseinfection",
+          "label": "A healer cuts out an infection the body is losing to (backlog 67; WorkGiver_ExciseInfection, Doctor work between emergency and routine tending). The ExciseInfection recipe had shipped with no job to perform it, so every infection after a raid, dressed within the hour, still climbed to its extreme stage and about four in ten killed. Now an infection past its first stage and ahead of the patient's immunity is operated on where the patient lies by one of the settlement's healers with the recipe's skill (Medicine 4), at the recipe's odds; a part cut in the last half day is not reopened (ExciseInfectionTests).",
           "done": true
         }
       ],
@@ -2197,7 +2202,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Quests · Scenario · Letters (quests.moments' curator lives in src/SimWorld.Core/Director — see director.chronicle)",
       "status": "verified",
-      "tests": 69,
+      "tests": 78,
       "items": [
         {
           "id": "quests.scenario",
@@ -2251,7 +2256,12 @@
         },
         {
           "id": "quests.reprisal",
-          "label": "Refusing a tribute brings the reprisal its letter promises, in proportion. An unmet demand (turned down, left to lapse, or accepted with too little in the treasury when it falls due) costs goodwillOnRefusal with the rival every time. If that leaves the rival hostile and FactionRaidRules.CanRaidYet passes, the rival raids once, QuestPart_Tribute.ReprisalRaidDelayTicks later (2 days, unsourced), with raid points equal to the silver it demanded, so a bigger demand brings a bigger raid; a rival on middling terms only loses goodwill, and paying brings nothing. A 'Reprisal coming' letter warns. The letter's Risk and If-you-refuse lines read the same test the reprisal runs (QuestPart_Tribute.RefusalWouldBringRaid). A queued incident now carries its faction through a save.",
+          "label": "Refusing a tribute brings the reprisal its letter promises, in proportion. An unmet demand (turned down, left to lapse, or accepted with too little in the treasury when it falls due) costs goodwillOnRefusal with the rival every time. If that leaves the rival hostile and FactionRaidRules.CanRaidYet passes, the rival raids once, QuestPart_Tribute.ReprisalRaidDelayTicks later (2 days, unsourced), with raid points sized to what the rival could field against you (threat points times the strength gap, saved as QuestPart_Tribute.reprisalPoints), so a modest demand refused does not buy a modest punishment; a rival on middling terms only loses goodwill, and paying brings nothing. A 'Reprisal coming' letter warns. The letter's Risk and If-you-refuse lines read the same test the reprisal runs (QuestPart_Tribute.RefusalWouldBringRaid). A queued incident now carries its faction through a save.",
+          "done": true
+        },
+        {
+          "id": "quests.tributeburden",
+          "label": "A tribute asks what the town can bear and takes goods as well as silver (backlog 16; TributeBurden). Before, a demand was threat points times the strength gap and only silver counted, so a 20-person band was asked 255-750 silver when all it owned was worth a few hundred and every demand ended in the reprisal. Now the demand is at most a tenth of what the seat's stores could hand over (silver and goods worth carrying off, at market value) times the strength gap's DemandFactor, never more than the old figure; it is paid silver first, then a like share of each good, all or nothing, in defName order with no roll; a town with nothing to hand over is not asked (TributeBurdenTests).",
           "done": true
         }
       ],
