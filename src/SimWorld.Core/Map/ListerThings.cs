@@ -36,6 +36,15 @@ namespace SimWorld.Map
         /// Membership is read off the def alone, so like <see cref="PotentialBillGiver"/> it is always an
         /// order-preserving subsequence of <see cref="Plant"/>.</summary>
         HarvestablePlant,
+
+        /// <summary>A body (RimWorld: <c>ThingRequestGroup.Corpse</c>, every def whose class is <c>Corpse</c>).
+        /// The hauler of the dead and the settlement's gravedigger ask for this instead of walking every item
+        /// on the map to find the few that are bodies. An order-preserving subsequence of <see cref="Item"/>.</summary>
+        Corpse,
+
+        /// <summary>A building that is a place to haul to other than a stockpile cell: a grave (RimWorld keeps
+        /// these in <c>HaulDestinationManager</c>; this port asks the lister, which already indexes by group).</summary>
+        HaulDestination,
     }
 
     /// <summary>Every spawned Thing on the map, indexed by def and by broad category (RimWorld: <c>Verse.ListerThings</c>).</summary>
@@ -47,7 +56,7 @@ namespace SimWorld.Map
 
         /// <summary>Bumped on every add to or removal from a group, by group (<see cref="ThingRequestGroup.Everything"/>:
         /// any thing at all), so a cache built from one group's list can tell whether that list has changed since.</summary>
-        private readonly int[] groupVersions = new int[(int)ThingRequestGroup.HarvestablePlant + 1];
+        private readonly int[] groupVersions = new int[(int)ThingRequestGroup.HaulDestination + 1];
 
         public IReadOnlyList<Thing> AllThings => allThings;
 
@@ -118,8 +127,9 @@ namespace SimWorld.Map
             }
         }
 
-        /// <summary>The most groups one thing joins: a building, artificial, a bill giver and haulable.</summary>
-        private const int MaxGroupsPerThing = 4;
+        /// <summary>The most groups one thing joins: a building, artificial, a bill giver, a haul destination and
+        /// haulable.</summary>
+        private const int MaxGroupsPerThing = 5;
 
         /// <summary>Reused by <see cref="Add"/> and <see cref="Remove"/>, which call nothing that comes back here.</summary>
         private readonly ThingRequestGroup[] groupBuffer = new ThingRequestGroup[MaxGroupsPerThing];
@@ -139,9 +149,12 @@ namespace SimWorld.Map
                     groups[n++] = ThingRequestGroup.Building;
                     if (thing.def.mineable == false) groups[n++] = ThingRequestGroup.BuildingArtificial;
                     if (thing.def.HasComp(typeof(CompBillGiver)) || thing.def.AllRecipes.Count > 0) groups[n++] = ThingRequestGroup.PotentialBillGiver;
+                    // RimWorld: any def whose Thing is an IHaulDestination (a building with storage of its own).
+                    if (thing is global::SimWorld.Building.IHaulDestination) groups[n++] = ThingRequestGroup.HaulDestination;
                     break;
                 case ThingCategory.Item:
                     groups[n++] = ThingRequestGroup.Item;
+                    if (CorpseDefGenerator.IsCorpseDef(thing.def)) groups[n++] = ThingRequestGroup.Corpse;
                     break;
                 case ThingCategory.Plant:
                     groups[n++] = ThingRequestGroup.Plant;

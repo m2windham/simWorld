@@ -431,7 +431,7 @@ namespace SimWorld.Building
         /// built. On a tile with no roads it is still the middle the founders arrived at. The expression is
         /// restated rather than shared, because <c>GenStep_Roads</c> computes it inline.
         /// </summary>
-        private static IntVec3 RoadHub(Map.Map map) => new IntVec3(map.Size.x / 2, 0, map.Size.z / 2);
+        internal static IntVec3 RoadHub(Map.Map map) => new IntVec3(map.Size.x / 2, 0, map.Size.z / 2);
 
         /// <summary>
         /// One seeded draw over every candidate that <see cref="Fits"/>. It counts the fitting cells, draws an

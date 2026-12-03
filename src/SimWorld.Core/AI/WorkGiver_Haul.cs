@@ -26,6 +26,8 @@ namespace SimWorld.AI
             IReadOnlyList<Thing> haulables = map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver);
             for (int i = 0; i < haulables.Count; i++)
             {
+                // Bodies belong to WorkGiver_HaulCorpses, which knows about graves; this giver only knows cells.
+                if (haulables[i] is Corpse) continue;
                 if (NeedsHauling(haulables[i])) yield return haulables[i];
             }
         }
@@ -35,6 +37,7 @@ namespace SimWorld.AI
 
         public override bool HasJobOnThing(Pawn pawn, Thing thing, bool forced = false)
         {
+            if (thing is Corpse) return false;
             if (!NeedsHauling(thing)) return false;
             if (!Reachability.CanReach(pawn, thing, PathEndMode)) return false;
             if (!pawn.Map!.reservationManager.CanReserve(pawn, thing)) return false;
@@ -43,7 +46,7 @@ namespace SimWorld.AI
 
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)
         {
-            if (!HaulAIUtility.TryFindBestStockpileCell(pawn, thing, out IntVec3 cell)) return null;
+            if (thing is Corpse || !HaulAIUtility.TryFindBestStockpileCell(pawn, thing, out IntVec3 cell)) return null;
             return new Job(JobDefOf.HaulToCell, thing, cell) { haulMode = HaulMode.ToCellStorage };
         }
     }
