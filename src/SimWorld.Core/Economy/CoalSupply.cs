@@ -77,9 +77,10 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// Local deposits first; failing that, the cheapest-to-reach settlement (by <see cref="WorldPathFinder"/>
-        /// route cost, the same pathing <c>Caravans.Caravan</c> itself travels by) among
+        /// route cost, the same pathing <c>Caravans.Caravan</c> itself travels by, with the water legs
+        /// <see cref="SeaLanes"/> opens once the town can sail) among
         /// <paramref name="otherSettlementTiles"/> that has coal locally. <see cref="CoalAccess.None"/> when
-        /// neither exists — including when every candidate is unreachable (e.g. across open water).
+        /// neither exists — including when every candidate is unreachable (e.g. across water the town cannot yet sail).
         /// </summary>
         public static CoalAccess Evaluate(WorldGrid grid, int settlementTile, IReadOnlyList<int> otherSettlementTiles)
         {
@@ -93,6 +94,7 @@ namespace SimWorld.Economy
             }
 
             int? bestSource = null;
+            SeaReach reach = SeaLanes.ReachNow();
             float bestRouteCost = float.MaxValue;
             for (int i = 0; i < otherSettlementTiles.Count; i++)
             {
@@ -102,9 +104,7 @@ namespace SimWorld.Economy
                 float candidateLocal = SiteScorer.BestNearbyMagnitude(grid, candidate, DepositDefOf.Coal);
                 if (candidateLocal < LocalCoalFloor) continue;
 
-                if (!WorldPathFinder.FindPath(grid, settlementTile, candidate, out List<int> path) || path.Count < 2) continue;
-
-                float routeCost = TotalMovementCost(grid, path);
+                if (candidate == settlementTile || !SeaLanes.TryRoute(grid, settlementTile, candidate, reach, out float routeCost)) continue;
                 if (routeCost < bestRouteCost)
                 {
                     bestRouteCost = routeCost;
@@ -144,15 +144,14 @@ namespace SimWorld.Economy
             }
 
             Settlement? bestSource = null;
+            SeaReach reach = SeaLanes.ReachNow();
             float bestRouteCost = float.MaxValue;
             for (int i = 0; i < otherSettlements.Count; i++)
             {
                 Settlement candidate = otherSettlements[i];
                 if (candidate == settlement || !HasCoalAccess(grid, candidate)) continue;
 
-                if (!WorldPathFinder.FindPath(grid, settlement.tile, candidate.tile, out List<int> path) || path.Count < 2) continue;
-
-                float routeCost = TotalMovementCost(grid, path);
+                if (candidate.tile == settlement.tile || !SeaLanes.TryRoute(grid, settlement.tile, candidate.tile, reach, out float routeCost)) continue;
                 if (routeCost < bestRouteCost)
                 {
                     bestRouteCost = routeCost;
@@ -172,15 +171,5 @@ namespace SimWorld.Economy
         private static bool HasCoalAccess(WorldGrid grid, Settlement settlement) =>
             settlement.StoreCountOf(EconomyThingDefOf.Coal) > 0
             || SiteScorer.BestNearbyMagnitude(grid, settlement.tile, DepositDefOf.Coal) >= LocalCoalFloor;
-
-        private static float TotalMovementCost(WorldGrid grid, List<int> path)
-        {
-            float total = 0f;
-            for (int i = 0; i < path.Count - 1; i++)
-            {
-                total += WorldPathGrid.MovementCostBetween(grid, path[i], path[i + 1]);
-            }
-            return total;
-        }
     }
 }
