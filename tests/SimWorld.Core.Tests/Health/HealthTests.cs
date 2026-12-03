@@ -432,7 +432,8 @@ namespace SimWorld.Tests.Health
             Pawn p = NewHuman();
             HediffDef flu = HediffNamed("Flu");
             p.health.AddHediff(flu);
-            RunDays(1.5f, null, p);
+            // Each case is fought at its own pace (RimWorld's 0.8-1.2 spread), so the slowest wins in two days.
+            RunDays(2f, null, p);
             Assert.False(p.Dead);
             Assert.Equal(1f, p.health.immunity.GetImmunity(flu));
             Assert.True(p.health.hediffSet.HasHediff(flu));
@@ -449,12 +450,22 @@ namespace SimWorld.Tests.Health
             HediffDef plague = HediffNamed("Plague");
             untended.health.AddHediff(plague);
             tended.health.AddHediff(plague);
-            RunDays(2f, () => TendUtility.DoTend(tended, 1f), untended, tended);
+            // Each case is fought at its own pace (RimWorld's 0.8-1.2 spread), so the tended one is followed until
+            // it wins rather than for a fixed span.
+            float peak = 0f;
+            bool tendableOnceBeaten = false;
+            RunDays(3f, () =>
+            {
+                TendUtility.DoTend(tended, 1f);
+                peak = Math.Max(peak, tended.health.immunity.GetImmunity(plague));
+                Hediff? sick = tended.health.hediffSet.GetFirstHediffOfDef(plague);
+                if (sick != null && tended.health.immunity.GetImmunity(plague) >= 1f && sick.TendableNow()) tendableOnceBeaten = true;
+            }, untended, tended);
             Assert.True(untended.Dead);
             Assert.Same(plague, untended.health.DeathCauseHediff);
             Assert.False(tended.Dead);
-            Assert.Equal(1f, tended.health.immunity.GetImmunity(plague));
-            Assert.True(tended.health.hediffSet.GetFirstHediffOfDef(plague)!.IsTended);
+            Assert.Equal(1f, peak);
+            Assert.False(tendableOnceBeaten, "beaten, the disease is no longer tended (RimWorld's TendableNow)");
         }
 
         [Fact]

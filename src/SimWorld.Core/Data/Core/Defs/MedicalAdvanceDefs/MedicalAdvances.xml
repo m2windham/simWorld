@@ -16,6 +16,14 @@
                         (Lancet, 1870), a factor of about 0.35, read here as 0.4 on the infection itself
       Information 0.16  asepsis: steam sterilisation and gloves (1880s-90s), about another 0.6
     Antibiotics act on an infection already caught, so they are an immunity factor, not part of this line.
+    Treating an infection already caught (tendedInfectionTreatmentFactor, backlog 65) is a second line: what a
+    tend does to an infected wound, against RimWorld's own tend. It starts at half
+    (HealthTuning.PreModernInfectionTreatmentFactor): before Lister an infected wound was washed, drained and
+    dressed and the body had to win, and pyaemia, erysipelas and hospital gangrene killed most of the wounded who
+    died in the Crimea and the American Civil War.
+      Medieval   x1.2   spirits poured into the wound (Theodoric, Henri de Mondeville)
+      Industrial x2     carbolic irrigation of infected wounds (Lister, then Carrel-Dakin in 1915), capped at
+                        RimWorld's own tend
 
     Nothing here makes injury safe: bleeding, destroyed parts and untended wounds kill as before, and an
     infection still has to be fought by the body, only from a stronger position.
@@ -117,6 +125,7 @@
     <description>Distilled spirits and measured preparations: a dressing soaked in strong spirit festers less.</description>
     <research>Pharmacology</research>
     <tendedWoundInfectionFactor>0.9</tendedWoundInfectionFactor>
+    <tendedInfectionTreatmentFactor>1.2</tendedInfectionTreatmentFactor>
   </MedicalAdvanceDef>
 
   <!-- Industrial -->
@@ -127,6 +136,7 @@
     <description>Carbolic acid on the wound, the dressing and the surgeon's hands: most wounds that would have festered now heal clean.</description>
     <research>Antiseptics</research>
     <tendedWoundInfectionFactor>0.4</tendedWoundInfectionFactor>
+    <tendedInfectionTreatmentFactor>2</tendedInfectionTreatmentFactor>
     <tendQualityMaxOffset>0.05</tendQualityMaxOffset>
     <surgerySuccessFactor>1.1</surgerySuccessFactor>
   </MedicalAdvanceDef>

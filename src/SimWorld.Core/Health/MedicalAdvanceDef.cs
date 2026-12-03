@@ -45,6 +45,12 @@ namespace SimWorld.Health
         /// is part of the treatment, so an untended infection gets none of it.</summary>
         public float tendedInfectionImmunityFactor = 1f;
 
+        /// <summary>Multiplies what dressing an <b>already infected</b> wound does to the infection
+        /// (<see cref="MedicalPractice.InfectionTreatmentFactor"/>): spirits poured into it, carbolic irrigation.
+        /// The product starts from <see cref="HealthTuning.PreModernInfectionTreatmentFactor"/> and is capped at
+        /// RimWorld's own tend.</summary>
+        public float tendedInfectionTreatmentFactor = 1f;
+
         /// <summary>Diseases a citizen of the settlement is vaccinated against.</summary>
         public List<HediffDef> vaccinatedAgainst = new List<HediffDef>();
 
@@ -72,6 +78,7 @@ namespace SimWorld.Health
             if (research == null) yield return "research is null — an advance with no research behind it is never known.";
             if (tendedWoundInfectionFactor <= 0f) yield return "tendedWoundInfectionFactor must be above 0; medicine has never made a wound incapable of infection.";
             if (tendedInfectionImmunityFactor <= 0f) yield return "tendedInfectionImmunityFactor must be above 0.";
+            if (tendedInfectionTreatmentFactor <= 0f) yield return "tendedInfectionTreatmentFactor must be above 0.";
             if (vaccineImmunityFactor <= 0f) yield return "vaccineImmunityFactor must be above 0.";
             if (bonePermanentInjuryFactor < 0f) yield return "bonePermanentInjuryFactor must not be negative.";
             if (surgerySuccessFactor <= 0f) yield return "surgerySuccessFactor must be above 0.";

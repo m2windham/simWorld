@@ -26,8 +26,17 @@ namespace SimWorld.Health
             if (props == null) return 0f;
             float perDay = sick ? props.immunityPerDaySick : props.immunityPerDayNotSick;
             float perTick = perDay / GenDate.TicksPerDay;
-            if (sick) perTick *= pawn.ImmunityGainSpeed * MedicalPractice.ImmunityGainFactor(pawn, hediffDef);
+            if (sick) perTick *= pawn.ImmunityGainSpeed * MedicalPractice.ImmunityGainFactor(pawn, hediffDef) * CaseSpread(pawn, hediffDef);
             return perTick;
+        }
+
+        /// <summary>The case's own spread (<see cref="HediffComp_Immunizable.ImmunityGainSpread"/>) of the first
+        /// instance of <paramref name="def"/> the pawn carries, as RimWorld reads its disease instance; 1 if
+        /// none is found.</summary>
+        public static float CaseSpread(Pawn pawn, HediffDef def)
+        {
+            Hediff? instance = pawn.health.hediffSet.GetFirstHediffOfDef(def);
+            return instance?.TryGetComp<HediffComp_Immunizable>()?.ImmunityGainSpread ?? 1f;
         }
 
         public void ImmunityTick(Pawn pawn, bool sick)
@@ -60,6 +69,30 @@ namespace SimWorld.Health
         }
 
         public IReadOnlyList<ImmunityRecord> Records => immunityList;
+
+        /// <summary>
+        /// How likely <paramref name="pawn"/> is to contract <paramref name="diseaseDef"/> on
+        /// <paramref name="part"/> (RimWorld: <c>ImmunityHandler.DiseaseContractChanceFactor</c>): 0 for a pawn
+        /// that does not get sick, 0 if it already has this disease on this very part, and otherwise falling
+        /// from 1 to 0 as its immunity to it climbs to 0.6. A pawn who is fighting one wound infection, or has
+        /// just beaten one, has built the immunity that keeps the next wound from going septic; the infecter
+        /// reads this at or below 0.001 as "no" (backlog 60, main's #105).
+        /// </summary>
+        public float DiseaseContractChanceFactor(HediffDef diseaseDef, BodyPartRecord? part = null)
+        {
+            if (diseaseDef == null) throw new ArgumentNullException(nameof(diseaseDef));
+            if (!pawn.RaceProps.IsFlesh) return 0f;
+
+            List<Hediff> hediffs = pawn.health.hediffSet.hediffs;
+            for (int i = 0; i < hediffs.Count; i++)
+            {
+                if (hediffs[i].def == diseaseDef && ReferenceEquals(hediffs[i].Part, part)) return 0f;
+            }
+
+            ImmunityRecord? record = GetImmunityRecord(diseaseDef);
+            if (record != null) return GenMath.Lerp(1f, 0f, GenMath.Clamp01(record.immunity / 0.6f));
+            return 1f;
+        }
 
         public float GetImmunity(HediffDef def)
         {

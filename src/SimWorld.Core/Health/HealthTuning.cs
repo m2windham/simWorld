@@ -35,5 +35,26 @@ namespace SimWorld.Health
 
         /// <summary>Random spread applied to a tend's quality.</summary>
         public const float TendQualityVariance = 0.25f;
+
+        /// <summary>
+        /// How fast one case of a disease is fought, against the pawn's own immunity gain speed (RimWorld:
+        /// <c>ImmunityRecord.ImmunityChangePerTick</c> scales the sick gain by 0.8 to 1.2, drawn per disease
+        /// instance; the decompile has it, the wiki does not, and main's #105 left it open as "the
+        /// immunity-gain spread"). One person throws off one infection in a day and is laid low by the next:
+        /// real infections differ, by the germ and by the day, and the race against an infection is close
+        /// enough that this spread decides some of them.
+        /// </summary>
+        public static readonly FloatRange ImmunityGainSpreadRange = new FloatRange(0.8f, 1.2f);
+
+        /// <summary>
+        /// How much dressing an infected wound slows the infection before anything better than poultice,
+        /// drainage and rest is known: half of what RimWorld's tend does (<c>severityPerDayTended</c>), which is
+        /// read here as what carbolic irrigation and clean dressings achieve (backlog 65). Before Lister an
+        /// infected wound was cleaned, drained and dressed and the body had to win; pyaemia and hospital
+        /// gangrene killed most of the wounded who died in the American Civil War and the Crimea. This port's
+        /// own number, sized so that a pre-industrial town loses roughly a quarter to a third of its wound
+        /// infections, pinned by behaviour in WoundInfectionTreatmentTests, not as this literal.
+        /// </summary>
+        public const float PreModernInfectionTreatmentFactor = 0.5f;
     }
 }
