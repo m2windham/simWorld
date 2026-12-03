@@ -170,7 +170,8 @@ namespace SimWorld.Building
         /// <para/><paramref name="assumeNonNoRoofCellsAreRoofed"/> is RimWorld's third parameter: the fill may
         /// also travel through any cell outside the player's no-roof area, roofed or not, which is how
         /// <see cref="AutoBuildRoofAreaSetter"/> asks whether a roof <i>would</i> be held up once its neighbours
-        /// are built. Nobody paints a no-roof area here, so with it set every cell counts.
+        /// are built. A cell the player has put in <see cref="AreaManager.NoRoof"/> is the exception: it carries no roof
+        /// to travel through.
         /// <paramref name="ignoring"/> is this port's own, for <see cref="WouldCollapseRoofIfRemoved"/>; passing
         /// null is RimWorld's question exactly.
         ///
@@ -205,7 +206,7 @@ namespace SimWorld.Building
                 int index = WindowIndex(d.x, d.z);
                 if (stamp[index] == generation) continue;
                 stamp[index] = generation;
-                if (GenGrid.InBounds(neighbour, map) && (assumeNonNoRoofCellsAreRoofed || map.roofGrid.Roofed(neighbour))) queue[tail++] = neighbour;
+                if (GenGrid.InBounds(neighbour, map) && ((assumeNonNoRoofCellsAreRoofed && !map.areaManager.NoRoof[neighbour]) || map.roofGrid.Roofed(neighbour))) queue[tail++] = neighbour;
             }
 
             while (head < tail)
@@ -224,7 +225,7 @@ namespace SimWorld.Building
                     int index = WindowIndex(dx, dz);
                     if (stamp[index] == generation) continue;
                     stamp[index] = generation;
-                    if (assumeNonNoRoofCellsAreRoofed || map.roofGrid.Roofed(neighbour)) queue[tail++] = neighbour;
+                    if ((assumeNonNoRoofCellsAreRoofed && !map.areaManager.NoRoof[neighbour]) || map.roofGrid.Roofed(neighbour)) queue[tail++] = neighbour;
                 }
             }
             return false;

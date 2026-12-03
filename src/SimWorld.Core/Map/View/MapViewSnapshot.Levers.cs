@@ -51,7 +51,9 @@ namespace SimWorld.Map.View
                 BuildArea(map, map.areaManager.Home),
                 BuildArea(map, map.areaManager.SnowClear),
                 map.medicalCare,
-                BuildCitizenOrders(map));
+                BuildCitizenOrders(map),
+                BuildArea(map, map.areaManager.BuildRoof),
+                BuildArea(map, map.areaManager.NoRoof));
         }
 
         private static SettlementLevers AbsentLevers(string reason)
@@ -66,7 +68,9 @@ namespace SimWorld.Map.View
                 noCells,
                 noCells,
                 MedicalCareCategory.Best,
-                Array.Empty<CitizenOrdersView>());
+                Array.Empty<CitizenOrdersView>(),
+                noCells,
+                noCells);
         }
 
         private static List<BenchView> BuildBenches(SimWorld.Map.Map map)

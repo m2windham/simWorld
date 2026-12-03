@@ -26,8 +26,11 @@ namespace SimWorld.Building
     /// the rule here is: some holder on the border has a faction, and every holder that has one has the same
     /// one. A ruin's walls, and rock, have none, so a ruin or a cave is never roofed, as in RimWorld.
     ///
-    /// <para/><b>Not ported.</b> The player's no-roof area (nobody paints one here, so every cell is treated as
-    /// outside it); <c>BuildingProperties.allowAutoroof</c> (no shipped building opts out); the 26-region cap
+    /// <para/><b>The player's no-roof area wins</b> (RimWorld: <c>!map.areaManager.NoRoof[c]</c> in
+    /// <c>TryGenerateAreaNow</c>): a cell painted open to the sky is never marked for roofing, and the range check
+    /// does not count it as a roof to be. Backlog item 54, from main's #94.
+    ///
+    /// <para/><b>Not ported.</b> <c>BuildingProperties.allowAutoroof</c> (no shipped building opts out); the 26-region cap
     /// beside the 320-cell one (a <see cref="Room"/> here is cells, not regions); the portal-room check (a door is
     /// never a <see cref="Room"/> here); <c>TryGenerateAreaOnImpassable</c> (no caller in the decompile); the
     /// temporary-roof mote.
@@ -118,6 +121,7 @@ namespace SimWorld.Building
             foreach (IntVec3 c in cellsToRoof)
             {
                 if (map.roofGrid.RoofAt(c) != null) continue;
+                if (map.areaManager.NoRoof[c]) continue;
                 if (!RoofCollapseUtility.WithinRangeOfRoofHolder(c, map, assumeNonNoRoofCellsAreRoofed: true)) continue;
                 map.areaManager.BuildRoof[c] = true;
             }
