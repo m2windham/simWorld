@@ -443,7 +443,9 @@ namespace SimWorld.Tests.Building
             CorpseThing body = Dead(map, new IntVec3(20, 0, 20), Ours, "Bob");
             Assert.True(body.Spawned);
 
-            for (int tick = 0; tick < 12000 && body.Spawned; tick += 250)
+            // Until Bob is in a grave, not merely off the ground: a body in a hauler's hands is not spawned either,
+            // and a 250-tick step can end with the hauler still walking.
+            for (int tick = 0; tick < 12000 && body.holdingOwner == null; tick += 250)
             {
                 GraveyardInitiative.Run(settlement, map);
                 RunTicks(250, workers);
