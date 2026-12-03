@@ -388,7 +388,7 @@ namespace SimWorld.Health
             }
             if (!Downed)
             {
-                if (ShouldBeDowned()) MakeDowned();
+                if (ShouldBeDowned()) MakeDowned(dinfo);
             }
             else if (!ShouldBeDowned())
             {
@@ -449,7 +449,7 @@ namespace SimWorld.Health
         /// inside <see cref="ShouldBeDowned"/>'s own evaluation. Without the guard that pawn would be
         /// announced downed twice, and the storyteller charged twice for one event.
         /// </summary>
-        private void MakeDowned()
+        private void MakeDowned(DamageInfo? dinfo)
         {
             if (healthState != PawnHealthState.Mobile) return;
             healthState = PawnHealthState.Down;
@@ -465,7 +465,7 @@ namespace SimWorld.Health
             // nothing can heal it, and it will get up on its third birthday; charging the curve for every
             // baby born would read the arrival of a child as a colonist going down under fire, which is the
             // same kind of backwards this hook's own doc warns about for downed raiders.
-            if (!LifeStageForcesDowned) SimWorld.Director.StorytellerPawnEvents.Notify_PawnDowned(pawn);
+            if (!LifeStageForcesDowned) SimWorld.Director.StorytellerPawnEvents.Notify_PawnDowned(pawn, dinfo);
         }
 
         private void MakeUndowned()
