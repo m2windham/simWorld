@@ -120,14 +120,14 @@ namespace SimWorld.Building
                 Dwelling? replacement = null;
                 if (plotFree)
                 {
-                    replacement = DwellingPlanner.Renew(map, d, target);
+                    replacement = DwellingPlanner.Renew(map, d, target, BedsFor(d, households));
                     plotFree = replacement != null; // no free plot for one means none for the next either
                 }
                 // No free plot: rebuild on the house's own, while its household lodges in the dormitory. Never while
                 // short of beds, and only while the dormitory has a bed for every one of them.
                 if (replacement == null && !bedsShort && CanLodge(settlement, map, d, households))
                 {
-                    replacement = DwellingPlanner.RenewInPlace(map, d, target);
+                    replacement = DwellingPlanner.RenewInPlace(map, d, target, BedsFor(d, households));
                 }
                 if (replacement == null) continue;
                 Notify_RenewalStarted(compound);
@@ -135,6 +135,12 @@ namespace SimWorld.Building
             }
             return null;
         }
+
+        /// <summary>The beds a house renewing <paramref name="d"/> is built with: one per member of its household and
+        /// <see cref="DwellingTuning.SpareBeds"/> more (<see cref="Dwelling.bedsRequired"/>), or every bed of the plan
+        /// when it has none.</summary>
+        private static int BedsFor(Dwelling d, SortedDictionary<int, int> households) =>
+            households.TryGetValue(d.householdId, out int members) ? members + DwellingTuning.SpareBeds : Dwelling.AllBeds;
 
         /// <summary><see cref="WaitReason"/> when beds are fewer than citizens. Homes are still renewed then where
         /// the renewal adds beds to a crowded household (<see cref="AddsBeds"/>); stores, benches and walls wait.</summary>

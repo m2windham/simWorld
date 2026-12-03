@@ -114,10 +114,10 @@ namespace SimWorld.Tests.Quests
             Assert.True(silver > 0, "the demand scales with the points it was bought at");
 
             Assert.StartsWith("From: " + RivalName + ".", letter.text);
-            Assert.Contains("Asks: " + silver + " silver from your treasury, handed over "
+            Assert.Contains("Asks: " + silver + " silver's worth in silver or goods from your stores, handed over "
                 + GenDate.ToStringTicksToPeriod(DelayBefore(quest, demand)) + " after you accept.", letter.text);
             int drop = -(int)demand.goodwillOnRefusal;
-            Assert.Contains("Risk: if your treasury is short when it falls due, none is paid and the same happens as if you had refused.", letter.text);
+            Assert.Contains("Risk: if your stores are short when it falls due, none is paid and the same happens as if you had refused.", letter.text);
             Assert.Contains("If you refuse: goodwill with " + RivalName + " falls by " + drop, letter.text);
             Assert.DoesNotContain("A quest is available", letter.text);
         }
@@ -251,8 +251,9 @@ namespace SimWorld.Tests.Quests
         public void The_card_reads_the_treasury_and_the_time_left_now_not_when_the_letter_came()
         {
             TwoFactions();
-            (CivilizationTarget target, Settlement seat) = CivilizationHolding(0);
+            (CivilizationTarget target, Settlement seat) = CivilizationHolding(500);
             (Quest quest, ChoiceLetter letter) = Offer("Quest_Tribute", target);
+            seat.SetStoreCount(Silver, 0); // spent after the letter came
 
             QuestOfferView before = PendingFor(letter).Quest!;
             Assert.Equal(0, before.TreasurySilver);

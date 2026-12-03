@@ -55,7 +55,9 @@ namespace SimWorld.Quests
     /// asks a quarter more, each halving a quarter less, held between half and one and a half times. The reprisal
     /// raid is sized to the demand, so the same factor sizes the punishment: an empire's punitive expedition is
     /// larger than a raiding band's, but a demand never runs away from what the storyteller judged this
-    /// civilization can face. That is the "appropriate" Doug asked of the reprisal.
+    /// civilization can face. That is the "appropriate" Doug asked of the reprisal. The demand itself is then held
+    /// to what the town can bear and paid in silver or goods (<see cref="TributeBurden"/>, backlog 16); the
+    /// reprisal keeps the unheld figure.
     ///
     /// <para/><b>Which of them.</b> A seeded draw (<see cref="Rand.Current"/>, as the quest's own delays draw),
     /// weighted by leverage and nearness: the stronger the demander is against you the likelier, an enemy twice
@@ -177,11 +179,24 @@ namespace SimWorld.Quests
         public static List<Candidate> CandidatesFor(float points) =>
             Candidates().Where(c => Rounded(points * c.Factor) >= 1).ToList();
 
+        /// <summary>The candidates whose demand, held to what a treasury that could hand over
+        /// <paramref name="payable"/> can bear (<see cref="TributeBurden.Demand"/>), comes to at least one coin.
+        /// Nobody sends envoys to a town with nothing to give (backlog 16).</summary>
+        public static List<Candidate> CandidatesFor(float points, float payable) =>
+            Candidates().Where(c => Rounded(TributeBurden.Demand(points, c.Factor, payable)) >= 1).ToList();
+
         /// <summary>One demander for a demand at <paramref name="points"/>, drawn from <see cref="CandidatesFor"/>
         /// by <see cref="Candidate.Weight"/> on <paramref name="rand"/>; false when there is none.</summary>
-        public static bool TryPick(float points, RandomStream rand, out Candidate picked)
+        public static bool TryPick(float points, RandomStream rand, out Candidate picked) =>
+            TryPick(CandidatesFor(points), rand, out picked);
+
+        /// <summary>As <see cref="TryPick(float, RandomStream, out Candidate)"/>, among the candidates whose demand
+        /// a treasury that could hand over <paramref name="payable"/> can bear.</summary>
+        public static bool TryPick(float points, float payable, RandomStream rand, out Candidate picked) =>
+            TryPick(CandidatesFor(points, payable), rand, out picked);
+
+        private static bool TryPick(List<Candidate> candidates, RandomStream rand, out Candidate picked)
         {
-            List<Candidate> candidates = CandidatesFor(points);
             if (candidates.Count == 0)
             {
                 picked = default;

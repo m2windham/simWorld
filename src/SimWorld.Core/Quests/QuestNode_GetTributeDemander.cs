@@ -17,11 +17,14 @@ namespace SimWorld.Quests
     /// <item><c>storeAs_name</c> and <c>storeAs_reason</c>: its name and why it can make the demand, for the
     /// letter (<see cref="QuestNode_Letter"/> fills <c>[storeAs_name]</c> and <c>[storeAs_reason]</c>).</item>
     /// <item><see cref="demandStoreAs"/>: the threat points from <see cref="pointsRef"/> times this demander's
-    /// <see cref="TributeDemanders.DemandFactor"/>.</item>
+    /// <see cref="TributeDemanders.DemandFactor"/>, held to what the treasury can bear
+    /// (<see cref="TributeBurden.Demand"/>, backlog 16).</item>
+    /// <item><see cref="demandStoreAs"/> plus <c>_reprisal</c>: the unheld figure, which sizes the reprisal raid
+    /// (<see cref="QuestNode_Tribute.reprisalRef"/>).</item>
     /// </list>
     ///
-    /// <para/>The dry run fails when nobody could demand anything at these points, so the script is not offered
-    /// at all (PR 116's rule: a demand needs someone real to make it).
+    /// <para/>The dry run fails when nobody could demand anything at these points from what the town holds, so
+    /// the script is not offered at all (PR 116's rule: a demand needs someone real to make it).
     ///
     /// <para/><b>Points.</b> A quest offer reaches here through <see cref="IncidentWorker_GiveQuest"/>, whose
     /// category is not a threat, so <see cref="StorytellerUtility.DefaultParmsNow"/> hands it no points and the
@@ -40,19 +43,25 @@ namespace SimWorld.Quests
         public string demandStoreAs = "demandSilver";
 
         protected override bool TestRunInt(Slate slate) =>
-            TributeDemanders.CandidatesFor(Points(slate)).Count > 0;
+            TributeDemanders.CandidatesFor(Points(slate), Payable()).Count > 0;
 
         protected override void RunInt()
         {
             Slate slate = QuestGen.slate;
             float points = Points(slate);
-            if (!TributeDemanders.TryPick(points, Rand.Current, out TributeDemanders.Candidate picked)) return;
+            float payable = Payable();
+            if (!TributeDemanders.TryPick(points, payable, Rand.Current, out TributeDemanders.Candidate picked)) return;
 
             slate.Set(storeAs, picked.Faction.loadID);
             slate.Set(storeAs + "_name", picked.Faction.name);
             slate.Set(storeAs + "_reason", TributeDemanders.ReasonText(picked));
-            slate.Set(demandStoreAs, points * picked.Factor);
+            slate.Set(demandStoreAs, TributeBurden.Demand(points, picked.Factor, payable));
+            slate.Set(demandStoreAs + "_reprisal", points * picked.Factor);
         }
+
+        /// <summary>What the civilization's treasury could hand over now (<see cref="TributeBurden.PayableValue"/>).</summary>
+        private static float Payable() =>
+            TributeBurden.PayableValue(QuestCivilization.TreasuryOf(QuestCivilization.Current));
 
         /// <summary>The threat the demand is priced from: the slate's points, or, when it carries none, the
         /// civilization's threat points now. 0 with neither.</summary>
