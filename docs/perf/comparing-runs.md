@@ -54,7 +54,8 @@ same numbers.
 ## Reading the report
 
 Each row is one reading pooled over the runs: the mean, each run's value in
-brackets, the difference, and **detects**, the half-width of the 95% interval of
+brackets (in log file name order, so the same seed sits in the same place in both
+columns), the difference, and **detects**, the half-width of the 95% interval of
 the difference (Welch's t). That half-width is the smallest difference these runs
 could tell from seed noise. A row says `signal` when the difference is larger than
 that and `noise` when it is not.
@@ -81,8 +82,60 @@ game got better.
 
 ## Worked example: PR 142 (raid reach, violent-only adaptation)
 
-WORKED_EXAMPLE
+PR 142 narrowed which raids teach the storyteller to adapt and how far raiders reach
+into a settlement. Before is `ebc2b63`, the commit before it; after is `ee3370a`.
+Four seeds each, 600 days. The logs predate the `arc-result:` line, so the tool read
+them from the prose (and left births out, which those logs never counted).
+
+| reading | before | after | diff | detects |
+| --- | --- | --- | --- | --- |
+| deaths | 15.8 | 13.8 | -2 | ±5.0 |
+| raids | 26 | 28.2 | +2.3 | ±5.7 |
+| raid deaths per raid (pooled) | 0.58 | 0.40 | -0.18 (-32%) | ±0.23 |
+| deaths.Injury | 12.5 | 8.8 | -3.8 | ±6.1 |
+| pop at day 600 | 39.2 | 34.5 | -4.8 | ±6.5 |
+| moodMean | 0.71 | 0.72 | +0.00 | ±0.02 |
+| foodStores | 2,521 | 2,901 | +380 | ±1,760 |
+| Industrial reached on day | 457 | 439 | -18 | ±69 |
+
+Every row says `noise`. Raids got a little more frequent and each one a third less
+deadly, which is the direction PR 142 aimed for, but a 32% drop in deaths per raid is
+inside what four seeds can tell from chance. The honest reading is "consistent with
+what the PR meant, not shown by it". Seed 102 alone, the run that started the alarm,
+went from 19 deaths to 13; nothing pooled says the PR made the settlement worse.
+
+Note what a one-seed reading would have claimed: seed 102 more than halves its raid
+deaths (19 to 9), seed 99 does not move (12 to 12) and seed 2025 rises (14 to 15).
+Any one of them could have been written up as the result.
 
 ## What it can detect
 
-DETECTION
+The **detects** column is the answer for a given comparison. From four seeds a side
+on the arc run, the smallest change that shows as `signal` is about:
+
+| reading | detects (4 seeds) | as a share of the mean |
+| --- | --- | --- |
+| deaths in 600 days | ±5 | about 33% |
+| raid deaths per raid | ±0.23 | about 40% |
+| population at day 600 | ±6.5 | about 17% |
+| mean mood | ±0.02 | about 3% |
+| food stores at day 600 | ±1,760 | about 65% |
+| fights | ±28 | about 50% |
+| Bronze / Industrial era day | ±20 / ±69 days | about 15% |
+
+So four seeds catch a change that moves deaths by a third, population by a sixth or
+an era by a fortnight to two months. They do not catch a 10% change in deaths, and
+food stores at one day are almost too noisy to use; `foodStoresMin` and `moodMin` are
+steadier ways to ask about lean times.
+
+The half-width shrinks with more seeds, a little faster than one over the square root
+because the t value falls too:
+
+| seeds a side | detects, relative to four seeds |
+| --- | --- |
+| 4 | 1.0 |
+| 8 | about 0.6 |
+| 16 | about 0.4 |
+
+Eight seeds on four cores take about two hours for both arms; sixteen take about four.
+Pick the count from the size of change you expect, before you look at the result.

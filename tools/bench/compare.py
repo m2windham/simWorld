@@ -260,8 +260,15 @@ def compare(before: list[Run], after: list[Run], keys: list[str] | None = None) 
         keys += sorted(k for k in present if k.startswith("deaths.")
                        and any(r.values.get(k, 0) for r in before + after))
         keys += sorted(k for k in present if k.startswith("killedBy."))
-        keys += ["pop", "popPeak", "births", "wanderers", "unhousedMean", "unhousedMax", "unhousedShare", "mood", "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth",
-                 "raidLargest", "insults", "slights", "fights"]
+        fixed = ["pop", "popPeak", "births", "wanderers", "unhousedMean", "unhousedMax", "unhousedShare", "mood",
+                 "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth", "raidLargest", "insults", "slights",
+                 "fights"]
+        # A reading some logs never recorded (births, from logs older than the arc-result line) would pool as a
+        # row of zeros and read "same every run". Leave it out and say so instead.
+        missing = [k for k in fixed if not all(k in r.values for r in before + after)]
+        keys += [k for k in fixed if k not in missing]
+        if missing:
+            out.append("Not in every log, so left out: " + ", ".join(missing) + ".\n")
         keys += sorted((k for k in present if k.startswith("eraDay.")),
                        key=lambda k: statistics.fmean(r.values[k] for r in before + after if k in r.values))
 
