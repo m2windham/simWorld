@@ -113,6 +113,21 @@ namespace SimWorld.Tests.Health
         }
 
         [Fact]
+        public void With_nobody_standing_who_could_dress_the_wound_waiting_in_bed_is_not_asked()
+        {
+            CoreMap map = NewMap(8);
+            Faction f = Colony();
+            Pawn hurt = SpawnHuman(map, new IntVec3(1, 0, 1), f, "Hurt");
+            Bruise(hurt);
+            Assert.False(PatientRestUtility.SomeoneCouldTend(hurt));
+
+            Pawn healer = SpawnHuman(map, new IntVec3(5, 0, 5), f, "Healer");
+            Assert.True(PatientRestUtility.SomeoneCouldTend(hurt));
+            healer.health.ForceDowned = true;
+            Assert.False(PatientRestUtility.SomeoneCouldTend(hurt));
+        }
+
+        [Fact]
         public void A_hungry_patient_with_an_undressed_wound_still_gets_up_to_eat()
         {
             CoreMap map = NewMap(8);

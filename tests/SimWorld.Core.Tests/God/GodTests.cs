@@ -80,10 +80,10 @@ namespace SimWorld.Tests.God
         private static void InflictSevereInjuries(Pawn p)
         {
             DamageDef cut = DefDatabase<DamageDef>.GetNamed("Cut");
-            cut.Worker.Apply(new DamageInfo(cut, 50f, hitPart: Part(p, "left leg")), p);
-            cut.Worker.Apply(new DamageInfo(cut, 50f, hitPart: Part(p, "right leg")), p);
-            cut.Worker.Apply(new DamageInfo(cut, 50f, hitPart: Part(p, "left arm")), p);
-            cut.Worker.Apply(new DamageInfo(cut, 50f, hitPart: Part(p, "right arm")), p);
+            cut.Worker.Apply(new DamageInfo(cut, 60f, hitPart: Part(p, "left leg")), p);
+            cut.Worker.Apply(new DamageInfo(cut, 60f, hitPart: Part(p, "right leg")), p);
+            cut.Worker.Apply(new DamageInfo(cut, 60f, hitPart: Part(p, "left arm")), p);
+            cut.Worker.Apply(new DamageInfo(cut, 60f, hitPart: Part(p, "right arm")), p);
             cut.Worker.Apply(new DamageInfo(cut, 20f, hitPart: Part(p, "torso")), p);
         }
 

@@ -103,8 +103,8 @@ namespace SimWorld.Tests.Director
             Pawn victim = NewHuman("Bryn");
             CivilizationOf(victim);
             Pawn raider = Raider();
-            Hit(victim, raider, "Bullet", 35f, "left leg");
-            Hit(victim, raider, "Bullet", 35f, "right leg");
+            Hit(victim, raider, "Bullet", 60f, "left leg");
+            Hit(victim, raider, "Bullet", 60f, "right leg");
             Assert.False(victim.Dead);
 
             for (int elapsed = 0; elapsed < 3 * GenDate.TicksPerDay && !victim.Dead; elapsed += 250) RunTicks(250, victim);

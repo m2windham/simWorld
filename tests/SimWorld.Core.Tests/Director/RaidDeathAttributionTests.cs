@@ -115,8 +115,8 @@ namespace SimWorld.Tests.Director
         /// their own, so nobody tending them means dying of it hours later.</summary>
         private static void DownWithBleedingStumps(Pawn victim, Pawn? by, string damage = "Bullet")
         {
-            Hit(victim, by, damage, 35f, "left leg");
-            Hit(victim, by, damage, 35f, "right leg");
+            Hit(victim, by, damage, 60f, "left leg");
+            Hit(victim, by, damage, 60f, "right leg");
         }
 
         /// <summary>Ticks until <paramref name="pawn"/> dies, reporting whether it was ever seen down on the way.</summary>
