@@ -45,14 +45,20 @@ namespace SimWorld.Tests.World
             return world;
         }
 
-        /// <summary>Jumps the clock a whole year at a time and ticks emergence directly — the same
-        /// "advance the clock, then invoke the interval-gated method" idiom <c>SettlementTests.AdvanceYear</c>
-        /// already uses, since single-stepping centuries of ticks would make these tests far too slow.</summary>
+        /// <summary>Jumps the clock one check at a time (<see cref="EmergenceTuning.CheckIntervalTicks"/>) and
+        /// ticks emergence directly — the same "advance the clock, then invoke the interval-gated method" idiom
+        /// <c>SettlementTests.AdvanceYear</c> already uses, since single-stepping centuries of ticks would make
+        /// these tests far too slow.</summary>
         private static void RunYears(global::SimWorld.World.World world, int years, ref int tick)
         {
-            for (int year = 0; year < years; year++)
+            for (int year = 0; year < years; year++) RunOneYear(world, ref tick);
+        }
+
+        private static void RunOneYear(global::SimWorld.World.World world, ref int tick)
+        {
+            for (int check = 0; check < GenDate.TicksPerYear / EmergenceTuning.CheckIntervalTicks; check++)
             {
-                tick += GenDate.TicksPerYear;
+                tick += EmergenceTuning.CheckIntervalTicks;
                 Find.TickManager.DebugSetTicksGame(tick);
                 world.emergence.Tick(world);
             }
@@ -278,9 +284,7 @@ namespace SimWorld.Tests.World
                         s.AddStatisticalPeople(EmergenceTuning.ExpansionPopulationThreshold);
                     }
                 }
-                tick += GenDate.TicksPerYear;
-                Find.TickManager.DebugSetTicksGame(tick);
-                world.emergence.Tick(world);
+                RunOneYear(world, ref tick);
             }
 
             // The claim this test's name makes is the cap, so that is what it asserts — plus that expansion
@@ -290,6 +294,83 @@ namespace SimWorld.Tests.World
             // pacing roll's business, not the cap's.
             int playerSettlements = world.Settlements.Count(s => s.faction == player);
             Assert.InRange(playerSettlements, 2, EmergenceTuning.MaxSettlementsPerFaction);
+        }
+
+        // ----- A lone town meets its neighbours within years, and they settle where it can meet them (backlog 13) -----
+
+        private static readonly string[] LoneSeeds = { "lone-a", "lone-b", "lone-c", "lone-d", "lone-e", "lone-f", "lone-g", "lone-h" };
+
+        /// <summary>Runs <paramref name="seed"/>'s lone town until its first neighbour arrives or
+        /// <paramref name="years"/> pass. Returns the years it took (0 when none came), and the newcomer.</summary>
+        private static (int Years, global::SimWorld.World.World World, Settlement Home, Settlement? Newcomer) FirstNeighbour(string seed, int years)
+        {
+            Find.TickManager = new TickManager();
+            global::SimWorld.World.World world = SoloWorldWithPlayerSettlement(seed);
+            Settlement home = world.Settlements.Single();
+            int tick = 0;
+            for (int year = 1; year <= years; year++)
+            {
+                RunOneYear(world, ref tick);
+                Settlement? newcomer = world.Settlements.FirstOrDefault(s => s.faction != null && !s.faction.def.isPlayer);
+                if (newcomer != null) return (year, world, home, newcomer);
+            }
+            return (0, world, home, null);
+        }
+
+        /// <summary>
+        /// Settlers, herders and refugees drift into empty land within a generation; a lone Neolithic town was
+        /// not alone for sixty years. Over eight seeds, most lone towns meet a neighbour inside three years and
+        /// nearly all inside six. The band, not a year, is the contract: the roll is each seed's own.
+        /// </summary>
+        [Fact]
+        public void A_lone_town_meets_its_first_neighbour_within_a_few_years()
+        {
+            var years = LoneSeeds.Select(seed => FirstNeighbour(seed, 6).Years).ToList();
+            int withinThree = years.Count(y => y > 0 && y <= 3);
+            int withinSix = years.Count(y => y > 0);
+            Assert.True(withinThree >= 5, "met within three years: " + string.Join(", ", years));
+            Assert.True(withinSix >= 7, "met within six years: " + string.Join(", ", years));
+        }
+
+        /// <summary>
+        /// A newcomer settles where the town it came to can meet it: within
+        /// <see cref="EmergenceTuning.MigrationReachDays"/> of travel, over water only as its own age allows.
+        /// Before, it took the best site anywhere on the planet, which on most worlds was another landmass
+        /// nobody could reach, so it never traded, demanded tribute or raided.
+        /// </summary>
+        [Fact]
+        public void A_newcomer_settles_within_travel_of_the_town_it_comes_to()
+        {
+            int met = 0, near = 0;
+            foreach (string seed in LoneSeeds)
+            {
+                (int years, global::SimWorld.World.World world, Settlement home, Settlement? newcomer) = FirstNeighbour(seed, 8);
+                if (years == 0) continue;
+                met++;
+                Dictionary<int, float> reach = MigrationReach.TravelDaysWithin(
+                    world.grid, new[] { home.tile },
+                    SimWorld.Director.RaidReach.SeaReachOf(newcomer!.faction!.def.techLevel), EmergenceTuning.MigrationReachDays);
+                if (reach.ContainsKey(newcomer.tile)) near++;
+            }
+            Assert.True(met >= 7, "met " + met);
+            // A home on an island too small to hold a second town is the honest exception: then the newcomer
+            // settles wherever it can, as before.
+            Assert.True(near >= met - 1, "near " + near + " of " + met);
+        }
+
+        [Fact]
+        public void An_empty_world_fills_faster_than_a_crowded_one_and_never_slower_than_the_old_ceiling()
+        {
+            float previous = 0f;
+            for (int rivals = 0; rivals <= 10; rivals++)
+            {
+                float mtb = EmergenceTuning.NewCivilizationMTBYearsFor(rivals);
+                Assert.True(mtb >= previous, "rivals " + rivals);
+                Assert.True(mtb <= EmergenceTuning.NewCivilizationMTBYears, "rivals " + rivals);
+                previous = mtb;
+            }
+            Assert.True(EmergenceTuning.NewCivilizationMTBYearsFor(0) <= 2f, "a lone town waits years, not decades");
+            Assert.Equal(EmergenceTuning.NewCivilizationMTBYears, EmergenceTuning.NewCivilizationMTBYearsFor(10));
         }
 
         // ----- Scribe round trip: the manager's own random stream resumes, not restarts -----
