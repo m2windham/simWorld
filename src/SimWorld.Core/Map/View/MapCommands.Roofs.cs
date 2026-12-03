@@ -76,7 +76,7 @@ namespace SimWorld.Map.View
                     if (roof != null && roof.isThickRoof)
                     {
                         return MapCommandResult.Refused(
-                            "Nothing can take away the thick rock roof at " + cells[i] + ".");
+                            "The mountain overhead cannot be dug away at " + cells[i] + ".");
                     }
                 }
             }
