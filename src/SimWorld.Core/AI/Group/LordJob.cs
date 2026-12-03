@@ -1,4 +1,5 @@
 using SimWorld.Factions;
+using SimWorld.Pawns;
 using SimWorld.Sim;
 
 namespace SimWorld.AI.Group
@@ -19,6 +20,17 @@ namespace SimWorld.AI.Group
         /// RimWorld's runs inside <c>Rand.Seed = loadID * 193</c>, so any roll made here is the same on every
         /// load and moves nobody else's dice.</summary>
         public abstract StateGraph CreateGraph();
+
+        /// <summary>A member walked off the map (<see cref="PawnLostCondition.ExitedMap"/>), told before the lord
+        /// decides whether it is now empty. Nothing by default.</summary>
+        public virtual void Notify_PawnExitedMap(Lord lord, Pawn pawn)
+        {
+        }
+
+        /// <summary>The last member is gone and the lord is about to dissolve. Nothing by default.</summary>
+        public virtual void Notify_LordDissolving(Lord lord)
+        {
+        }
 
         public virtual void ExposeData()
         {
@@ -54,6 +66,12 @@ namespace SimWorld.AI.Group
         public static readonly IntRange AssaultTimeBeforeGiveUp = new IntRange(26000, 38000);
 
         private Faction? assaulterFaction;
+
+        /// <summary>Head of livestock this raid has driven off so far (backlog 61).</summary>
+        private int livestockTaken;
+
+        /// <summary>Head of livestock this raid has driven off so far.</summary>
+        public int LivestockTaken => livestockTaken;
 
         /// <summary>RimWorld's flag of the same name. Every raid strategy RimWorld makes a
         /// <c>LordJob_AssaultColony</c> for passes true.</summary>
@@ -93,10 +111,53 @@ namespace SimWorld.AI.Group
             return graph;
         }
 
+        /// <summary>
+        /// A raider leaving in good order drives off livestock (backlog 61; SimWorld's own, RimWorld's raiders
+        /// never take animals). Real raids went for the herds first, and a band that held the field until it chose
+        /// to go home had hours to round them up; a band that broke and ran (<see cref="LordToil_PanicFlee"/>)
+        /// drove nothing. Each raider who walks off the map from <see cref="LordToil_ExitMap"/> takes up to
+        /// <see cref="Director.RaidSpoils.HeadsDrivenPerRaider"/> head of the people's livestock, and the raid
+        /// as a whole never more than <see cref="Director.RaidSpoils.MaxShareOfHerdTaken"/> of the herd.
+        /// </summary>
+        public override void Notify_PawnExitedMap(Lord lord, Pawn pawn)
+        {
+            if (!(lord.CurLordToil is LordToil_ExitMap)) return;
+            Map.Map? map = lord.Map;
+            if (map == null || assaulterFaction == null) return;
+            int herd = Director.RaidSpoils.HerdWithinReach(map, null, assaulterFaction).Count;
+            int allowed = (int)((herd + livestockTaken) * Director.RaidSpoils.MaxShareOfHerdTaken) - livestockTaken;
+            int heads = System.Math.Min(Director.RaidSpoils.HeadsDrivenPerRaider, allowed);
+            if (heads <= 0) return;
+            livestockTaken += Director.RaidSpoils.DriveOffLivestock(map, null, assaulterFaction, heads);
+        }
+
+        /// <summary>
+        /// Whether the band was beaten off (backlog 46, <see cref="Director.RaidReputation"/>): it broke and ran
+        /// (<see cref="LordToil_PanicFlee"/>) or fell to the last man. A band that gave up and walked home in good
+        /// order held the field for half a day, and that is not a defeat anyone tells stories about.
+        /// </summary>
+        public static bool WasRepulsed(Lord lord) =>
+            lord.CurLordToil is LordToil_PanicFlee
+            || (lord.numPawnsEverGained > 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained);
+
+        /// <summary>The town is told what the raid drove off, once, as the last raider goes.</summary>
+        public override void Notify_LordDissolving(Lord lord)
+        {
+            if (assaulterFaction != null && assaulterFaction.def.humanlikeFaction && WasRepulsed(lord))
+                Find.Storyteller?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction.name);
+            if (livestockTaken <= 0 || assaulterFaction == null) return;
+            string who = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
+            string heads = livestockTaken == 1 ? "one head" : livestockTaken + " head";
+            Find.LetterStack?.ReceiveLetter("Livestock driven off",
+                who + " drove off " + heads + " of livestock as they left.", Letters.LetterDefOf.NegativeEvent);
+            Find.Storyteller?.RecordChronicle("Raid: " + who + " drove off " + heads + " of livestock.");
+        }
+
         public override void ExposeData()
         {
             Scribe_References.Look(ref assaulterFaction, "assaulterFaction");
             Scribe_Values.Look(ref canTimeoutOrFlee, "canTimeoutOrFlee", true);
+            Scribe_Values.Look(ref livestockTaken, "livestockTaken");
         }
     }
 }

@@ -19,7 +19,7 @@ namespace SimWorld.Director
     {
         internal SettlementRaidOutcome(
             bool resolved, bool repelled, float defenceStrength, float raidStrength, int defendersMustered,
-            int citizensKilled, int cohortLosses, int raidersKilled, int goodsLooted)
+            int citizensKilled, int cohortLosses, int raidersKilled, int goodsLooted, int livestockTaken = 0)
         {
             Resolved = resolved;
             Repelled = repelled;
@@ -30,6 +30,7 @@ namespace SimWorld.Director
             CohortLosses = cohortLosses;
             RaidersKilled = raidersKilled;
             GoodsLooted = goodsLooted;
+            LivestockTaken = livestockTaken;
         }
 
         /// <summary>False only for the degenerate call that had nothing to resolve — no raiders left alive to
@@ -64,12 +65,16 @@ namespace SimWorld.Director
         /// <summary>Total item count carried off across every store. Zero on a repelled raid.</summary>
         public int GoodsLooted { get; }
 
+        /// <summary>Head of livestock driven off (backlog 61). Zero on a repelled raid, and wherever the
+        /// settlement has no interior for a herd to stand on.</summary>
+        public int LivestockTaken { get; }
+
         /// <summary>Everyone the settlement lost, however they were represented.</summary>
         public int TotalLivesLost => CitizensKilled + CohortLosses;
 
         /// <summary>True when this raid left the settlement measurably different — the property the whole
         /// module exists to make true, and the one <c>UnwatchedRaidTests</c> asserts on.</summary>
-        public bool ChangedTheWorld => TotalLivesLost > 0 || GoodsLooted > 0 || RaidersKilled > 0;
+        public bool ChangedTheWorld => TotalLivesLost > 0 || GoodsLooted > 0 || RaidersKilled > 0 || LivestockTaken > 0;
     }
 
     /// <summary>
@@ -234,9 +239,21 @@ namespace SimWorld.Director
             int raidersKilled = KillRaiders(livingRaiders, raiderDeaths, rand);
             int looted = repelled ? 0 : Loot(settlement, rand);
 
+            // Livestock (backlog 61): a band that got in drives off what it can keep together on the road
+            // home, the same rule the fought path applies to raiders leaving in good order.
+            int herdTaken = 0;
+            Map.Map? interior = settlement.InteriorMap;
+            if (!repelled && interior != null)
+            {
+                int survivors = livingRaiders.Count;
+                int herd = RaidSpoils.LivestockCount(interior, settlement.faction);
+                int cap = Math.Min(survivors * RaidSpoils.HeadsDrivenPerRaider, (int)(herd * RaidSpoils.MaxShareOfHerdTaken));
+                herdTaken = RaidSpoils.DriveOffLivestock(interior, settlement.faction, attacker, cap);
+            }
+
             var outcome = new SettlementRaidOutcome(
                 true, repelled, defenceStrength, raidStrength, musteredHeads,
-                citizensKilled, cohortLost, raidersKilled, looted);
+                citizensKilled, cohortLost, raidersKilled, looted, herdTaken);
             RecordChronicle(settlement, attacker, outcome);
             return outcome;
         }
@@ -473,6 +490,7 @@ namespace SimWorld.Director
             if (outcome.TotalLivesLost > 0) cost.Add(Count(outcome.TotalLivesLost) + " lost defending it");
             if (outcome.RaidersKilled > 0) cost.Add(Count(outcome.RaidersKilled) + " of the attackers dead");
             if (outcome.GoodsLooted > 0) cost.Add(Num(outcome.GoodsLooted) + " goods carried off");
+            if (outcome.LivestockTaken > 0) cost.Add(Num(outcome.LivestockTaken) + " head of livestock driven off");
 
             string tail = cost.Count == 0 ? "; it had nothing left to take" : "; " + string.Join(", ", cost);
             Find.Storyteller.RecordChronicle("Raid: " + head + tail + ".");

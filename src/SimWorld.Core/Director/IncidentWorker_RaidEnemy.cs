@@ -87,14 +87,23 @@ namespace SimWorld.Director
         private const int ClosewalkTries = 30;
 
         /// <summary>
-        /// Points to spend, a faction to send, and no lull on (<see cref="RaidAftermath"/>): raiders who have just
-        /// stripped a town move on for a season. A forced firing is a decision someone else already made and
-        /// is not held back.
+        /// Points to spend, a faction to send, and no lull on: raiders who have just stripped a town move on for a
+        /// season (<see cref="RaidAftermath"/>), nobody raids in winter before industry (<see cref="RaidingSeason"/>),
+        /// and a people that has been beating raids off is left alone for a while (<see cref="RaidReputation"/>).
+        /// A forced firing is a decision someone else already made and is not held back.
         /// </summary>
         protected override bool CanFireNowSub(IncidentParms parms) =>
             parms.points > 0f
-            && (parms.forced || !Find.Storyteller.raidAftermath.InRespite(Find.TickManager.TicksGame))
+            && (parms.forced || !InLull(parms.target))
             && ResolveFaction(parms) != null;
+
+        /// <summary>Whether any of the raid lulls holds for <paramref name="target"/> now.</summary>
+        public static bool InLull(IIncidentTarget? target)
+        {
+            int now = Find.TickManager.TicksGame;
+            Storyteller st = Find.Storyteller;
+            return st.raidAftermath.InRespite(now) || st.raidReputation.Deters(now) || RaidingSeason.InLull(target);
+        }
 
         protected override bool TryExecuteWorker(IncidentParms parms)
         {
@@ -138,13 +147,14 @@ namespace SimWorld.Director
             Map.Map? map = ArrivalMapFor(civ, LastRaidSettlement);
             if (map != null)
             {
-                parms.location = Arrive(pawns, faction, map, Rand.Current);
+                parms.location = Arrive(pawns, faction, map, LastRaidSettlement, Rand.Current);
                 if (LastRaidSettlement != null) parms.location.tile = LastRaidSettlement.tile;
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, null, parms.location, pawns, why);
             }
             else if (LastRaidSettlement != null)
             {
                 LastRaidOutcome = SettlementRaidResolver.Resolve(LastRaidSettlement, pawns, faction, Rand.Current);
+                if (LastRaidOutcome.Value.Repelled) Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
                 parms.location = new Letters.EventLocation(LastRaidSettlement.tile);
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
             }
@@ -264,9 +274,10 @@ namespace SimWorld.Director
         /// computed the edge cell once and spawned the whole squad on that single cell — a bug, not a
         /// simplification: a raid arrived as one stack of pawns standing inside each other.
         /// </summary>
-        private static Letters.EventLocation Arrive(IReadOnlyList<Pawn> pawns, Faction faction, Map.Map map, RandomStream rand)
+        private static Letters.EventLocation Arrive(IReadOnlyList<Pawn> pawns, Faction faction, Map.Map map,
+            SimWorld.World.Settlement? settlement, RandomStream rand)
         {
-            IntVec3 entry = FindEntryCell(map, faction, rand);
+            IntVec3 entry = FindEntryCell(map, faction, settlement, rand);
             // Where the god view marks it: the entry cell, and where each raider came in.
             Letters.EventLocation location = Letters.EventLocation.On(map, entry);
             for (int i = 0; i < pawns.Count; i++)
@@ -315,38 +326,96 @@ namespace SimWorld.Director
 
         /// <summary>
         /// The squad's entry cell (RimWorld: <c>RCellFinder.TryFindRandomPawnEntryCell</c>): a standable edge
-        /// cell from which the people being raided can be walked to. The port used to take any edge cell at
-        /// all, and when that cell was water or rock every raider was spawned onto it, stood in a region-less
-        /// cell, could reach nothing, and re-ran its whole think tree every tick until it froze to death: a
-        /// 60-day run went from ten minutes to over an hour on the seeds where that happened. Falls back to
-        /// a standable edge cell that reaches nobody (an enclosed town still gets raided), and only then to
-        /// any edge cell.
+        /// cell under open sky from which the people being raided can be walked to. The port used to take any
+        /// edge cell at all, and when that cell was water or rock every raider was spawned onto it, stood in a
+        /// region-less cell, could reach nothing, and re-ran its whole think tree every tick until it froze to
+        /// death: a 60-day run went from ten minutes to over an hour on the seeds where that happened.
+        /// <para/>
+        /// <b>Open sky</b> (backlog 62): RimWorld's finder also refuses a roofed cell, so a war band never
+        /// materialises inside a cave mouth or under an overhanging mountain at the map edge. A band walks in
+        /// across open ground; it does not appear out of the rock.
+        /// <para/>
+        /// Falls back, in order, to an open-sky standable edge cell that reaches nobody (an enclosed town still
+        /// gets raided), a roofed standable one, and only then any edge cell.
         /// </summary>
-        private static IntVec3 FindEntryCell(Map.Map map, Faction faction, RandomStream rand)
+        private static IntVec3 FindEntryCell(Map.Map map, Faction faction, SimWorld.World.Settlement? settlement, RandomStream rand)
         {
-            IntVec3? target = RaidTarget(map, faction);
-            IntVec3? standable = null;
+            IntVec3? target = RaidTarget(map, faction, settlement);
+            IntVec3? openSky = null;
+            IntVec3? roofed = null;
             for (int i = 0; i < EntryTries; i++)
             {
                 IntVec3 c = RandomEdgeCell(map, rand);
                 if (!GenGrid.Standable(c, map)) continue;
+                if (GenGrid.Roofed(c, map))
+                {
+                    roofed ??= c;
+                    continue;
+                }
                 if (target == null || map.reachability.CanReachCells(c, target.Value)) return c;
-                standable ??= c;
+                openSky ??= c;
             }
-            return standable ?? RandomEdgeCell(map, rand);
+            return openSky ?? roofed ?? RandomEdgeCell(map, rand);
         }
 
-        /// <summary>Where the raid is going: the first spawned humanlike not of the raiding faction, or null
-        /// on a map with nobody to raid.</summary>
-        private static IntVec3? RaidTarget(Map.Map map, Faction faction)
+        /// <summary>
+        /// Where the raid is going: the people of the settlement it came for (backlog 62). It used to be the
+        /// first humanlike on the map not of the raiding faction, which could be a passing trader, a visitor or
+        /// a prisoner standing somewhere the town is not, so the entry cell was chosen to reach the wrong
+        /// person. Now it is the citizen of the raided settlement nearest the middle of where its people are:
+        /// a raid comes for the town, and the town is where most of it stands. Draw-free, so it moves no roll.
+        /// <para/>
+        /// With no settlement named (a hand-posed target), the town is whoever on the map is hostile to the
+        /// raiders, and only failing that anybody not of their faction. Null on a map with nobody to raid.
+        /// </summary>
+        internal static IntVec3? RaidTarget(Map.Map map, Faction faction, SimWorld.World.Settlement? settlement)
         {
+            var people = new List<Pawn>();
             IReadOnlyList<Pawn> all = map.mapPawns.AllPawnsSpawned;
-            for (int i = 0; i < all.Count; i++)
+            if (settlement != null)
             {
-                Pawn p = all[i];
-                if (p.RaceProps.Humanlike && !p.Dead && p.Faction != faction) return p.Position;
+                IReadOnlyList<Pawn> citizens = settlement.Citizens;
+                for (int i = 0; i < citizens.Count; i++)
+                {
+                    Pawn p = citizens[i];
+                    if (p != null && !p.Dead && p.Spawned && p.Map == map && p.RaceProps.Humanlike) people.Add(p);
+                }
             }
-            return null;
+            if (people.Count == 0)
+            {
+                for (int i = 0; i < all.Count; i++)
+                {
+                    Pawn p = all[i];
+                    if (p.RaceProps.Humanlike && !p.Dead && p.Faction != faction && p.Faction != null
+                        && p.Faction.HostileTo(faction)) people.Add(p);
+                }
+            }
+            if (people.Count == 0)
+            {
+                for (int i = 0; i < all.Count; i++)
+                {
+                    Pawn p = all[i];
+                    if (p.RaceProps.Humanlike && !p.Dead && p.Faction != faction) people.Add(p);
+                }
+            }
+            if (people.Count == 0) return null;
+
+            long sx = 0, sz = 0;
+            for (int i = 0; i < people.Count; i++)
+            {
+                sx += people[i].Position.x;
+                sz += people[i].Position.z;
+            }
+            int cx = (int)(sx / people.Count), cz = (int)(sz / people.Count);
+            Pawn best = people[0];
+            long bestD = long.MaxValue;
+            for (int i = 0; i < people.Count; i++)
+            {
+                long dx = people[i].Position.x - cx, dz = people[i].Position.z - cz;
+                long d = dx * dx + dz * dz;
+                if (d < bestD) { bestD = d; best = people[i]; }
+            }
+            return best.Position;
         }
 
         /// <summary>A random cell on one of the four map edges (RimWorld's usual raid entry point) — the

@@ -161,8 +161,10 @@ namespace SimWorld.AI.Group
             if (cond == PawnLostCondition.IncappedOrKilled || cond == PawnLostCondition.MadePrisoner) numPawnsLostViolently++;
 
             if (lordManager == null || !lordManager.lords.Contains(this)) return;
+            if (cond == PawnLostCondition.ExitedMap) curJob?.Notify_PawnExitedMap(this, pawn);
             if (ownedPawns.Count == 0)
             {
+                curJob?.Notify_LordDissolving(this);
                 lordManager.RemoveLord(this);
                 return;
             }
