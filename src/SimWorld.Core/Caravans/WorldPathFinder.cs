@@ -17,6 +17,19 @@ namespace SimWorld.Caravans
         public static bool FindPath(WorldGrid grid, int start, int end, out List<int> path)
         {
             if (grid == null) throw new ArgumentNullException(nameof(grid));
+            return FindPath(grid, start, end, (from, to) => WorldPathGrid.MovementCostBetween(grid, from, to), out path);
+        }
+
+        /// <summary>
+        /// The same search with the cost of each step supplied by <paramref name="stepCost"/> (from tile, to tile),
+        /// a step costing <see cref="WorldPathGrid.ImpassableMovementDifficulty"/> or more being closed. A trade
+        /// route that may cross water reads its costs from <see cref="Economy.SeaLanes"/> through this; a caravan
+        /// on foot keeps <see cref="WorldPathGrid.MovementCostBetween"/>.
+        /// </summary>
+        public static bool FindPath(WorldGrid grid, int start, int end, Func<int, int, float> stepCost, out List<int> path)
+        {
+            if (grid == null) throw new ArgumentNullException(nameof(grid));
+            if (stepCost == null) throw new ArgumentNullException(nameof(stepCost));
             path = new List<int>();
 
             if (start == end)
@@ -50,7 +63,7 @@ namespace SimWorld.Caravans
                 foreach (int neighbor in grid.NeighborsOf(current.tile))
                 {
                     if (visited.Contains(neighbor)) continue;
-                    float edgeCost = WorldPathGrid.MovementCostBetween(grid, current.tile, neighbor);
+                    float edgeCost = stepCost(current.tile, neighbor);
                     if (edgeCost >= WorldPathGrid.ImpassableMovementDifficulty) continue;
 
                     float tentative = gScore[current.tile] + edgeCost;

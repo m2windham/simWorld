@@ -69,6 +69,7 @@ namespace SimWorld.Bench.Suites
             SimWorld.World.Settlement? home = game.CivilizationTarget.Seat;
             if (home == null) throw new InvalidOperationException("arc: the new game founded no settlement");
             GodCommands.OpenSettlement(home.tile);
+            Console.WriteLine(OreTradeReading.RoutesLine(home));
 
             ResearchManager research = Find.ResearchManager;
             var finished = new List<(int Day, ResearchProjectDef Def)>();
@@ -109,6 +110,7 @@ namespace SimWorld.Bench.Suites
             var study = new ResearchReading();
             var raids = new RaidReading(game);
             var care = new CareReading();
+            var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             var interval = Stopwatch.StartNew();
             long ticks = 0;
@@ -131,6 +133,7 @@ namespace SimWorld.Bench.Suites
                     if (Find.TickManager.TicksGame % HomeLifeReading.Every == 0) homeLife.Sample(game.CivilizationTarget.Seat ?? home);
                     if (Find.TickManager.TicksGame % ResearchReading.Every == 0) study.Sample(game.CivilizationTarget.Seat ?? home);
                     if (Find.TickManager.TicksGame % CareReading.Every == 0) care.Sample(game.CivilizationTarget.Seat ?? home);
+                    if (Find.TickManager.TicksGame % InfectionReading.Every == 0) infection.Sample(game.CivilizationTarget.Seat ?? home);
                 }
 
                 raids.DayTick();
@@ -165,6 +168,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + MoodReading.Line(current));
                 Console.WriteLine("  " + MoodReading.ComfortLine(current));
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
+                Console.WriteLine("  " + OreTradeReading.Line(current));
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
                 Console.WriteLine("  " + wear.Line(current));
@@ -173,6 +177,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + care.Line(current));
                 Console.WriteLine("  " + DeadReading.Line(current));
                 Console.WriteLine("  " + GroundReading.Line(current));
+                Console.WriteLine("  " + infection.Line());
                 Console.WriteLine("  " + IndustryLine());
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
                 Console.WriteLine("  " + study.Line());

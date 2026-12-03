@@ -74,25 +74,23 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// The cheapest real path between two settlement tiles, with no war/peace gating (see
-        /// <see cref="RouteOpen"/> for that). <see cref="TradeRouteAccess.None"/> when no path exists at all.
+        /// <see cref="RouteOpen"/> for that), by land and by as much water as the town's research opens
+        /// (<see cref="SeaLanes.ReachNow"/>). <see cref="TradeRouteAccess.None"/> when no path exists at all.
         /// Two settlements on the same tile connect for free (0 cost, no markup) rather than going through
         /// the pathfinder at all.
         /// </summary>
-        public static TradeRouteAccess Evaluate(WorldGrid grid, int fromTile, int toTile)
+        public static TradeRouteAccess Evaluate(WorldGrid grid, int fromTile, int toTile) =>
+            Evaluate(grid, fromTile, toTile, SeaLanes.ReachNow());
+
+        /// <summary>
+        /// The same evaluation for goods that can go as far onto the water as <paramref name="reach"/> allows
+        /// (see <see cref="SeaLanes"/>); with <see cref="SeaReach.None"/> it is the caravan's own overland route.
+        /// </summary>
+        public static TradeRouteAccess Evaluate(WorldGrid grid, int fromTile, int toTile, SeaReach reach)
         {
             if (grid == null) throw new ArgumentNullException(nameof(grid));
             if (fromTile == toTile) return TradeRouteAccess.Connected(0f, 1f);
-
-            if (!WorldPathFinder.FindPath(grid, fromTile, toTile, out List<int> path) || path.Count < 2)
-            {
-                return TradeRouteAccess.None;
-            }
-
-            float routeCost = 0f;
-            for (int i = 0; i < path.Count - 1; i++)
-            {
-                routeCost += WorldPathGrid.MovementCostBetween(grid, path[i], path[i + 1]);
-            }
+            if (!SeaLanes.TryRoute(grid, fromTile, toTile, reach, out float routeCost)) return TradeRouteAccess.None;
             return TradeRouteAccess.Connected(routeCost, 1f + routeCost * RoutePremiumPerMovementCost);
         }
 
