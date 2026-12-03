@@ -37,6 +37,7 @@
 
   <ThingDef ParentName="BaseNaturalRock">
     <defName>Sandstone</defName>
+    <isNaturalRock>true</isNaturalRock>
     <label>sandstone</label>
     <mineableThing>ChunkSandstone</mineableThing>
     <mineableYield>1</mineableYield>
@@ -49,6 +50,7 @@
 
   <ThingDef ParentName="BaseNaturalRock">
     <defName>Granite</defName>
+    <isNaturalRock>true</isNaturalRock>
     <label>granite</label>
     <mineableThing>ChunkGranite</mineableThing>
     <mineableYield>1</mineableYield>
@@ -61,6 +63,7 @@
 
   <ThingDef ParentName="BaseNaturalRock">
     <defName>Limestone</defName>
+    <isNaturalRock>true</isNaturalRock>
     <label>limestone</label>
     <mineableThing>ChunkLimestone</mineableThing>
     <mineableYield>1</mineableYield>
