@@ -32,6 +32,8 @@ namespace SimWorld.Pawns
     /// <see cref="Building.JobDriver_HaulToBuildingSite"/> carries through this tracker today; the other
     /// abstract carries (<see cref="AI.JobDriver_HaulToCell"/>, <see cref="AI.JobDriver_FoodDeliver"/>,
     /// <see cref="AI.JobDriver_ButcherCorpse"/>, <see cref="AI.JobDriver_Warden_Feed"/>) still keep their own.
+    /// <see cref="AI.JobDriver_HaulToContainer"/> carries a body into a grave through it and ends with
+    /// <see cref="TryTransferCarriedThingTo"/>.
     /// </summary>
     public sealed class Pawn_CarryTracker : IExposable
     {
@@ -107,6 +109,23 @@ namespace SimWorld.Pawns
             Thing? thing = carriedThing;
             carriedThing = null;
             thing?.Destroy(DestroyMode.Vanish);
+        }
+
+        /// <summary>
+        /// Hands what is in hand to <paramref name="container"/> (RimWorld:
+        /// <c>carryTracker.innerContainer.TryTransferToContainer</c>, which <c>Toils_Haul.DepositHauledThingInContainer</c>
+        /// calls): the whole Thing, as itself, goes inside and the hands are empty. A body put in a grave. False,
+        /// with the Thing still in hand, when there is nothing in hand or the container will not hold it — the
+        /// job's end then puts it down at the pawn's feet, as for any carry that did not arrive.
+        /// </summary>
+        public bool TryTransferCarriedThingTo(ThingOwner container)
+        {
+            if (container == null) throw new ArgumentNullException(nameof(container));
+            Thing? thing = carriedThing;
+            if (thing == null || thing.Destroyed) return false;
+            if (!container.TryAdd(thing)) return false;
+            carriedThing = null;
+            return true;
         }
 
         /// <summary>
