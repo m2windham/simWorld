@@ -172,6 +172,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + raids.Line());
                 Console.WriteLine("  " + care.Line(current));
                 Console.WriteLine("  " + DeadReading.Line(current));
+                Console.WriteLine("  " + GroundReading.Line(current));
                 Console.WriteLine("  " + IndustryLine());
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
                 Console.WriteLine("  " + study.Line());
