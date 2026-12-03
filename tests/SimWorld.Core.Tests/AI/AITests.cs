@@ -599,6 +599,9 @@ namespace SimWorld.Tests.AI
             CoreMap map = NewMap(6, 6);
             Pawn pawn = SpawnHuman(map, new IntVec3(0, 0, 0), "Miner");
             Thing rock = SpawnRock(map, new IntVec3(2, 0, 0));
+            // Marked, as a settlement or a player would: a mining job ends once its cell carries no mark.
+            map.designationManager.AddDesignation(new global::SimWorld.Designations.Designation(
+                new LocalTargetInfo(rock.Position), global::SimWorld.Designations.DesignationDefOf.Mine));
 
             pawn.jobs.StartJob(new Job(JobDefOf.Mine, rock));
             Assert.NotNull(pawn.jobs.curJob);

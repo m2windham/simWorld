@@ -65,8 +65,9 @@ namespace SimWorld.Tests.Health
             // (Damages_Crush.xml — what a ceiling does, and the reason a roof collapse no longer reports
             // itself as a beating; see Building.RoofCollapserImmediate), and Deterioration
             // (Damages_Deterioration.xml — what weather does to things left outside), and Frostbite
-            // (Damages_Temperature.xml — what deep cold does to fingers and toes).
-            Assert.Equal(11, DefDatabase<DamageDef>.DefCount);
+            // (Damages_Temperature.xml — what deep cold does to fingers and toes), and Mining
+            // (Damages_Mining.xml — a pick striking rock, which harms no body).
+            Assert.Equal(12, DefDatabase<DamageDef>.DefCount);
             Assert.NotNull(DefDatabase<DamageDef>.GetNamed("Frostbite"));
             Assert.True(DefDatabase<HediffDef>.DefCount >= 16);
             Assert.NotNull(HediffDefOf.MissingBodyPart);

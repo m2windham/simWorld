@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    A pick striking rock (RimWorld: DamageDefOf.Mining, dealt by JobDriver_Mine). Damage to the rock, not to a
+    body: harmsHealth is off, so no hediff is needed, and externalViolence is off so nothing that reads "was
+    this violence" (death attribution, social fights) can mistake a miner for an attacker.
+
+    Its one job is to be the tag Mineable.TakeDamage recognises: a hit of this kind from a pawn credits that
+    pawn with the part of the vein it dug, which is how a better miner recovers more of the same vein and two
+    miners on one vein are each paid for their own share. Its own file rather than an addition to Damages.xml,
+    per CLAUDE.md.
+  -->
+
+  <DamageDef>
+    <defName>Mining</defName>
+    <label>mining</label>
+    <harmsHealth>false</harmsHealth>
+    <makesBlood>false</makesBlood>
+    <externalViolence>false</externalViolence>
+    <hasForcefulImpact>false</hasForcefulImpact>
+    <canInterruptJobs>false</canInterruptJobs>
+  </DamageDef>
+
+</Defs>

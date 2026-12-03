@@ -60,6 +60,27 @@ namespace SimWorld.Things
         }
 
         /// <summary>
+        /// How many items a vein pays once its miners' pick hits have been credited (RimWorld:
+        /// <c>Mineable.TrySpawnYield</c>). <paramref name="yieldPct"/> is <see cref="Mineable.YieldPct"/>: the
+        /// sum over every hit of the share of the vein it dug times that miner's <c>MiningYield</c>, so one
+        /// master miner credits about 1, a beginner about 0.4, and two miners each their own part. RimWorld's
+        /// order: the drop chance, then the def's yield scaled by difficulty, then (for a wasteable yield) by
+        /// the credit, never below one item. A yield that is not wasteable, plain rock's chunk, ignores the
+        /// credit, as in RimWorld.
+        /// </summary>
+        public static int YieldFromCredit(ThingDef def, float yieldPct, RandomStream rand)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            if (rand == null) throw new ArgumentNullException(nameof(rand));
+            if (def.mineableThing == null || def.mineableYield <= 0) return 0;
+            if (!rand.Chance(def.mineableDropChance)) return 0;
+
+            float yield = def.mineableYield * (Find.Storyteller.difficulty?.mineYieldFactor ?? 1f);
+            if (def.mineableYieldWasteable) yield *= yieldPct;
+            return Math.Max(1, GenMath.RoundRandom(yield, rand));
+        }
+
+        /// <summary>
         /// Picks a vein def weighted by <see cref="ThingDef.mineableScatterCommonality"/>, or null when no
         /// loaded content declares one (RimWorld: <c>GenStep_ScatterLumpsMineable.ChooseThingDef</c>).
         /// Read from the database on every call rather than cached: tests re-point

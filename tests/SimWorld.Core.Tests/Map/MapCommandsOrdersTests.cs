@@ -251,14 +251,18 @@ namespace SimWorld.Tests.Map
                 RunUntil(8000, () => rock.Destroyed, everyone),
                 "the ordered rock was never mined out");
 
-            // 2. She went back to her own standing rule, unprompted.
+            // 2. The standing rule was never rewritten to make any of that possible. Read here, the moment the
+            // order has been carried out, and not at the end: a dig is the rock's hit points now (JobDriver_Mine
+            // swings a pick until they run out), so the rest of this test can span an office election that
+            // seats her in a role, and a role re-derives every priority she had not set herself. That is another
+            // system doing its job; the question here is only whether the ORDER needed Mining switched on.
+            Assert.Equal(0, worker.workSettings!.GetPriority(WorkTypeDefOf.Mining));
+
+            // 3. She went back to her own standing rule, unprompted.
             Assert.True(
                 RunUntil(8000, () => map.thingGrid.ThingsListAt(field).Any(t => t.def == Def("Plant_Potato")), everyone),
                 "the citizen never returned to the work her own priorities called for");
             Assert.False(worker.jobs.curJob?.playerForced == true);
-
-            // 3. The standing rule was never rewritten to make any of that possible.
-            Assert.Equal(0, worker.workSettings!.GetPriority(WorkTypeDefOf.Mining));
             Assert.True(worker.workSettings!.GetPriority(WorkTypeDefOf.Growing) > 0);
         }
 
