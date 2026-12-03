@@ -70,17 +70,23 @@ namespace SimWorld.AI
         /// anything else (a wall, a plant, the grass) is simply inside the home area or it is not, no distance
         /// exception. Both halves apply only once <c>Home.TrueCount &gt; 0</c> — see this class's own doc for
         /// why an unpainted home area gates nothing, here as in <see cref="Filth.CleaningBounds"/>.
+        /// <para/>
+        /// <b>Never the pawn's own fire</b> (RimWorld's first check on a fire riding a pawn, backlog 53). This
+        /// used to fall through to the ground-fire branch, so a citizen alight inside the home area took their
+        /// own clothes as ordinary firefighting work. Putting yourself out is the burning tier's job
+        /// (<c>BurningResponse.cs</c>), first in the think tree, home area or not.
         /// </summary>
         public static bool IsFireToFight(Pawn pawn, Thing thing)
         {
             if (!(thing is Fire fire)) return false;
             if (fire.Destroyed || !fire.Spawned) return false;
             if (fire.Map != pawn.Map) return false;
+            if (ReferenceEquals(fire.parent, pawn)) return false;
 
             Area home = pawn.Map!.areaManager.Home;
             bool homeAreaIsSet = home.TrueCount > 0;
 
-            if (fire.parent is Pawn burning && !ReferenceEquals(burning, pawn))
+            if (fire.parent is Pawn burning)
             {
                 // A fire on someone else's fighter is their problem. Own-faction pawns (and animals), and
                 // fires on cells or buildings, are all fair game.
