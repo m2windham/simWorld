@@ -69,12 +69,16 @@ namespace SimWorld.Building
         /// doubles until it covers the map.</summary>
         public const int SearchRadius = 24;
 
-        /// <summary>How long a stranger's body lies in the dump, counted from death, before the pit is filled in over
-        /// it (<c>GraveyardInitiative</c>). Half a day: after a fight a village gets the attackers' dead into the
-        /// ground the same day or the next, and a body hauled in later than that is covered at the next pass.
-        /// SimWorld's own figure (RimWorld leaves this to its player); pinned by <c>GraveyardInitiativeTests</c>
-        /// as "covered after, not before", not as the literal.</summary>
-        public const int CoverDumpedBodiesAfterTicks = GenDate.TicksPerDay / 2;
+        /// <summary>How long a stranger's body may lie in the dump, counted from death, before the settlement pass
+        /// fills the pit in over it with nobody's hands on a shovel (<c>GraveyardInitiative</c>). Citizens cover a
+        /// body the moment it lies in the dump (<c>WorkGiver_CoverDumpedBody</c>, backlog item 63); this is only the
+        /// backstop for a town with no hands free, a town of one, or one laid up after a fight, where a body left
+        /// for good cost most of the town a rotting-body memory for the rest of the game (backlog item 50). Two
+        /// days: the next day a village has got its dead into the ground, and if it has not by the day after, the
+        /// body is not going to wait for it. SimWorld's own figure (RimWorld leaves this to its player); pinned by
+        /// <c>GraveyardPitTests</c> as "covered after, not before", not as the literal. It was half a day while the
+        /// pass did all of the covering (PR 133).</summary>
+        public const int CoverDumpedBodiesAfterTicks = GenDate.TicksPerDay * 2;
 
         /// <summary>The dump zone's label — how the settlement recognises its own (the granary is found the same
         /// way, by <c>SettlementStockTuning.GranaryLabel</c>).</summary>

@@ -391,7 +391,7 @@ namespace SimWorld.Tests.PlayerIntervention
             IntVec3 cell = SomeCell();
             if (map != null)
             {
-                var piles = map.zoneManager.AllZones.OfType<global::SimWorld.Building.Zone_Stockpile>().ToList();
+                var piles = map.zoneManager.AllZones.OfType<global::SimWorld.Building.Zone_Stockpile>().Where(z => z.CellCount > 0).ToList();
                 if (piles.Count > 0) cell = Pick(piles).Cells.First();
             }
             IReadOnlyList<DefOption> storable = LeverCatalogue.StorableThings();
@@ -446,7 +446,7 @@ namespace SimWorld.Tests.PlayerIntervention
             if (map != null && Chance(0.7f))
             {
                 // The settlement's own fields included: the player takes one over.
-                var fields = map.zoneManager.AllZones.OfType<Zone_Growing>().ToList();
+                var fields = map.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => z.CellCount > 0).ToList();
                 if (fields.Count > 0) cell = Pick(fields).Cells.First();
             }
             var crops = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.plant != null).ToList();
