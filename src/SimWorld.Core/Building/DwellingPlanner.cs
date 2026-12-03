@@ -57,7 +57,7 @@ namespace SimWorld.Building
                 if (dwelling == null) break;
                 // Built for the household that will move in: the lowest-id one waiting, as AssignHomes hands the
                 // oldest finished house to it, past those a house already going up is for.
-                if (spokenFor < waiting.Count) dwelling.bedsRequired = households[waiting[spokenFor]];
+                if (spokenFor < waiting.Count) dwelling.bedsRequired = households[waiting[spokenFor]] + DwellingTuning.SpareBeds;
                 spokenFor++;
                 compound.dwellings.Add(dwelling);
                 placed += PlaceMissingParts(map, dwelling, households);
@@ -442,14 +442,17 @@ namespace SimWorld.Building
                 if (TryPlace(map, dwelling, kind, cell, rot)) placed++;
             }
 
-            // A household that has grown past the beds its house was built with gets one more on a spare spot each.
+            // A household that has grown into the beds its house was built with gets one more on a spare spot each,
+            // keeping DwellingTuning.SpareBeds over its members while the plan has room.
             if (households == null || dwelling.householdId == Pawns.Pawn_RelationsTracker.None) return placed;
-            if (!households.TryGetValue(dwelling.householdId, out int members) || members <= dwelling.RequiredBeds) return placed;
+            if (!households.TryGetValue(dwelling.householdId, out int members)) return placed;
+            int wanted = members + DwellingTuning.SpareBeds;
+            if (wanted <= dwelling.RequiredBeds) return placed;
             int spot = 0;
             foreach ((IntVec3 cell, Rot4 rot) in dwelling.BedSpots)
             {
                 if (spot++ < dwelling.RequiredBeds) continue;
-                if (spot > members) break;
+                if (spot > wanted) break;
                 if (TryPlace(map, dwelling, DwellingPartKind.Bed, cell, rot)) placed++;
             }
             return placed;

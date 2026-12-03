@@ -21,8 +21,9 @@ namespace SimWorld.Tests.Building
 {
     /// <summary>
     /// A house is built with a bed for each member of the household it is for, not every bed its plan has room for,
-    /// and a household that grows gets another bed on a spare spot (<see cref="Dwelling.bedsRequired"/>, backlog
-    /// item 49). Before, a couple's pit house stood with three beds and a 44-person town slept in 98.
+    /// and one to spare, and a household that grows into it gets another on a spare spot
+    /// (<see cref="Dwelling.bedsRequired"/>, backlog item 49). Before, a couple's medieval house stood with five beds
+    /// and a 44-person town slept in 98.
     /// </summary>
     [Collection("GlobalDefs")]
     public class HouseholdBedsTests : ContentTestBase
@@ -33,18 +34,22 @@ namespace SimWorld.Tests.Building
 
         private static CoreMap NewMap() => new CoreMap(120, 120, TerrainDefOf.Soil);
 
-        /// <summary>Pit houses (three bed spots) are the newest rung, so a couple's house has one spot to spare.</summary>
-        private static void KnowPitHouses()
+        /// <summary>Longhouses (four bed spots) are the newest rung, so a couple's house, built with three, has a
+        /// spot left to grow into.</summary>
+        private static void KnowLonghouses()
         {
-            Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("WindbreakShelters"));
-            Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("PitDwellings"));
-            Assert.Equal("House_Meso", DwellingUtility.PreferredDwellingDef()!.defName);
+            foreach (string project in new[] { "WindbreakShelters", "PitDwellings", "Shelter" })
+            {
+                Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed(project));
+            }
+            Assert.Equal("House_Neo", DwellingUtility.PreferredDwellingDef()!.defName);
+            Assert.Equal(4, DwellingUtility.PreferredDwellingDef()!.BedCount);
         }
 
         /// <summary>Ten couples: a band of fewer founds no compound to lay a street out from.</summary>
         private static Settlement Couples(int couples = 10)
         {
-            KnowPitHouses();
+            KnowLonghouses();
             var settlement = new Settlement(WorldObjectDefOf.Settlement, 0, null, "Village", 0);
             for (int i = 0; i < couples; i++)
             {
@@ -114,7 +119,7 @@ namespace SimWorld.Tests.Building
         }
 
         [Fact]
-        public void A_couple_s_house_is_built_with_two_beds_and_stands_whole_with_them()
+        public void A_couple_s_house_is_built_with_a_bed_each_and_one_to_spare_and_stands_whole_with_them()
         {
             CoreMap map = NewMap();
             Settlement settlement = Couples();
@@ -125,9 +130,9 @@ namespace SimWorld.Tests.Building
             Assert.Equal(10, houses.Count);
             Assert.All(houses, d =>
             {
-                Assert.Equal("House_Meso", d.def.defName);
-                Assert.Equal(2, d.RequiredBeds);
-                Assert.Equal(2, d.Beds(map).Count);
+                Assert.Equal("House_Neo", d.def.defName);
+                Assert.Equal(2 + DwellingTuning.SpareBeds, d.RequiredBeds);
+                Assert.Equal(2 + DwellingTuning.SpareBeds, d.Beds(map).Count);
                 Assert.True(d.IsComplete(map));
                 Assert.NotEqual(Pawn_RelationsTracker.None, d.householdId);
             });
@@ -135,7 +140,7 @@ namespace SimWorld.Tests.Building
         }
 
         [Fact]
-        public void A_household_that_grows_gets_another_bed_on_a_spare_spot_and_its_house_stays_whole_meanwhile()
+        public void A_household_that_grows_into_its_spare_bed_gets_another_and_its_house_stays_whole_meanwhile()
         {
             CoreMap map = NewMap();
             Settlement settlement = Couples();
@@ -143,8 +148,9 @@ namespace SimWorld.Tests.Building
             DwellingUtility.AssignHomes(settlement, map);
             Dwelling home = DwellingUtility.DwellingsOn(map).First();
             int family = home.householdId;
-            Assert.Equal(2, home.Beds(map).Count);
+            Assert.Equal(3, home.Beds(map).Count);
 
+            // The first child takes the spare bed, and a new spare is planned on the plan's last spot.
             Pawn child = NewHuman("Child");
             child.relations.familyId = family;
             settlement.AddCitizen(child);
@@ -154,11 +160,11 @@ namespace SimWorld.Tests.Building
             Assert.True(home.IsComplete(map), "a house waiting for a child's bed is still whole");
             Assert.False(home.IsInDisrepair(map));
             BuildEverythingPlanned(map);
-            Assert.Equal(3, home.Beds(map).Count);
-            Assert.Equal(2, home.RequiredBeds); // what the house was built with does not change
+            Assert.Equal(4, home.Beds(map).Count);
+            Assert.Equal(3, home.RequiredBeds); // what the house was built with does not change
             Assert.Equal(21, DwellingUtility.HousedCitizens(settlement, map));
 
-            // A fourth member in a plan of three spots: there is no spot left, so nothing more is planned here.
+            // A fourth member in a plan of four spots: there is no spot left, so nothing more is planned here.
             Pawn second = NewHuman("Child2");
             second.relations.familyId = family;
             settlement.AddCitizen(second);
@@ -172,7 +178,7 @@ namespace SimWorld.Tests.Building
             CoreMap original = NewMap();
             Settlement settlement = Couples();
             Settle(settlement, original);
-            Assert.All(DwellingUtility.DwellingsOn(original), d => Assert.Equal(2, d.bedsRequired));
+            Assert.All(DwellingUtility.DwellingsOn(original), d => Assert.Equal(2 + DwellingTuning.SpareBeds, d.bedsRequired));
 
             string xml = Scribe.SaveToString(original, "map");
             CoreMap loaded = Scribe.Load<CoreMap>(xml, "map", out IReadOnlyList<string> errors);

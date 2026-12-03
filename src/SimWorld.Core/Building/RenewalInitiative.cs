@@ -136,10 +136,11 @@ namespace SimWorld.Building
             return null;
         }
 
-        /// <summary>The beds a house renewing <paramref name="d"/> is built with: one per member of its household
-        /// (<see cref="Dwelling.bedsRequired"/>), or every bed of the plan when it has none.</summary>
+        /// <summary>The beds a house renewing <paramref name="d"/> is built with: one per member of its household and
+        /// <see cref="DwellingTuning.SpareBeds"/> more (<see cref="Dwelling.bedsRequired"/>), or every bed of the plan
+        /// when it has none.</summary>
         private static int BedsFor(Dwelling d, SortedDictionary<int, int> households) =>
-            households.TryGetValue(d.householdId, out int members) ? members : Dwelling.AllBeds;
+            households.TryGetValue(d.householdId, out int members) ? members + DwellingTuning.SpareBeds : Dwelling.AllBeds;
 
         /// <summary><see cref="WaitReason"/> when beds are fewer than citizens. Homes are still renewed then where
         /// the renewal adds beds to a crowded household (<see cref="AddsBeds"/>); stores, benches and walls wait.</summary>

@@ -41,6 +41,13 @@ namespace SimWorld.Building
         /// one per household in a single pass would spread the band's first timber over a dozen half-raised rings
         /// and close none of them.</summary>
         public const int MaxUnderway = 2;
+
+        /// <summary>Beds a house is built with beyond one per member of its household, and kept as it grows
+        /// (<see cref="Dwelling.bedsRequired"/>): room for the next child. Not sourced; RimWorld has no households.
+        /// With none, every birth or newcomer slept a few days in the dormitory until a bed was raised for them, and
+        /// renewal stalled meanwhile on "not everyone has a bed" (600-day runs, seeds 101 and 102: up to six of 37
+        /// out of their house at a sample). One is the smallest slack that took that away.</summary>
+        public const int SpareBeds = 1;
     }
 
     /// <summary>
@@ -110,9 +117,10 @@ namespace SimWorld.Building
 
         /// <summary>
         /// How many of the plan's bed spots the house is built with, in the plan's order, or <see cref="AllBeds"/>.
-        /// Set when it is planned, to the size of the household it is for (<see cref="DwellingPlanner"/>), and fixed
+        /// Set when it is planned, to the size of the household it is for and <see cref="DwellingTuning.SpareBeds"/>
+        /// more (<see cref="DwellingPlanner"/>), and fixed
         /// from then on: these beds, with the walls and the door, are what <see cref="IsComplete"/> asks for. A
-        /// household that grows past them gets another bed on a spare spot (<see cref="DwellingPlanner.Repair"/>),
+        /// household that grows into them gets another bed on a spare spot (<see cref="DwellingPlanner.Repair"/>),
         /// as a family adds a bed for a new child; that bed is furniture, not part of the house, so a house
         /// waiting for one is still whole.
         /// <para/>
