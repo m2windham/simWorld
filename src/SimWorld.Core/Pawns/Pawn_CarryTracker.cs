@@ -28,12 +28,13 @@ namespace SimWorld.Pawns
     /// cell near the drop point (the Thing lands on the pawn's cell, which is where every abstract carry in
     /// this port already drops), forbidding what a hostile pawn drops, ticking the carried Thing
     /// (<c>CarryHandsTick</c> — nothing carried here yet has a comp that ticks), and copying comp state such
-    /// as rot progress onto a split-off piece (<c>ThingComp.PostSplit</c>). Only
-    /// <see cref="Building.JobDriver_HaulToBuildingSite"/> carries through this tracker today; the other
-    /// abstract carries (<see cref="AI.JobDriver_HaulToCell"/>, <see cref="AI.JobDriver_FoodDeliver"/>,
-    /// <see cref="AI.JobDriver_ButcherCorpse"/>, <see cref="AI.JobDriver_Warden_Feed"/>) still keep their own.
-    /// <see cref="AI.JobDriver_HaulToContainer"/> carries a body into a grave through it and ends with
-    /// <see cref="TryTransferCarriedThingTo"/>.
+    /// as rot progress onto a split-off piece (<c>ThingComp.PostSplit</c>). Every haul carries through this
+    /// tracker: <see cref="Building.JobDriver_HaulToBuildingSite"/>, and the drivers built on <see cref="AI.Toils_Haul"/>
+    /// (<see cref="AI.JobDriver_HaulToCell"/>, <see cref="AI.JobDriver_HaulToContainer"/>, <see cref="AI.JobDriver_FoodDeliver"/>,
+    /// <see cref="AI.JobDriver_ButcherCorpse"/>, <see cref="AI.JobDriver_TendPatient"/>). <see cref="AI.JobDriver_Ingest"/>
+    /// still holds the sitting it eats in a field of its own, given back on an interrupted meal and saved through
+    /// <see cref="AI.JobDriver.HeldOffMap"/>; <see cref="AI.JobDriver_Warden_Feed"/> spends from the stack in place.
+    /// <see cref="AI.JobDriver_HaulToContainer"/> ends with <see cref="TryTransferCarriedThingTo"/>.
     /// </summary>
     public sealed class Pawn_CarryTracker : IExposable
     {

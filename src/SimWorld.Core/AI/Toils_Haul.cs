@@ -10,12 +10,11 @@ namespace SimWorld.AI
     /// <c>Verse.AI.Toils_Haul</c>), all of them going through the pawn's <see cref="Pawn_CarryTracker"/> so that
     /// whatever has been picked up is a Thing somebody holds, never a number on a job.
     /// <para/>
-    /// <b>Who uses it.</b> Brought over from main with the graves (PR 103), where four drivers shared it. On
-    /// integration only <see cref="JobDriver_HaulToContainer"/> does so far; <see cref="JobDriver_HaulToCell"/>,
-    /// <see cref="JobDriver_FoodDeliver"/>, <see cref="JobDriver_ButcherCorpse"/> and the tend driver still keep
-    /// their own carry, and moving them onto this class is a backlog item (it fixes a split stack lost on an
-    /// interrupted haul and a merge that can pass the stack limit). <see cref="Building.JobDriver_HaulToBuildingSite"/>
-    /// carries through the same tracker with its own inline copy of the first two toils.
+    /// <b>Who uses it.</b> Brought over from main with the graves (PR 103). Every driver that carries a Thing from
+    /// one place to another goes through it: <see cref="JobDriver_HaulToCell"/>, <see cref="JobDriver_HaulToContainer"/>,
+    /// <see cref="JobDriver_FoodDeliver"/>, <see cref="JobDriver_ButcherCorpse"/> and <see cref="JobDriver_TendPatient"/>'s
+    /// medicine. <see cref="Building.JobDriver_HaulToBuildingSite"/> carries through the same tracker with its own
+    /// inline copy of the first two toils.
     /// <para/>
     /// <b>What is ported, and what is not.</b> RimWorld's <c>StartCarryThing</c> sizes the load from
     /// <c>job.count</c> and the hands' free <c>AvailableStackSpace</c>, optionally queues the remainder for the
