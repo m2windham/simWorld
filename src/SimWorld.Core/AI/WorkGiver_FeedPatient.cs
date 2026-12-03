@@ -10,7 +10,7 @@ namespace SimWorld.AI
 {
     /// <summary>
     /// Finds a downed, hungry humanlike of the doctor's own faction — never a prisoner, see below — and
-    /// carries the nearest reachable food to them (RimWorld: <c>RimWorld.WorkGiver_FeedPatient</c>).
+    /// carries the best food to hand to them, a meal's worth (RimWorld: <c>RimWorld.WorkGiver_FeedPatient</c>).
     /// <para/>
     /// <b>Collapsed onto one mechanism, not copied:</b> this reuses <see cref="JobDefOf.FeedPatient"/> and
     /// <see cref="JobDriver_Warden_Feed"/> completely unchanged — that driver already carries food to whatever
@@ -51,39 +51,41 @@ namespace SimWorld.AI
             if (patient.needs.food == null || patient.needs.food.CurCategory == HungerCategory.Fed) return false;
             if (pawn.faction == null || !ReferenceEquals(patient.faction, pawn.faction)) return false;
             if (CaptureUtility.FindHostFaction(patient) != null) return false; // WardenFeed's own patient
-            if (FindFoodFor(pawn) == null) return false;
+            if (FindFoodFor(pawn, patient) == null) return false;
             if (!Reachability.CanReach(pawn, patient, PathEndMode)) return false;
             return pawn.Map!.reservationManager.CanReserve(pawn, patient);
         }
 
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)
         {
-            Thing? food = FindFoodFor(pawn);
+            Thing? food = FindFoodFor(pawn, thing as Pawn);
             return food != null ? new Job(JobDefOf.FeedPatient, food, thing) : null;
         }
 
-        /// <summary>Nearest reachable, unclaimed nutrition-giving item on the doctor's map, if any — the same
-        /// trim of <c>FoodUtility.TryFindBestFoodSourceFor</c> <see cref="WorkGiver_Warden_Feed"/>'s own
-        /// identical helper already uses. Duplicated rather than shared: that file belongs to a different
-        /// lane's already-landed <c>WardenFeed</c> WorkGiverDef, not one of this lane's five (see this
-        /// module's report).</summary>
-        private static Thing? FindFoodFor(Pawn pawn)
+        /// <summary>The best reachable, unclaimed nutrition-giving item on the doctor's map for this patient, if
+        /// any: RimWorld's food optimality (<see cref="IngestThoughtUtility.FoodOptimality"/>) as the patient
+        /// would weigh it, with the feeder's walk as the distance. This was the nearest item outright, the same
+        /// trim <see cref="WorkGiver_Warden_Feed"/> still makes, so the bedridden were brought raw meat from the
+        /// pile beside the bed while a cooked meal sat in the kitchen (backlog item 45). A carer bringing food
+        /// to the sick brings a proper meal when there is one.</summary>
+        private static Thing? FindFoodFor(Pawn pawn, Pawn? patient = null)
         {
             Map.Map? map = pawn.Map;
             if (map == null) return null;
+            Pawn eater = patient ?? pawn;
             Thing? best = null;
-            int bestDistSq = int.MaxValue;
+            float bestScore = float.MinValue;
             IReadOnlyList<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
             for (int i = 0; i < items.Count; i++)
             {
                 Thing t = items[i];
                 if (!t.def.IsNutritionGivingIngestible) continue;
                 if (!map.reservationManager.CanReserve(pawn, t)) continue;
-                int distSq = (t.Position - pawn.Position).LengthHorizontalSquared;
-                if (distSq >= bestDistSq) continue;
+                float score = IngestThoughtUtility.FoodOptimality(eater, t, (t.Position - pawn.Position).LengthHorizontal);
+                if (score <= bestScore) continue;
                 if (!Reachability.CanReach(pawn, t, PathEndMode.Touch)) continue;
                 best = t;
-                bestDistSq = distSq;
+                bestScore = score;
             }
             return best;
         }

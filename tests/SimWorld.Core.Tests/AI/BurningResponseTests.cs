@@ -81,8 +81,9 @@ namespace SimWorld.Tests.AI
             Assert.True(fire.Destroyed);
         }
 
-        /// <summary>The roll is one in ten per stop, so the outcome is a share, not a certainty — some
-        /// burn too long. Before this tier existed the share was nil.</summary>
+        /// <summary>A citizen in their right mind stops and puts it out at once (backlog item 45; RimWorld's
+        /// one-in-ten panic roll is kept for animals and the mad), so nearly all walk away. Before this tier
+        /// existed the share was nil.</summary>
         [Fact]
         public void Most_citizens_set_alight_put_themselves_out_and_walk_away()
         {

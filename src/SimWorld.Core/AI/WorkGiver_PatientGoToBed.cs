@@ -65,7 +65,8 @@ namespace SimWorld.AI
         /// tree every 211 ticks). This port asks the three tiers of its tree a patient can sensibly leave a
         /// bed for, in the tree's order: emergency work, food when hungry, then routine work — where Doctor
         /// and Firefighter sit above Bed rest, so a recuperating doctor still gets up to tend, and where the
-        /// patient's own giver answers for everything below. Recreation is not asked about.
+        /// patient's own giver answers for everything below. Recreation is not asked about. A patient with
+        /// wounds still untended gets up for the first two only.
         /// </summary>
         public static Job? JobWorthGettingUpFor(Pawn pawn)
         {
@@ -80,6 +81,13 @@ namespace SimWorld.AI
                 Job? eat = new JobGiver_GetFood().TryIssueJobPackage(pawn).Job;
                 if (eat != null) return eat;
             }
+
+            // Wounds still waiting to be dressed keep a patient down for anything short of an emergency
+            // (this port's, backlog item 45). A role makes its own work priority 1, ahead of Bed rest, so
+            // the ordinary tier below let a researcher with seventeen open burns walk back to the bench and
+            // a healer come looking for them there, or not at all. Someone hurt waits where the healer will
+            // find them; once dressed, the ordinary rule below lets them up for the work they rank first.
+            if (PatientRestUtility.WantsBed(pawn, emergency: true)) return null;
 
             if (pawn.workSettings == null || !pawn.workSettings.EverWork || pawn.Map == null) return null;
             Job? routine = WorkGiverScanUtility.TryGiveJobInGivers(pawn, pawn.workSettings.WorkGiversInOrderNormal);

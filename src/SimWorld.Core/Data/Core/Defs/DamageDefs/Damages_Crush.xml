@@ -13,7 +13,7 @@
     roof therefore reported as a citizen beaten to death by another citizen, which is how docs/WORK-REGISTER.md
     §9a came to record an entire settlement's first week as murder (§10 corrected the reading but not the Def).
     Fields are RimWorld's own, minus the ones this port has no reader for: workerClass defaults to
-    DamageWorker_AddInjury exactly as there, impactSoundType and overkillPctToDestroyPart do not exist here,
+    DamageWorker_AddInjury exactly as there, impactSoundType does not exist here (overkillPctToDestroyPart does, at its default),
     and harmAllLayersUntilOutside is deliberately left off. RimWorld's Crush sets it, but this port's own
     Blunt — which sets it in RimWorld too — already omits it, because no line of src/ reads the flag
     (tests/Wiring/dormant-seams.txt records that gap and why). Authoring it here would only put a value in

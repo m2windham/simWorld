@@ -108,6 +108,7 @@ namespace SimWorld.Bench.Suites
             var homeLife = new HomeLifeReading();
             var study = new ResearchReading();
             var raids = new RaidReading(game);
+            var care = new CareReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             var interval = Stopwatch.StartNew();
             long ticks = 0;
@@ -129,6 +130,7 @@ namespace SimWorld.Bench.Suites
                     if (Find.TickManager.TicksGame % PowerReading.Every == 0) power.Sample(game.CivilizationTarget.Seat ?? home, Find.TickManager.TicksGame);
                     if (Find.TickManager.TicksGame % HomeLifeReading.Every == 0) homeLife.Sample(game.CivilizationTarget.Seat ?? home);
                     if (Find.TickManager.TicksGame % ResearchReading.Every == 0) study.Sample(game.CivilizationTarget.Seat ?? home);
+                    if (Find.TickManager.TicksGame % CareReading.Every == 0) care.Sample(game.CivilizationTarget.Seat ?? home);
                 }
 
                 raids.DayTick();
@@ -168,6 +170,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + wear.Line(current));
                 Console.WriteLine("  " + homeLife.Line(current));
                 Console.WriteLine("  " + raids.Line());
+                Console.WriteLine("  " + care.Line(current));
                 Console.WriteLine("  " + IndustryLine());
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
                 Console.WriteLine("  " + study.Line());
