@@ -36,6 +36,15 @@ namespace SimWorld.Building
     /// bodies only: an animal's carcass is the butchers' (<see cref="AI.WorkGiver_ButcherCorpse"/>), and a dump
     /// that took it would haul the meat away before anyone cut it.
     /// <para/>
+    /// <b>The dump is a pit, and the pit is filled in.</b> A stranger's body that has lain in the dump half a day
+    /// (<see cref="GraveyardTuning.CoverDumpedBodiesAfterTicks"/>) is covered over and is gone from the map. This
+    /// is SimWorld's, not RimWorld's: RimWorld's player burns or buries the dump's bodies by hand, and a
+    /// settlement with nobody to do that kept every raider it ever killed lying in twelve cells and the rest
+    /// wherever they fell, rotting in view of most of its people for the rest of the game (backlog item 50
+    /// follow-up: seed 102, 66 bodies lying by day 180, the dump full from day 90, 75-87% of citizens carrying
+    /// the rotting-body memory). A real village after a fight drags the attackers' dead to a pit and fills it the
+    /// same day or the next; nobody keeps them. The settlement's own dead are not covered here: they go to graves.
+    /// <para/>
     /// <b>No state of its own</b>, like its siblings: everything is re-derived from what stands on the map each
     /// gated pass, so there is nothing to Scribe and a loaded save resumes with no catch-up. A settlement of a
     /// faction that is not the player's is left alone (it has no player to play).
@@ -107,6 +116,8 @@ namespace SimWorld.Building
             Corpse? firstOwn = null;
             int strangersWithoutPlace = 0;
             Zone_Stockpile? dump = DumpOf(map);
+            if (dump != null) CoverDumpedBodies(map, dump, bodies);
+            if (bodies.Count == 0) return;
             for (int i = 0; i < bodies.Count; i++)
             {
                 if (!(bodies[i] is Corpse body) || body.InnerPawn == null || !body.InnerPawn.RaceProps.Humanlike) continue;
@@ -120,6 +131,26 @@ namespace SimWorld.Building
 
             if (firstOwn != null) EnsureGraves(map, ownWithoutGrave, firstOwn);
             if (strangersWithoutPlace > 0) EnsureDump(map, strangersWithoutPlace);
+        }
+
+        /// <summary>Fills in the pit over every stranger's body that has lain in <paramref name="dump"/> at least
+        /// <see cref="GraveyardTuning.CoverDumpedBodiesAfterTicks"/> since death. A body somebody has claimed (a
+        /// hauler about to carry it to a grave that will take it) is left for them. Collected first and destroyed
+        /// after, since destroying a body takes it out of <paramref name="bodies"/>.</summary>
+        private static void CoverDumpedBodies(Map.Map map, Zone_Stockpile dump, IReadOnlyList<Thing> bodies)
+        {
+            List<Corpse>? cover = null;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                if (!(bodies[i] is Corpse body) || body.InnerPawn == null || !body.InnerPawn.RaceProps.Humanlike) continue;
+                if (PawnUtility.IsColonist(body.InnerPawn)) continue;
+                if (body.Age < GraveyardTuning.CoverDumpedBodiesAfterTicks) continue;
+                if (!ReferenceEquals(map.zoneManager.ZoneAt(body.Position), dump)) continue;
+                if (map.reservationManager.IsReserved(body)) continue;
+                (cover ??= new List<Corpse>()).Add(body);
+            }
+            if (cover == null) return;
+            for (int i = 0; i < cover.Count; i++) cover[i].Destroy();
         }
 
         // ---- graves ----

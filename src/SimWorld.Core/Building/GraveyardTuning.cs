@@ -69,6 +69,13 @@ namespace SimWorld.Building
         /// doubles until it covers the map.</summary>
         public const int SearchRadius = 24;
 
+        /// <summary>How long a stranger's body lies in the dump, counted from death, before the pit is filled in over
+        /// it (<c>GraveyardInitiative</c>). Half a day: after a fight a village gets the attackers' dead into the
+        /// ground the same day or the next, and a body hauled in later than that is covered at the next pass.
+        /// SimWorld's own figure (RimWorld leaves this to its player); pinned by <c>GraveyardInitiativeTests</c>
+        /// as "covered after, not before", not as the literal.</summary>
+        public const int CoverDumpedBodiesAfterTicks = GenDate.TicksPerDay / 2;
+
         /// <summary>The dump zone's label — how the settlement recognises its own (the granary is found the same
         /// way, by <c>SettlementStockTuning.GranaryLabel</c>).</summary>
         public const string DumpLabel = "Dumping stockpile";
