@@ -60,7 +60,10 @@ namespace SimWorld.World
         public void Tick(World world)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
-            if (Find.TickManager.TicksGame % EmergenceTuning.CheckIntervalTicks != 0) return;
+            int now = Find.TickManager.TicksGame;
+            // Not on the very first tick: the game is still being set up, and the player has not founded the
+            // settlement a newcomer would come to settle near.
+            if (now <= 0 || now % EmergenceTuning.CheckIntervalTicks != 0) return;
 
             TryEmergeNewCivilization(world);
             TryExpandExistingCivilizations(world);
@@ -71,7 +74,7 @@ namespace SimWorld.World
         private void TryEmergeNewCivilization(World world)
         {
             float popMultiplier = WorldGenStep_Factions.PopulationMultiplier[world.info.overallPopulation];
-            float mtb = EmergenceTuning.NewCivilizationMTBYears / Math.Max(popMultiplier, 0.05f);
+            float mtb = EmergenceTuning.NewCivilizationMTBYearsFor(RivalCivilizations(world)) / Math.Max(popMultiplier, 0.05f);
             if (!rand.MTBEventOccurs(mtb, GenDate.TicksPerYear, EmergenceTuning.CheckIntervalTicks)) return;
 
             IReadOnlyList<FactionDef> eligible = EligibleFactionDefs(world);
@@ -83,8 +86,7 @@ namespace SimWorld.World
             if (weights == null) return; // no site-weight content loaded; nothing to score against.
 
             var existing = new List<WorldObject>(world.worldObjects);
-            IEnumerable<int> candidates = LandCandidateTiles(world.grid);
-            if (!TryPickBestSite(world.grid, candidates, existing, weights, out int tile)) return;
+            if (!TryPickNewcomerSite(world, chosen, existing, weights, out int tile)) return;
 
             var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (Faction f in world.factions) usedNames.Add(f.name);
@@ -102,6 +104,49 @@ namespace SimWorld.World
 
             Find.Storyteller.RecordChronicle(
                 "Civilization emerged: " + factionName + " (" + chosen.LabelCap + "), founding " + settlement.name + ".");
+        }
+
+        /// <summary>
+        /// How many civilizations share the world with the player's own: every faction that is neither the
+        /// player's nor hidden. What <see cref="EmergenceTuning.NewCivilizationMTBYearsFor"/> reads to tell an
+        /// empty world from a full one.
+        /// </summary>
+        public static int RivalCivilizations(World world)
+        {
+            if (world == null) throw new ArgumentNullException(nameof(world));
+            int count = 0;
+            foreach (Faction f in world.factions)
+            {
+                if (!f.def.isPlayer && !f.def.hidden) count++;
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Where a newcomer of <paramref name="def"/> settles: the best site within
+        /// <see cref="EmergenceTuning.MigrationReachDays"/> of a settlement already in the world, travelling water
+        /// as its own age allows (<see cref="Director.RaidReach.SeaReachOf(TechLevel)"/>), so the people it settles
+        /// beside can actually meet it (backlog 13). When the world holds no settlement yet, or nothing that close
+        /// scores above zero, the best site anywhere, as before.
+        /// </summary>
+        public static bool TryPickNewcomerSite(World world, FactionDef def, IReadOnlyList<WorldObject> existing, SiteWeightDef weights, out int tile)
+        {
+            if (world == null) throw new ArgumentNullException(nameof(world));
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            var homes = new List<int>();
+            foreach (Settlement s in world.Settlements) homes.Add(s.tile);
+            if (homes.Count > 0)
+            {
+                Dictionary<int, float> near = MigrationReach.TravelDaysWithin(
+                    world.grid, homes, Director.RaidReach.SeaReachOf(def.techLevel), EmergenceTuning.MigrationReachDays);
+                var nearby = new List<int>();
+                foreach (int candidate in LandCandidateTiles(world.grid))
+                {
+                    if (near.ContainsKey(candidate)) nearby.Add(candidate);
+                }
+                if (TryPickBestSite(world.grid, nearby, existing, weights, out tile)) return true;
+            }
+            return TryPickBestSite(world.grid, LandCandidateTiles(world.grid), existing, weights, out tile);
         }
 
         /// <summary>

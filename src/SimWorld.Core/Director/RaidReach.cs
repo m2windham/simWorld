@@ -71,7 +71,14 @@ namespace SimWorld.Director
         public static SeaReach SeaReachOf(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
-            TechLevel tech = faction.def.techLevel;
+            return SeaReachOf(faction.def.techLevel);
+        }
+
+        /// <summary>The same rule by tech level alone, for a people who hold no faction yet: a newcomer band
+        /// on its way to settle (<see cref="World.MigrationReach"/>) travels the water the way a war party of
+        /// the same age would.</summary>
+        public static SeaReach SeaReachOf(TechLevel tech)
+        {
             if (tech <= TechLevel.Animal) return SeaReach.None;
             return tech >= TechLevel.Industrial ? SeaReach.Open : SeaReach.Coastal;
         }

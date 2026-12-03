@@ -73,6 +73,7 @@
     </pawnGroupMakers>
     <caravanTraderKinds>
       <li>Caravan_Tribal_BulkGoods</li>
+      <li>Caravan_Tribal_OreGoods</li>
     </caravanTraderKinds>
   </FactionDef>
 
@@ -105,6 +106,7 @@
     </pawnGroupMakers>
     <caravanTraderKinds>
       <li>Caravan_Outlander_BulkGoods</li>
+      <li>Caravan_Outlander_OreGoods</li>
       <li>Orbital_BulkGoods</li>
     </caravanTraderKinds>
   </FactionDef>
