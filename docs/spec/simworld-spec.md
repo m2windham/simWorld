@@ -857,19 +857,19 @@ _Planned_: the mod API surfaces these as sanctioned extension points.
   reservable stockpile cell with room for it (`HaulAIUtility.TryFindBestStockpileCell`,
   nearest to the _item_, not the pawn, matching RimWorld's own `StoreUtility`).
   A destination cell already holding a stack of the same def merges the count
-  exactly; an empty one gets a freshly made `Thing` carrying the same `Stuff`.
-  No stockpile at all (or every matching one already full) is this giver's
-  honest "no job" — one storage kind, no priority tiers, so there is nowhere
-  else for `StoreUtility`'s job to send it, and this port does not invent a
-  dumping ground. Carrying itself is modelled abstractly, as
-  `JobDriver_Warden_Feed` does it (this driver predates `Pawn_CarryTracker`,
-  which only `JobDriver_HaulToBuildingSite` carries through so far): the source
-  stack leaves its cell the moment the pawn reaches it, nothing visibly follows
-  the pawn to the stockpile in between. When the carry takes the whole stack the Thing itself travels and
-  is put back down at the destination, so anything carrying per-instance state
-  (quality, hit points, a `Corpse`'s inner pawn) survives the trip; only a
-  partial stack, where one unit really is interchangeable with another, is
-  split off by count. `HaulCorpses`, the other `WorkGiverDef` in the same
+  up to that def's stack limit and no further; an empty cell gets the carried
+  `Thing` itself. No stockpile at all (or every matching one already full) is
+  this giver's honest "no job" — one storage kind, no priority tiers, so there is
+  nowhere else for `StoreUtility`'s job to send it, and this port does not invent
+  a dumping ground. Carrying is physical: the pawn picks the load up into its
+  `Pawn_CarryTracker` through `Toils_Haul` (RimWorld's `StartCarryThing` /
+  `PlaceHauledThingInCell`), as food delivery, butchering and a doctor's medicine
+  do too. The whole stack travels as the very `Thing` it is, so per-instance
+  state (quality, hit points, a `Corpse`'s inner pawn) survives the trip, and part
+  of a stack is split off into a `Thing` of its own. Whatever ends a job before
+  delivery puts the load down at the pawn's feet, a save taken mid-carry keeps it
+  in hand, and anything that did not fit at the destination stays in hand until
+  the job's end puts it down. Nothing a pawn picks up can vanish. `HaulCorpses`, the other `WorkGiverDef` in the same
   content file, is `WorkGiver_HaulCorpses`: the same destination search and the
   same `HaulToCell` job, scanning corpses only, ranked above `HaulGeneral` so
   bodies are cleared before loose clutter.
