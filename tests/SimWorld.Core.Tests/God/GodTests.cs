@@ -641,6 +641,19 @@ namespace SimWorld.Tests.God
         }
 
         [Fact]
+        public void An_era_whose_label_already_says_age_is_not_named_age_twice()
+        {
+            // Seen in a 600-day arc: "New edicts available with the Bronze age age". Every era reads as one age.
+            foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading)
+            {
+                string name = global::SimWorld.God.GodManager.AgeName(era);
+                Assert.EndsWith(" age", name, System.StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(" age age", name, System.StringComparison.OrdinalIgnoreCase);
+            }
+            Assert.Equal("Agrarian age", global::SimWorld.God.GodManager.AgeName(DefDatabase<EraDef>.GetNamed("Agrarian")));
+        }
+
+        [Fact]
         public void No_unlock_chronicle_line_is_written_when_a_transition_unlocks_no_edict()
         {
             _ = Find.God; // force the lazily-constructed subscription — see the sibling test's comment.

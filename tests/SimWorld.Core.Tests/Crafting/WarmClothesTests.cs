@@ -21,6 +21,7 @@ using Xunit;
 using Xunit.Abstractions;
 
 using CoreMap = SimWorld.Map.Map;
+using CoreRecipeDef = SimWorld.Crafting.RecipeDef;
 
 namespace SimWorld.Tests.Crafting
 {
@@ -109,6 +110,71 @@ namespace SimWorld.Tests.Crafting
             Assert.Contains(child.apparel.WornApparel, a => a.def.defName == "Apparel_Pants");
             Assert.Contains(child.apparel.WornApparel, a => a.def.defName == "Apparel_Parka");
             Assert.True(dressed <= founder, "the dressed child still feels the cold before the founder does");
+        }
+
+        [Fact]
+        public void The_parka_takes_hide_cloth_or_wool()
+        {
+            // Health check after batch 2: on hide alone the parka was never made again once gear wore it out, while
+            // cloth piled up in store. A coat is sewn from what the town has.
+            CoreRecipeDef parka = DefDatabase<CoreRecipeDef>.GetNamed("Make_Apparel_Parka");
+            ThingFilter filter = Assert.Single(parka.ingredients!).filter!;
+            foreach (string stuff in new[] { "Leather_Plain", "Cloth", "WoolAnimal" })
+            {
+                Assert.True(filter.Allows(DefDatabase<ThingDef>.GetNamed(stuff)), "a parka cannot be made of " + stuff);
+            }
+            Assert.False(filter.Allows(DefDatabase<ThingDef>.GetNamed("WoodLog")));
+        }
+
+        [Fact]
+        public void With_no_hide_on_the_map_the_tailor_makes_a_parka_of_cloth_and_the_child_wears_it()
+        {
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "warm-clothes-cloth", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Settlement settlement = game.World!.worldObjects.OfType<Settlement>().First();
+            GodCommands.OpenSettlement(settlement.tile);
+            CoreMap map = settlement.InteriorMap!;
+            Run(game, 2 * ConstructionInitiativeTuning.IntervalTicks);
+            Find.ResearchManager.SetProjectFinishedForSetup(DefDatabase<ResearchProjectDef>.GetNamed("Tanning"));
+            foreach (Thing hide in map.listerThings.ThingsOfDef(DefDatabase<ThingDef>.GetNamed("Leather_Plain")).ToList()) hide.Destroy();
+
+            Pawn tailor = settlement.Citizens.First(p => p.Spawned && !p.Downed && !p.WorkTypeIsDisabled(WorkTypeDefOf.Tailoring));
+            IntVec3 near = tailor.Position;
+            IntVec3[] open = map.AllCells.OrderBy(c => (c - near).LengthHorizontalSquared)
+                .Where(c => GenGrid.Standable(c, map) && map.thingGrid.ThingsListAt(c).Count == 0 && DwellingUtility.DwellingAt(map, c) == null)
+                .Take(40).ToArray();
+            ThingDef benchDef = DefDatabase<ThingDef>.GetNamed("TableTailor");
+            IntVec3 benchCell = open.First(c => GenConstruct.CanPlaceBlueprintAt(benchDef, c, map, out _));
+            Thing bench = ThingMaker.MakeThing(benchDef, GenStuff.DefaultStuffFor(benchDef));
+            bench.SetFaction(settlement.faction);
+            GenSpawn.Spawn(bench, benchCell, map, Rot4.North);
+            IntVec3[] free = open.Where(c => !bench.OccupiedRect().Contains(c)).Skip(10).Take(2).ToArray();
+            foreach (IntVec3 cell in free)
+            {
+                Thing stack = ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Cloth"));
+                stack.stackCount = 100;
+                GenSpawn.Spawn(stack, cell, map);
+            }
+
+            Pawn child = PawnGenerator.GenerateNewborn(PawnKindDefOf.Tribesperson, faction: settlement.faction);
+            child.ageTracker.DebugSetAge(5f);
+            child.relations.familyId = tailor.relations.familyId;
+            child.apparel.Wear((ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Apparel_Shirt"), DefDatabase<ThingDef>.GetNamed("Cloth")));
+            settlement.AddCitizen(child);
+            GenSpawn.Spawn(child, open[5], map);
+
+            foreach (Pawn p in settlement.Citizens.Where(p => p.Spawned && p.workSettings != null && p != child)) p.workSettings.DisableAll();
+            tailor.workSettings.SetPriority(WorkTypeDefOf.Tailoring, 1);
+            OutfittingInitiative.Run(map);
+
+            int ticks = 0;
+            for (; ticks < 2 * GenDate.TicksPerDay && !child.apparel.WornApparel.Any(a => a.def.defName == "Apparel_Parka"); ticks += GenDate.TicksPerHour)
+            {
+                Run(game, GenDate.TicksPerHour);
+            }
+            output.WriteLine("child wears " + string.Join(",", child.apparel.WornApparel.Select(a => a.def.defName)) + " after "
+                + (ticks / (float)GenDate.TicksPerHour).ToString("0") + " h; cloth left "
+                + map.listerThings.ThingsOfDef(DefDatabase<ThingDef>.GetNamed("Cloth")).Sum(t => t.stackCount));
+            Assert.Contains(child.apparel.WornApparel, a => a.def.defName == "Apparel_Parka");
         }
     }
 }

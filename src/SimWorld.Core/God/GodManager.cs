@@ -454,7 +454,15 @@ namespace SimWorld.God
             if (unlocked == null) return;
 
             Find.Storyteller.RecordChronicle(
-                "New edicts available with the " + to.LabelCap + " age: " + string.Join(", ", unlocked) + ".");
+                "New edicts available with the " + AgeName(to) + ": " + string.Join(", ", unlocked) + ".");
+        }
+
+        /// <summary>The era named as an age, once: "the Agrarian age", but "the Bronze age" rather than "the Bronze
+        /// age age", since that era's own label already says it.</summary>
+        internal static string AgeName(EraDef era)
+        {
+            string label = era.LabelCap;
+            return label.EndsWith(" age", System.StringComparison.OrdinalIgnoreCase) ? label : label + " age";
         }
 
         public void ExposeData()
