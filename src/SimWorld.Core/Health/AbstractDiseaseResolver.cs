@@ -91,7 +91,9 @@ namespace SimWorld.Health
             float tendQuality = tendProps != null
                 ? Math.Min(SettlementMedicalCapacity(pawn), TendUtility.MaxQualityNoMedicine)
                 : 0f;
-            float tendRate = tendProps != null ? tendProps.severityPerDayTended * tendQuality : 0f;
+            // The settlement's knowledge of treating an infection (MedicalPractice.TendedSeverityFactor), as a
+            // watched tend applies it.
+            float tendRate = tendProps != null ? tendProps.severityPerDayTended * tendQuality * MedicalPractice.TendedSeverityFactor(hediff.def) : 0f;
 
             ImmunityRecord record = pawn.health.immunity.EnsureRecord(hediff.def);
             float severity = hediff.Severity;
@@ -100,7 +102,8 @@ namespace SimWorld.Health
 
             // ImmunityRecord.ImmunityChangePerTick's own factor (Pawn.ImmunityGainSpeed), applied here exactly
             // as it is applied there for the sick case — this is that pawn's own gain speed, not a new one.
-            float immunityGainSpeed = pawn.ImmunityGainSpeed;
+            // and this case's own spread (ImmunityRecord.CaseSpread), as the tick applies it.
+            float immunityGainSpeed = pawn.ImmunityGainSpeed * ImmunityRecord.CaseSpread(pawn, hediff.def);
 
             float remainingDays = elapsedTicks / (float)GenDate.TicksPerDay;
 

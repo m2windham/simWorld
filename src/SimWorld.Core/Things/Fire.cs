@@ -142,10 +142,25 @@ namespace SimWorld.Things
             }
         }
 
+        /// <summary>A free-standing fire smaller than this neither burns nor sets alight a pawn standing in it
+        /// (RimWorld: <c>Fire.MinSizeForIgniteMovables</c>, backlog 53). Someone stepping through a lick of
+        /// burning grass is not set alight by it; a pawn still counts as the fire's fuel below this size, as
+        /// in RimWorld, so a small fire under someone's feet keeps going and grows toward it.</summary>
+        public const float MinSizeForIgniteMovables = 0.4f;
+
+        /// <summary>A pawn caught in a fire past <see cref="MinSizeForIgniteMovables"/> is set alight at this
+        /// fraction of the fire's size (RimWorld: <c>TryAttachFire(fireSize * 0.2f)</c> in
+        /// <c>Fire.DoComplexCalcs</c>).</summary>
+        public const float IgniteMovablesSizeFactor = 0.2f;
+
         /// <summary>
         /// The growth/damage/spread pass (RimWorld: <c>Fire.DoComplexCalcs</c>). Gathers what this fire is
-        /// burning, burns it, grows, and maybe throws a spark. A fire with nothing flammable left under it
-        /// goes out here — which is what stops fire crossing bare ground.
+        /// burning, burns one of it, grows, and maybe throws a spark. A fire with nothing flammable left under
+        /// it goes out here — which is what stops fire crossing bare ground.
+        /// <para/><b>One thing per pass</b> (RimWorld's own, backlog 53): the pass picks one of the things in
+        /// the cell at random and burns that, rather than every one of them. A pawn standing in a fire smaller
+        /// than <see cref="MinSizeForIgniteMovables"/> is neither burned nor set alight by it; past that size
+        /// they catch.
         /// </summary>
         private void DoComplexCalcs()
         {
@@ -153,30 +168,35 @@ namespace SimWorld.Things
             fuel.Clear();
             flammabilityMax = 0f;
 
-            if (parent != null)
+            // RimWorld: TerrainDef.extinguishesFire. This port has no such flag; water terrain is the whole of
+            // what carries it here, and TerrainDef.IsWater already names that set. Ahead of the parent branch,
+            // as RimWorld's is: a burning pawn who reaches water is put out on the fire's next pass (backlog 53).
+            if (!GenGrid.GetTerrain(Position, map).IsWater)
             {
-                // An attached fire burns exactly one thing: whatever it is riding.
-                fuel.Add(parent);
-                flammabilityMax = FireUtility.FlammabilityOf(parent);
-            }
-            else
-            {
-                if (GenGrid.GetTerrain(Position, map).IsWater)
+                if (parent != null)
                 {
-                    // RimWorld: TerrainDef.extinguishesFire. This port has no such flag; water terrain is the
-                    // whole of what carries it here, and TerrainDef.IsWater already names that set.
-                    Destroy();
-                    return;
+                    // An attached fire burns exactly one thing: whatever it is riding.
+                    fuel.Add(parent);
+                    flammabilityMax = FireUtility.FlammabilityOf(parent);
                 }
-                IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(Position);
-                for (int i = 0; i < here.Count; i++)
+                else
                 {
-                    Thing t = here[i];
-                    if (ReferenceEquals(t, this) || t is Fire) continue;
-                    float flammability = FireUtility.FlammabilityOf(t);
-                    if (flammability < FireUtility.MinFlammability) continue;
-                    fuel.Add(t);
-                    if (flammability > flammabilityMax) flammabilityMax = flammability;
+                    IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(Position);
+                    // Live count, as RimWorld's loop is: setting a pawn alight below spawns a fire into this
+                    // very cell, which is appended and skipped.
+                    for (int i = 0; i < here.Count; i++)
+                    {
+                        Thing t = here[i];
+                        if (ReferenceEquals(t, this) || t is Fire) continue;
+                        float flammability = FireUtility.FlammabilityOf(t);
+                        if (flammability < FireUtility.MinFlammability) continue;
+                        fuel.Add(t);
+                        if (flammability > flammabilityMax) flammabilityMax = flammability;
+                        if (fireSize > MinSizeForIgniteMovables && t is Pawn)
+                        {
+                            t.TryAttachFire(fireSize * IgniteMovablesSizeFactor);
+                        }
+                    }
                 }
             }
 
@@ -186,9 +206,10 @@ namespace SimWorld.Things
                 return;
             }
 
-            for (int i = 0; i < fuel.Count; i++)
+            Thing target = parent ?? fuel[Rand.Range(0, fuel.Count)];
+            if (fireSize >= MinSizeForIgniteMovables || ReferenceEquals(target, parent) || !(target is Pawn))
             {
-                DoFireDamage(fuel[i]);
+                DoFireDamage(target);
                 // Killing the parent takes this fire with it (AttachableThing.Tick), and a fire whose own
                 // cell has been emptied has nothing more to do this pass either.
                 if (!Spawned || Destroyed) return;

@@ -164,6 +164,13 @@ namespace SimWorld.Health
         public virtual bool TendableNow(bool ignoreTimer = false)
         {
             if (!def.tendable || Severity <= 0f || IsPermanent) return false;
+
+            // RimWorld's Hediff.TendableNow: a disease the body has already beaten (immunity at 1, severity now
+            // falling on its own) is not tended (backlog 60, main's #105). Without this a healer spent medicine
+            // and an hour of work on an infection that was already over.
+            var immunizable = TryGetComp<HediffComp_Immunizable>();
+            if (immunizable != null && immunizable.FullyImmune) return false;
+
             var comp = TryGetComp<HediffComp_TendDuration>();
             if (comp == null) return false;
             return comp.AllowTend(ignoreTimer);
@@ -315,13 +322,34 @@ namespace SimWorld.Health
     {
         public HediffCompProperties_Immunizable Props => (HediffCompProperties_Immunizable)props;
 
+        private float immunityGainSpread = 1f;
+
         public float Immunity => Pawn.health.immunity.GetImmunity(parent.def);
 
         public bool FullyImmune => Immunity >= 1f;
 
+        /// <summary>This case's own factor on the pawn's immunity gain (<see cref="HealthTuning.ImmunityGainSpreadRange"/>):
+        /// how hard this particular infection or illness is to throw off.</summary>
+        public float ImmunityGainSpread => immunityGainSpread;
+
+        public override void CompPostPostAdd(DamageInfo? dinfo)
+        {
+            // Drawn from a seed of its own rather than the ambient stream, so catching a disease moves no other
+            // roll in the game: the pawn, the tick and the disease pick the case. A stable hash, never
+            // string.GetHashCode, which .NET randomizes per process and would make the case differ run to run.
+            int seed = Pawn.thingIDNumber * 397 ^ (Sim.Find.TickManager?.TicksGame ?? 0) * 7919 ^ SimWorld.World.GenText.StableStringHash(parent.def.defName);
+            FloatRange r = HealthTuning.ImmunityGainSpreadRange;
+            immunityGainSpread = Rand.RangeSeeded(r.min, r.max, seed);
+        }
+
         public override void CompPostTick(ref float severityAdjustment)
         {
             severityAdjustment += (FullyImmune ? Props.severityPerDayImmune : Props.severityPerDayNotImmune) / GenDate.TicksPerDay;
+        }
+
+        public override void CompExposeData()
+        {
+            Scribe_Values.Look(ref immunityGainSpread, "immunityGainSpread", 1f);
         }
     }
 
@@ -340,15 +368,22 @@ namespace SimWorld.Health
             if (!IsTended) return true;
             if (Props.TendIsPermanent) return false;
             if (ignoreTimer) return true;
-            return tendTicksLeft <= Props.tendOverlapHours * GenDate.TicksPerHour;
+            return tendTicksLeft <= Props.TendTicksOverlap;
         }
+
+        /// <summary>
+        /// What the settlement's knowledge made of the last tend's effect on severity
+        /// (<see cref="MedicalPractice.TendedSeverityFactor"/>), set when the tend is given: knowledge travels
+        /// with the dressing, as the infection factor does. 1 for everything but a wound infection.
+        /// </summary>
+        public float treatmentFactor = 1f;
 
         public override void CompPostTick(ref float severityAdjustment)
         {
             if (!Props.TendIsPermanent && tendTicksLeft > 0) tendTicksLeft--;
             if (IsTended && Props.severityPerDayTended != 0f)
             {
-                severityAdjustment += Props.severityPerDayTended * tendQuality / GenDate.TicksPerDay;
+                severityAdjustment += Props.severityPerDayTended * tendQuality * treatmentFactor / GenDate.TicksPerDay;
             }
         }
 
@@ -356,13 +391,14 @@ namespace SimWorld.Health
         {
             tendQuality = GenMath.Clamp(quality + Rand.Range(-HealthTuning.TendQualityVariance, HealthTuning.TendQualityVariance), 0f, Math.Max(0f, maxQuality));
             totalTendQuality += tendQuality;
+            treatmentFactor = MedicalPractice.TendedSeverityFactor(parent.def);
             if (Props.TendIsPermanent)
             {
                 tendTicksLeft = int.MaxValue;
             }
             else
             {
-                tendTicksLeft = Math.Max(0, tendTicksLeft) + (int)(Props.baseTendDurationHours * GenDate.TicksPerHour);
+                tendTicksLeft = Math.Max(0, tendTicksLeft) + Props.TendTicksFull;
             }
             Pawn.health.Notify_HediffChanged(parent);
         }
@@ -374,6 +410,7 @@ namespace SimWorld.Health
             Scribe_Values.Look(ref tendTicksLeft, "tendTicksLeft", -1);
             Scribe_Values.Look(ref tendQuality, "tendQuality");
             Scribe_Values.Look(ref totalTendQuality, "totalTendQuality");
+            Scribe_Values.Look(ref treatmentFactor, "treatmentFactor", 1f);
         }
     }
 
@@ -492,6 +529,15 @@ namespace SimWorld.Health
         public static float TendedChanceFactor(float tendQuality) =>
             GenMath.Lerp(TendedChanceFactorAtQualityZero, TendedChanceFactorAtQualityOne, GenMath.Clamp01(tendQuality));
 
+        /// <summary>RimWorld's <c>InfectionChanceFactorFromSeverityCurve</c>, point for point: a wound of severity 1
+        /// goes septic at a tenth of its def's chance, one of 12 or more at the full chance (backlog 60, main's
+        /// #105).</summary>
+        private static readonly SimpleCurve SeverityCurve = new SimpleCurve { { 1f, 0.1f }, { 12f, 1f } };
+
+        /// <summary>How much a wound of this <paramref name="severity"/> scales its own infection chance: a
+        /// scratch rarely festers, a deep wound often. Before, every wound infected at its def's full chance.</summary>
+        public static float SeverityFactor(float severity) => SeverityCurve.Evaluate(severity);
+
         private int ticksUntilInfect = -1;
 
         public HediffCompProperties_Infecter Props => (HediffCompProperties_Infecter)props;
@@ -515,7 +561,11 @@ namespace SimWorld.Health
         {
             ticksUntilInfect = -1;
             if (parent.IsPermanent || parent.Severity <= 0f || Pawn.Dead) return;
-            float chance = Props.infectionChance;
+            // RimWorld refuses the roll outright for a pawn already infected on this part, or who has built up the
+            // immunity that comes with fighting (or having just beaten) an infection: one wound, one infection,
+            // and nobody is handed a second while the first is being fought.
+            if (Pawn.health.immunity.DiseaseContractChanceFactor(HediffDefOf.WoundInfection, parent.Part) <= 0.001f) return;
+            float chance = Props.infectionChance * SeverityFactor(parent.Severity);
             if (parent.IsTended)
             {
                 chance *= TendedChanceFactor(parent.TendQuality);

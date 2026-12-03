@@ -119,6 +119,9 @@ namespace SimWorld.Director
                 Rand.PushState(rand.Int);
                 try
                 {
+                    // The wounds a falling roof leaves are the quake's (backlog 57): a sleeper who bleeds out
+                    // tonight or dies of the infection on day three was killed by it.
+                    using (WoundProvenance.During(source))
                     using (RoofCollapseCause.During("in the earthquake"))
                     {
                         ShakeMap(map, settlement, severity, rand, location, toll);

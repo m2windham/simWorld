@@ -218,11 +218,14 @@ namespace SimWorld.Tests.Health
         /// <summary>
         /// The survival this lane exists for, measured in play before the fix: citizens tended through
         /// several infections at once, whose immunity was nearly won, died anyway. A citizen tended as a
-        /// settlement's doctors tend lives.
+        /// settlement's doctors tend lives. The town knows antiseptics, so the tend is RimWorld's own: before
+        /// them four infections at once are a race the body is meant to be able to lose (backlog 65,
+        /// <c>WoundInfectionCourseTests</c>).
         /// </summary>
         [Fact]
         public void A_citizen_tended_through_several_infections_at_once_lives_once_immunity_wins()
         {
+            Find.ResearchManager.SetProjectFinishedForSetup(DefDatabase<SimWorld.Research.ResearchProjectDef>.GetNamed("Antiseptics"));
             Pawn p = NewHuman();
             Infect(p, "torso", "left leg", "right leg", "left arm");
 
@@ -257,15 +260,19 @@ namespace SimWorld.Tests.Health
         [Fact]
         public void An_infection_is_tended_more_often_than_a_day_apart()
         {
-            // RimWorld tends an infection for 12 hours; this port used to give it 24.
+            // RimWorld tends an infection for 12 hours plus a 3-hour overlap in which it may be renewed; this
+            // port used to give it 24.
             Pawn p = NewHuman();
             Hediff infection = Infect(p, "left leg")[0];
             TendUtility.DoTend(p, 0.5f, TendUtility.MaxQualityNoMedicine);
             Assert.True(infection.IsTended);
+            HediffCompProperties_TendDuration props = infection.def.CompProps<HediffCompProperties_TendDuration>()!;
 
-            RunHours(GenDate.HoursPerDay / 2 + 1, null, p);
+            RunHours((int)props.baseTendDurationHours + 1, null, p);
+            Assert.True(infection.TendableNow(), "renewable once the base hours are up");
 
-            Assert.False(infection.IsTended, "a tend must have lapsed within half a day");
+            RunHours((int)props.tendOverlapHours, null, p);
+            Assert.False(infection.IsTended, "a tend must have lapsed by the end of its overlap");
             Assert.True(infection.TendableNow());
         }
 
@@ -273,7 +280,8 @@ namespace SimWorld.Tests.Health
         /// Whether a wound gets infected, sampled rather than pinned: the chance is RimWorld's own (a cut is
         /// 15%, per the wiki's def dump) and a tend scales it down along RimWorld's line from 85% at quality 0
         /// to 5% at quality 1. A band around the untended rate, and a direction for the tended one. Before
-        /// lane/downed a cut here was infected 40% of the time.
+        /// lane/downed a cut here was infected 40% of the time. The cuts are of severity 12, where RimWorld's
+        /// severity curve reaches its full rate (a lighter cut festers less, backlog 60).
         /// </summary>
         [Fact]
         public void Cuts_get_infected_at_about_RimWorlds_rate_and_well_tended_ones_far_less_often()
@@ -281,7 +289,7 @@ namespace SimWorld.Tests.Health
             int untended = CountInfectedCuts(tendQuality: null);
             int tended = CountInfectedCuts(tendQuality: 1f);
 
-            // 300 cuts at 15%: 45 expected, a standard deviation of about 6.
+            // 300 full-severity cuts at 15%: 45 expected, a standard deviation of about 6.
             Assert.InRange(untended, 25, 70);
             Assert.True(tended * 3 < untended, "tended " + tended + " vs untended " + untended);
         }
@@ -295,18 +303,18 @@ namespace SimWorld.Tests.Health
             Assert.True(HediffComp_Infecter.TendedChanceFactor(0f) < 1f, "even a tend of quality 0 lowers the chance");
         }
 
-        /// <summary>Fifteen pawns, twenty shallow cuts each — shallow so no pawn comes near death and every
-        /// cut's infection roll is actually taken. Only the cuts are ticked: the roll is theirs alone.</summary>
+        /// <summary>Three hundred pawns, one cut each of severity 12 (the full rate on RimWorld's severity
+        /// curve) on the torso, which holds 40. Only the cuts are ticked: the roll is theirs alone, and no pawn
+        /// bleeds.</summary>
         private static int CountInfectedCuts(float? tendQuality)
         {
-            string[] parts = { "torso", "left leg", "right leg", "left arm", "right arm" };
             int infected = 0;
-            for (int n = 0; n < 15; n++)
+            for (int n = 0; n < 300; n++)
             {
                 Pawn p = NewHuman("P" + n);
-                for (int i = 0; i < 20; i++) Cut(p, parts[i % parts.Length], 1f);
+                Cut(p, "torso", 12f);
                 List<Hediff> cuts = p.health.hediffSet.hediffs.Where(h => h.def.defName == "Cut").ToList();
-                Assert.Equal(20, cuts.Count);
+                Assert.Single(cuts);
                 if (tendQuality.HasValue) TendUtility.DoTend(p, tendQuality.Value, 1f);
 
                 int maxDelay = HealthTuning.InfectionDelayRange.max + 1;

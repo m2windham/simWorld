@@ -34,14 +34,22 @@ namespace SimWorld.Tests.AI
     /// takes any (B18 decompile, read), and a RimWorld player puts a campfire in the barracks.
     /// </summary>
     [Collection("GlobalDefs")]
-    public class ColdBedTests : ContentTestBase
+    public class ColdBedTests : ContentTestBase, System.IDisposable
     {
         private readonly ITestOutputHelper output;
 
+        /// <summary>These tests open the houses and the dormitory themselves, at a moment they choose, and assert
+        /// on what stood sealed before. A quake the storyteller rolls on its own in the setup day brings down the
+        /// ring first (measured: a quake at tick 60000 took 16 of the dormitory's walls once the wound-infection
+        /// roll moved the stream), so it is ablated, as <c>SettlementRoofCollapseTests</c> does: the storyteller
+        /// still picks it and spends its refire timer, and the rest of its schedule is untouched.</summary>
         public ColdBedTests(CoreContentFixture content, ITestOutputHelper output) : base(content)
         {
             this.output = output;
+            Ablation.Disable("Earthquake");
         }
+
+        public void Dispose() => Ablation.Clear();
 
         private sealed class Village
         {

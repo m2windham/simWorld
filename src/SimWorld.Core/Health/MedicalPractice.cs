@@ -40,6 +40,30 @@ namespace SimWorld.Health
             return f;
         }
 
+        /// <summary>
+        /// How much a tend of a wound infection slows it, against RimWorld's own tend (backlog 65): before
+        /// anything better than washing, draining and dressing is known, half
+        /// (<see cref="HealthTuning.PreModernInfectionTreatmentFactor"/>); raised by each known
+        /// <see cref="MedicalAdvanceDef.tendedInfectionTreatmentFactor"/>; never past RimWorld's 1. Before
+        /// antiseptics the body had to win the race itself, and it often lost: this is what makes an infected
+        /// wound a real killer in the early ages and a manageable one once carbolic is known.
+        /// </summary>
+        public static float InfectionTreatmentFactor()
+        {
+            float f = HealthTuning.PreModernInfectionTreatmentFactor;
+            IReadOnlyList<MedicalAdvanceDef> all = Advances;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].tendedInfectionTreatmentFactor != 1f && Known(all[i])) f *= all[i].tendedInfectionTreatmentFactor;
+            }
+            return f > 1f ? 1f : f;
+        }
+
+        /// <summary>The factor a tend given now puts on <paramref name="def"/>'s tended severity change: the
+        /// infection treatment line for a wound infection, 1 for everything else.</summary>
+        public static float TendedSeverityFactor(HediffDef def) =>
+            ReferenceEquals(def, HediffDefOf.WoundInfection) ? InfectionTreatmentFactor() : 1f;
+
         /// <summary>Sum of <see cref="MedicalAdvanceDef.tendQualityOffset"/> over every known advance.</summary>
         public static float TendQualityOffset()
         {

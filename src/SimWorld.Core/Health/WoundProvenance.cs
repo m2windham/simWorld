@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 using SimWorld.Pawns;
@@ -31,8 +32,13 @@ namespace SimWorld.Health
     /// injury death and an infection still a disease death on the ledger's other axis. That axis answers a
     /// different question, and it was already right.
     ///
+    /// <para/><b>A blow with no instigator can still have been sent.</b> A roof that an earthquake brings down
+    /// names no killer, but the quake sent it: its wounds, and the bleeding or infection that follows them, are
+    /// the quake's (backlog 57, the idea of main's #101). An incident that hurts people with nobody holding the
+    /// weapon wraps its damage in <see cref="During"/>, and a blow no pawn sent takes that incident.
+    ///
     /// <para/><b>It carries provenance; it does not invent it.</b> A wound nobody sent — a brawl, a trap, a
-    /// native animal — carries null, and so does whatever it causes. Where two sources feed one hediff, the one
+    /// native animal, a roof that fell of its own accord — carries null, and so does whatever it causes. Where two sources feed one hediff, the one
     /// feeding it more wins: the larger blow for a merged wound, the heavier bleeder at that moment for blood
     /// loss. That last is a judgement, not a share: blood loss keeps no tally per source, so a death is
     /// credited to what was bleeding into it when it became lethal, and a lesser, earlier raid wound that
@@ -40,9 +46,37 @@ namespace SimWorld.Health
     /// </summary>
     public static class WoundProvenance
     {
+        [ThreadStatic] private static string? ambient;
+
+        /// <summary>Restores the incident that was in force before it, so scopes nest.</summary>
+        public readonly struct Scope : IDisposable
+        {
+            private readonly string? saved;
+
+            internal Scope(string? saved) { this.saved = saved; }
+
+            public void Dispose() => ambient = saved;
+        }
+
+        /// <summary>The incident whose own damage is being dealt right now, or null outside any <see cref="During"/>.</summary>
+        public static string? Ambient => ambient;
+
+        /// <summary>
+        /// Every blow dealt inside the scope that no pawn sent is credited to <paramref name="incident"/>: an
+        /// earthquake's falling roofs. A pawn's blow keeps its pawn's provenance. A null incident leaves whatever
+        /// is in force unchanged.
+        /// </summary>
+        public static Scope During(string? incident)
+        {
+            var scope = new Scope(ambient);
+            if (incident != null) ambient = incident;
+            return scope;
+        }
+
         /// <summary>The incident behind a blow: the <see cref="Pawn.spawnedByIncident"/> of the pawn that
-        /// dealt it, or null for a blow nobody sent — a native, a falling roof, a fire, a trap.</summary>
-        public static string? OfBlow(DamageInfo dinfo) => (dinfo?.Instigator as Pawn)?.spawnedByIncident;
+        /// dealt it; failing that, the incident dealing its own damage right now (<see cref="During"/>); or null
+        /// for a blow nobody sent — a native, a roof that fell on its own, a fire, a trap.</summary>
+        public static string? OfBlow(DamageInfo dinfo) => (dinfo?.Instigator as Pawn)?.spawnedByIncident ?? ambient;
 
         /// <summary>
         /// The provenance of whatever is bleeding hardest right now, or null when nothing is bleeding or the

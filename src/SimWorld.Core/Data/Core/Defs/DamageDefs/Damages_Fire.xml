@@ -9,6 +9,11 @@
     Distinct from the pre-existing Burn DamageDef, exactly as RimWorld ships both: Burn is plain heat damage
     with no ignition and stays untouched; Flame is fire's own, and adds DamageWorker_Flame on top. Both leave
     the same Burn injury and roll against the same Heat armor.
+
+    canInterruptJobs false (backlog 53, RimWorld's Flame): a fire's damage never makes its victim re-ask the
+    think tree mid-job. A firefighter singed while beating a fire keeps beating it, and a pawn putting out
+    their own clothes is not pulled off that job by the burn it is putting out. Being set alight still ends
+    the job (FireUtility.TryAttachFire), as RimWorld's does.
   -->
 
   <DamageDef>
@@ -20,6 +25,7 @@
     <hasForcefulImpact>false</hasForcefulImpact>
     <armorCategory>Heat</armorCategory>
     <deathMessage>{0} has burned to death.</deathMessage>
+    <canInterruptJobs>false</canInterruptJobs>
   </DamageDef>
 
 </Defs>

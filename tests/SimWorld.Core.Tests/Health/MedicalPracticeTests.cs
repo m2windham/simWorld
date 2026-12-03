@@ -162,9 +162,10 @@ namespace SimWorld.Tests.Health
 
             Assert.True(tendedBefore > 0, "baseline tended wounds never festered");
             Assert.True(tendedAfter * 2 < tendedBefore, $"tended: {tendedBefore} -> {tendedAfter}");
-            // 15% of 400 is 60; an untended wound is as dangerous in every era, so both land in the same band.
-            Assert.InRange(untendedBefore, 35, 85);
-            Assert.InRange(untendedAfter, 35, 85);
+            // A severity-6 cut festers at about half RimWorld's 15% (its severity curve, backlog 60): about 31
+            // of 400. An untended wound is as dangerous in every era, so both land in the same band.
+            Assert.InRange(untendedBefore, 15, 50);
+            Assert.InRange(untendedAfter, 15, 50);
         }
 
         // ------------------------------------------------------------------------------------------------
