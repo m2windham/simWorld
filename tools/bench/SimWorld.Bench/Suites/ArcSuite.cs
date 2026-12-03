@@ -213,6 +213,61 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine(study.Summary());
             Console.WriteLine();
             Console.WriteLine(DwellingReading.Line(game.CivilizationTarget.Seat ?? home));
+            Console.WriteLine();
+            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife));
+        }
+
+        /// <summary>
+        /// The whole run on one line of <c>key=value</c> pairs, for <c>tools/bench/compare.py</c> to pool across seeds
+        /// (docs/perf/comparing-runs.md). Everything on it is also somewhere in the prose above; this is the same
+        /// reading in a shape a script can rely on. <b>Keep its keys stable</b>: add a key rather than rename one, and
+        /// never put a space inside a value (the script splits on spaces).
+        /// </summary>
+        private static string ResultLine(
+            int seed, List<Sample> samples, List<(int Day, string From, string To)> derived, ResearchManager research,
+            RaidReading raids, HomeLifeReading homeLife)
+        {
+            Sample last = samples[samples.Count - 1];
+            List<Sample> taken = samples.Skip(1).ToList();
+            var parts = new List<string>
+            {
+                "seed=" + seed.ToString(CultureInfo.InvariantCulture),
+                "day=" + last.Day.ToString(CultureInfo.InvariantCulture),
+                "pop=" + last.Population.ToString(CultureInfo.InvariantCulture),
+                "popPeak=" + samples.Max(x => x.Population).ToString(CultureInfo.InvariantCulture),
+                "citizens=" + last.Citizens.ToString(CultureInfo.InvariantCulture),
+                "mood=" + last.Mood.ToString("0.000", CultureInfo.InvariantCulture),
+                "moodMean=" + (taken.Count == 0 ? last.Mood : taken.Average(x => x.Mood)).ToString("0.000", CultureInfo.InvariantCulture),
+                "moodMin=" + (taken.Count == 0 ? last.Mood : taken.Min(x => x.Mood)).ToString("0.000", CultureInfo.InvariantCulture),
+                "foodStores=" + last.FoodInStores.ToString("0", CultureInfo.InvariantCulture),
+                "foodStoresMin=" + (taken.Count == 0 ? last.FoodInStores : taken.Min(x => x.FoodInStores)).ToString("0", CultureInfo.InvariantCulture),
+                "foodMap=" + last.FoodOnMap.ToString("0", CultureInfo.InvariantCulture),
+                "wealth=" + last.Wealth.ToString("0", CultureInfo.InvariantCulture),
+                "raids=" + raids.Count.ToString(CultureInfo.InvariantCulture),
+                "raidDeaths=" + raids.DeathsAfterRaids.ToString(CultureInfo.InvariantCulture),
+                "raidLargest=" + raids.LargestPoints.ToString("0", CultureInfo.InvariantCulture),
+                "deaths=" + Find.Storyteller.deaths.Total.ToString(CultureInfo.InvariantCulture),
+            };
+            foreach (DeathCause c in (DeathCause[])Enum.GetValues(typeof(DeathCause)))
+            {
+                parts.Add("deaths." + c + "=" + Find.Storyteller.deaths[c].ToString(CultureInfo.InvariantCulture));
+            }
+            foreach (KeyValuePair<string, int> kv in Find.Storyteller.deaths.BySource.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                parts.Add("killedBy." + kv.Key.Replace(' ', '_') + "=" + kv.Value.ToString(CultureInfo.InvariantCulture));
+            }
+            (long insults, long slights, long fights) = homeLife.SocialTotals;
+            parts.Add("insults=" + insults.ToString(CultureInfo.InvariantCulture));
+            parts.Add("slights=" + slights.ToString(CultureInfo.InvariantCulture));
+            parts.Add("fights=" + fights.ToString(CultureInfo.InvariantCulture));
+            parts.Add("era=" + (research.CurrentEra?.defName ?? "-"));
+            foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading.OrderBy(e => e.order))
+            {
+                int turned = derived.FindIndex(e => e.To == era.defName);
+                if (turned >= 0) parts.Add("eraDay." + era.defName + "=" + derived[turned].Day.ToString(CultureInfo.InvariantCulture));
+            }
+            parts.Add("moments=" + last.Moments.ToString(CultureInfo.InvariantCulture));
+            return "arc-result: " + string.Join(" ", parts);
         }
 
         internal static DifficultyDef MediumWithoutThreats() => new DifficultyDef

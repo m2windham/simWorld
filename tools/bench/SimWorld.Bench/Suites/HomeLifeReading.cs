@@ -55,6 +55,10 @@ namespace SimWorld.Bench.Suites
             }
         }
 
+        /// <summary>Insults, slights and fights started since this reading was made (<c>arc-result</c>).</summary>
+        public (long Insults, long Slights, long Fights) SocialTotals =>
+            (SocialTally.Insults - insults0, SocialTally.Slights - slights0, SocialTally.FightsStarted - fights0);
+
         public string Line(SimWorld.World.Settlement settlement)
         {
             long insults = SocialTally.Insults, slights = SocialTally.Slights, fights = SocialTally.FightsStarted;
