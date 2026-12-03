@@ -118,6 +118,11 @@ namespace SimWorld.Things
             for (int i = 0; i < here.Count; i++)
             {
                 if (here[i] is Fire) return 0f;
+                // A person standing on bare ground is not fuel for a new fire in that cell (RimWorld skips
+                // ThingCategory.Pawn here). Counting them let sparks light the very cells firefighters stood
+                // on, so beating out a blaze set the beaters alight over and over (backlog item 45). Fire
+                // still reaches a person through the cell they stand in, and attaches to them as it should.
+                if (here[i] is SimWorld.Pawns.Pawn) continue;
                 float flammability = FlammabilityOf(here[i]);
                 if (flammability > chance) chance = flammability;
             }

@@ -91,6 +91,12 @@ namespace SimWorld.Tests.Crafting
             Assert.Contains(bills.BillStack.Bills, b => b.recipe.defName == "Make_Apparel_Pants");
             Assert.Contains(bills.BillStack.Bills, b => b.recipe.defName == "Make_Apparel_Parka");
 
+            // The armoury's hide coats are not what this test is about. Left running, one finished while the
+            // robe made for the child was taken by a founder who lacked one, and the child put on the hide coat
+            // instead, closing the robe's gap: who reaches a fresh garment first is a race, and which side won
+            // turned on the random stream (it flipped when item 45 changed how many draws a hunt makes).
+            foreach (Bill b in bills.BillStack.Bills.Where(b => b.recipe.defName == "Make_Apparel_HideArmor")) b.suspended = true;
+
             // A child takes one garment per look, and looks again after RimWorld's 6000-9000 ticks: give it two days.
             static bool Dressed(Pawn c) => new[] { "Apparel_TribalRobe", "Apparel_Pants", "Apparel_Parka" }
                 .All(d => c.apparel.WornApparel.Any(a => a.def.defName == d));

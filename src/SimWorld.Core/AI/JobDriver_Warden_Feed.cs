@@ -5,7 +5,7 @@ using SimWorld.Things;
 namespace SimWorld.AI
 {
     /// <summary>
-    /// Carries one food item to a downed prisoner and feeds them directly (RimWorld: a trim of
+    /// Carries a meal's worth of food to a downed prisoner or patient and feeds them directly (RimWorld: a trim of
     /// <c>RimWorld.JobDriver_FeedPatient</c> — this driver does not carry through
     /// <see cref="SimWorld.Pawns.Pawn_CarryTracker"/>, so "carrying" is modelled abstractly: the pawn visits the
     /// food, then the prisoner, and the food's stack simply drops at the end rather than visibly following the
@@ -46,9 +46,15 @@ namespace SimWorld.AI
                 Thing? food = job.GetTarget(TargetIndex.A).Thing;
                 if (!(job.GetTarget(TargetIndex.B).Thing is Pawn prisoner) || prisoner.Destroyed || !prisoner.Spawned) return;
                 if (food == null || food.Destroyed) return;
+                // A whole meal's worth, not one unit (backlog item 45). One unit of raw food is 0.05
+                // nutrition, so a bedridden patient fed one at a time got a mouthful a visit and spent much of
+                // their recovery hungry; the self-feeding driver had the same fault and the same fix
+                // (FoodUtility.WillIngestStackCountOf, RimWorld's own count).
+                int count = SimWorld.Crafting.FoodUtility.WillIngestStackCountOf(prisoner, food.def);
+                if (count > food.stackCount) count = food.stackCount;
                 float nutrition = food.def.ingestible?.nutrition ?? 0f;
-                prisoner.needs.food?.Eat(nutrition);
-                food.stackCount -= 1;
+                prisoner.needs.food?.Eat(nutrition * count);
+                food.stackCount -= count;
                 if (food.stackCount <= 0) food.Destroy();
             });
         }

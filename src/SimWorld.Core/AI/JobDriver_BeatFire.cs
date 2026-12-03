@@ -18,6 +18,9 @@ namespace SimWorld.AI
     /// <para/>
     /// A fire riding a pawn walks away mid-job. Rather than let the toil spin forever out of arm's reach,
     /// the job ends and the (emergency-priority) work giver simply re-issues it with a fresh path next tick.
+    /// <para/>
+    /// <b>The fire underfoot comes first</b> (this port's, backlog item 45): a swat lands on a fire in the
+    /// beater's own cell before the one they came for.
     /// </summary>
     public sealed class JobDriver_BeatFire : JobDriver
     {
@@ -60,6 +63,16 @@ namespace SimWorld.AI
 
                 if (--ticksToNextBeat > 0) return;
                 ticksToNextBeat = TicksPerBeat;
+
+                // Stamp out what is under your own feet first (backlog item 45). Grass catching where a
+                // beater stands burned them through every swat at the fire in front of them.
+                Fire? underfoot = pawn.Map == null ? null : FireUtility.StaticFireIn(pawn.Position, pawn.Map);
+                if (underfoot != null && underfoot != fire)
+                {
+                    underfoot.fireSize -= FireSizeReductionPerBeat;
+                    if (underfoot.fireSize < Fire.MinFireSize) underfoot.Destroy();
+                    return;
+                }
 
                 fire.fireSize -= FireSizeReductionPerBeat;
                 if (fire.fireSize < Fire.MinFireSize)

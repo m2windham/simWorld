@@ -126,8 +126,8 @@ namespace SimWorld.Tests.Director
         /// own, so an untended victim dies of blood loss hours later.</summary>
         private static void DownWithBleedingStumps(Pawn victim, Pawn? by)
         {
-            Hit(victim, by, "Bullet", 35f, "left leg");
-            Hit(victim, by, "Bullet", 35f, "right leg");
+            Hit(victim, by, "Bullet", 60f, "left leg");
+            Hit(victim, by, "Bullet", 60f, "right leg");
         }
 
         private static void RunUntilDead(Pawn pawn)

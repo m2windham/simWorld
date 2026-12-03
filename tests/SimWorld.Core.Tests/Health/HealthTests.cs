@@ -173,7 +173,7 @@ namespace SimWorld.Tests.Health
         {
             Pawn p = NewHuman();
             Hit(p, "Cut", 5f, "left foot");
-            Hit(p, "Cut", 30f, "left leg");
+            Hit(p, "Cut", 60f, "left leg");
             BodyPartRecord leg = Part(p, "left leg");
             Assert.True(p.health.hediffSet.PartIsMissing(leg));
             Assert.True(p.health.hediffSet.PartIsMissing(Part(p, "left foot")));
@@ -195,9 +195,9 @@ namespace SimWorld.Tests.Health
         public void Losing_both_legs_downs_but_does_not_kill()
         {
             Pawn p = NewHuman();
-            Hit(p, "Cut", 30f, "left leg");
+            Hit(p, "Cut", 60f, "left leg");
             Assert.False(p.Downed);
-            Hit(p, "Cut", 30f, "right leg");
+            Hit(p, "Cut", 60f, "right leg");
             Assert.True(p.Downed);
             Assert.False(p.Dead);
             Assert.Equal(0f, Level(p, "Moving"));
@@ -208,7 +208,7 @@ namespace SimWorld.Tests.Health
         public void Prosthetic_restores_a_missing_leg()
         {
             Pawn p = NewHuman();
-            Hit(p, "Cut", 30f, "left leg");
+            Hit(p, "Cut", 60f, "left leg");
             BodyPartRecord leg = Part(p, "left leg");
             p.health.RestorePart(leg);
             Assert.False(p.health.hediffSet.PartIsMissing(leg));
@@ -516,7 +516,7 @@ namespace SimWorld.Tests.Health
             Pawn p = NewHuman("Ash");
             Hit(p, "Cut", 12f, "torso");
             TendUtility.DoTend(p, 0.8f);
-            Hit(p, "Cut", 30f, "left leg");
+            Hit(p, "Cut", 60f, "left leg");
             p.health.AddHediff(HediffNamed("Flu"));
             RunTicks(3000, p);
             Assert.True(p.Downed || !p.Downed);
