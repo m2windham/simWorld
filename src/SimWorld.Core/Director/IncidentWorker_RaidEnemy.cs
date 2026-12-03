@@ -120,6 +120,8 @@ namespace SimWorld.Director
             };
 
             List<Pawn> pawns = PawnGroupMakerUtility.GeneratePawns(groupParms);
+            // A war party is the raiders' own fighting men, however rich the town they come for (WarBand, backlog 68).
+            WarBand.HoldToBand(pawns, faction);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's
@@ -154,6 +156,9 @@ namespace SimWorld.Director
             else if (LastRaidSettlement != null)
             {
                 LastRaidOutcome = SettlementRaidResolver.Resolve(LastRaidSettlement, pawns, faction, Rand.Current);
+                // The raiders who fell were the band's own men (WarBand). On a watched map the death funnel charges
+                // each one as he falls; here the fight was one engagement, so it is charged once.
+                WarBand.ChargeLosses(faction, LastRaidSettlement.tile, LastRaidOutcome.Value.RaidersKilled);
                 if (LastRaidOutcome.Value.Repelled) Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
                 parms.location = new Letters.EventLocation(LastRaidSettlement.tile);
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
@@ -234,7 +239,21 @@ namespace SimWorld.Director
         /// </summary>
         private static Faction? ResolveFaction(IncidentParms parms) =>
             parms.faction ?? Find.FactionManager.RandomEnemyFaction(
-                validator: f => FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target));
+                validator: f => FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target) && !Sworn(f));
+
+        /// <summary>
+        /// Whether <paramref name="faction"/> has bound itself not to raid the player's civilization: a truce bought
+        /// with tribute (<see cref="Faction.InTruceWith"/>, backlog 68) or a non-aggression pact. Before this a pact
+        /// stopped a war being declared and nothing else, so a hostile people that had sworn not to attack still
+        /// raided on the storyteller's schedule. A forced raid names its faction and is not asked.
+        /// </summary>
+        public static bool Sworn(Faction faction)
+        {
+            if (faction == null) throw new ArgumentNullException(nameof(faction));
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (player == null || ReferenceEquals(player, faction)) return false;
+            return faction.InTruceWith(player) || faction.HasNonAggressionPactWith(player) || player.HasNonAggressionPactWith(faction);
+        }
 
         /// <summary>Uniformly among the tactics <paramref name="faction"/>'s tech level allows, weighted by <see cref="RaidStrategyDef.selectionWeight"/>; falls back to <see cref="RaidStrategyDefOf.ImmediateAttack"/> if content somehow leaves nothing usable.</summary>
         private static RaidStrategyDef ChooseStrategy(Faction faction)

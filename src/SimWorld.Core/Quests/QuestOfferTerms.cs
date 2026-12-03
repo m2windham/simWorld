@@ -168,7 +168,7 @@ namespace SimWorld.Quests
 
             string name = SenderText(quest);
             if (name.Length == 0) name = "them";
-            string text = drop < 0 && !sender.def.permanentEnemy ? "goodwill with " + name + " falls by " + Num(-drop) : "";
+            string text = drop < 0 && !sender.IsPermanentEnemy ? "goodwill with " + name + " falls by " + Num(-drop) : "";
             if (demand.RefusalWouldBringRaid())
             {
                 string raid = "they raid you " + GenDate.ToStringTicksToPeriod(QuestPart_Tribute.ReprisalRaidDelayTicks)

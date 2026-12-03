@@ -512,6 +512,7 @@ namespace SimWorld.Health
             // ours" and that question belongs on the Director side of the line, not here.
             SimWorld.Thoughts.PawnDiedThoughtsUtility.Notify_PawnDied(pawn, dinfo);
             SimWorld.Director.StorytellerDeathEvents.Notify_PawnDied(pawn, dinfo, exactCulprit);
+            SimWorld.Director.WarBand.Notify_PawnDied(pawn);
 
             pawn.Notify_Died();
         }

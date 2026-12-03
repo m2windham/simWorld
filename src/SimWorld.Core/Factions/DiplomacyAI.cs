@@ -167,7 +167,7 @@ namespace SimWorld.Factions
             // The player sues for peace through God.View.GodCommands.MakePeace, never on their own initiative —
             // the mirror of AssessWarDecisions excluding the player as an actor.
             if (weaker.def.isPlayer) return;
-            if (weaker.def.permanentEnemy || stronger.def.permanentEnemy) return; // MakePeace would refuse anyway.
+            if (weaker.IsPermanentEnemy || stronger.IsPermanentEnemy) return; // MakePeace would refuse anyway.
 
             if (!RollOccurs(weaker, stronger, "SueForPeace", PeaceMTBYears)) return;
 

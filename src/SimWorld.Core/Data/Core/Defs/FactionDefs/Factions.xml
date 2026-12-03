@@ -120,6 +120,15 @@
     <maxCountAtGameStart>3</maxCountAtGameStart>
     <minSettlements>1</minSettlements>
     <settlementGenerationWeight>0.6</settlementGenerationWeight>
+    <!-- Who turns up on an open frontier (backlog 68): mostly farmers and herders after land, now and then a
+         raiding band. A quarter of a tribe's weight makes a reaver band about one newcomer in six before the
+         industrial age and one in ten after it. SimWorld's own figure; EmergenceTests pins the share as a band. -->
+    <newcomerWeight>0.25</newcomerWeight>
+    <!-- Read only once a band has taken tribute long enough to settle on its land (Faction.settledDown): a wary
+         neighbour from then on, drifting slowly like any other. -->
+    <naturalColonyGoodwill>-40~0</naturalColonyGoodwill>
+    <goodwillDailyGain>0.3</goodwillDailyGain>
+    <goodwillDailyFall>0.3</goodwillDailyFall>
     <humanlikeFaction>true</humanlikeFaction>
     <hostileToFactionlessHumanlikes>true</hostileToFactionlessHumanlikes>
     <raidCommonality>1.5</raidCommonality>

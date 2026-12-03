@@ -42,7 +42,7 @@ namespace SimWorld.God.View
                 return GodCommandResult.Refused(
                     "The caravan at " + settlement.name + " belongs to no civilization; there is nobody whose goodwill a gift could win.");
             }
-            if (theirs.def.permanentEnemy)
+            if (theirs.IsPermanentEnemy)
             {
                 return GodCommandResult.Refused(theirs.name + " is a permanent enemy — no gift will move them.");
             }

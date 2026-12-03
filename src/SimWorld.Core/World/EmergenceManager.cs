@@ -80,7 +80,7 @@ namespace SimWorld.World
             IReadOnlyList<FactionDef> eligible = EligibleFactionDefs(world);
             if (eligible.Count == 0) return; // nothing era-appropriate left room to emerge.
 
-            FactionDef chosen = GenCollection.RandomElementByWeight(eligible, d => Math.Max(0.01f, d.settlementGenerationWeight), rand);
+            FactionDef chosen = GenCollection.RandomElementByWeight(eligible, d => Math.Max(0.01f, d.NewcomerWeight), rand);
 
             SiteWeightDef? weights = CurrentSiteWeights();
             if (weights == null) return; // no site-weight content loaded; nothing to score against.
@@ -139,10 +139,13 @@ namespace SimWorld.World
             {
                 Dictionary<int, float> near = MigrationReach.TravelDaysWithin(
                     world.grid, homes, Director.RaidReach.SeaReachOf(def.techLevel), EmergenceTuning.MigrationReachDays);
+                // A raiding band camps out of a day's reach of the people it means to raid: close enough to strike,
+                // far enough not to be struck back before it can move (EmergenceTuning.RaiderCampMinDays).
+                float minDays = def.permanentEnemy ? EmergenceTuning.RaiderCampMinDays : 0f;
                 var nearby = new List<int>();
                 foreach (int candidate in LandCandidateTiles(world.grid))
                 {
-                    if (near.ContainsKey(candidate)) nearby.Add(candidate);
+                    if (near.TryGetValue(candidate, out float days) && days >= minDays) nearby.Add(candidate);
                 }
                 if (TryPickBestSite(world.grid, nearby, existing, weights, out tile)) return true;
             }
