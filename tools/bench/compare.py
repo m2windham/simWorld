@@ -103,6 +103,7 @@ def parse(path: str) -> Run:
                     except ValueError:
                         pass
             run.complete = True
+            extras(run, lines)
             return run
 
     # A log from before arc-result: the same readings, read off the prose.
@@ -163,7 +164,29 @@ def parse(path: str) -> Run:
         m = re.search(r"Current era at the end: (\w+)", eras[-1])
         if m:
             run.era = m.group(1)
+    extras(run, lines)
     return run
+
+
+BEDS_RE = re.compile(r"^\s*beds: .*; citizens (?P<cit>\d+), unhoused (?P<unhoused>\d+)")
+WANDERERS_RE = re.compile(r"^raid summary: \d+ raids, (?P<w>\d+) wanderers joined")
+
+
+def extras(run: Run, lines: list[str]) -> None:
+    """Readings every arc log prints in prose but arc-result does not carry: wanderers who joined and the
+    citizens without a house at each sample."""
+    if not run.complete:
+        return
+    v = run.values
+    for line in lines:
+        m = WANDERERS_RE.match(line)
+        if m:
+            v["wanderers"] = num(m["w"])
+    unhoused = [num(m["unhoused"]) for m in (BEDS_RE.match(line) for line in lines) if m]
+    if unhoused:
+        v["unhousedMean"] = statistics.fmean(unhoused)
+        v["unhousedMax"] = max(unhoused)
+        v["unhousedShare"] = sum(1 for u in unhoused if u > 0) / len(unhoused)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -237,7 +260,7 @@ def compare(before: list[Run], after: list[Run], keys: list[str] | None = None) 
         keys += sorted(k for k in present if k.startswith("deaths.")
                        and any(r.values.get(k, 0) for r in before + after))
         keys += sorted(k for k in present if k.startswith("killedBy."))
-        keys += ["pop", "popPeak", "mood", "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth",
+        keys += ["pop", "popPeak", "births", "wanderers", "unhousedMean", "unhousedMax", "unhousedShare", "mood", "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth",
                  "raidLargest", "insults", "slights", "fights"]
         keys += sorted((k for k in present if k.startswith("eraDay.")),
                        key=lambda k: statistics.fmean(r.values[k] for r in before + after if k in r.values))
@@ -260,7 +283,7 @@ def compare(before: list[Run], after: list[Run], keys: list[str] | None = None) 
         else:
             row = Row(key, col(before, key), col(after, key))
             label = key
-            if key == "deaths" or key.startswith("deaths.") or key.startswith("killedBy.") or key in ("raids", "raidDeaths", "insults", "fights"):
+            if key == "deaths" or key.startswith("deaths.") or key.startswith("killedBy.") or key in ("raids", "raidDeaths", "insults", "fights", "births", "wanderers"):
                 label += f" (total {fmt(sum(row.before))} -> {fmt(sum(row.after))})"
         mb, ma, diff, half, verdict = row.stats()
         rel = f" ({diff / mb * 100:+.0f}%)" if mb and mb == mb and diff == diff else ""
