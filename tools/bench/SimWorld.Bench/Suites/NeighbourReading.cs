@@ -47,6 +47,16 @@ namespace SimWorld.Bench.Suites
             };
         }
 
+        private static int People(Faction f)
+        {
+            int n = 0;
+            foreach (SimWorld.World.Settlement s in Find.World!.Settlements)
+            {
+                if (ReferenceEquals(s.faction, f)) n += s.TotalPopulation;
+            }
+            return n;
+        }
+
         public string Line(SimWorld.World.Settlement home)
         {
             int now = Find.TickManager.TicksGame;
@@ -67,6 +77,9 @@ namespace SimWorld.Bench.Suites
                         .Append((firstSeen[f] / GenDate.TicksPerDay).ToString(CultureInfo.InvariantCulture))
                         .Append(", ").Append(f.RelationKindWith(player)).Append(' ').Append(f.GoodwillWith(player))
                         .Append(f.WarWith(player) ? " war" : "")
+                        .Append(f.InTruceWith(player) ? " truce" : "")
+                        .Append(f.settledDown ? " settled" : "")
+                        .Append(f.defeated ? " gone" : ", " + People(f).ToString(CultureInfo.InvariantCulture) + " people")
                         .Append(", ").Append(days).Append(RaidReach.Reaches(f, home) ? ", raids reach" : "").Append(");");
                 }
             }

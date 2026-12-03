@@ -233,6 +233,14 @@ namespace SimWorld.Bench
                             else throw new ArgumentException("--edicts takes auto or none, not " + v);
                         }
                         break;
+                    case "--tribute":
+                        {
+                            string v = Next(args, ref i);
+                            if (v == "pay") opt.PayTribute = true;
+                            else if (v == "ignore") opt.PayTribute = false;
+                            else throw new ArgumentException("--tribute takes pay or ignore, not " + v);
+                        }
+                        break;
                     case "--death-detail":
                         opt.DeathDetail = ParseBool(Next(args, ref i), "--death-detail");
                         break;
@@ -389,6 +397,8 @@ OPTIONS
   --arc-every <N>         for --suite arc: sample interval in days (default 60, one game year).
   --edicts <auto|none>    for --suite arc: auto lets a stand-in player issue edicts (newest age first,
                           one change every 5 days); none (default) issues none.
+  --tribute <pay|ignore>  for --suite arc: pay lets a stand-in player accept every tribute demand; ignore
+                          (default) answers none, so each lapses and brings its reprisal.
   --layout-seed <s>       for --suite layout and band: new-game seed string (default simworld-host, the Unity host's).
   --layout-ticks <N>      for --suite layout and mining: ticks to run before reporting (default 60000).
   --layout-every <N>      for --suite layout: also print a brief line every N ticks (default 0, never).

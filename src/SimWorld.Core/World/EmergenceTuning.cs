@@ -82,7 +82,10 @@ namespace SimWorld.World
         /// towns, the Danes on islands and in fortified camps they could leave by water, border reivers in the
         /// hills; within a day's walk a town several times their number would have burned them out. Two days is
         /// still well inside any war party's reach (<c>Director.RaidReach.NeolithicMaxTravelDays</c>, six).
-        /// SimWorld's own number; <c>EmergenceTests</c> pins that a band never camps nearer.
+        /// On a world too small for anything in reach to lie that far (the arc bench's, where the whole reachable
+        /// land is about a day across), the band takes the farther half of what is in reach instead.
+        /// SimWorld's own number; <c>NewcomerMixTests</c> pins that a band never camps nearer, and on small worlds
+        /// never in the nearer half.
         /// </summary>
         public const float RaiderCampMinDays = 2f;
 

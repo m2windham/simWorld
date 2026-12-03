@@ -92,6 +92,9 @@ namespace SimWorld.Bench
         /// "none" (default) issues none, as every arc run before it.</summary>
         public bool AutoEdicts { get; set; }
 
+        /// <summary>For --suite arc: a stand-in player accepts every tribute demand (<c>--tribute pay</c>, backlog 68).</summary>
+        public bool PayTribute { get; set; }
+
         /// <summary>--suite arc: save the whole game to <see cref="SavePath"/> at the end of this day (0: never).
         /// With <c>--days</c> equal to it, the run stops there.</summary>
         public int SaveAtDay { get; set; }

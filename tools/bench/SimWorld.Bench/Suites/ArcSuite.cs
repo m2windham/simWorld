@@ -113,6 +113,7 @@ namespace SimWorld.Bench.Suites
             var care = new CareReading();
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
+            TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
             var interval = Stopwatch.StartNew();
             int births = 0;
             int chronicleSeen = 0;
@@ -140,6 +141,7 @@ namespace SimWorld.Bench.Suites
                 }
 
                 raids.DayTick();
+                tribute?.DayTick();
                 if (edicts != null)
                 {
                     rollup.Recompute(game.CivilizationTarget.Seat ?? home);
@@ -209,6 +211,7 @@ namespace SimWorld.Bench.Suites
             EmitCost(samples, total.Elapsed.TotalSeconds, ticks);
             Console.WriteLine();
             Console.WriteLine(raids.Summary());
+            if (tribute != null) Console.WriteLine(tribute.Summary());
             if (edicts != null)
             {
                 Console.WriteLine();
