@@ -32,7 +32,9 @@ namespace SimWorld.Map.View
             AreaMask home,
             AreaMask snowClear,
             MedicalCareCategory medicalCare,
-            IReadOnlyList<CitizenOrdersView> citizens)
+            IReadOnlyList<CitizenOrdersView> citizens,
+            AreaMask buildRoof,
+            AreaMask noRoof)
         {
             HasMap = hasMap;
             AbsenceReason = absenceReason;
@@ -43,6 +45,8 @@ namespace SimWorld.Map.View
             SnowClear = snowClear;
             MedicalCare = medicalCare;
             Citizens = citizens;
+            BuildRoof = buildRoof;
+            NoRoof = noRoof;
         }
 
         /// <summary>False when no interior is open; <see cref="AbsenceReason"/> then says why, and every list
@@ -73,6 +77,13 @@ namespace SimWorld.Map.View
         /// <summary>REQ 005 item 7: every spawned humanlike pawn and whether they are under the player's
         /// orders, keyed by the same id <see cref="PawnView.ThingId"/> carries.</summary>
         public IReadOnlyList<CitizenOrdersView> Citizens { get; }
+
+        /// <summary>Where roofs are to go: what <see cref="MapCommands.SetBuildRoofArea"/> painted together with what
+        /// the settlement marked over the rooms it closed in (backlog item 54).</summary>
+        public AreaMask BuildRoof { get; }
+
+        /// <summary>What <see cref="MapCommands.SetNoRoofArea"/> painted open to the sky (backlog item 54).</summary>
+        public AreaMask NoRoof { get; }
     }
 
     /// <summary>A defName with the label a player reads for it (see <see cref="DefLabels"/>).</summary>

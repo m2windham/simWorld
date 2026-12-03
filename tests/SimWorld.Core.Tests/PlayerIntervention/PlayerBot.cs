@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
+using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.Designations;
 using SimWorld.Crafting;
@@ -69,6 +70,9 @@ namespace SimWorld.Tests.PlayerIntervention
                 ("StockpileFilter", StockpileFilter, 2),
                 ("HomeArea", HomeArea, 2),
                 ("SnowClear", SnowClear, 1),
+                ("BuildRoofArea", BuildRoofArea, 1),
+                ("NoRoofArea", NoRoofArea, 1),
+                ("ZonePlant", ZonePlant, 2),
                 ("MedicalCare", MedicalCare, 1),
                 ("Edict", Edict, 5),
                 ("Research", Research, 2),
@@ -387,7 +391,7 @@ namespace SimWorld.Tests.PlayerIntervention
             IntVec3 cell = SomeCell();
             if (map != null)
             {
-                var piles = map.zoneManager.AllZones.OfType<global::SimWorld.Building.Zone_Stockpile>().ToList();
+                var piles = map.zoneManager.AllZones.OfType<global::SimWorld.Building.Zone_Stockpile>().Where(z => z.CellCount > 0).ToList();
                 if (piles.Count > 0) cell = Pick(piles).Cells.First();
             }
             IReadOnlyList<DefOption> storable = LeverCatalogue.StorableThings();
@@ -412,6 +416,42 @@ namespace SimWorld.Tests.PlayerIntervention
             List<IntVec3> cells = SomeRect();
             bool inc = Chance(0.5f);
             return "x" + cells.Count + "=" + inc + " " + R(MapCommands.SetSnowClearArea(cells, inc));
+        }
+
+        private string BuildRoofArea()
+        {
+            List<IntVec3> cells = SomeRect();
+            bool inc = Chance(0.6f);
+            return "x" + cells.Count + "=" + inc + " " + R(MapCommands.SetBuildRoofArea(cells, inc));
+        }
+
+        private string NoRoofArea()
+        {
+            CoreMap? map = Map;
+            List<IntVec3> cells = SomeRect();
+            if (map != null && Chance(0.5f))
+            {
+                // Open up roof the settlement already put on, to make the builders take it down.
+                var roofed = map.AllCells.Where(c => map.roofGrid.Roofed(c)).ToList();
+                if (roofed.Count > 0) cells = new List<IntVec3> { Pick(roofed) };
+            }
+            bool inc = Chance(0.7f);
+            return "x" + cells.Count + "=" + inc + " " + R(MapCommands.SetNoRoofArea(cells, inc));
+        }
+
+        private string ZonePlant()
+        {
+            CoreMap? map = Map;
+            IntVec3 cell = SomeCell();
+            if (map != null && Chance(0.7f))
+            {
+                // The settlement's own fields included: the player takes one over.
+                var fields = map.zoneManager.AllZones.OfType<Zone_Growing>().Where(z => z.CellCount > 0).ToList();
+                if (fields.Count > 0) cell = Pick(fields).Cells.First();
+            }
+            var crops = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.plant != null).ToList();
+            string crop = crops.Count == 0 || Chance(0.1f) ? Pick(DefDatabase<ThingDef>.AllDefsListForReading).defName : Pick(crops).defName;
+            return S(cell) + " " + crop + " " + R(MapCommands.SetZonePlant(cell, crop));
         }
 
         private string MedicalCare()

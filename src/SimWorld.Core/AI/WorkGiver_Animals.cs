@@ -60,6 +60,9 @@ namespace SimWorld.AI
             // not read from a decompile here — pinned by AnimalGrudgeTests). Without this the handler walked
             // up to an animal in the middle of attacking a neighbour and offered it food.
             if (HuntUtility.IsAngry(animal) || AttackTargetsUtility.IsManhunting(animal)) return false;
+            // Nor a downed or sleeping one, nor one tried in the last half day (RimWorld:
+            // WorkGiver_InteractAnimal.CanInteractWithAnimal, TameUtility.TriedToTameTooRecently).
+            if (!TameUtility.CanInteractNow(animal) || TameUtility.TriedToTameTooRecently(animal)) return false;
 
             if (!Reachability.CanReach(pawn, thing, PathEndMode)) return false;
             return pawn.Map!.reservationManager.CanReserve(pawn, thing);

@@ -342,6 +342,14 @@ namespace SimWorld.MindState
         public float tameness;
 
         /// <summary>
+        /// The tick someone last made a taming attempt on this animal (RimWorld:
+        /// <c>Pawn_MindState.lastAssignedInteractTime</c>, read by <c>TameUtility.TriedToTameTooRecently</c>).
+        /// Stamped by <see cref="Pawns.TameUtility.TryTame"/>, win or lose, so the animal is left alone for
+        /// <see cref="Pawns.TameUtility.MinTameIntervalTicks"/> rather than handed to the next idle citizen.
+        /// </summary>
+        public int lastAssignedInteractTime = -99999;
+
+        /// <summary>
         /// Set by a failed taming roll (<see cref="Pawns.TameUtility.TryTame"/>): RimWorld's real consequence
         /// is a manhunter animal that attacks whoever tried, which needs Combat — out of this lane's boundary.
         /// This port's substitute consequence is behavioural instead: while non-null and before
@@ -534,6 +542,7 @@ namespace SimWorld.MindState
             mentalBreaker = b ?? new MentalBreaker(pawn);
 
             Scribe_Values.Look(ref tameness, "tameness");
+            Scribe_Values.Look(ref lastAssignedInteractTime, "lastAssignedInteractTime", -99999);
             Pawn? aa = angryAt;
             Scribe_References.Look(ref aa, "angryAt");
             angryAt = aa;

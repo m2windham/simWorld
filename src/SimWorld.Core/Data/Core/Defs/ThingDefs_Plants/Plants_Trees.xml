@@ -48,6 +48,8 @@
       <harvestYield>27</harvestYield>
       <harvestMinGrowth>0.4</harvestMinGrowth>
       <harvestTag>Wood</harvestTag>
+      <!-- RimWorld's trees carry interferesWithRoof: a builder fells one before roofing over it. -->
+      <interferesWithRoof>true</interferesWithRoof>
       <!-- Sowable in a growing zone by a grower with Plants 6, on ground of 70% fertility (the wiki's poplar page:
            sowTags "Ground", "Min Skill: 6 Plants", "Min Fertility: 70%"; the trees page: trees "may be planted by
            growers with a Plants skill of 6+"). RimWorld gates tree sowing behind research this port does not have;

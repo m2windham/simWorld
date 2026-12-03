@@ -38,12 +38,14 @@ namespace SimWorld.Social
     /// recipient or is in a bad mood (RimWorld's own combination for <c>InteractionWorker_Insult</c>'s
     /// weighting). Only the recipient gains a memory (<c>Insulted</c>, already shipped with the mood system);
     /// the insult can escalate into a social fight — see <see cref="SocialFightUtility.TryStartSocialFight"/>.
+    /// The initiator's nature counts too (<see cref="NegativeInteractionUtility"/>): a gentle person never insults
+    /// anyone, a sharp-tongued one does it 2.3 times as often.
     /// </summary>
     public sealed class InteractionWorker_Insult : InteractionWorker
     {
         public override float RandomSelectionWeight(Pawn initiator, Pawn recipient)
         {
-            float weight = SocialTuning.InsultBaseWeight * SocialTuning.NegativeInteractionOpinionFactor(initiator.relations.OpinionOf(recipient));
+            float weight = SocialTuning.InsultBaseWeight * NegativeInteractionUtility.NegativeInteractionChanceFactor(initiator, recipient);
             float mood = initiator.needs.mood?.CurLevelPercentage ?? 0.5f;
             if (mood < SocialTuning.InsultLowMoodThreshold) weight *= SocialTuning.InsultLowMoodWeightFactor;
             return weight;
@@ -67,7 +69,7 @@ namespace SimWorld.Social
     {
         public override float RandomSelectionWeight(Pawn initiator, Pawn recipient)
         {
-            return SocialTuning.SlightBaseWeight * SocialTuning.NegativeInteractionOpinionFactor(initiator.relations.OpinionOf(recipient));
+            return SocialTuning.SlightBaseWeight * NegativeInteractionUtility.NegativeInteractionChanceFactor(initiator, recipient);
         }
 
         public override void Interacted(Pawn initiator, Pawn recipient)

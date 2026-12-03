@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Covering strangers' bodies in the dump (backlog item 63). Hauling, between HaulCorpses (110: bodies are
+       brought in first) and HaulGeneral (100: clutter waits). Its own file (CLAUDE.md). See
+       SimWorld.Building.WorkGiver_CoverDumpedBody. -->
+
+  <WorkGiverDef>
+    <defName>CoverDumpedBodies</defName>
+    <label>cover bodies</label>
+    <verb>cover</verb>
+    <gerund>covering</gerund>
+    <workType>Hauling</workType>
+    <priorityInType>105</priorityInType>
+    <giverClass>SimWorld.Building.WorkGiver_CoverDumpedBody</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

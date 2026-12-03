@@ -100,7 +100,7 @@ namespace SimWorld.Building
     }
 
     /// <summary>Owns every <see cref="Area"/> on a map (RimWorld: <c>Verse.AreaManager</c>), trimmed to the
-    /// three Areas this port ships.</summary>
+    /// four Areas this port ships.</summary>
     public sealed class AreaManager
     {
         public Area Home { get; }
@@ -115,11 +115,19 @@ namespace SimWorld.Building
         /// closed in, read by <see cref="WorkGiver_BuildRoof"/>. Cells stay marked once roofed, as RimWorld's do.</summary>
         public Area BuildRoof { get; }
 
+        /// <summary>Where no roof is wanted (RimWorld: <c>RimWorld.Area_NoRoof</c>, <c>AreaManager.NoRoof</c>):
+        /// painted by the player (<see cref="Map.View.MapCommands.SetNoRoofArea"/>). A roof standing there is taken
+        /// down by <see cref="WorkGiver_RemoveRoof"/>, and <see cref="AutoBuildRoofAreaSetter"/> and
+        /// <see cref="WorkGiver_BuildRoof"/> leave the cells alone: a courtyard, a smoke hole, a light well.
+        /// Backlog item 54, from main's #94.</summary>
+        public Area NoRoof { get; }
+
         public AreaManager(Map.Map map)
         {
             Home = new Area(map, "Town bounds");
             SnowClear = new Area(map, "Snow shovelling");
             BuildRoof = new Area(map, "Roofing");
+            NoRoof = new Area(map, "Open to the sky");
         }
 
         /// <summary>The home area keeps writing at the map's own level, where saves made before the snow-clear
@@ -144,6 +152,17 @@ namespace SimWorld.Building
                 try
                 {
                     BuildRoof.ExposeData();
+                }
+                finally
+                {
+                    Scribe.ExitNode();
+                }
+            }
+            if (Scribe.EnterNode("noRoofArea"))
+            {
+                try
+                {
+                    NoRoof.ExposeData();
                 }
                 finally
                 {
