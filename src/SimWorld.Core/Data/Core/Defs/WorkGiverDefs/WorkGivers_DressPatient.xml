@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Dressing the downed (backlog item 48). Doctor work below DoctorRescue (70): tending, feeding and rescuing
+       come first, a change of clothes after. Its own file (CLAUDE.md). See SimWorld.AI.WorkGiver_DressPatient. -->
+
+  <WorkGiverDef>
+    <defName>DoctorDressPatients</defName>
+    <label>dress patients</label>
+    <verb>dress</verb>
+    <gerund>dressing</gerund>
+    <workType>Doctor</workType>
+    <priorityInType>60</priorityInType>
+    <giverClass>SimWorld.AI.WorkGiver_DressPatient</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>
