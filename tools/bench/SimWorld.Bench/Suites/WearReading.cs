@@ -112,9 +112,48 @@ namespace SimWorld.Bench.Suites
                 + " armour " + madeArmour + ", worn pieces cut up clothes " + cutUpClothes + " armour " + cutUpArmour
                 + ", sound pieces changed out of " + droppedSound
                 + "; ragged by kind [" + ByKind(worn.Where(a => Condition(a) < 0.2f).Select(a => (Thing)a)) + "]"
+                + ", ragged why [" + RaggedWhy(citizens, map) + "]"
                 + ", spare on the map [" + ByKind(map.listerThings.ThingsInGroup(ThingRequestGroup.Item)
                     .Where(t => t.Spawned && t.def.IsApparel).Select(t => (Thing)t), spare: true) + "]";
         }
+
+        /// <summary>
+        /// For each citizen wearing a ragged piece, why they have not changed out of it (backlog item 48): their
+        /// life stage, and the best sound spare lying on the map that would replace it, or why none would be
+        /// taken: none of that kind, every one reserved, none reachable, or none worth the change.
+        /// </summary>
+        private static string RaggedWhy(List<Pawn> citizens, Map.Map map)
+        {
+            var reasons = new List<string>();
+            List<ThingWithComps> spares = map.listerThings.ThingsInGroup(ThingRequestGroup.Item)
+                .OfType<ThingWithComps>().Where(t => t.Spawned && t.def.IsApparel && Condition(t) >= 0.5f).ToList();
+            foreach (Pawn p in citizens)
+            {
+                foreach (ThingWithComps rag in p.apparel.WornApparel.Where(a => Condition(a) < 0.2f))
+                {
+                    string stage = p.ageTracker.CurLifeStage?.defName ?? "?";
+                    List<ThingWithComps> fits = spares.Where(s => s.def.apparel != null && rag.def.apparel != null
+                        && rag.def.apparel.ConflictsWith(s.def.apparel)).ToList();
+                    string why;
+                    if (fits.Count == 0) why = "no sound spare";
+                    else if (fits.All(s => !map.reservationManager.CanReserve(p, s))) why = "spares reserved";
+                    else if (fits.All(s => !SimWorld.AI.Reachability.CanReach(p, s, SimWorld.AI.PathEndMode.OnCell))) why = "spares unreachable";
+                    else if (fits.All(s => SimWorld.AI.JobGiver_OptimizeApparel.ApparelScoreGain(p, s)
+                        < SimWorld.AI.JobGiver_OptimizeApparel.MinScoreGainToCare)) why = "not worth it";
+                    else why = "would change (" + fits.Count + ")";
+                    reasons.Add(rag.def.defName.Replace("Apparel_", "") + "/" + stage + "/" + why
+                        + (p.Downed ? "/downed (" + DownedWhy(p) + ")" : "") + (p.InMentalState ? "/mental" : ""));
+                }
+            }
+            return string.Join("; ", reasons);
+        }
+
+        /// <summary>What keeps a downed citizen down: their capacities and the conditions they carry.</summary>
+        private static string DownedWhy(Pawn p) =>
+            "age " + p.ageTracker.AgeBiologicalYearsFloat.ToString("0.0", CultureInfo.InvariantCulture)
+            + " moving " + Pct(p.health.capacities.GetLevel(SimWorld.Health.PawnCapacityDefOf.Moving))
+            + " conscious " + Pct(p.health.capacities.GetLevel(SimWorld.Health.PawnCapacityDefOf.Consciousness))
+            + " [" + string.Join(", ", p.health.hediffSet.hediffs.Select(h => h.def.defName + (h.Part != null ? "@" + h.Part.def.defName : ""))) + "]";
 
         private static string ByKind(IEnumerable<Thing> things, bool spare = false) =>
             string.Join(", ", things.GroupBy(t => t.def.defName).OrderBy(g => g.Key, System.StringComparer.Ordinal)
