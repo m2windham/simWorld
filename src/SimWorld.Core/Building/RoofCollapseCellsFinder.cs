@@ -85,6 +85,34 @@ namespace SimWorld.Building
         }
 
         /// <summary>
+        /// A roof was taken down at <paramref name="removed"/>: any stretch of roof that now touches nothing
+        /// holding it up is taken down with it, quietly (RimWorld: <c>CheckCollapseFlyingRoofs</c> in
+        /// <c>removalMode</c>, called from <c>JobDriver_RemoveRoof.DoEffect</c>). It is lifted off by the people
+        /// taking the roof down, not dropped on whoever stands under it, so nothing is crushed. A thick natural
+        /// roof is never taken away this way (RimWorld's <c>canRemoveThickRoof</c> is false there). Removing a roof
+        /// takes no support away from any other cell, so the "too far" question of
+        /// <see cref="ProcessRoofHolderDespawned"/> does not arise. Backlog item 54.
+        /// </summary>
+        /// <returns>How many further cells lost their roof.</returns>
+        public static int RemoveFlyingRoofsAround(IntVec3 removed, Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            var marked = new RoofCollapseBuffer();
+            CheckCollapseFlyingRoofs(new[] { removed }, map, marked, new HashSet<IntVec3>());
+
+            int taken = 0;
+            List<IntVec3> cells = marked.CellsMarkedToCollapse;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                RoofDef? roof = map.roofGrid.RoofAt(cells[i]);
+                if (roof == null || roof.isThickRoof) continue;
+                map.roofGrid.SetRoof(cells[i], null);
+                taken++;
+            }
+            return taken;
+        }
+
+        /// <summary>
         /// Both of RimWorld's questions about one vacated footprint, answered into <paramref name="marked"/>.
         /// A cell already condemned is skipped, which is what stops a holder lost mid-collapse from
         /// condemning — and so crushing — the same cells twice.

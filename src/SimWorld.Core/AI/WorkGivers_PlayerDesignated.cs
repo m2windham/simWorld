@@ -177,7 +177,7 @@ namespace SimWorld.AI
 
         protected override bool CanWork(Pawn pawn, Thing thing, DesignationDef def) =>
             thing is Pawn animal && TamingInitiative.IsTameable(animal)
-            && !HuntUtility.IsAngry(animal) && !AttackTargetsUtility.IsManhunting(animal);
+            && TameUtility.CanInteractNow(animal) && !TameUtility.TriedToTameTooRecently(animal);
 
         protected override Job? MakeJob(Pawn pawn, Thing thing, DesignationDef def) => new Job(JobDefOf.Tame, thing);
     }

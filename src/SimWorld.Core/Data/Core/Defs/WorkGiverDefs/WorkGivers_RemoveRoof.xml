@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Roof removal (RimWorld: RemoveRoofs, Construction, scanCells, Manipulation; backlog item 54, from main's #94).
+       Its own file (CLAUDE.md). The priority is not sourced: it sits just under building roofs (100) and above
+       finishing frames (95), so a builder takes down what the player asked open before raising new work. The
+       cells come from the player's no-roof area; see SimWorld.Building.WorkGiver_RemoveRoof. -->
+
+  <WorkGiverDef>
+    <defName>RemoveRoofs</defName>
+    <label>remove roofs</label>
+    <verb>remove roof</verb>
+    <gerund>removing roof</gerund>
+    <workType>Construction</workType>
+    <priorityInType>99</priorityInType>
+    <giverClass>SimWorld.Building.WorkGiver_RemoveRoof</giverClass>
+    <scanThings>false</scanThings>
+    <scanCells>true</scanCells>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

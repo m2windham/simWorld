@@ -18,9 +18,12 @@ namespace SimWorld.Building
     ///
     /// <para/><b>Not ported.</b> RimWorld reserves the cell on its own <c>Ceiling</c> layer so a roofer does not
     /// block whoever uses the floor; this port has no reservation layers, so the cell itself is reserved.
-    /// Forbidden cells (nothing forbids a cell here) and the plant that blocks a roof
-    /// (<c>RoofUtility.FirstBlockingThing</c> reads <c>PlantProperties.interferesWithRoof</c>, which this port's
-    /// plants do not carry) are not checked.
+    /// Forbidden cells (nothing forbids a cell here) are not checked.
+    ///
+    /// <para/><b>A tree in the way is felled first</b> (RimWorld: <c>RoofUtility.FirstBlockingThing</c>, here
+    /// <see cref="RoofUtility"/>): the job handed back for such a cell is the cut, and the roof follows on a later
+    /// pass. A cell in the player's <see cref="AreaManager.NoRoof"/> is never roofed, even if it is also marked.
+    /// Backlog item 54, from main's #94.
     /// </summary>
     public sealed class WorkGiver_BuildRoof : WorkGiver_Scanner
     {
@@ -43,7 +46,10 @@ namespace SimWorld.Building
             Map.Map? map = pawn.Map;
             if (map == null) return false;
             if (!map.areaManager.BuildRoof[cell]) return false;
+            if (map.areaManager.NoRoof[cell]) return false;
             if (map.roofGrid.Roofed(cell)) return false;
+            Thing? blocker = RoofUtility.FirstBlockingThing(cell, map);
+            if (blocker != null && !RoofUtility.CanHandleBlockingThing(blocker, pawn)) return false;
             if (!map.reservationManager.CanReserve(pawn, cell)) return false;
             if (!Reachability.CanReach(pawn, cell, PathEndMode.Touch) && BuildingToTouchToBeAbleToBuildRoof(cell, pawn) == null) return false;
             if (!RoofCollapseUtility.WithinRangeOfRoofHolder(cell, map)) return false;
@@ -52,6 +58,11 @@ namespace SimWorld.Building
 
         public override Job? JobOnCell(Pawn pawn, IntVec3 cell, bool forced = false)
         {
+            if (pawn.Map != null)
+            {
+                Thing? blocker = RoofUtility.FirstBlockingThing(cell, pawn.Map);
+                if (blocker != null) return RoofUtility.HandleBlockingThingJob(blocker);
+            }
             LocalTargetInfo stand = cell;
             if (!Reachability.CanReach(pawn, cell, PathEndMode.Touch))
             {
@@ -78,8 +89,8 @@ namespace SimWorld.Building
     /// Target A is the cell, B where to stand. 65 units of work (RimWorld's <c>BaseWorkAmount</c>), spent at the
     /// builder's construction speed — this port reads that speed off the Construction skill, as
     /// <see cref="AI.JobDriver_Repair"/> does. On completion every cell of the 3x3 round the target that is in
-    /// the area, unroofed and held up gets <c>RoofConstructed</c>. Its sibling <c>JobDriver_RemoveRoof</c> is
-    /// not ported: nothing here designates a roof for removal.
+    /// the area, outside the no-roof area, unroofed, held up and clear of a tree gets <c>RoofConstructed</c>. Its
+    /// sibling is <see cref="JobDriver_RemoveRoof"/>.
     /// </summary>
     public sealed class JobDriver_BuildRoof : JobDriver
     {
@@ -104,6 +115,8 @@ namespace SimWorld.Building
             var doWork = new Toil { defaultCompleteMode = ToilCompleteMode.Never };
             AddFailConditions(doWork);
             doWork.FailOn(() => pawn.Map!.roofGrid.Roofed(Cell));
+            // A tree grew, or was planted, on the cell while the builder walked over: fell it first.
+            doWork.FailOn(() => RoofUtility.FirstBlockingThing(Cell, pawn.Map!) != null);
             doWork.FailOnCannotReach(TargetIndex.B, PathEndMode.Touch);
             doWork.initAction = () => workLeft = BaseWorkAmount;
             doWork.tickAction = () =>
@@ -121,7 +134,7 @@ namespace SimWorld.Building
         /// nothing would hold a roof there.</summary>
         private void AddFailConditions(Toil toil)
         {
-            toil.FailOn(() => pawn.Map == null || !pawn.Map.areaManager.BuildRoof[Cell]);
+            toil.FailOn(() => pawn.Map == null || !pawn.Map.areaManager.BuildRoof[Cell] || pawn.Map.areaManager.NoRoof[Cell]);
             toil.FailOn(() => !RoofCollapseUtility.WithinRangeOfRoofHolder(Cell, pawn.Map!));
             toil.FailOn(() => !RoofCollapseUtility.ConnectedToRoofHolder(Cell, pawn.Map!, assumeRoofAtRoot: true));
         }
@@ -134,8 +147,9 @@ namespace SimWorld.Building
             {
                 IntVec3 c = i < GenAdj.AdjacentCells.Length ? Cell + GenAdj.AdjacentCells[i] : Cell;
                 if (!GenGrid.InBounds(c, map)) continue;
-                if (!map.areaManager.BuildRoof[c] || map.roofGrid.Roofed(c)) continue;
+                if (!map.areaManager.BuildRoof[c] || map.areaManager.NoRoof[c] || map.roofGrid.Roofed(c)) continue;
                 if (!RoofCollapseUtility.WithinRangeOfRoofHolder(c, map)) continue;
+                if (RoofUtility.FirstBlockingThing(c, map) != null) continue;
                 // RimWorld lays RoofConstructed everywhere; a house that names its own roof (a pit house's
                 // earth) gets that instead (shelter lane, DwellingDef.roofDef).
                 map.roofGrid.SetRoof(c, DwellingUtility.RoofFor(map, c));

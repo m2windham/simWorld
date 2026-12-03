@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Taking the roof off a cell the player painted open to the sky (RimWorld: JobDefOf.RemoveRoof; backlog item
+       54, from main's #94). Its own file, per CLAUDE.md; bound by SimWorld.Building.RemoveRoofJobDefOf and issued
+       by SimWorld.Building.WorkGiver_RemoveRoof. -->
+
+  <JobDef>
+    <defName>RemoveRoof</defName>
+    <label>remove roof</label>
+    <driverClass>SimWorld.Building.JobDriver_RemoveRoof</driverClass>
+    <reportString>removing roof.</reportString>
+  </JobDef>
+
+</Defs>

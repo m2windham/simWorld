@@ -36,9 +36,10 @@ namespace SimWorld.Building
     /// bodies only: an animal's carcass is the butchers' (<see cref="AI.WorkGiver_ButcherCorpse"/>), and a dump
     /// that took it would haul the meat away before anyone cut it.
     /// <para/>
-    /// <b>The dump is a pit, and the pit is filled in.</b> A stranger's body that has lain in the dump half a day
-    /// (<see cref="GraveyardTuning.CoverDumpedBodiesAfterTicks"/>) is covered over and is gone from the map. This
-    /// is SimWorld's, not RimWorld's: RimWorld's player burns or buries the dump's bodies by hand, and a
+    /// <b>The dump is a pit, and the pit is filled in.</b> Citizens shovel earth over each stranger's body as it
+    /// is laid in the dump (<see cref="WorkGiver_CoverDumpedBody"/>, backlog item 63). Only a body nobody has got
+    /// to in <see cref="GraveyardTuning.CoverDumpedBodiesAfterTicks"/> is covered by this pass, with nobody's hands
+    /// on it. This is SimWorld's, not RimWorld's: RimWorld's player burns or buries the dump's bodies by hand, and a
     /// settlement with nobody to do that kept every raider it ever killed lying in twelve cells and the rest
     /// wherever they fell, rotting in view of most of its people for the rest of the game (backlog item 50
     /// follow-up: seed 102, 66 bodies lying by day 180, the dump full from day 90, 75-87% of citizens carrying
@@ -133,8 +134,9 @@ namespace SimWorld.Building
             if (strangersWithoutPlace > 0) EnsureDump(map, strangersWithoutPlace);
         }
 
-        /// <summary>Fills in the pit over every stranger's body that has lain in <paramref name="dump"/> at least
-        /// <see cref="GraveyardTuning.CoverDumpedBodiesAfterTicks"/> since death. A body somebody has claimed (a
+        /// <summary>The backstop: fills in the pit over every stranger's body that has lain in <paramref name="dump"/>
+        /// at least <see cref="GraveyardTuning.CoverDumpedBodiesAfterTicks"/> since death without a citizen covering
+        /// it (<see cref="WorkGiver_CoverDumpedBody"/>). A body somebody has claimed (a
         /// hauler about to carry it to a grave that will take it) is left for them. Collected first and destroyed
         /// after, since destroying a body takes it out of <paramref name="bodies"/>.</summary>
         private static void CoverDumpedBodies(Map.Map map, Zone_Stockpile dump, IReadOnlyList<Thing> bodies)

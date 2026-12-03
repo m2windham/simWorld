@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Shovelling earth over a stranger's body in the dump (backlog item 63; SimWorld's own, RimWorld leaves the dump
+       to its player). Its own file, per CLAUDE.md; bound by SimWorld.Building.CoverBodyJobDefOf and issued by
+       SimWorld.Building.WorkGiver_CoverDumpedBody. -->
+
+  <JobDef>
+    <defName>CoverBody</defName>
+    <label>cover body</label>
+    <driverClass>SimWorld.Building.JobDriver_CoverBody</driverClass>
+    <reportString>covering a body.</reportString>
+  </JobDef>
+
+</Defs>

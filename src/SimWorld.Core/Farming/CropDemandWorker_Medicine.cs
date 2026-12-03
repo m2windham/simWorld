@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 
+using SimWorld.AI;
 using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.Map;
@@ -35,6 +36,12 @@ namespace SimWorld.Farming
     /// <see cref="MedicinePerCitizenWanted"/>, so a quiet town that tends little stops sowing as soon as it is
     /// stocked, and one at war keeps its field.
     ///
+    /// <para/><b>Food first.</b> While the settlement is short of food (<see cref="HuntingInitiative.ShortOfFood"/>,
+    /// both books against the larder it wants) nothing is wanted, so <see cref="CropDemandFields"/> stops sowing the
+    /// field and every sower's hands go to the food field; what already stands is still harvested. A village that is
+    /// going hungry plants grain, not comfrey, and gathers what herbs grow wild.
+    /// From main's #98, where the herb garden waited on the food field the same way (backlog item 55).
+    ///
     /// <para/><b>Who.</b> Nothing is wanted until a pawn on the map can sow the crop: healroot needs Plants
     /// <see cref="PlantProperties.sowMinSkill"/>, RimWorld's own gate, and a field nobody may sow is a field
     /// nobody works.
@@ -55,6 +62,7 @@ namespace SimWorld.Farming
         public override int CellsWanted(Map.Map map, Settlement? settlement)
         {
             if (settlement == null) return 0;
+            if (HuntingInitiative.ShortOfFood(settlement, map)) return 0;
             int missing = MedicineWanted(settlement) - MedicineInHand(settlement, map);
             if (missing <= 0 || !AnyoneCanSow(map, def.crop)) return 0;
             return CellsFor(missing + UseWhileGrowing(settlement));

@@ -61,6 +61,11 @@ namespace SimWorld.Defs
         /// <see cref="Building.WorkGiver_ConstructChopWood"/>, never foraged by
         /// <see cref="Building.WorkGiver_GrowerHarvest"/> outside a growing zone.</summary>
         public bool IsTree => harvestTag == "Wood";
+
+        /// <summary>A plant tall enough that a roof cannot go over it (RimWorld: <c>PlantProperties.interferesWithRoof</c>,
+        /// true on RimWorld's trees). Read by <see cref="RoofUtility.FirstBlockingThing"/>: a builder fells it before the
+        /// roof goes on, as anyone roofing over a sapling would. Backlog item 54, from main's #94.</summary>
+        public bool interferesWithRoof;
     }
 
     /// <summary>
