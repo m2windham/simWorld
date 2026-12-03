@@ -35,6 +35,19 @@ namespace SimWorld.Bench.Suites
         private readonly List<int> dressHours = new List<int>();
         private readonly HashSet<int> deadCounted = new HashSet<int>();
 
+        /// <summary>One infection from first sight to its end (backlog 65): how soon it was tended, how well, how
+        /// high it climbed and how it ended. Outcome 0 open, 1 beaten, 2 died of it, 3 died of something else.</summary>
+        private sealed class Course
+        {
+            public string Era = "-";
+            public int FirstTendHours = -1, BedSamples, Samples, Outcome;
+            public float QSum, Peak, ImmunityAtPeak, Speed;
+            public int QN;
+            public float Age;
+        }
+
+        private readonly Dictionary<Hediff, Course> courses = new Dictionary<Hediff, Course>();
+
         public void Sample(SimWorld.World.Settlement settlement)
         {
             Map.Map? map = settlement.InteriorMap;
@@ -49,6 +62,7 @@ namespace SimWorld.Bench.Suites
                 }
                 if (!p.Spawned || p.Map != map) continue;
                 List<Hediff> hediffs = p.health.hediffSet.hediffs;
+                FollowCourses(p, hediffs, era);
 
                 // Infections new since the last sample, by part, to be matched to the checks that bred them.
                 var fresh = new List<Hediff>();
@@ -96,6 +110,99 @@ namespace SimWorld.Bench.Suites
                 foreach (Hediff h in pending.Keys) if (h.pawn == null || h.pawn.Dead || !h.pawn.health.hediffSet.hediffs.Contains(h)) gone.Add(h);
                 foreach (Hediff h in gone) { pending.Remove(h); dressedAge.Remove(h); }
             }
+        }
+
+        private void FollowCourses(Pawn p, List<Hediff> hediffs, string era)
+        {
+            foreach (Hediff h in hediffs)
+            {
+                if (h.def.defName != "WoundInfection") continue;
+                if (!courses.TryGetValue(h, out Course? c))
+                {
+                    c = new Course { Era = era, Speed = p.ImmunityGainSpeed, Age = p.ageTracker.AgeBiologicalYearsFloat };
+                    courses[h] = c;
+                }
+                c.Samples++;
+                if (SimWorld.AI.RestUtility.InBed(p)) c.BedSamples++;
+                if (h.IsTended)
+                {
+                    if (c.FirstTendHours < 0) c.FirstTendHours = h.ageTicks / 2500;
+                    c.QSum += h.TendQuality;
+                    c.QN++;
+                }
+                if (h.Severity > c.Peak)
+                {
+                    c.Peak = h.Severity;
+                    c.ImmunityAtPeak = p.health.immunity.GetImmunity(h.def);
+                }
+            }
+        }
+
+        /// <summary>Settles every open course whose infection is no longer on a living citizen.</summary>
+        private void SettleCourses()
+        {
+            foreach (KeyValuePair<Hediff, Course> kv in courses)
+            {
+                Course c = kv.Value;
+                if (c.Outcome != 0) continue;
+                Hediff h = kv.Key;
+                Pawn? who = h.pawn;
+                if (who == null) { c.Outcome = 1; continue; }
+                if (who.Dead)
+                {
+                    bool fatal = who.health.hediffSet.hediffs.Contains(h) && h.Severity >= h.def.lethalSeverity;
+                    c.Outcome = fatal ? 2 : 3;
+                    if (fatal && h.Severity > c.Peak) c.Peak = h.Severity;
+                    continue;
+                }
+                if (!who.health.hediffSet.hediffs.Contains(h)) c.Outcome = 1;
+            }
+        }
+
+        public string CourseLine()
+        {
+            SettleCourses();
+            var all = new List<Course>(courses.Values);
+            int beaten = 0, died = 0, other = 0, open = 0, never = 0, extreme = 0, inBed = 0, samples = 0, qn = 0;
+            double q = 0, speed = 0;
+            var first = new List<int>();
+            var eraDeaths = new Dictionary<string, int[]>();
+            var eraSeen = new List<string>();
+            foreach (Course c in all)
+            {
+                switch (c.Outcome) { case 1: beaten++; break; case 2: died++; break; case 3: other++; break; default: open++; break; }
+                if (c.FirstTendHours < 0) never++; else first.Add(c.FirstTendHours);
+                if (c.Peak >= 0.78f) extreme++;
+                inBed += c.BedSamples;
+                samples += c.Samples;
+                q += c.QSum;
+                qn += c.QN;
+                speed += c.Speed;
+                if (!eraDeaths.TryGetValue(c.Era, out int[]? e)) { e = new int[2]; eraDeaths[c.Era] = e; eraSeen.Add(c.Era); }
+                e[0]++;
+                if (c.Outcome == 2) e[1]++;
+            }
+            first.Sort();
+            string F(double f) => first.Count == 0 ? "-" : first[(int)((first.Count - 1) * f)].ToString(CultureInfo.InvariantCulture);
+            var peaks = new List<float>();
+            foreach (Course c in all) if (c.Outcome == 1) peaks.Add(c.Peak);
+            peaks.Sort();
+            string P(double f) => peaks.Count == 0 ? "-" : peaks[(int)((peaks.Count - 1) * f)].ToString("0.00", CultureInfo.InvariantCulture);
+            var sb = new StringBuilder("infection courses: ").Append(all.Count).Append(" (beaten ").Append(beaten)
+                .Append(", died of it ").Append(died).Append(", died otherwise ").Append(other).Append(", open ").Append(open)
+                .Append("); first tend h median ").Append(F(0.5)).Append(" p90 ").Append(F(0.9)).Append(", never tended ").Append(never)
+                .Append("; tend q ").Append(qn == 0 ? "-" : (q / qn).ToString("0.00", CultureInfo.InvariantCulture))
+                .Append("; in bed ").Append(Pct(inBed, samples))
+                .Append("; immunity speed ").Append(all.Count == 0 ? "-" : (speed / all.Count).ToString("0.00", CultureInfo.InvariantCulture))
+                .Append("; beaten peak median ").Append(P(0.5)).Append(" p90 ").Append(P(0.9)).Append(", reached extreme ").Append(extreme)
+                .Append("; by era [");
+            for (int i = 0; i < eraSeen.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                int[] e = eraDeaths[eraSeen[i]];
+                sb.Append(eraSeen[i]).Append(' ').Append(e[1]).Append('/').Append(e[0]);
+            }
+            return sb.Append(']').ToString();
         }
 
         private void CountFatal(Pawn p)

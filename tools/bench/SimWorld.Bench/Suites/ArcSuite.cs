@@ -178,6 +178,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + DeadReading.Line(current));
                 Console.WriteLine("  " + GroundReading.Line(current));
                 Console.WriteLine("  " + infection.Line());
+                Console.WriteLine("  " + infection.CourseLine());
                 Console.WriteLine("  " + IndustryLine());
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
                 Console.WriteLine("  " + study.Line());
