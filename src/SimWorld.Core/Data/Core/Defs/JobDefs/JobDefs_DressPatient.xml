@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A carer brings sound clothes to a downed citizen in rags and dresses them (backlog item 48; SimWorld's own,
+       RimWorld leaves it to the player). Its own file, per CLAUDE.md; bound by SimWorld.AI.DressPatientJobDefOf and
+       issued by SimWorld.AI.WorkGiver_DressPatient. -->
+
+  <JobDef>
+    <defName>DressPatient</defName>
+    <label>dress patient</label>
+    <driverClass>SimWorld.AI.JobDriver_DressPatient</driverClass>
+    <reportString>dressing TargetA.</reportString>
+  </JobDef>
+
+</Defs>
