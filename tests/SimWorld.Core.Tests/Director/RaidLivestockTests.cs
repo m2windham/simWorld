@@ -154,6 +154,27 @@ namespace SimWorld.Tests.Director
 
             Assert.Equal(8, RaidSpoils.LivestockCount(map, ours));
             Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.label == "Livestock driven off");
+
+            // Backlog 46: a band that broke and ran is a raid beaten off, and raiders keep away for a while.
+            Assert.Equal(1, Find.Storyteller.raidReputation.RepulsesEver);
+            Assert.True(Find.Storyteller.raidReputation.Deters(Find.TickManager.TicksGame));
+        }
+
+        [Fact]
+        public void A_band_that_falls_to_the_last_man_is_beaten_off_and_one_that_gave_up_is_not()
+        {
+            CoreMap map = NewMap(60);
+            (_, Faction raiders) = HostilePair();
+            (Lord fallen, List<Pawn> dead) = Raid(map, raiders, 2);
+            foreach (Pawn raider in dead) raider.health.Kill(null, null);
+            map.lordManager.LordManagerTick();
+            Assert.DoesNotContain(fallen, map.lordManager.lords);
+            Assert.Equal(1, Find.Storyteller.raidReputation.RepulsesEver);
+
+            (Lord gaveUp, List<Pawn> walkers) = Raid(map, raiders, 2);
+            gaveUp.GotoToil(Toil<LordToil_ExitMap>(gaveUp));
+            foreach (Pawn raider in walkers) WalkOff(map, raider);
+            Assert.Equal(1, Find.Storyteller.raidReputation.RepulsesEver);
         }
 
         [Fact]

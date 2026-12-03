@@ -87,14 +87,23 @@ namespace SimWorld.Director
         private const int ClosewalkTries = 30;
 
         /// <summary>
-        /// Points to spend, a faction to send, and no lull on (<see cref="RaidAftermath"/>): raiders who have just
-        /// stripped a town move on for a season. A forced firing is a decision someone else already made and
-        /// is not held back.
+        /// Points to spend, a faction to send, and no lull on: raiders who have just stripped a town move on for a
+        /// season (<see cref="RaidAftermath"/>), nobody raids in winter before industry (<see cref="RaidingSeason"/>),
+        /// and a people that has been beating raids off is left alone for a while (<see cref="RaidReputation"/>).
+        /// A forced firing is a decision someone else already made and is not held back.
         /// </summary>
         protected override bool CanFireNowSub(IncidentParms parms) =>
             parms.points > 0f
-            && (parms.forced || !Find.Storyteller.raidAftermath.InRespite(Find.TickManager.TicksGame))
+            && (parms.forced || !InLull(parms.target))
             && ResolveFaction(parms) != null;
+
+        /// <summary>Whether any of the raid lulls holds for <paramref name="target"/> now.</summary>
+        public static bool InLull(IIncidentTarget? target)
+        {
+            int now = Find.TickManager.TicksGame;
+            Storyteller st = Find.Storyteller;
+            return st.raidAftermath.InRespite(now) || st.raidReputation.Deters(now) || RaidingSeason.InLull(target);
+        }
 
         protected override bool TryExecuteWorker(IncidentParms parms)
         {
@@ -145,6 +154,7 @@ namespace SimWorld.Director
             else if (LastRaidSettlement != null)
             {
                 LastRaidOutcome = SettlementRaidResolver.Resolve(LastRaidSettlement, pawns, faction, Rand.Current);
+                if (LastRaidOutcome.Value.Repelled) Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
                 parms.location = new Letters.EventLocation(LastRaidSettlement.tile);
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
             }

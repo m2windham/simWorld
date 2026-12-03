@@ -131,9 +131,20 @@ namespace SimWorld.AI.Group
             livestockTaken += Director.RaidSpoils.DriveOffLivestock(map, null, assaulterFaction, heads);
         }
 
+        /// <summary>
+        /// Whether the band was beaten off (backlog 46, <see cref="Director.RaidReputation"/>): it broke and ran
+        /// (<see cref="LordToil_PanicFlee"/>) or fell to the last man. A band that gave up and walked home in good
+        /// order held the field for half a day, and that is not a defeat anyone tells stories about.
+        /// </summary>
+        public static bool WasRepulsed(Lord lord) =>
+            lord.CurLordToil is LordToil_PanicFlee
+            || (lord.numPawnsEverGained > 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained);
+
         /// <summary>The town is told what the raid drove off, once, as the last raider goes.</summary>
         public override void Notify_LordDissolving(Lord lord)
         {
+            if (assaulterFaction != null && assaulterFaction.def.humanlikeFaction && WasRepulsed(lord))
+                Find.Storyteller?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction.name);
             if (livestockTaken <= 0 || assaulterFaction == null) return;
             string who = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
             string heads = livestockTaken == 1 ? "one head" : livestockTaken + " head";
