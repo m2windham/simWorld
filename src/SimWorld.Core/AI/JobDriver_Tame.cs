@@ -27,11 +27,17 @@ namespace SimWorld.AI
 
             Toil interact = Toils_General.Wait(TameDurationTicks);
             interact.FailOnDespawnedOrNull(TargetIndex.A);
+            // RimWorld's JobDriver_InteractAnimal fails on a downed or sleeping animal; an animal that lies down
+            // or falls asleep while the handler is still talking to it is not won over.
+            interact.FailOn(() => job.GetTarget(TargetIndex.A).Thing is Pawn a && !TameUtility.CanInteractNow(a));
             yield return interact;
 
             yield return Toils_General.Do(() =>
             {
                 if (!(job.GetTarget(TargetIndex.A).Thing is Pawn animal) || animal.Destroyed || !animal.Spawned) return;
+                // RimWorld's JobDriver_Tame fails the interaction on TriedToTameTooRecently: two handlers sent to
+                // the same animal do not both get a roll.
+                if (TameUtility.TriedToTameTooRecently(animal) || !TameUtility.CanInteractNow(animal)) return;
                 TameUtility.TryTame(animal, pawn);
             });
         }

@@ -12,6 +12,36 @@ namespace SimWorld.Pawns
     /// </summary>
     public static class TameUtility
     {
+        /// <summary>How long an animal is left alone after a taming attempt (RimWorld: the 30000 in
+        /// <c>TameUtility.TriedToTameTooRecently</c>, half a day).</summary>
+        public const int MinTameIntervalTicks = 30000;
+
+        /// <summary>
+        /// Someone tried to tame this animal within the last <see cref="MinTameIntervalTicks"/> (RimWorld:
+        /// <c>TameUtility.TriedToTameTooRecently</c>). The work givers will not offer it and the driver will not
+        /// make the attempt inside that window. Before this, a muffalo that had just shied away from one handler
+        /// was the next idle citizen's job an hour later, all day long.
+        /// </summary>
+        public static bool TriedToTameTooRecently(Pawn animal)
+        {
+            if (animal == null) throw new ArgumentNullException(nameof(animal));
+            return Find.TickManager.TicksGame < animal.mindState.lastAssignedInteractTime + MinTameIntervalTicks;
+        }
+
+        /// <summary>
+        /// Whether a handler can walk up to this animal and try right now (RimWorld:
+        /// <c>WorkGiver_InteractAnimal.CanInteractWithAnimal</c>, "CantInteractAnimalDowned" and
+        /// "CantInteractAnimalAsleep", with <c>Pawn.CanCasuallyInteractNow</c>): awake, not downed, and not turned
+        /// on somebody. A downed animal is not being won over, it is being picked up; a sleeping one is not
+        /// being talked to at all.
+        /// </summary>
+        public static bool CanInteractNow(Pawn animal)
+        {
+            if (animal == null) throw new ArgumentNullException(nameof(animal));
+            if (animal.Dead || animal.Downed || !animal.Awake()) return false;
+            return !AI.HuntUtility.IsAngry(animal) && !AI.AttackTargetsUtility.IsManhunting(animal);
+        }
+
         /// <summary>Chance in [0, 1] that one taming attempt by a handler with <paramref name="animalsSkill"/>
         /// succeeds against an animal of the given <paramref name="wildness"/> (0 = trivial, 1 = extreme).</summary>
         public static float TameChance(float wildness, int animalsSkill)
@@ -34,6 +64,10 @@ namespace SimWorld.Pawns
         {
             if (animal == null) throw new ArgumentNullException(nameof(animal));
             if (tamer == null) throw new ArgumentNullException(nameof(tamer));
+
+            // Logged on the animal win or lose (RimWorld: Toils_Interpersonal.SetLastInteractTime), which starts
+            // the half-day wait before anyone may try it again.
+            animal.mindState.lastAssignedInteractTime = Find.TickManager.TicksGame;
 
             int skill = tamer.skills?.GetSkill(SkillDefOf.Animals)?.Level ?? 0;
             float chance = TameChance(animal.RaceProps.wildness, skill);
