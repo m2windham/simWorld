@@ -109,6 +109,12 @@ namespace SimWorld.Bench
         /// do). The arc's quake-in-a-frost fell in a winter that a resumed run may not be in. Negative: none.</summary>
         public double FrostAt { get; set; } = -1;
 
+        /// <summary>In-game days on which --suite mapdump writes the settlement's map, e.g. 0,6,20.</summary>
+        public int[] CaptureDays { get; set; } = { 0 };
+
+        /// <summary>Directory --suite mapdump writes its JSON into.</summary>
+        public string OutDir { get; set; } = "artifacts/maprender";
+
         public double GuardMs => GuardSeconds * 1000.0;
     }
 }

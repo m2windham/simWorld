@@ -111,6 +111,9 @@ namespace SimWorld.Bench
                 case "tickcost":
                     TickCostSuite.Run(opt);
                     break;
+                case "mapdump":
+                    MapDumpSuite.Run(opt);
+                    break;
                 case "all":
                     RunAll(opt);
                     break;
@@ -236,6 +239,12 @@ namespace SimWorld.Bench
                     case "--threats":
                         opt.Threats = ParseBool(Next(args, ref i), "--threats");
                         break;
+                    case "--capture-days":
+                        opt.CaptureDays = ParseIntList(Next(args, ref i), "--capture-days");
+                        break;
+                    case "--out":
+                        opt.OutDir = Next(args, ref i);
+                        break;
                     case "--subdivisions":
                         opt.Subdivisions = ParseIntList(Next(args, ref i), "--subdivisions");
                         break;
@@ -286,6 +295,7 @@ namespace SimWorld.Bench
             if (opt.Warmup < 0) throw new ArgumentException("--warmup cannot be negative.");
             if (opt.ConstantTreeTicks <= 0) throw new ArgumentException("--constant-tree-ticks must be positive.");
             if (opt.PhasingCycles <= 0) throw new ArgumentException("--phasing-cycles must be positive.");
+            if (opt.CaptureDays.Length == 0 || opt.CaptureDays.Any(d => d < 0)) throw new ArgumentException("--capture-days must list days of zero or more.");
             return opt;
         }
 
@@ -342,7 +352,7 @@ USAGE
   dotnet run -c Release --project tools/bench/SimWorld.Bench -- [options]
 
 OPTIONS
-  --suite <name>          tick (default) | scaling | attribution | hediffs | alloc | worldgen | saveload | pathing | interrupts | phasing | targets | mapview | probe | tension | storyteller | layout | band | mining | tickcost | all
+  --suite <name>          tick (default) | scaling | attribution | hediffs | alloc | worldgen | saveload | pathing | interrupts | phasing | targets | mapview | probe | tension | storyteller | layout | band | mining | tickcost | mapdump | all
   --pawns <N>             pawn count (default 1000). Used by: tick, attribution, hediffs, alloc, saveload.
   --days <N>              in-game days to tick (default 1). Used by: tick, scaling, attribution, hediffs, alloc, probe, tension, storyteller.
                           For --suite tension the span is read in years: 60 days to the year, which is also
@@ -387,6 +397,8 @@ OPTIONS
   --layout-host-counters  for --suite layout: do not reset the map id counter, as the host does not.
   --layout-plays <N>      for --suite layout: run N times in one process, as repeated Plays in one Editor.
   --layout-digest-every <N> for --suite layout: print SimDigest.Line (tick, Rand draws, map hash) every N ticks.
+  --capture-days <csv>    for --suite mapdump: the in-game days to write the map on (default 0).
+  --out <dir>             for --suite mapdump: where the JSON goes (default artifacts/maprender).
   --help, -h              show this text.
 
 SUITES
@@ -439,7 +451,10 @@ SUITES
                 to the Bronze age, --warmup days untimed, then --days timed day by day. Prints population,
                 deaths, houses, moments and SimDigest, so a performance change is checked for no behaviour
                 change by diffing two runs on one seed.
-  all          Runs every suite in sequence (scaling first; attribution's N is derived from its result).
+  mapdump       A picture, not a measurement: one seeded game (--seed, --solo, --band), the settlement's
+                MapViewSnapshot written as JSON on each of --capture-days into --out. tools/maprender draws
+                the files with the host's models. Not in `all`.
+  all           Runs every suite in sequence (scaling first; attribution's N is derived from its result).
 
 EXAMPLES
   dotnet run -c Release --project tools/bench/SimWorld.Bench -- --pawns 1000 --days 1
