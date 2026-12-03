@@ -335,8 +335,9 @@ namespace SimWorld.Health
         public override void CompPostPostAdd(DamageInfo? dinfo)
         {
             // Drawn from a seed of its own rather than the ambient stream, so catching a disease moves no other
-            // roll in the game: the pawn, the tick and the disease pick the case.
-            int seed = Pawn.thingIDNumber * 397 ^ (Sim.Find.TickManager?.TicksGame ?? 0) * 7919 ^ parent.def.defName.GetHashCode();
+            // roll in the game: the pawn, the tick and the disease pick the case. A stable hash, never
+            // string.GetHashCode, which .NET randomizes per process and would make the case differ run to run.
+            int seed = Pawn.thingIDNumber * 397 ^ (Sim.Find.TickManager?.TicksGame ?? 0) * 7919 ^ SimWorld.World.GenText.StableStringHash(parent.def.defName);
             FloatRange r = HealthTuning.ImmunityGainSpreadRange;
             immunityGainSpread = Rand.RangeSeeded(r.min, r.max, seed);
         }
