@@ -3,6 +3,7 @@ using System.Linq;
 
 using SimWorld.AI;
 using SimWorld.Defs;
+using SimWorld.Designations;
 using SimWorld.Director;
 using SimWorld.Map;
 using SimWorld.Pawns;
@@ -78,6 +79,15 @@ namespace SimWorld.Tests.Things
         private static int AmountOnMap(CoreMap map, string defName) =>
             map.listerThings.ThingsOfDef(Def(defName)).Sum(t => t.stackCount);
 
+        /// <summary>A mining job on a rock the settlement has marked: the job ends the moment its mark is gone
+        /// (RimWorld's <c>FailOnCellMissingDesignation</c>), so a test that digs marks first, as a player or
+        /// the settlement's mining initiative would.</summary>
+        private static Job MarkedMineJob(CoreMap map, Thing rock)
+        {
+            map.designationManager.AddDesignation(new Designation(new LocalTargetInfo(rock.Position), DesignationDefOf.Mine));
+            return new Job(JobDefOf.Mine, rock);
+        }
+
         /// <summary>Points the storyteller at a named difficulty preset so its factors are in play.</summary>
         private static void UseDifficulty(string defName) =>
             Find.Storyteller = new Storyteller(StorytellerDefOf.Cassandra_Classic, DefDatabase<DifficultyDef>.GetNamed(defName));
@@ -93,7 +103,7 @@ namespace SimWorld.Tests.Things
 
             Assert.Equal(0, AmountOnMap(map, "IronOre"));
 
-            miner.jobs.StartJob(new Job(JobDefOf.Mine, vein));
+            miner.jobs.StartJob(MarkedMineJob(map, vein));
             RunTicks(2000, miner);
 
             Assert.True(vein.Destroyed, "The vein should have been mined out.");
@@ -110,7 +120,7 @@ namespace SimWorld.Tests.Things
             var cell = new IntVec3(2, 0, 2);
             Mineable vein = SpawnVein(map, cell);
 
-            miner.jobs.StartJob(new Job(JobDefOf.Mine, vein));
+            miner.jobs.StartJob(MarkedMineJob(map, vein));
             RunTicks(2000, miner);
 
             IReadOnlyList<Thing> steel = map.listerThings.ThingsOfDef(Def("IronOre"));
@@ -129,7 +139,7 @@ namespace SimWorld.Tests.Things
             Mineable vein = SpawnVein(map, new IntVec3(2, 0, 2));
             int inTheRock = vein.def.mineableYield;
 
-            miner.jobs.StartJob(new Job(JobDefOf.Mine, vein));
+            miner.jobs.StartJob(MarkedMineJob(map, vein));
             RunTicks(2000, miner);
 
             int gained = AmountOnMap(map, "IronOre");
@@ -211,7 +221,7 @@ namespace SimWorld.Tests.Things
             float before = mining.xpSinceLastLevel;
             Mineable vein = SpawnVein(map, new IntVec3(2, 0, 2));
 
-            miner.jobs.StartJob(new Job(JobDefOf.Mine, vein));
+            miner.jobs.StartJob(MarkedMineJob(map, vein));
             RunTicks(2000, miner);
 
             Assert.True(mining.xpSinceLastLevel > before,
@@ -297,7 +307,7 @@ namespace SimWorld.Tests.Things
             Pawn miner = SpawnMiner(map, new IntVec3(0, 0, 0), miningLevel: 12);
             Mineable vein = SpawnVein(map, new IntVec3(2, 0, 2));
 
-            miner.jobs.StartJob(new Job(JobDefOf.Mine, vein));
+            miner.jobs.StartJob(MarkedMineJob(map, vein));
             RunTicks(20, miner);
             Assert.Equal(JobDefOf.Mine, miner.jobs.curJob?.def);
 

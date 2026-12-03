@@ -18,7 +18,7 @@ namespace SimWorld.Building
     {
         /// <summary>Total sowing work a cell needs, before the Plants-skill speed factor. Unsourced —
         /// RimWorld's own real Sow work amount is not known here — picked to be a short, observable chunk of
-        /// simulated labor, on the same order as <c>JobDriver_Mine.MineDurationTicks</c>.</summary>
+        /// simulated labor, on the same order as a short mining dig.</summary>
         public const float SowWorkAmount = 300f;
 
         public override bool TryMakePreToilReservations() =>

@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4291,
+  "testsTotal": 4302,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -475,7 +475,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Map · Things · src/SimWorld.Core/Map/View",
       "status": "verified",
-      "tests": 147,
+      "tests": 158,
       "items": [
         {
           "id": "mapcore.geometry",
@@ -515,6 +515,11 @@
         {
           "id": "mapcore.mining",
           "label": "Mining yields what the rock holds — ThingDef.mineableThing/mineableYield were set by content and read by nothing: JobDriver_Mine destroyed the edifice and spawned air. Mineable/MineableUtility now drop the chunk or ore, GenStep_RocksAndMountains places more than one rock type, and DifficultyDef.mineYieldFactor finally has a yield to scale.",
+          "done": true
+        },
+        {
+          "id": "mapcore.miningwear",
+          "label": "Mining wears rock down hit by hit (RimWorld's JobDriver_Mine): a pick hit every round(100 / MiningSpeed) ticks, 80 damage to plain rock and 40 to a vein, the damage kept on the rock and saved with it; each miner is credited with the share they dug (Mineable.yieldPct by MiningYield); mining is learned per tick of swinging; a job ends when its cell's Mine mark is gone, unless it is the player's direct order. Digs take 2-4x the old flat 300 ticks.",
           "done": true
         },
         {
