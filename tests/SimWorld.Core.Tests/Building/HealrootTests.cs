@@ -1,3 +1,4 @@
+using System.Linq;
 using SimWorld.AI;
 using SimWorld.Building;
 using SimWorld.Defs;
@@ -43,7 +44,19 @@ namespace SimWorld.Tests.Building
                 GenSpawn.Spawn(p, new IntVec3(i % map.Size.x, 0, 0), map);
                 p.skills!.GetSkill(SkillDefOf.Plants)!.Level = plantsSkill;
             }
+            // The town's larder is full unless a test empties it: the medicine field waits on food (item 55).
+            Feed(map, settlement);
             return settlement;
+        }
+
+        /// <summary>Lays down meals enough that the town is not short of food.</summary>
+        private static Thing Feed(CoreMap map, Settlement settlement)
+        {
+            ThingDef meal = Def("MealSimple");
+            Thing food = ThingMaker.MakeThing(meal);
+            food.stackCount = (int)(HuntingInitiative.NutritionWanted(settlement, map) / meal.ingestible!.nutrition) + 2;
+            GenSpawn.Spawn(food, new IntVec3(map.Size.x - 1, 0, map.Size.z - 1), map);
+            return food;
         }
 
         private static CropDemandDef Healroot => DefDatabase<CropDemandDef>.GetNamed("HealrootForMedicine");
@@ -128,6 +141,30 @@ namespace SimWorld.Tests.Building
             Assert.Same(Def("Plant_Healroot"), field!.plantDefToGrow);
             Assert.True(field.allowSow);
             Assert.True(field.CellCount > 0);
+        }
+
+        [Fact]
+        public void A_town_short_of_food_sows_no_comfrey_and_harvests_what_stands()
+        {
+            // Backlog 55: a hungry village plants grain, not herbs.
+            CoreMap map = NewMap();
+            Settlement town = SettlementWith(map, 5, plantsSkill: 10);
+            CropDemandFields.Run(map, town);
+            Zone_Growing? field = Field(map);
+            Assert.NotNull(field);
+            Assert.True(field!.allowSow, "Precondition: fed and short of medicine, the field is sown.");
+
+            foreach (Thing meal in map.listerThings.ThingsOfDef(Def("MealSimple")).ToList()) meal.Destroy();
+            Assert.True(HuntingInitiative.ShortOfFood(town, map));
+            Assert.Equal(0, Healroot.Worker.CellsWanted(map, town));
+
+            CropDemandFields.Run(map, town);
+            Assert.False(field.allowSow, "Short of food: the comfrey field is not sown.");
+
+            // Fed again, it picks back up.
+            Feed(map, town);
+            CropDemandFields.Run(map, town);
+            Assert.True(field.allowSow);
         }
 
         [Fact]
