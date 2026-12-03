@@ -193,7 +193,10 @@ namespace SimWorld.Tests.Building
             Assert.True(replacement.IsComplete(map), "the new house never stood whole");
             Assert.Same(replacement, HomeOf(map, household));
             Assert.Equal(0, replacement.replacesId);
-            Assert.True(replacement.Beds(map).Count >= 5);
+            // A bed for each member of the household and one to spare, not every bed the plan has room for (backlog item 49).
+            int members = DwellingUtility.Households(t.Settlement)[household];
+            Assert.Equal(System.Math.Min(members + DwellingTuning.SpareBeds, target.BedCount), replacement.RequiredBeds);
+            Assert.True(replacement.Beds(map).Count >= replacement.RequiredBeds);
         }
 
         // ---- homes while the town grows ----
