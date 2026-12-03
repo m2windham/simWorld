@@ -60,15 +60,17 @@ namespace SimWorld.God.View
         /// <summary>The player civilization's goodwill with the sender now; null with no sender in this world.</summary>
         public int? SenderGoodwill { get; }
 
-        /// <summary>What accepting commits the civilization to: "140 silver from your treasury, handed over 5 days
+        /// <summary>What accepting commits the civilization to: "140 silver's worth in silver or goods from your stores, handed over 5 days
         /// after you accept", or "nothing".</summary>
         public string Asks { get; }
 
         /// <summary>Silver demanded; 0 when the offer asks for none.</summary>
         public int SilverAsked { get; }
 
-        /// <summary>Silver the treasury a demand is paid from holds now — null when the offer asks for no silver,
-        /// or there is no treasury. Beside <see cref="SilverAsked"/> it answers "can we pay?".</summary>
+        /// <summary>What the treasury a demand is paid from could hand over now, in silver and goods at market value
+        /// (a demand is met in either since backlog 16; the name is kept so the host's binding holds) — null when
+        /// the offer asks for no silver, or there is no treasury. Beside <see cref="SilverAsked"/> it answers "can we
+        /// pay?".</summary>
         public int? TreasurySilver { get; }
 
         /// <summary>What it pays and when: "200 silver and 5 goodwill with Varn Reach, 3 days after you accept",
@@ -87,8 +89,8 @@ namespace SimWorld.God.View
         /// <summary>"3 days", "5 hours" — <see cref="TicksLeftToAnswer"/> in words; null when it never lapses.</summary>
         public string? TimeLeftText => TicksLeftToAnswer.HasValue ? GenDate.ToStringTicksToPeriod(TicksLeftToAnswer.Value) : null;
 
-        /// <summary>Whether the treasury holds the silver asked for now; null when nothing is asked or there is no
-        /// treasury to read.</summary>
+        /// <summary>Whether the treasury could hand over what is asked for now; null when nothing is asked or there is
+        /// no treasury to read.</summary>
         public bool? CanPayNow => SilverAsked > 0 && TreasurySilver.HasValue ? TreasurySilver.Value >= SilverAsked : (bool?)null;
 
         internal static QuestOfferView Of(Quest quest)
