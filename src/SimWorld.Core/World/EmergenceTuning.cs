@@ -13,22 +13,66 @@ namespace SimWorld.World
     public static class EmergenceTuning
     {
         /// <summary>
-        /// How often <see cref="EmergenceManager.Tick"/> re-evaluates emergence and expansion: once per
-        /// in-game year, the same cadence <see cref="Settlement.GrowthTick"/> and
-        /// <c>Pawns.FamilyManager.DemographyTick</c> already gate themselves to — population-scale events do
-        /// not need to be re-checked faster than population itself actually changes.
+        /// How often <see cref="EmergenceManager.Tick"/> re-evaluates emergence and expansion: once a quadrum
+        /// (fifteen days). It was once a year, which was fine while a newcomer was a once-in-decades event, but
+        /// a lone town's first neighbours now come within a year or two (<see cref="LoneWorldMTBYears"/>), and a
+        /// yearly roll would make their arrival land on a year boundary every time. The mean-time-between maths
+        /// (<see cref="RandomStream.MTBEventOccurs"/>) takes the interval into account, so the yearly rate of
+        /// every event here is the same as before; only its granularity is finer.
         /// </summary>
-        public const int CheckIntervalTicks = GenDate.TicksPerYear;
+        public const int CheckIntervalTicks = GenDate.TicksPerQuadrum;
 
         /// <summary>
-        /// Mean years between a brand new rival civilization emerging, at <c>OverallPopulation.Normal</c>
-        /// (<see cref="Gen.WorldGenStep_Factions.PopulationMultiplier"/> scales it for other settings — the
-        /// "population scaling" half of <c>worldgen.civscale</c>). Chosen so a solo start stays plausibly
-        /// alone for its first few decades — the spec's own "truer sticks-and-stones arc" — while a
-        /// centuries-long civilization-scale game reliably sees several rivals rise over its run; pinned by
+        /// Mean years between a brand new rival civilization emerging once the world is already well peopled,
+        /// at <c>OverallPopulation.Normal</c> (<see cref="Gen.WorldGenStep_Factions.PopulationMultiplier"/>
+        /// scales it for other settings — the "population scaling" half of <c>worldgen.civscale</c>). The
+        /// ceiling of <see cref="NewCivilizationMTBYearsFor"/>: a world with room left fills much faster. It was
+        /// once the only rate, chosen so a solo start stayed alone "for its first few decades", which in a game
+        /// whose ten-year run spans six ages meant a solo town met nobody at all (backlog 13); pinned by
         /// <c>EmergenceTests</c>' simulated-span band, never by this literal.
         /// </summary>
         public const float NewCivilizationMTBYears = 60f;
+
+        /// <summary>
+        /// Mean years (RimWorld's half-life reading, see <see cref="RandomStream.MTBEventOccurs"/>) before a
+        /// newcomer settles in a world where the player's civilization is still the only one, at
+        /// <c>OverallPopulation.Normal</c>. Backlog 13: with only <see cref="NewCivilizationMTBYears"/>, a solo
+        /// game of 600 days (ten game years) met nobody at all, so trade, tribute and diplomacy never started.
+        /// <para/>
+        /// <b>Real life is the blueprint.</b> No farming village stayed alone for lifetimes: empty good land drew
+        /// settlers and nomad bands within a generation (the Neolithic spread across Europe moved about a
+        /// kilometre a year, and every new village had neighbours within a few days' walk). This game compresses
+        /// an age into a hundred-odd days, so "within a generation" is "within the town's first age or two":
+        /// half of solo towns meet their first neighbour inside a game year (sixty days), nearly all inside
+        /// three. Not sourced as a literal; pinned by <c>EmergenceTests</c> as a band.
+        /// </summary>
+        public const float LoneWorldMTBYears = 1f;
+
+        /// <summary>
+        /// The mean years before the next civilization emerges when <paramref name="otherCivilizations"/> rivals
+        /// already exist besides the player's own: <see cref="LoneWorldMTBYears"/> times
+        /// <c>(1 + rivals)²</c>, capped at <see cref="NewCivilizationMTBYears"/>. Empty land fills fast and full
+        /// land slowly: the first newcomer comes in a year, the second in about four more, the third in nine, and
+        /// a world already holding seven or more rivals (every populated start) is back at the old once-in-sixty
+        /// years. Population scaling (<see cref="Gen.WorldGenStep_Factions.PopulationMultiplier"/>) applies on top.
+        /// </summary>
+        public static float NewCivilizationMTBYearsFor(int otherCivilizations)
+        {
+            int rivals = otherCivilizations < 0 ? 0 : otherCivilizations;
+            float mtb = LoneWorldMTBYears * (1 + rivals) * (1 + rivals);
+            return mtb < NewCivilizationMTBYears ? mtb : NewCivilizationMTBYears;
+        }
+
+        /// <summary>
+        /// How far from people already living in the world a newcomer settles, in days of travel by the
+        /// caravan's reckoning (the same one <c>Director.RaidReach</c> measures raids by). Newcomers come
+        /// across land and along coasts to where people already live, not to an empty continent nobody can
+        /// reach: about a week and a half on the move, past a Neolithic war party's march
+        /// (<c>RaidReach.NeolithicMaxTravelDays</c>, six days) so a newcomer is not always within raiding
+        /// distance, and inside a medieval host's. SimWorld's own number. Where no site that close is good
+        /// enough to settle, the newcomer settles wherever the world rewards it most, as before.
+        /// </summary>
+        public const float MigrationReachDays = 10f;
 
         /// <summary>
         /// A settlement below this total population has nobody to spare for a new settlement — it is still

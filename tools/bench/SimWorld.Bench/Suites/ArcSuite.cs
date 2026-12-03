@@ -109,6 +109,7 @@ namespace SimWorld.Bench.Suites
             var homeLife = new HomeLifeReading();
             var study = new ResearchReading();
             var raids = new RaidReading(game);
+            var neighbours = new NeighbourReading(game);
             var care = new CareReading();
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
@@ -172,6 +173,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + MoodReading.ComfortLine(current));
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
                 Console.WriteLine("  " + OreTradeReading.Line(current));
+                Console.WriteLine("  " + neighbours.Line(current));
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
                 Console.WriteLine("  " + wear.Line(current));
