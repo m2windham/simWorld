@@ -77,6 +77,7 @@ namespace SimWorld.Crafting
                 SetBill(bench.GetComp<CompBillGiver>()!, step.Key, SmeltingOrderCap.Capped(map, step.Key, step.Value));
                 foreach (ThingDefCountClass product in step.Key.products!) RaiseNewerBench(map, product.thingDef);
             }
+            Electrification.RaiseWorks(map);
             DeleteOtherBills(map, plan);
             PutStockedBillsFirst(map);
             KeepMetalworkAtTheForge(map);
@@ -272,7 +273,7 @@ namespace SimWorld.Crafting
 
         /// <summary>Beside the smithy when one stands, so the furnace's metal is within the smith's reach; else at
         /// the middle of the compound, else the middle of the map. Never on ground the compound keeps.</summary>
-        private static void Place(Map.Map map, ThingDef benchDef)
+        internal static void Place(Map.Map map, ThingDef benchDef)
         {
             IntVec3 near = map.settlementCompound != null
                 ? CenterOf(map.settlementCompound.Interior)
@@ -442,7 +443,8 @@ namespace SimWorld.Crafting
                 IReadOnlyList<Thing> built = map.listerThings.ThingsOfDef(users[u]);
                 for (int i = 0; i < built.Count; i++)
                 {
-                    if (built[i].Spawned && built[i] is ThingWithComps bench && bench.GetComp<CompBillGiver>() != null) return bench;
+                    if (built[i].Spawned && built[i] is ThingWithComps bench && bench.GetComp<CompBillGiver>() != null
+                        && PoweredBench.CanBePowered(bench)) return bench;
                 }
             }
             return null;

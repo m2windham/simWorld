@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Map;
 using SimWorld.Pawns;
@@ -39,7 +40,9 @@ namespace SimWorld.Building
     /// <para/>
     /// <b>How it runs it.</b> A heater is switched on while its household would want its hearth built (the season's mean
     /// below its comfort, or somebody at home cold: <see cref="SettlementClimate"/>'s reading), and off otherwise, so a
-    /// summer grid draws nothing. Each pass the generators on a net are switched so that, with the wind blowing now, they
+    /// summer grid draws nothing. A works (the electric smelter, raised by <see cref="Electrification"/> the season the
+    /// town learns Electricity) asks for power while it has a bill to work, and its first generator is laid out the
+    /// moment the works is planned: the town electrifies for its works, as real towns did, and heat comes after. Each pass the generators on a net are switched so that, with the wind blowing now, they
     /// would carry every switched-on heater at full draw: a still night puts the fires on, a gale lets them go out. A
     /// generator switched on is refuelled by the haulers (<see cref="WorkGiver_Refuel"/>); one switched off burns nothing
     /// (wiki). When the logs run out, or a generator burns down, the heaters go dark and the hearths, which stay, light
@@ -122,7 +125,10 @@ namespace SimWorld.Building
                 IReadOnlyList<Thing> sites = map.listerThings.ThingsInGroup(group);
                 for (int i = 0; i < sites.Count; i++)
                 {
-                    if (IsPowerDef(sites[i].def.entityToBuild)) return true;
+                    // A works going up (the electric smelter) is the load, not the grid's own project: its
+                    // generator is laid out beside it rather than after it.
+                    ThingDef? def = sites[i].def.entityToBuild;
+                    if (IsPowerDef(def) && !PoweredBench.IsPoweredWorks(def)) return true;
                 }
             }
             return false;
@@ -193,7 +199,7 @@ namespace SimWorld.Building
                 {
                     if (t.parent.def == PowerThingDefOf.WoodFiredGenerator) fired.Add(t);
                     else if (t.IsProducer) wind += Math.Max(0f, t.DesiredPowerOutput);
-                    else if (WantsOn(t.parent)) need += t.BasePowerConsumption;
+                    else if (WantsPower(t.parent)) need += t.BasePowerConsumption;
                 }
                 if (fired.Count == 0) continue;
                 int wanted = need - wind <= 0f ? 0 : Math.Min(fired.Count, (int)Math.Ceiling((need - wind) / RatedWatts(PowerThingDefOf.WoodFiredGenerator)));
@@ -213,6 +219,11 @@ namespace SimWorld.Building
             }
         }
 
+        /// <summary>Whether a consumer is asking for power now: a works (the electric smelter) while it has a bill to work
+        /// (<see cref="PoweredBench.HasWork"/>), so the boiler is not stoked for a smelter with nothing to smelt; any
+        /// other consumer while it is switched on.</summary>
+        private static bool WantsPower(Thing t) => PoweredBench.IsPoweredWorks(t.def) ? PoweredBench.HasWork(t) : WantsOn(t);
+
         private static bool WantsOn(Thing t) => (t as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn ?? true;
 
         private static float FuelOf(Thing t) => (t as ThingWithComps)?.GetComp<CompRefuelable>()?.Fuel ?? 0f;
@@ -229,7 +240,7 @@ namespace SimWorld.Building
             int fired = CountBuiltOrPlanned(map, PowerThingDefOf.WoodFiredGenerator);
             if (fired == 0)
             {
-                if (wanting.Count == 0 && unwired.Count == 0) return 0;
+                if (wanting.Count == 0 && unwired.Count == 0 && !WorksPlanned(map)) return 0;
                 return PlacePlant(map, PowerThingDefOf.WoodFiredGenerator);
             }
             float capacity = fired * RatedWatts(PowerThingDefOf.WoodFiredGenerator);
@@ -252,6 +263,21 @@ namespace SimWorld.Building
             if (turbines * RatedWatts(PowerThingDefOf.WindTurbine) < peak) return PlacePlant(map, PowerThingDefOf.WindTurbine);
             if (CountBuiltOrPlanned(map, PowerThingDefOf.Battery) < turbines) return PlacePlant(map, PowerThingDefOf.Battery);
             return 0;
+        }
+
+        /// <summary>Whether a works that runs on power (the electric smelter) stands as a blueprint or frame: the town has
+        /// decided to electrify, and its first generator goes up beside it.</summary>
+        private static bool WorksPlanned(Map.Map map)
+        {
+            foreach (ThingRequestGroup group in new[] { ThingRequestGroup.Blueprint, ThingRequestGroup.BuildingFrame })
+            {
+                IReadOnlyList<Thing> sites = map.listerThings.ThingsInGroup(group);
+                for (int i = 0; i < sites.Count; i++)
+                {
+                    if (sites[i].Spawned && PoweredBench.IsPoweredWorks(sites[i].def.entityToBuild)) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Finished, lived-in houses with a hearth spot and no heater, whose hearth has been built (they have
