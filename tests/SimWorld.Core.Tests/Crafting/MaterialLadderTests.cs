@@ -196,6 +196,12 @@ namespace SimWorld.Tests.Crafting
             Know(research);
             CoreMap map = NewMap(12);
             ThingWithComps furnace = Bench(map, bench, 6, 6);
+            if (PoweredBench.IsPoweredWorks(furnace.def))
+            {
+                // A works that runs on power is worked only on a grid that can make it (item 44).
+                ThingWithComps generator = Bench(map, "WoodFiredGenerator", 7, 6);
+                generator.GetComp<CompRefuelable>()!.Refuel(75f);
+            }
             int x = 4;
             foreach (string input in inputs.Split(','))
             {
@@ -432,6 +438,14 @@ namespace SimWorld.Tests.Crafting
 
             map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).ToList().ForEach(b => b.Destroy());
             ThingWithComps smelter = Bench(map, "ElectricSmelter", 18, 20);
+            // Standing with no grid it cannot smelt (item 44), so the bloomery goes on making the steel.
+            SmeltingInitiative.Run(map);
+            Assert.Contains("Make_Steel_Cementation", MetallurgyBills(map));
+            Assert.Null(BillOn(smelter, "Smelt_Steel"));
+
+            // Wired to a fuelled generator, it takes the steel over.
+            ThingWithComps generator = Bench(map, "WoodFiredGenerator", 19, 20);
+            generator.GetComp<CompRefuelable>()!.Refuel(75f);
             SmeltingInitiative.Run(map);
             Assert.Equal(new[] { "Smelt_Steel" }, MetallurgyBills(map));
             Assert.NotNull(BillOn(smelter, "Smelt_Steel"));

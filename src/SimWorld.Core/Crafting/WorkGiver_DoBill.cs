@@ -105,6 +105,8 @@ namespace SimWorld.Crafting
             CompBillGiver? comp = BillGiverFor(thing);
             if (comp == null || comp.Props.workType != def.workType) return false;
             if (!thing.Spawned) return false;
+            // RimWorld's Building_WorkTable.CurrentlyUsableForBills: an electric bench with its power off is not worked.
+            if (!PoweredBench.UsableNow(thing)) return false;
             if (!Reachability.CanReach(pawn, thing, PathEndMode)) return false;
             if (!pawn.Map!.reservationManager.CanReserve(pawn, thing)) return false;
 
@@ -114,7 +116,7 @@ namespace SimWorld.Crafting
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)
         {
             CompBillGiver? comp = BillGiverFor(thing);
-            if (comp == null) return null;
+            if (comp == null || !PoweredBench.UsableNow(thing)) return null;
             if (!TryFindBillAndIngredients(pawn, comp, thing, out _, out List<(Thing thing, int count)> chosen))
             {
                 return null;

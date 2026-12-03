@@ -124,6 +124,9 @@ namespace SimWorld.Crafting
             // it either; stop the moment it does rather than working to the end and finding out (RimWorld:
             // JobDriver_DoBill.FailOnDespawnedNullOrForbiddenPlacedThings).
             work.FailOn(() => !IngredientsStillPresent(work.Job));
+            // RimWorld: JobDriver_DoBill fails the work when its bench stops being CurrentlyUsableForBills, as an
+            // electric bench does when its power goes off.
+            work.FailOn(() => work.Job.GetTarget(TargetIndex.A).Thing is Thing bench && !PoweredBench.UsableNow(bench));
             float workDone = 0f;
             work.tickAction = () =>
             {

@@ -23,7 +23,8 @@ namespace SimWorld.Crafting
     /// <b>Translated, not ported.</b> In RimWorld the player decides which bill waits; here nobody does, and a town
     /// that has decided to build a plant is taken to want it built. Only plants and batteries hold the armoury, not
     /// heaters or conduits: a plant is one build that opens the age, while a heater per house is a steady draw that
-    /// would hold the armour for years. Stateless: the blueprints and frames are the record.
+    /// would hold the armour for years. The works the grid is raised for (the electric smelter,
+    /// <see cref="PoweredBench.IsPoweredWorks"/>) holds it too: it is one build, and the reason for the plant. Stateless: the blueprints and frames are the record.
     /// </summary>
     public static class PowerFirst
     {
@@ -39,7 +40,7 @@ namespace SimWorld.Crafting
                 for (int i = 0; i < sites.Count; i++)
                 {
                     Thing t = sites[i];
-                    if (!t.Spawned || !(t.def.entityToBuild is ThingDef built) || !IsPlantOrStore(built) || built.costList == null) continue;
+                    if (!t.Spawned || !(t.def.entityToBuild is ThingDef built) || !(IsPlantOrStore(built) || PoweredBench.IsPoweredWorks(built)) || built.costList == null) continue;
                     foreach (ThingDefCountClass c in built.costList)
                     {
                         if (!IsMetal(c.thingDef)) continue;

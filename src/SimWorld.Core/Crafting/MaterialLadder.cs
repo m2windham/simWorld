@@ -338,7 +338,9 @@ namespace SimWorld.Crafting
                 IReadOnlyList<Thing> built = map.listerThings.ThingsOfDef(user);
                 for (int i = 0; i < built.Count; i++)
                 {
-                    if (built[i].Spawned) return BenchState.Built;
+                    // An electric bench standing with no grid to run it is not the town's furnace yet: the old one
+                    // works on until the power comes (PoweredBench).
+                    if (built[i].Spawned && PoweredBench.CanBePowered(built[i])) return BenchState.Built;
                 }
                 if (SettlementWorksInitiative.CountBuiltOrPlanned(map, user) > 0 || CanRaise(map, user)) state = BenchState.CanRaise;
             }
