@@ -117,15 +117,15 @@ namespace SimWorld.Quests
         }
 
         /// <summary>
-        /// What accepting commits the civilization to, in the player's words: "140 silver from your treasury,
-        /// handed over 5 days after you accept", or "nothing" when the quest asks nothing of them.
+        /// What accepting commits the civilization to, in the player's words: "140 silver's worth in silver or goods
+        /// from your stores, handed over 5 days after you accept", or "nothing" when the quest asks nothing of them.
         /// </summary>
         public static string AsksText(Quest quest)
         {
             QuestPart_Tribute? demand = Demand(quest);
             if (demand == null) return "nothing";
             int silver = SilverDemanded(quest);
-            string text = Num(silver) + " silver from your treasury";
+            string text = Num(silver) + " silver's worth in silver or goods from your stores";
             int after = TicksAfterAcceptance(quest, demand);
             if (after > 0) text += ", handed over " + GenDate.ToStringTicksToPeriod(after) + " after you accept";
             else if (after == 0) text += ", handed over when you accept";
@@ -134,7 +134,7 @@ namespace SimWorld.Quests
 
         /// <summary>
         /// What can go wrong in accepting, in the player's words, for "Risk: ...". For a demand it is read off the
-        /// demand itself: "if your treasury is short when it falls due, none is paid and the same happens as if
+        /// demand itself: "if your stores are short when it falls due, none is paid and the same happens as if
         /// you had refused" — an accepted demand left uncovered brings the same reprisal as one turned down
         /// (<see cref="QuestPart_Tribute"/>). Otherwise the script's own <see cref="QuestScriptDef.riskText"/>,
         /// or "none to your people".
@@ -145,8 +145,8 @@ namespace SimWorld.Quests
             if (demand != null)
             {
                 return Reprisal(quest, demand).Length > 0
-                    ? "if your treasury is short when it falls due, none is paid and the same happens as if you had refused"
-                    : "if your treasury is short when it falls due, none is paid";
+                    ? "if your stores are short when it falls due, none is paid and the same happens as if you had refused"
+                    : "if your stores are short when it falls due, none is paid";
             }
             string? authored = quest.root?.riskText;
             return string.IsNullOrEmpty(authored) ? "none to your people" : authored!;
@@ -212,13 +212,14 @@ namespace SimWorld.Quests
             return text;
         }
 
-        /// <summary>Silver the civilization's treasury (<see cref="QuestCivilization.TreasuryOf"/>, where a
-        /// demand is paid from) holds now; null with no treasury or no silver def loaded.</summary>
+        /// <summary>What the civilization's treasury (<see cref="QuestCivilization.TreasuryOf"/>, where a demand is
+        /// paid from) could hand over now, silver and goods at market value (<see cref="TributeBurden.PayableValue"/>,
+        /// backlog 16: a demand is met in either); null with no treasury or no silver def loaded.</summary>
         public static int? TreasurySilver()
         {
             Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
             if (treasury == null || EconomyThingDefOf.Silver == null) return null;
-            return treasury.StoreCountOf(EconomyThingDefOf.Silver);
+            return (int)TributeBurden.PayableValue(treasury);
         }
 
         /// <summary>Ticks left to answer an offer still open, or null when it never lapses or is no longer open.</summary>

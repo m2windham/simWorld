@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A healer opens and cleans out an infection the body is losing to (backlog 67). Its own file, per CLAUDE.md;
+       bound by SimWorld.AI.ExciseInfectionJobDefOf and issued by SimWorld.AI.WorkGiver_ExciseInfection. -->
+
+  <JobDef>
+    <defName>ExciseInfection</defName>
+    <label>excise infection</label>
+    <driverClass>SimWorld.AI.JobDriver_ExciseInfection</driverClass>
+    <reportString>cleaning out TargetA's infected wound.</reportString>
+  </JobDef>
+
+</Defs>

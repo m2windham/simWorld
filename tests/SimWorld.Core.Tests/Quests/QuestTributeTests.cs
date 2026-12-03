@@ -259,13 +259,16 @@ namespace SimWorld.Tests.Quests
         /// The script itself, run the way a game runs it: accepted, then ticked until the offer's delay
         /// elapses and the demand is answered. This is the test that would have caught the original defect —
         /// the old script reached <c>EndedFail</c> here with a full treasury and an unmoved relation.
+        /// <para/>Since backlog 16 a demand is held to what the stores can bear when it is made, so a town is only
+        /// short on the due day if its stores emptied in between: that is the unpaid branch here.
         /// </summary>
         [Theory]
-        [InlineData(100000, true, QuestState.EndedSuccess)]
-        [InlineData(0, false, QuestState.EndedFailed)]
+        [InlineData(false, true, QuestState.EndedSuccess)]
+        [InlineData(true, false, QuestState.EndedFailed)]
         public void The_shipped_script_ends_on_whether_the_civilization_could_pay(
-            int silverHeld, bool expectPaid, QuestState expectedState)
+            bool spentBeforeDue, bool expectPaid, QuestState expectedState)
         {
+            const int silverHeld = 100000;
             TwoFactions();
             Settlement seat = CivilizationHolding(silverHeld);
             int goodwillBefore = Player.GoodwillWith(RivalFaction);
@@ -284,6 +287,8 @@ namespace SimWorld.Tests.Quests
             var demanded = quest.PartsListForReading.OfType<QuestPart_Tribute>().Single();
             Assert.True(demanded.silverDemanded > 0f,
                 "the script demanded nothing, so both branches would read as paid");
+
+            if (spentBeforeDue) seat.SetStoreCount(Silver, 0);
 
             var delay = quest.PartsListForReading.OfType<QuestPart_Delay>().First();
             int ticks = delay.TicksLeft;
@@ -342,6 +347,8 @@ namespace SimWorld.Tests.Quests
                 .PartsListForReading.OfType<QuestPart_Tribute>().Single();
 
             Assert.Equal(before.silverDemanded, after.silverDemanded);
+            Assert.Equal(before.reprisalPoints, after.reprisalPoints);
+            Assert.Equal(before.ReprisalPoints, after.ReprisalPoints);
             Assert.Equal(before.factionDefName, after.factionDefName);
             Assert.NotNull(before.factionLoadId);
             Assert.Equal(before.factionLoadId, after.factionLoadId);

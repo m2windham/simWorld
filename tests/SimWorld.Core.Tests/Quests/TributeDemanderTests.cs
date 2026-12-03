@@ -56,7 +56,19 @@ namespace SimWorld.Tests.Quests
             Faction other = NewFaction(defName, "Them");
             player.SetRelationDirect(other, Faction.KindFromGoodwill(goodwill), goodwill);
             TributeStrength.Pose(player, other, Us, people);
+            RichTreasury();
             return (player, other);
+        }
+
+        /// <summary>A treasury far larger than any demand here, so what a town can bear (<see cref="TributeBurden"/>,
+        /// its own suite) never holds a demand down in a suite about who makes it.</summary>
+        private static void RichTreasury()
+        {
+            var seat = new global::SimWorld.World.Settlement(global::SimWorld.World.WorldObjectDefOf.Settlement, 1, null, "Seat", 0);
+            seat.AddStore(global::SimWorld.Economy.EconomyThingDefOf.Silver, 1_000_000);
+            var target = new global::SimWorld.Director.CivilizationTarget();
+            target.SetSettlements(new[] { seat });
+            Find.Storyteller.RegisterTarget(target);
         }
 
         private static bool MayDemand(Faction faction) =>
@@ -157,6 +169,7 @@ namespace SimWorld.Tests.Quests
             Faction empire = NewFaction("OutlanderCivilization", "Empire");
             TributeStrength.Pose(player, hamlet, Us, Us / 2);
             TributeStrength.Add(Find.World!, empire, Us * 6, "Empire seat");
+            RichTreasury();
 
             Quest quest = Generate();
             Assert.Same(empire, QuestOfferTerms.Sender(quest));
