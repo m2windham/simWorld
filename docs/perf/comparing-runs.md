@@ -64,6 +64,12 @@ that and `noise` when it is not.
   fewer raids will show fewer raid deaths without raids being any deadlier. The
   `raid deaths per raid` row is the pooled ratio (all deaths in a raid's three-day
   window over all raids), with its interval taken over the per-run ratios.
+- **Raid size against town size.** `raidPointsMean`, `raidersMean` and
+  `raidTownMean` are the average raid and the average town it hit, each raid
+  as it came. `raidersPerHead`, `raidPointsPerHead` and `raidLostPer100` divide
+  by the town's head count at the moment of each raid, so a town that grew and
+  drew bigger raids shows the same per-head numbers, and only raids that got
+  bigger or deadlier for each person in them move them.
 - **Deaths by cause and by killer** (`deaths.Injury`, `killedBy.RaidEnemy`) say
   which half of a change in deaths moved.
 - **Era days** count only the runs that reached that era; the row says how many

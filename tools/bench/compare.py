@@ -168,6 +168,7 @@ def parse(path: str) -> Run:
     return run
 
 
+RAID_ENTRY_RE = re.compile(r"d(?P<day>\d+) pts (?P<pts>[\d.]+) x(?P<x>\d+) pop (?P<pop>\d+) adapt [\d.]+ lost (?P<lost>\d+)")
 BEDS_RE = re.compile(r"^\s*beds: .*; citizens (?P<cit>\d+), unhoused (?P<unhoused>\d+)")
 WANDERERS_RE = re.compile(r"^raid summary: \d+ raids, (?P<w>\d+) wanderers joined")
 
@@ -182,6 +183,21 @@ def extras(run: Run, lines: list[str]) -> None:
         m = WANDERERS_RE.match(line)
         if m:
             v["wanderers"] = num(m["w"])
+    raids = [m for line in lines if line.lstrip().startswith("raids:") for m in RAID_ENTRY_RE.finditer(line)]
+    if raids:
+        pts = [num(m["pts"]) for m in raids]
+        raiders = [num(m["x"]) for m in raids]
+        town = [num(m["pop"]) for m in raids]
+        lost = [num(m["lost"]) for m in raids]
+        v["raidPointsMean"] = statistics.fmean(pts)
+        v["raidersMean"] = statistics.fmean(raiders)
+        v["raidTownMean"] = statistics.fmean(town)
+        if sum(town):
+            # Per head of the town the raid was sized against: is a raid bigger, or deadlier, for each person in
+            # it, or only bigger because the town is?
+            v["raidersPerHead"] = sum(raiders) / sum(town)
+            v["raidPointsPerHead"] = sum(pts) / sum(town)
+            v["raidLostPer100"] = 100 * sum(lost) / sum(town)
     unhoused = [num(m["unhoused"]) for m in (BEDS_RE.match(line) for line in lines) if m]
     if unhoused:
         v["unhousedMean"] = statistics.fmean(unhoused)
@@ -261,8 +277,9 @@ def compare(before: list[Run], after: list[Run], keys: list[str] | None = None) 
                        and any(r.values.get(k, 0) for r in before + after))
         keys += sorted(k for k in present if k.startswith("killedBy."))
         fixed = ["pop", "popPeak", "births", "wanderers", "unhousedMean", "unhousedMax", "unhousedShare", "mood",
-                 "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth", "raidLargest", "insults", "slights",
-                 "fights"]
+                 "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth", "raidLargest", "raidPointsMean",
+                 "raidersMean", "raidTownMean", "raidersPerHead", "raidPointsPerHead", "raidLostPer100", "insults",
+                 "slights", "fights"]
         # A reading some logs never recorded (births, from logs older than the arc-result line) would pool as a
         # row of zeros and read "same every run". Leave it out and say so instead.
         missing = [k for k in fixed if not all(k in r.values for r in before + after)]
