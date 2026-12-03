@@ -102,7 +102,7 @@ namespace SimWorld.Director
             // dies of the infected wound, is charged here exactly as one shot dead on the spot is.
             // Charged against the population the death leaves (RimWorld: Population - 1, the dead colonist
             // still being counted at that point). Here the pawn is already dead, so the living count is it.
-            Find.Storyteller.adaptation.Notify_ColonistDied(StorytellerPawnEvents.LivingMemberCount());
+            Find.Storyteller.adaptation.Notify_ColonistDied(pawn, StorytellerPawnEvents.LivingMemberCount());
             return true;
         }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 using SimWorld.Crafting;
 using SimWorld.Defs;
@@ -230,7 +231,12 @@ namespace SimWorld.Tests.Pawns
             Assert.True(baby.Downed);
             float afterTheBaby = Find.Storyteller.adaptation.AdaptDays;
 
-            adult.health.ForceDowned = true;
+            // Felled by a blow to each leg, as a raid fells people: adaptation counts violent downings only.
+            foreach (BodyPartRecord leg in adult.RaceProps.body!.AllParts.Where(p => p.def.defName == "Leg"))
+                DamageDefOf.Blunt.Worker.Apply(new DamageInfo(DamageDefOf.Blunt, 999f, hitPart: leg), adult);
+            Assert.True(adult.Downed);
+            Assert.False(adult.Dead);
+            Find.Storyteller.adaptation.ResolveDownedThisTick();
             float afterTheAdult = Find.Storyteller.adaptation.AdaptDays;
 
             Assert.Equal(quiet, afterTheBaby, 4);

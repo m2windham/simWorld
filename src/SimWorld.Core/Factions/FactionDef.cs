@@ -118,6 +118,13 @@ namespace SimWorld.Factions
         /// </summary>
         public int earliestRaidDays;
 
+        /// <summary>
+        /// The farthest this faction travels to raid, in days, when set (above zero); otherwise its tech level
+        /// decides (<see cref="Director.RaidReach.MaxTravelDays"/>). Not in RimWorld, which has no raid reach.
+        /// For a people whose reach was not its tech's: the steppe horsemen who raided a month's ride from home.
+        /// </summary>
+        public float maxRaidTravelDays;
+
         // ---- squad composition (RimWorld: FactionDef.pawnGroupMakers) ----
 
         /// <summary>

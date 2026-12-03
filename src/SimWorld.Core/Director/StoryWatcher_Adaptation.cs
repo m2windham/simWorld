@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+
+using SimWorld.Pawns;
 using SimWorld.Sim;
 
 namespace SimWorld.Director
@@ -24,9 +27,16 @@ namespace SimWorld.Director
     /// day 60 to extinction on day ~410, and the sixteen deaths of the day-385 raid moved the next raid's
     /// points by about 2%. The threat never answered the losses, which is the one thing this watcher is for.
     /// <para/>
+    /// <b>Downings wait for the end of the tick.</b> RimWorld charges a downing only when violence caused it
+    /// (<see cref="StorytellerPawnEvents.Notify_PawnDowned"/> asks), and it does not charge it at once: the pawn
+    /// goes on <c>pawnsJustDownedThisTick</c>, which <c>AdaptationWatcherTick</c> resolves at the end of the tick,
+    /// and a death in that same tick takes them off it first. A citizen cut down and killed by one blow is one
+    /// death, not a downing and a death. <see cref="ResolveDownedThisTick"/> is that end of tick here, run from
+    /// <see cref="Storyteller.StorytellerTick"/>, which the game calls after every tick. The list is not saved,
+    /// as in RimWorld: a save is taken between ticks, when it is always empty.
+    /// <para/>
     /// <b>Not ported:</b> RimWorld's 30-day start grace (adapt-days held at or below 0 until day 30) — the
-    /// storyteller's own <c>pointsFactorFromDaysPassed</c> already eases the first days here — and the rule
-    /// that only a violent downing is charged (see <see cref="StorytellerPawnEvents.Notify_PawnDowned"/>).
+    /// storyteller's own <c>pointsFactorFromDaysPassed</c> already eases the first days here.
     /// </summary>
     public sealed class StoryWatcher_Adaptation : IExposable
     {
@@ -90,7 +100,14 @@ namespace SimWorld.Director
 
         private float adaptDays;
 
+        /// <summary>Citizens downed by violence this tick, not yet charged (RimWorld:
+        /// <c>pawnsJustDownedThisTick</c>), each with the population alive when they went down.</summary>
+        private readonly List<(Pawn Pawn, int Population)> downedThisTick = new List<(Pawn, int)>();
+
         public float AdaptDays => adaptDays;
+
+        /// <summary>How many downings are waiting for the end of the tick. Zero between ticks.</summary>
+        public int PendingDowned => downedThisTick.Count;
 
         /// <summary>What one death costs when <paramref name="postPopulation"/> are left alive.</summary>
         public static float DeathAdaptDaysLoss(int postPopulation) => DeathAdaptDaysLossByPostPopulation.Evaluate(postPopulation);
@@ -117,16 +134,59 @@ namespace SimWorld.Director
             adaptDays = System.Math.Min(AdaptDaysMax, adaptDays + rate * Storyteller.IncidentCycleLengthTicks / (float)GenDate.TicksPerDay);
         }
 
-        /// <summary>A citizen went down in a civilization of <paramref name="population"/>. Raised by
-        /// <see cref="StorytellerPawnEvents.Notify_PawnDowned"/>.</summary>
+        /// <summary>A citizen went down in a civilization of <paramref name="population"/>, charged now. The live
+        /// game goes through <see cref="Notify_ColonistDownedThisTick"/> instead, which waits for the end of the
+        /// tick; this is the charge itself.</summary>
         public void Notify_ColonistDowned(int population) => Spend(DownedAdaptDaysLoss(population));
+
+        /// <summary>
+        /// A citizen went down by violence (RimWorld: <c>Notify_PawnEvent(p, Downed, dinfo)</c>, which adds them
+        /// to <c>pawnsJustDownedThisTick</c>). Charged at the end of the tick by <see cref="ResolveDownedThisTick"/>,
+        /// unless they die first. Raised by <see cref="StorytellerPawnEvents.Notify_PawnDowned"/>.
+        /// </summary>
+        public void Notify_ColonistDownedThisTick(Pawn pawn, int population)
+        {
+            if (pawn == null) return;
+            for (int i = 0; i < downedThisTick.Count; i++)
+            {
+                if (ReferenceEquals(downedThisTick[i].Pawn, pawn)) return;
+            }
+            downedThisTick.Add((pawn, population));
+        }
 
         /// <summary>
         /// A citizen died, of anything (RimWorld: <c>AdaptationEvent.Died</c>, which asks nothing about the
         /// cause), leaving <paramref name="postPopulation"/> alive. Raised by
-        /// <see cref="StorytellerDeathEvents.Notify_PawnDied"/> and nowhere else.
+        /// <see cref="StorytellerDeathEvents.Notify_PawnDied"/> and nowhere else. A downing of the same pawn
+        /// still waiting for the end of this tick is withdrawn: the death is the whole of it (RimWorld removes
+        /// the pawn from <c>pawnsJustDownedThisTick</c> before charging the death).
         /// </summary>
-        public void Notify_ColonistDied(int postPopulation) => Spend(DeathAdaptDaysLoss(postPopulation));
+        public void Notify_ColonistDied(Pawn? pawn, int postPopulation)
+        {
+            if (pawn != null)
+            {
+                for (int i = downedThisTick.Count - 1; i >= 0; i--)
+                {
+                    if (ReferenceEquals(downedThisTick[i].Pawn, pawn)) downedThisTick.RemoveAt(i);
+                }
+            }
+            Spend(DeathAdaptDaysLoss(postPopulation));
+        }
+
+        /// <summary>A death with no pawn to withdraw a downing for; see <see cref="Notify_ColonistDied(Pawn?, int)"/>.</summary>
+        public void Notify_ColonistDied(int postPopulation) => Notify_ColonistDied(null, postPopulation);
+
+        /// <summary>
+        /// The end of the tick (RimWorld: the top of <c>AdaptationWatcherTick</c>): charges every downing still
+        /// waiting, each at the population it went down in. Called by <see cref="Storyteller.StorytellerTick"/>
+        /// after every game tick.
+        /// </summary>
+        public void ResolveDownedThisTick()
+        {
+            if (downedThisTick.Count == 0) return;
+            for (int i = 0; i < downedThisTick.Count; i++) Notify_ColonistDowned(downedThisTick[i].Population);
+            downedThisTick.Clear();
+        }
 
         private void Spend(float days) => adaptDays = System.Math.Max(AdaptDaysMin, adaptDays - days);
 

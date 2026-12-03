@@ -40,11 +40,12 @@ namespace SimWorld.Quests
     /// holding at least one settlement with people in it. Not an ally, and not bound by a non-aggression pact: a
     /// power that has sworn not to attack you has no threat to make.
     ///
-    /// <para/><b>Reach.</b> An unmet demand is answered by a raid, and this world's raids reach any settlement on
-    /// the planet (the raid director weighs factions by hostility and commonality, never by distance), so every
-    /// faction that exists is within reach of the threat. Excluding far-off powers here alone would make the
-    /// gate disagree with the mechanism behind it. Distance still counts in who is likeliest to make the demand
-    /// (below); a reach limit on raids and demands together is a Director change, recorded on the backlog.
+    /// <para/><b>Reach.</b> An unmet demand is answered by a raid, so a power can demand tribute only of a
+    /// civilization it could raid: <see cref="Director.RaidReach.ReachesAny"/>, the same test the raid director
+    /// puts to its raiders (water by the demander's tech, and how far its war parties march). The Danes took
+    /// Danegeld from the coasts their ships could reach, not from Bohemia. The gate and the mechanism behind it
+    /// now agree by construction (backlog 15). Distance still counts in who is likeliest to make the demand
+    /// (below).
     /// <see cref="FactionRaidRules.CanRaidYet"/> is deliberately not a gate: it is the game-start grace before a
     /// faction's first raid, not distance, and the offer already says when "it is too early for them to raid".
     ///
@@ -157,6 +158,8 @@ namespace SimWorld.Quests
 
                 int strength = DiplomacyAI.StrengthOf(faction, world);
                 if (strength <= 0) continue; // no settlement with people: nobody there to make the demand.
+
+                if (!Director.RaidReach.ReachesAny(faction, ours)) continue; // no raid could back the threat.
 
                 bool hostile = player.HostileTo(faction) || faction.HostileTo(player);
                 float ratio = strength / (float)playerStrength;

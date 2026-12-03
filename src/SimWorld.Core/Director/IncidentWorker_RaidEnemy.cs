@@ -133,11 +133,11 @@ namespace SimWorld.Director
             for (int i = 0; i < pawns.Count; i++) pawns[i].spawnedByIncident = def?.defName;
 
             // Which settlement the raid falls on: a civilization of several towns is raided somewhere in
-            // particular, weighted by where its people are. Selection is deliberately left alone — it still
-            // reaches every settlement, watched or not — because the fix for "raids land where nobody is
-            // looking" is to make those raids real, not to aim them at the camera.
+            // particular, weighted by where its people are and how near the raiders are (RaidReach: the
+            // frontier facing them, not the capital behind it). Watched or not is still no part of it — the fix
+            // for "raids land where nobody is looking" is to make those raids real, not to aim them at the camera.
             var civ = parms.target as CivilizationTarget;
-            LastRaidSettlement = civ?.ChooseTargetSettlement(Rand.Current);
+            LastRaidSettlement = civ == null ? null : RaidReach.ChooseTargetSettlement(civ, faction, Rand.Current);
             LastRaidOutcome = null;
 
             // Why they came and why this many, read before anybody is hurt: the abstract fight below changes
@@ -227,9 +227,14 @@ namespace SimWorld.Director
         /// young to be raided by anyone yet has no eligible raider at all and
         /// <see cref="CanFireNowSub"/> refuses the incident rather than the worker generating a squad with
         /// nobody behind it.
+        /// <para/>
+        /// The same validator asks whether the faction can reach the civilization at all
+        /// (<see cref="RaidReach.CanRaid"/>, backlog 15): a people with no boat for the sea between, or a march
+        /// longer than its war parties make, is not a raider of this civilization, however hostile.
         /// </summary>
         private static Faction? ResolveFaction(IncidentParms parms) =>
-            parms.faction ?? Find.FactionManager.RandomEnemyFaction(validator: FactionRaidRules.CanRaidYet);
+            parms.faction ?? Find.FactionManager.RandomEnemyFaction(
+                validator: f => FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target));
 
         /// <summary>Uniformly among the tactics <paramref name="faction"/>'s tech level allows, weighted by <see cref="RaidStrategyDef.selectionWeight"/>; falls back to <see cref="RaidStrategyDefOf.ImmediateAttack"/> if content somehow leaves nothing usable.</summary>
         private static RaidStrategyDef ChooseStrategy(Faction faction)

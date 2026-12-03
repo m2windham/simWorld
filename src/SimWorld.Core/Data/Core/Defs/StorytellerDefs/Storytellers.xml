@@ -2,9 +2,9 @@
 <Defs>
 
   <!--
-    The three built-in personalities. Cadence numbers (onDays/offDays/mtbDays/category weights) are chosen
-    close to RimWorld's real Cassandra/Phoebe/Randy tuning rather than copied verbatim from the decompiled
-    source, and are documented as approximations in the Director port's final report. persona is a SimWorld
+    The three built-in personalities. The major-threat cycles of Cassandra and Phoebe are the wiki's (cited on
+    each); the other cadence numbers (mtbDays, category weights, Randy's comp) are chosen close to RimWorld's
+    real tuning rather than copied, and are documented as approximations in the Director port's final report. persona is a SimWorld
     hook for the narrator's in-fiction name; the name itself is still open (Scribe/Historian/The Chronicle),
     so every storyteller currently uses the same placeholder.
   -->
@@ -31,13 +31,19 @@
         <incident>ManhunterPack</incident>
         <day>4</day>
       </li>
+      <!-- Major threats, every field the wiki prints (rimworldwiki.com/wiki/Cassandra_Classic, "Code specifics";
+           read for main's PR 102, ported here as backlog 58): minDaysPassed 11 (was 6), onDays 4.6 (was 6.8),
+           offDays 6 (was 1.5), minSpacingDays 1.9 (was 1.5), numIncidentsRange 1~2 (was 1~1). The old cycle was
+           "on" 82% of the time from day 6; RimWorld's is on 43% of it from day 11, one or two threats a cycle.
+           About as many threats over a year, but they come in bouts with a week's quiet between, which is how
+           raiding has always run: a season of attacks, then a lull. -->
       <li Class="SimWorld.Director.StorytellerCompProperties_OnOffCycle">
         <category>ThreatBig</category>
-        <onDays>6.8</onDays>
-        <offDays>1.5</offDays>
-        <minDaysPassed>6</minDaysPassed>
-        <minSpacingDays>1.5</minSpacingDays>
-        <numIncidentsRange>1~1</numIncidentsRange>
+        <onDays>4.6</onDays>
+        <offDays>6</offDays>
+        <minDaysPassed>11</minDaysPassed>
+        <minSpacingDays>1.9</minSpacingDays>
+        <numIncidentsRange>1~2</numIncidentsRange>
       </li>
       <li Class="SimWorld.Director.StorytellerCompProperties_OnOffCycle">
         <category>ThreatSmall</category>
@@ -83,11 +89,14 @@
         <incident>ManhunterPack</incident>
         <day>8</day>
       </li>
+      <!-- Major threats (rimworldwiki.com/wiki/Phoebe_Chillax; backlog 58): minDaysPassed 13 (was 10), onDays 8
+           (was 4), offDays 8, numIncidentsRange 1~1. The page prints no minSpacingDays; the old 2 is kept
+           (UNSOURCED), and with one threat per sixteen-day cycle it cannot bind. -->
       <li Class="SimWorld.Director.StorytellerCompProperties_OnOffCycle">
         <category>ThreatBig</category>
-        <onDays>4</onDays>
+        <onDays>8</onDays>
         <offDays>8</offDays>
-        <minDaysPassed>10</minDaysPassed>
+        <minDaysPassed>13</minDaysPassed>
         <minSpacingDays>2</minSpacingDays>
         <numIncidentsRange>1~1</numIncidentsRange>
       </li>
