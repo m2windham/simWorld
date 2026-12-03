@@ -104,6 +104,24 @@ namespace SimWorld.Building
 
         public ThingDef? heritageWallStuff;
 
+        /// <summary><see cref="bedsRequired"/>'s value for a house built with every bed its plan has room for: every
+        /// house before beds were sized to the household, and one planned with no household in view.</summary>
+        public const int AllBeds = -1;
+
+        /// <summary>
+        /// How many of the plan's bed spots the house is built with, in the plan's order, or <see cref="AllBeds"/>.
+        /// Set when it is planned, to the size of the household it is for (<see cref="DwellingPlanner"/>), and fixed
+        /// from then on: these beds, with the walls and the door, are what <see cref="IsComplete"/> asks for. A
+        /// household that grows past them gets another bed on a spare spot (<see cref="DwellingPlanner.Repair"/>),
+        /// as a family adds a bed for a new child; that bed is furniture, not part of the house, so a house
+        /// waiting for one is still whole.
+        /// <para/>
+        /// Translated: RimWorld's player puts as many beds in a room as they choose. Here the plan used to build every
+        /// spot it drew, so a couple's Medieval house stood with five beds and a 44-person town slept in 98 (backlog
+        /// item 49). A house was built for the household that would live in it, and grew with it.
+        /// </summary>
+        public int bedsRequired = AllBeds;
+
         [Unsaved] private HashSet<IntVec3>? interior;
 
         /// <summary>For Scribe.</summary>
@@ -137,6 +155,7 @@ namespace SimWorld.Building
         {
             get
             {
+                int bedsLeft = RequiredBeds;
                 IntVec2 size = def.Size;
                 for (int z = 0; z < size.z; z++)
                 {
@@ -152,9 +171,33 @@ namespace SimWorld.Building
                                 yield return (kind, CellAt(x, z), DoorRotation(x, z));
                                 break;
                             case DwellingPartKind.Bed:
-                                yield return (kind, CellAt(x, z), rot == Rot4.South ? Rot4.South : Rot4.North);
+                                if (bedsLeft-- <= 0) break;
+                                yield return (kind, CellAt(x, z), BedRotation);
                                 break;
                         }
+                    }
+                }
+            }
+        }
+
+        /// <summary>The beds the house is built with: <see cref="bedsRequired"/>, at most the plan's bed spots and at
+        /// least one.</summary>
+        public int RequiredBeds => bedsRequired == AllBeds ? def.BedCount : Math.Max(1, Math.Min(bedsRequired, def.BedCount));
+
+        private Rot4 BedRotation => rot == Rot4.South ? Rot4.South : Rot4.North;
+
+        /// <summary>Every bed spot of the plan, in its order, with the way a bed there faces: the ones the house is
+        /// built with (<see cref="RequiredBeds"/>) first, then the spare ones a growing household can fill.</summary>
+        public IEnumerable<(IntVec3 Cell, Rot4 Rot)> BedSpots
+        {
+            get
+            {
+                IntVec2 size = def.Size;
+                for (int z = 0; z < size.z; z++)
+                {
+                    for (int x = 0; x < size.x; x++)
+                    {
+                        if (def.PartAt(x, z) == DwellingPartKind.Bed) yield return (CellAt(x, z), BedRotation);
                     }
                 }
             }
@@ -261,13 +304,12 @@ namespace SimWorld.Building
         /// (<see cref="IsInDisrepair"/>).</summary>
         public bool IsHabitable(Map.Map map) => IsComplete(map) || IsInDisrepair(map);
 
-        /// <summary>The beds standing in this house, in the plan's order.</summary>
+        /// <summary>The beds standing in this house, in the plan's order, a spare spot's included.</summary>
         public List<Thing> Beds(Map.Map map)
         {
             var beds = new List<Thing>();
-            foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 _) in Parts)
+            foreach ((IntVec3 cell, Rot4 _) in BedSpots)
             {
-                if (kind != DwellingPartKind.Bed) continue;
                 Thing? bed = BedAt(map, cell);
                 if (bed != null) beds.Add(bed);
             }
@@ -339,6 +381,7 @@ namespace SimWorld.Building
             Scribe_Values.Look(ref wholeBedroomStage, "wholeBedroomStage", -1);
             Scribe_Defs.Look(ref heritageWall, "heritageWall");
             Scribe_Defs.Look(ref heritageWallStuff, "heritageWallStuff");
+            Scribe_Values.Look(ref bedsRequired, "bedsRequired", AllBeds);
             interior = null;
         }
     }
