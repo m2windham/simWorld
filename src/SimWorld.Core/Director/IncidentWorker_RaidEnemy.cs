@@ -62,6 +62,11 @@ namespace SimWorld.Director
         /// pattern): the faction the most recent successful firing raided with.</summary>
         public Faction? LastRaidFaction { get; private set; }
 
+        /// <summary>The faction the most recent unforced firing drew and then kept home because it is
+        /// <see cref="Sworn"/>, or null when the last firing was not kept home. A diagnostic like the other
+        /// <c>Last*</c> members, not saved state.</summary>
+        public Faction? LastKeptHome { get; private set; }
+
         /// <summary>The tactic the most recent successful firing picked.</summary>
         public RaidStrategyDef? LastRaidStrategy { get; private set; }
 
@@ -107,8 +112,17 @@ namespace SimWorld.Director
 
         protected override bool TryExecuteWorker(IncidentParms parms)
         {
-            Faction? faction = ResolveFaction(parms);
+            // The draw runs over every people able to raid, sworn ones included, and a sworn pick stays home: a
+            // town that has bought off one of three raiding neighbours is raided about a third less, not raided
+            // as often by the other two (backlog 68). With nobody sworn this is the same draw as before.
+            Faction? faction = ResolveFaction(parms, includeSworn: true);
+            LastKeptHome = null;
             if (faction == null) return false;
+            if (parms.faction == null && Sworn(faction))
+            {
+                LastKeptHome = faction;
+                return false;
+            }
 
             RaidStrategyDef strategy = ChooseStrategy(faction);
             var groupParms = new PawnGroupMakerParms
@@ -236,10 +250,15 @@ namespace SimWorld.Director
         /// The same validator asks whether the faction can reach the civilization at all
         /// (<see cref="RaidReach.CanRaid"/>, backlog 15): a people with no boat for the sea between, or a march
         /// longer than its war parties make, is not a raider of this civilization, however hostile.
+        /// <para/>
+        /// A people <see cref="Sworn"/> not to raid is left out of <see cref="CanFireNowSub"/>'s check, so when every
+        /// raider in reach is sworn no raid is due at all. The worker itself draws with the sworn included
+        /// (<paramref name="includeSworn"/>) and keeps a sworn pick at home, so a truce with one neighbour of
+        /// several takes that neighbour's share of the raids away instead of handing it to the others.
         /// </summary>
-        private static Faction? ResolveFaction(IncidentParms parms) =>
+        private static Faction? ResolveFaction(IncidentParms parms, bool includeSworn = false) =>
             parms.faction ?? Find.FactionManager.RandomEnemyFaction(
-                validator: f => FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target) && !Sworn(f));
+                validator: f => FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target) && (includeSworn || !Sworn(f)));
 
         /// <summary>
         /// Whether <paramref name="faction"/> has bound itself not to raid the player's civilization: a truce bought

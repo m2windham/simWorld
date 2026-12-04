@@ -319,6 +319,34 @@ namespace SimWorld.Tests.Director
             Assert.False(CanFire(pose));
         }
 
+        /// <summary>
+        /// Buying off one of two raiding neighbours takes its share of the raids away; it does not hand that share to
+        /// the other. Before, the raid's faction was drawn from the unsworn only, so a populated world's town that
+        /// paid tribute was raided exactly as often, by someone else (seed 99, 600 days: 26 raids unpaid, 32 paid).
+        /// </summary>
+        [Fact]
+        public void A_truce_with_one_of_two_raiders_keeps_its_share_of_the_raids_home()
+        {
+            Pose pose = NewWorld("1");
+            (Faction paid, _) = Band(pose, 400, "Paid");
+            (Faction other, _) = Band(pose, 400, "Other");
+            paid.GrantTruce(pose.Player, GenDate.TicksPerYear);
+            Assert.True(CanFire(pose), "the unpaid band still raids");
+
+            int byPaid = 0, byOther = 0, keptHome = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                bool fired = Worker.TryExecute(new IncidentParms { target = pose.Civ, points = 300f });
+                if (fired && ReferenceEquals(Worker.LastRaidFaction, paid)) byPaid++;
+                else if (fired && ReferenceEquals(Worker.LastRaidFaction, other)) byOther++;
+                else if (!fired && ReferenceEquals(Worker.LastKeptHome, paid)) keptHome++;
+            }
+            Assert.Equal(0, byPaid);
+            Assert.True(byOther > 0, "the unpaid band never raided");
+            Assert.True(keptHome > 0, "the paid band's share of the raids went to the other band");
+            Assert.InRange(byOther + keptHome, 30, 30);
+        }
+
         // ---- paid off long enough, a band settles down ----
 
         [Fact]
