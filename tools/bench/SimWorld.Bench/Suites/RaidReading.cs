@@ -37,6 +37,7 @@ namespace SimWorld.Bench.Suites
         private int wanderers;
         private int wanderersTotal;
         private object? lastWanderer;
+        private object? lastSquad;
 
         public RaidReading(Game game)
         {
@@ -51,6 +52,11 @@ namespace SimWorld.Bench.Suites
                 }
                 if (fi?.def == null || fi.def.defName != "RaidEnemy") return;
                 if (fi.def.Worker is not IncidentWorker_RaidEnemy worker || worker.LastRaidPawns == null) return;
+                // IncidentFired is raised for a refused firing too, and the worker's LastRaidPawns still names the
+                // previous raid's squad then (a sworn raider kept home, backlog 68). Each raid that happens hands
+                // back a squad list of its own, so a list already counted is a firing that raided nobody.
+                if (ReferenceEquals(worker.LastRaidPawns, lastSquad)) return;
+                lastSquad = worker.LastRaidPawns;
                 var raid = new Raid
                 {
                     Tick = Find.TickManager.TicksGame,
