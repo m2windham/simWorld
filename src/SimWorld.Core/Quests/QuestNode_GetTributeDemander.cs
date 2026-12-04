@@ -42,21 +42,53 @@ namespace SimWorld.Quests
 
         public string demandStoreAs = "demandSilver";
 
-        protected override bool TestRunInt(Slate slate) =>
-            TributeDemanders.CandidatesFor(Points(slate), Payable()).Count > 0;
+        /// <summary>The slate key that, when set, names the one faction to make the demand by its
+        /// <see cref="Factions.Faction.loadID"/>, in place of the weighted draw: a raiding band asking before it raids
+        /// (<see cref="BandTribute"/>, backlog 74). It must still be a candidate now, or nothing is demanded.</summary>
+        public string forcedRef = BandTribute.ForcedDemanderKey;
+
+        protected override bool TestRunInt(Slate slate)
+        {
+            string? forced = slate.Get<string>(forcedRef, null);
+            return string.IsNullOrEmpty(forced)
+                ? TributeDemanders.CandidatesFor(Points(slate), Payable()).Count > 0
+                : TryForced(forced!, Points(slate), Payable(), out _);
+        }
 
         protected override void RunInt()
         {
             Slate slate = QuestGen.slate;
             float points = Points(slate);
             float payable = Payable();
-            if (!TributeDemanders.TryPick(points, payable, Rand.Current, out TributeDemanders.Candidate picked)) return;
+            string? forced = slate.Get<string>(forcedRef, null);
+            TributeDemanders.Candidate picked;
+            if (!string.IsNullOrEmpty(forced))
+            {
+                if (!TryForced(forced!, points, payable, out picked)) return;
+            }
+            else if (!TributeDemanders.TryPick(points, payable, Rand.Current, out picked))
+            {
+                return;
+            }
 
             slate.Set(storeAs, picked.Faction.loadID);
             slate.Set(storeAs + "_name", picked.Faction.name);
             slate.Set(storeAs + "_reason", TributeDemanders.ReasonText(picked));
             slate.Set(demandStoreAs, TributeBurden.Demand(points, picked.Factor, payable));
             slate.Set(demandStoreAs + "_reprisal", points * picked.Factor);
+        }
+
+        /// <summary>The candidate whose faction is <paramref name="loadId"/>, if it could make a demand now.</summary>
+        private static bool TryForced(string loadId, float points, float payable, out TributeDemanders.Candidate picked)
+        {
+            foreach (TributeDemanders.Candidate c in TributeDemanders.CandidatesFor(points, payable))
+            {
+                if (c.Faction.loadID != loadId) continue;
+                picked = c;
+                return true;
+            }
+            picked = default;
+            return false;
         }
 
         /// <summary>What the civilization's treasury could hand over now (<see cref="TributeBurden.PayableValue"/>).</summary>
