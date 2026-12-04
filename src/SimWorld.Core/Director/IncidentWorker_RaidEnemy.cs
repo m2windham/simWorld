@@ -63,9 +63,14 @@ namespace SimWorld.Director
         public Faction? LastRaidFaction { get; private set; }
 
         /// <summary>The faction the most recent unforced firing drew and then kept home because it is
-        /// <see cref="Sworn"/>, or null when the last firing was not kept home. A diagnostic like the other
+        /// <see cref="Sworn"/>, or because its tribute demand still waits on the town's answer
+        /// (<see cref="Quests.BandTribute.AwaitingAnswer"/>), or null when the last firing was not kept home. A diagnostic like the other
         /// <c>Last*</c> members, not saved state.</summary>
         public Faction? LastKeptHome { get; private set; }
+
+        /// <summary>The raiding band whose demand for tribute went out in place of this firing's raid (backlog 74,
+        /// <see cref="Quests.BandTribute"/>); null when the firing raided or was kept home.</summary>
+        public Faction? LastDemanded { get; private set; }
 
         /// <summary>The tactic the most recent successful firing picked.</summary>
         public RaidStrategyDef? LastRaidStrategy { get; private set; }
@@ -117,8 +122,24 @@ namespace SimWorld.Director
             // as often by the other two (backlog 68). With nobody sworn this is the same draw as before.
             Faction? faction = ResolveFaction(parms, includeSworn: true);
             LastKeptHome = null;
+            LastDemanded = null;
             if (faction == null) return false;
             if (parms.faction == null && Sworn(faction))
+            {
+                LastKeptHome = faction;
+                return false;
+            }
+            // A raiding band that has not asked this year sends its demand instead of its war party, and raids only if
+            // it is refused (Quests.BandTribute, backlog 74). A raid someone already aimed, a reprisal among them, is
+            // not turned back into a demand.
+            if (parms.faction == null && Quests.BandTribute.TryDemand(faction, parms.points, out _))
+            {
+                LastDemanded = faction;
+                return false;
+            }
+            // While its demand waits on the town's answer, the people that made it stays home: the raid it holds back
+            // is the reprisal, if the answer is no.
+            if (parms.faction == null && Quests.BandTribute.AwaitingAnswer(faction))
             {
                 LastKeptHome = faction;
                 return false;

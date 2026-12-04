@@ -39,7 +39,16 @@ namespace SimWorld.Director
             Find.QuestManager.Notify_QuestScriptFired(picked, Find.TickManager.TicksGame);
             Find.Storyteller.RecordChronicle("Quest offered: " + quest.name);
 
-            if (picked.autoAccept)
+            Offer(quest);
+            return true;
+        }
+
+        /// <summary>Puts <paramref name="quest"/> before the player: accepted at once when its script says so
+        /// (<see cref="QuestScriptDef.autoAccept"/>), otherwise offered through the accept/reject choice letter. Also
+        /// how a raiding band's demand reaches the player (<see cref="BandTribute"/>).</summary>
+        internal static void Offer(Quest quest)
+        {
+            if (quest.root != null && quest.root.autoAccept)
             {
                 quest.Accept();
             }
@@ -47,7 +56,6 @@ namespace SimWorld.Director
             {
                 SendAcceptLetter(quest);
             }
-            return true;
         }
 
         private IEnumerable<QuestScriptDef> Candidates(IncidentParms parms)
