@@ -117,6 +117,21 @@ namespace SimWorld.Tests.Quests
         }
 
         [Fact]
+        public void While_its_demand_waits_on_an_answer_the_band_stays_home()
+        {
+            (_, Faction band, CivilizationTarget civ) = Pose();
+            Assert.True(BandTribute.TryDemand(band, 140f, out Quest? quest));
+            Assert.True(BandTribute.AwaitingAnswer(band));
+
+            Assert.False(Fire(civ));
+            Assert.Same(band, Worker.LastKeptHome);
+            Assert.Single(DemandsFrom(band));
+
+            quest!.Reject();
+            Assert.False(BandTribute.AwaitingAnswer(band), "a refused demand still held the band's raids back");
+        }
+
+        [Fact]
         public void The_bands_demand_is_priced_as_any_demand_from_it()
         {
             (_, Faction band, _) = Pose();

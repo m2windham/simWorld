@@ -98,6 +98,29 @@ namespace SimWorld.Quests
             return true;
         }
 
+        /// <summary>
+        /// Whether <paramref name="faction"/> has a demand of the player still waiting on its answer: offered and not
+        /// yet turned down or lapsed, or accepted and not yet fallen due. A band that has sent envoys waits for their
+        /// answer before it raids; the raid it holds back is the reprisal, if the answer is no. Before, a raid drawn
+        /// in the days a demand stood open went ahead, so a town that was about to pay was raided anyway.
+        /// </summary>
+        public static bool AwaitingAnswer(Faction faction)
+        {
+            if (faction == null) throw new ArgumentNullException(nameof(faction));
+            IReadOnlyList<Quest> quests = Find.QuestManager.QuestsListForReading;
+            for (int i = 0; i < quests.Count; i++)
+            {
+                QuestState state = quests[i].State;
+                if (state != QuestState.NotYetAccepted && state != QuestState.Ongoing) continue;
+                IReadOnlyList<QuestPart> parts = quests[i].PartsListForReading;
+                for (int j = 0; j < parts.Count; j++)
+                {
+                    if (parts[j] is QuestPart_Tribute t && t.factionLoadId == faction.loadID && !t.Outcome.HasValue) return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>The tick of <paramref name="faction"/>'s latest tribute demand of the player, or -1 with none.</summary>
         public static int LastDemandTick(Faction faction)
         {

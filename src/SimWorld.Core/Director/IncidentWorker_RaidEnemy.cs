@@ -63,7 +63,8 @@ namespace SimWorld.Director
         public Faction? LastRaidFaction { get; private set; }
 
         /// <summary>The faction the most recent unforced firing drew and then kept home because it is
-        /// <see cref="Sworn"/>, or null when the last firing was not kept home. A diagnostic like the other
+        /// <see cref="Sworn"/>, or because its tribute demand still waits on the town's answer
+        /// (<see cref="Quests.BandTribute.AwaitingAnswer"/>), or null when the last firing was not kept home. A diagnostic like the other
         /// <c>Last*</c> members, not saved state.</summary>
         public Faction? LastKeptHome { get; private set; }
 
@@ -134,6 +135,13 @@ namespace SimWorld.Director
             if (parms.faction == null && Quests.BandTribute.TryDemand(faction, parms.points, out _))
             {
                 LastDemanded = faction;
+                return false;
+            }
+            // While its demand waits on the town's answer, the people that made it stays home: the raid it holds back
+            // is the reprisal, if the answer is no.
+            if (parms.faction == null && Quests.BandTribute.AwaitingAnswer(faction))
+            {
+                LastKeptHome = faction;
                 return false;
             }
 
