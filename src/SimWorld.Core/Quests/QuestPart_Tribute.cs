@@ -61,7 +61,8 @@ namespace SimWorld.Quests
     /// <item>if that leaves them hostile, and they are able to raid yet (<see cref="FactionRaidRules.CanRaidYet"/>),
     /// they raid once, <see cref="ReprisalRaidDelayTicks"/> later, at <see cref="ReprisalPoints"/> — the threat
     /// points the demand was set from, before it was held to what the town can bear, so a stronger demander
-    /// brings a larger raid. The raid is the
+    /// brings a larger raid, held to a little more than an ordinary raid on the town as it stands
+    /// (<see cref="ReprisalSize"/>, backlog 69). The raid is the
     /// ordinary <see cref="IncidentWorker_RaidEnemy"/> carried out by that faction, through the storyteller's
     /// own queue.</item>
     /// </list>
@@ -264,7 +265,8 @@ namespace SimWorld.Quests
             Faction? other = DemandingFaction();
             Faction? player = Find.FactionManager.OfPlayer;
             CivilizationTarget? target = QuestCivilization.Current;
-            int points = ReprisalPoints;
+            // Held to what this town faces now, so a reprisal punishes and does not wipe out (backlog 69).
+            int points = target == null ? 0 : ReprisalSize.Points(ReprisalPoints, target);
             if (other == null || player == null || target == null || points <= 0) return -1;
             if (!player.HostileTo(other) || !FactionRaidRules.CanRaidYet(other)) return -1;
 

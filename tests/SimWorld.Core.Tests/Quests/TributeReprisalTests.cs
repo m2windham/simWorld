@@ -190,7 +190,6 @@ namespace SimWorld.Tests.Quests
             (CivilizationTarget target, Settlement seat) = CivilizationHolding(500);
             (Quest quest, ChoiceLetter letter) = Offer(target);
             QuestPart_Tribute demand = DemandOf(quest);
-            int silver = QuestOfferTerms.SilverDemanded(quest);
 
             string words = IfRefused(letter);
             output.WriteLine(words);
@@ -204,9 +203,9 @@ namespace SimWorld.Tests.Quests
             Assert.Same(IncidentDefOf.RaidEnemy, raid.def);
             Assert.Same(rival, raid.faction);
             // Sized to what the demander could field (the demand before it was held to what the stores bear,
-            // backlog 16), never smaller than the demand itself.
-            Assert.Equal(demand.ReprisalPoints, (int)raid.points);
-            Assert.True(raid.points >= silver);
+            // backlog 16), and no more than a little past an ordinary raid on the town now (backlog 69).
+            Assert.Equal(ReprisalSize.Points(demand.ReprisalPoints, target), (int)raid.points);
+            Assert.True(raid.points > 0f);
             Assert.Same(target, raid.target);
             Assert.True(raid.fireTick > now, "the raid comes later, with time to see it coming");
             Assert.Equal(now + QuestPart_Tribute.ReprisalRaidDelayTicks, raid.fireTick);
