@@ -80,7 +80,7 @@ namespace SimWorld.World
             IReadOnlyList<FactionDef> eligible = EligibleFactionDefs(world);
             if (eligible.Count == 0) return; // nothing era-appropriate left room to emerge.
 
-            FactionDef chosen = GenCollection.RandomElementByWeight(eligible, d => Math.Max(0.01f, d.settlementGenerationWeight), rand);
+            FactionDef chosen = GenCollection.RandomElementByWeight(eligible, d => Math.Max(0.01f, d.NewcomerWeight), rand);
 
             SiteWeightDef? weights = CurrentSiteWeights();
             if (weights == null) return; // no site-weight content loaded; nothing to score against.
@@ -127,7 +127,9 @@ namespace SimWorld.World
         /// <see cref="EmergenceTuning.MigrationReachDays"/> of a settlement already in the world, travelling water
         /// as its own age allows (<see cref="Director.RaidReach.SeaReachOf(TechLevel)"/>), so the people it settles
         /// beside can actually meet it (backlog 13). When the world holds no settlement yet, or nothing that close
-        /// scores above zero, the best site anywhere, as before.
+        /// scores above zero, the best site anywhere, as before. A raiding band (a <see cref="FactionDef.permanentEnemy"/>
+        /// def) camps at <see cref="EmergenceTuning.RaiderCampMinDays"/> or more where it can, else in the farther half
+        /// of the land in reach, and never in the nearer half (backlog 68).
         /// </summary>
         public static bool TryPickNewcomerSite(World world, FactionDef def, IReadOnlyList<WorldObject> existing, SiteWeightDef weights, out int tile)
         {
@@ -139,12 +141,38 @@ namespace SimWorld.World
             {
                 Dictionary<int, float> near = MigrationReach.TravelDaysWithin(
                     world.grid, homes, Director.RaidReach.SeaReachOf(def.techLevel), EmergenceTuning.MigrationReachDays);
-                var nearby = new List<int>();
+                // A raiding band camps out of easy reach of the people it means to raid: close enough to strike, far
+                // enough not to be struck back before it can move (EmergenceTuning.RaiderCampMinDays). Where nothing
+                // that far makes a camp (a small world, where the whole land in reach is about a day across, or no
+                // good site out there), it takes the farther half of what is in reach: the edge of the settled land.
+                // Never the doorstep: even the last resort below leaves the nearer half alone.
+                var reachable = new List<(int Tile, float Days)>();
                 foreach (int candidate in LandCandidateTiles(world.grid))
                 {
-                    if (near.ContainsKey(candidate)) nearby.Add(candidate);
+                    if (near.TryGetValue(candidate, out float days)) reachable.Add((candidate, days));
                 }
-                if (TryPickBestSite(world.grid, nearby, existing, weights, out tile)) return true;
+                if (!def.permanentEnemy)
+                {
+                    if (TryPickBestSite(world.grid, reachable.ConvertAll(r => r.Tile), existing, weights, out tile)) return true;
+                }
+                else if (reachable.Count > 0)
+                {
+                    var byDays = reachable.ConvertAll(r => r.Days);
+                    byDays.Sort();
+                    float edge = byDays[byDays.Count / 2];
+                    foreach (float floor in new[] { EmergenceTuning.RaiderCampMinDays, edge })
+                    {
+                        List<int> far = reachable.FindAll(r => r.Days >= floor).ConvertAll(r => r.Tile);
+                        if (TryPickBestSite(world.grid, far, existing, weights, out tile)) return true;
+                    }
+                    var doorstep = new HashSet<int>(reachable.FindAll(r => r.Days < edge).ConvertAll(r => r.Tile));
+                    var away = new List<int>();
+                    foreach (int candidate in LandCandidateTiles(world.grid))
+                    {
+                        if (!doorstep.Contains(candidate)) away.Add(candidate);
+                    }
+                    return TryPickBestSite(world.grid, away, existing, weights, out tile);
+                }
             }
             return TryPickBestSite(world.grid, LandCandidateTiles(world.grid), existing, weights, out tile);
         }

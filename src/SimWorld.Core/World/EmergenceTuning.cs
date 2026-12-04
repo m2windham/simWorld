@@ -75,6 +75,21 @@ namespace SimWorld.World
         public const float MigrationReachDays = 10f;
 
         /// <summary>
+        /// The nearest a raiding band (a <c>permanentEnemy</c> newcomer) makes its camp to people already settled,
+        /// in days of travel by the same reckoning as <see cref="MigrationReachDays"/> (backlog 68). Before this a
+        /// reaver band took the best site in reach like any farmer and pitched its tents half a day from the town
+        /// it raided. Real raiders camped at a remove: steppe peoples out on the grass days from the frontier
+        /// towns, the Danes on islands and in fortified camps they could leave by water, border reivers in the
+        /// hills; within a day's walk a town several times their number would have burned them out. Two days is
+        /// still well inside any war party's reach (<c>Director.RaidReach.NeolithicMaxTravelDays</c>, six).
+        /// On a world too small for anything in reach to lie that far (the arc bench's, where the whole reachable
+        /// land is about a day across), the band takes the farther half of what is in reach instead.
+        /// SimWorld's own number; <c>NewcomerMixTests</c> pins that a band never camps nearer, and on small worlds
+        /// never in the nearer half.
+        /// </summary>
+        public const float RaiderCampMinDays = 2f;
+
+        /// <summary>
         /// A settlement below this total population has nobody to spare for a new settlement — it is still
         /// close to its own founding-band size (<see cref="SettlementTuning.FoundingBandRange"/>) and has not
         /// yet grown into "more than one settlement's worth" of people. SimWorld's own judgement call; pinned

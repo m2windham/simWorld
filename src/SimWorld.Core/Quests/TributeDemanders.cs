@@ -157,6 +157,7 @@ namespace SimWorld.Quests
                 if (faction.defeated || faction.def.hidden || !faction.def.humanlikeFaction) continue;
                 if (player.RelationKindWith(faction) == FactionRelationKind.Ally) continue;
                 if (player.HasNonAggressionPactWith(faction) || faction.HasNonAggressionPactWith(player)) continue;
+                if (faction.InTruceWith(player)) continue; // paid already: the next demand comes when the truce runs out.
 
                 int strength = DiplomacyAI.StrengthOf(faction, world);
                 if (strength <= 0) continue; // no settlement with people: nobody there to make the demand.

@@ -62,6 +62,11 @@ namespace SimWorld.Factions
         /// is forgotten). Kept the same on both sides, like <see cref="baseGoodwill"/>.</summary>
         public FactionGrievance? grievance;
 
+        /// <summary>The tick a truce bought with tribute runs until, or -1 for none (backlog 68): while it holds
+        /// neither side raids the other, even a permanent enemy. Kept the same on both sides, like
+        /// <see cref="baseGoodwill"/>. See <see cref="Faction.GrantTruce"/>.</summary>
+        public int truceUntilTick = -1;
+
         /// <summary>For Scribe's deep-load construction.</summary>
         public FactionRelation()
         {
@@ -86,6 +91,7 @@ namespace SimWorld.Factions
             Scribe_Values.Look(ref tradeTrustDay, "tradeTrustDay", -1);
             Scribe_Values.Look(ref tradeTrustValue, "tradeTrustValue");
             Scribe_Deep.Look(ref grievance, "grievance");
+            Scribe_Values.Look(ref truceUntilTick, "truceUntilTick", -1);
 
             List<Treaty>? t = new List<Treaty>(treaties);
             Scribe_Collections.Look(ref t, "treaties", LookMode.Deep);

@@ -29,8 +29,24 @@ namespace SimWorld.Factions
         /// <summary>Excluded from ordinary faction listings/selection (used for scenario-only or placeholder defs).</summary>
         public bool hidden;
 
-        /// <summary>Never at peace with anyone; always hostile.</summary>
+        /// <summary>Never at peace with anyone; always hostile. Read through <see cref="Faction.IsPermanentEnemy"/>,
+        /// which a band that has been paid off long enough leaves behind (<see cref="Faction.settledDown"/>,
+        /// backlog 68); only the faction generator reads the def itself.</summary>
         public bool permanentEnemy;
+
+        /// <summary>
+        /// Relative weight when a newcomer civilization emerges during play
+        /// (<c>World.EmergenceManager</c>); a negative value (the default) means the same as
+        /// <see cref="settlementGenerationWeight"/>. Kept apart from that field because the two answer different
+        /// questions: how a world was already shared out when the game began, and who turns up on an open
+        /// frontier afterwards. Most people who moved onto open land were farmers and herders looking for land,
+        /// with a raiding band among them now and then (backlog 68).
+        /// </summary>
+        public float newcomerWeight = -1f;
+
+        /// <summary>The weight <c>World.EmergenceManager</c> draws a newcomer by: <see cref="newcomerWeight"/>, or
+        /// <see cref="settlementGenerationWeight"/> when that is unset.</summary>
+        public float NewcomerWeight => newcomerWeight >= 0f ? newcomerWeight : settlementGenerationWeight;
 
         /// <summary>
         /// Eligible to be created by the random faction-count roll, as opposed to only ever created to satisfy

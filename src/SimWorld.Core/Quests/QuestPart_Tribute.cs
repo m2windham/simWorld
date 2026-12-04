@@ -163,6 +163,7 @@ namespace SimWorld.Quests
             int goodwill = ApplyGoodwill(paid ? goodwillOnPayment : goodwillOnRefusal,
                 paid ? PaidReason : RefusedReason);
             int raidTick = paid ? -1 : QueueReprisalRaid();
+            if (paid && demanded > 0) BuyTruce();
 
             Outcome = new TributeOutcome(paid, demanded, handedOver, held, goodwill, treasury?.name ?? "", raidTick, declined: false,
                 handedOverText: handedText);
@@ -271,6 +272,37 @@ namespace SimWorld.Quests
             var parms = new IncidentParms { target = target, points = points, forced = true, faction = other };
             Find.Storyteller.incidentQueue.Add(new FiringIncident(IncidentDefOf.RaidEnemy, null, parms), fireTick);
             return fireTick;
+        }
+
+        /// <summary>How long a paid tribute keeps the demander's raiders away: one year (backlog 68). Danegeld bought
+        /// England a season or a few years at a time (991, 994, 1002, 1007, 1012), and the demand came round again;
+        /// tribute to the steppe was paid yearly. This port's own figure; tests pin that a paid demander does not
+        /// raid while it holds and may again once it lapses.</summary>
+        public const int TruceTicks = GenDate.TicksPerYear;
+
+        /// <summary>
+        /// What paying buys, beyond no reprisal (backlog 68): a truce of <see cref="TruceTicks"/>, during which the
+        /// demander's raiders stay away (<see cref="IncidentWorker_RaidEnemy.Sworn"/>), even a permanent enemy's; and,
+        /// once a raiding band has been paid often enough, the band settles on its land as a neighbour
+        /// (<see cref="Faction.TrySettleDown"/>). Before this a payment bought only the absence of the reprisal, and a
+        /// reaver band paid in full was back two weeks later on the storyteller's schedule.
+        /// </summary>
+        private void BuyTruce()
+        {
+            Faction? other = DemandingFaction();
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (other == null || player == null) return;
+            other.GrantTruce(player, TruceTicks);
+            if (!other.TrySettleDown(player)) return;
+
+            Find.Storyteller.RecordChronicle("Raiders settled: " + other.name + " took their tribute as their due and settled on their land as neighbours.");
+            Find.LetterStack.ReceiveLetter(new StandardLetter
+            {
+                def = LetterDefOf.PositiveEvent,
+                label = "Raiders settle down",
+                text = other.name + " have been paid often enough that raiding no longer pays them better than staying put. "
+                       + "They have settled on their land as wary neighbours: no longer at war with you, and open to gifts and treaties.",
+            });
         }
 
         /// <summary>A raid that arrives unannounced two days after a refusal reads as the storyteller's, not as
