@@ -28,6 +28,12 @@ namespace SimWorld.Quests
         /// points the storyteller bought the quest at.</summary>
         public string? silverRef;
 
+        /// <summary>When set, the reprisal raid's points are read from this slate variable
+        /// (<see cref="QuestPart_Tribute.reprisalPoints"/>); unset, the raid is sized to the demand itself, as
+        /// before backlog 16. The shipped script points it at the figure
+        /// <see cref="QuestNode_GetTributeDemander"/> writes before holding the demand to what the town can bear.</summary>
+        public string? reprisalRef;
+
         public string? factionDefName;
 
         /// <summary>When set, the demanding faction is the one whose <see cref="Factions.Faction.loadID"/> this slate
@@ -85,6 +91,7 @@ namespace SimWorld.Quests
             {
                 inSignal = CurrentInSignal,
                 silverDemanded = silver,
+                reprisalPoints = reprisalRef != null ? slate.Get(reprisalRef, 0f) : 0f,
                 factionDefName = loadId != null ? DemanderDefName(loadId) ?? factionDefName : factionDefName,
                 factionLoadId = loadId,
                 goodwillOnPayment = goodwillOnPayment,

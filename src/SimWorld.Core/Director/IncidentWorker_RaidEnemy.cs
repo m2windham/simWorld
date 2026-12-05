@@ -62,6 +62,16 @@ namespace SimWorld.Director
         /// pattern): the faction the most recent successful firing raided with.</summary>
         public Faction? LastRaidFaction { get; private set; }
 
+        /// <summary>The faction the most recent unforced firing drew and then kept home because it is
+        /// <see cref="Sworn"/>, or because its tribute demand still waits on the town's answer
+        /// (<see cref="Quests.BandTribute.AwaitingAnswer"/>), or null when the last firing was not kept home. A diagnostic like the other
+        /// <c>Last*</c> members, not saved state.</summary>
+        public Faction? LastKeptHome { get; private set; }
+
+        /// <summary>The raiding band whose demand for tribute went out in place of this firing's raid (backlog 74,
+        /// <see cref="Quests.BandTribute"/>); null when the firing raided or was kept home.</summary>
+        public Faction? LastDemanded { get; private set; }
+
         /// <summary>The tactic the most recent successful firing picked.</summary>
         public RaidStrategyDef? LastRaidStrategy { get; private set; }
 
@@ -107,8 +117,33 @@ namespace SimWorld.Director
 
         protected override bool TryExecuteWorker(IncidentParms parms)
         {
-            Faction? faction = ResolveFaction(parms);
+            // The draw runs over every people able to raid, sworn ones included, and a sworn pick stays home: a
+            // town that has bought off one of three raiding neighbours is raided about a third less, not raided
+            // as often by the other two (backlog 68). With nobody sworn this is the same draw as before.
+            Faction? faction = ResolveFaction(parms, includeSworn: true);
+            LastKeptHome = null;
+            LastDemanded = null;
             if (faction == null) return false;
+            if (parms.faction == null && Sworn(faction))
+            {
+                LastKeptHome = faction;
+                return false;
+            }
+            // A raiding band that has not asked this year sends its demand instead of its war party, and raids only if
+            // it is refused (Quests.BandTribute, backlog 74). A raid someone already aimed, a reprisal among them, is
+            // not turned back into a demand.
+            if (parms.faction == null && Quests.BandTribute.TryDemand(faction, parms.points, out _))
+            {
+                LastDemanded = faction;
+                return false;
+            }
+            // While its demand waits on the town's answer, the people that made it stays home: the raid it holds back
+            // is the reprisal, if the answer is no.
+            if (parms.faction == null && Quests.BandTribute.AwaitingAnswer(faction))
+            {
+                LastKeptHome = faction;
+                return false;
+            }
 
             RaidStrategyDef strategy = ChooseStrategy(faction);
             var groupParms = new PawnGroupMakerParms
@@ -120,6 +155,8 @@ namespace SimWorld.Director
             };
 
             List<Pawn> pawns = PawnGroupMakerUtility.GeneratePawns(groupParms);
+            // A war party is the raiders' own fighting men, however rich the town they come for (WarBand, backlog 68).
+            WarBand.HoldToBand(pawns, faction);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's
@@ -133,11 +170,11 @@ namespace SimWorld.Director
             for (int i = 0; i < pawns.Count; i++) pawns[i].spawnedByIncident = def?.defName;
 
             // Which settlement the raid falls on: a civilization of several towns is raided somewhere in
-            // particular, weighted by where its people are. Selection is deliberately left alone — it still
-            // reaches every settlement, watched or not — because the fix for "raids land where nobody is
-            // looking" is to make those raids real, not to aim them at the camera.
+            // particular, weighted by where its people are and how near the raiders are (RaidReach: the
+            // frontier facing them, not the capital behind it). Watched or not is still no part of it — the fix
+            // for "raids land where nobody is looking" is to make those raids real, not to aim them at the camera.
             var civ = parms.target as CivilizationTarget;
-            LastRaidSettlement = civ?.ChooseTargetSettlement(Rand.Current);
+            LastRaidSettlement = civ == null ? null : RaidReach.ChooseTargetSettlement(civ, faction, Rand.Current);
             LastRaidOutcome = null;
 
             // Why they came and why this many, read before anybody is hurt: the abstract fight below changes
@@ -154,6 +191,9 @@ namespace SimWorld.Director
             else if (LastRaidSettlement != null)
             {
                 LastRaidOutcome = SettlementRaidResolver.Resolve(LastRaidSettlement, pawns, faction, Rand.Current);
+                // The raiders who fell were the band's own men (WarBand). On a watched map the death funnel charges
+                // each one as he falls; here the fight was one engagement, so it is charged once.
+                WarBand.ChargeLosses(faction, LastRaidSettlement.tile, LastRaidOutcome.Value.RaidersKilled);
                 if (LastRaidOutcome.Value.Repelled) Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
                 parms.location = new Letters.EventLocation(LastRaidSettlement.tile);
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
@@ -227,9 +267,33 @@ namespace SimWorld.Director
         /// young to be raided by anyone yet has no eligible raider at all and
         /// <see cref="CanFireNowSub"/> refuses the incident rather than the worker generating a squad with
         /// nobody behind it.
+        /// <para/>
+        /// The same validator asks whether the faction can reach the civilization at all
+        /// (<see cref="RaidReach.CanRaid"/>, backlog 15): a people with no boat for the sea between, or a march
+        /// longer than its war parties make, is not a raider of this civilization, however hostile.
+        /// <para/>
+        /// A people <see cref="Sworn"/> not to raid is left out of <see cref="CanFireNowSub"/>'s check, so when every
+        /// raider in reach is sworn no raid is due at all. The worker itself draws with the sworn included
+        /// (<paramref name="includeSworn"/>) and keeps a sworn pick at home, so a truce with one neighbour of
+        /// several takes that neighbour's share of the raids away instead of handing it to the others.
         /// </summary>
-        private static Faction? ResolveFaction(IncidentParms parms) =>
-            parms.faction ?? Find.FactionManager.RandomEnemyFaction(validator: FactionRaidRules.CanRaidYet);
+        private static Faction? ResolveFaction(IncidentParms parms, bool includeSworn = false) =>
+            parms.faction ?? Find.FactionManager.RandomEnemyFaction(
+                validator: f => FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target) && (includeSworn || !Sworn(f)));
+
+        /// <summary>
+        /// Whether <paramref name="faction"/> has bound itself not to raid the player's civilization: a truce bought
+        /// with tribute (<see cref="Faction.InTruceWith"/>, backlog 68) or a non-aggression pact. Before this a pact
+        /// stopped a war being declared and nothing else, so a hostile people that had sworn not to attack still
+        /// raided on the storyteller's schedule. A forced raid names its faction and is not asked.
+        /// </summary>
+        public static bool Sworn(Faction faction)
+        {
+            if (faction == null) throw new ArgumentNullException(nameof(faction));
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (player == null || ReferenceEquals(player, faction)) return false;
+            return faction.InTruceWith(player) || faction.HasNonAggressionPactWith(player) || player.HasNonAggressionPactWith(faction);
+        }
 
         /// <summary>Uniformly among the tactics <paramref name="faction"/>'s tech level allows, weighted by <see cref="RaidStrategyDef.selectionWeight"/>; falls back to <see cref="RaidStrategyDefOf.ImmediateAttack"/> if content somehow leaves nothing usable.</summary>
         private static RaidStrategyDef ChooseStrategy(Faction faction)

@@ -4,6 +4,9 @@ using System.Text;
 
 using SimWorld.Health;
 using SimWorld.Pawns;
+using SimWorld.Things;
+using SimWorld.Work;
+using SimWorld.Map;
 
 namespace SimWorld.Bench.Suites
 {
@@ -44,15 +47,39 @@ namespace SimWorld.Bench.Suites
             public float QSum, Peak, ImmunityAtPeak, Speed;
             public int QN;
             public float Age;
+            // Samples with no medicine of any kind on the map, and the best Medicine skill standing when it began.
+            public int NoMedicineSamples;
+            public int BestHealerSkill = -1;
+            // Severity and immunity at the last hourly sample: an infection that leaves a living patient while it
+            // was still ahead of their immunity was cut out (backlog 67), not beaten by the body.
+            public float LastSeverity, LastImmunity;
+            public bool Excised;
         }
 
+        // Medicine on the map at every hourly sample (units of anything a healer could tend with).
+        private long medicineUnits;
+        private int medicineSamples, medicineEmptySamples;
+
         private readonly Dictionary<Hediff, Course> courses = new Dictionary<Hediff, Course>();
+        private int currentMedicine, currentBestSkill;
 
         public void Sample(SimWorld.World.Settlement settlement)
         {
             Map.Map? map = settlement.InteriorMap;
             if (map == null) return;
             string era = Sim.Find.ResearchManager.CurrentEra?.defName ?? "-";
+            int medicine = 0;
+            IReadOnlyList<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
+            for (int i = 0; i < items.Count; i++)
+                if (items[i].Spawned && items[i].def.IsMedicine) medicine += items[i].stackCount;
+            medicineUnits += medicine;
+            medicineSamples++;
+            if (medicine == 0) medicineEmptySamples++;
+            currentMedicine = medicine;
+            int best = 0;
+            foreach (Pawn c in settlement.Citizens)
+                if (!c.Dead && c.Spawned) best = System.Math.Max(best, c.skills?.GetSkill(SkillDefOf.Medicine)?.Level ?? 0);
+            currentBestSkill = best;
             foreach (Pawn p in settlement.Citizens)
             {
                 if (p.Dead)
@@ -119,10 +146,13 @@ namespace SimWorld.Bench.Suites
                 if (h.def.defName != "WoundInfection") continue;
                 if (!courses.TryGetValue(h, out Course? c))
                 {
-                    c = new Course { Era = era, Speed = p.ImmunityGainSpeed, Age = p.ageTracker.AgeBiologicalYearsFloat };
+                    c = new Course { Era = era, Speed = p.ImmunityGainSpeed, Age = p.ageTracker.AgeBiologicalYearsFloat, BestHealerSkill = currentBestSkill };
                     courses[h] = c;
                 }
                 c.Samples++;
+                c.LastSeverity = h.Severity;
+                c.LastImmunity = p.health.immunity.GetImmunity(h.def);
+                if (currentMedicine == 0) c.NoMedicineSamples++;
                 if (SimWorld.AI.RestUtility.InBed(p)) c.BedSamples++;
                 if (h.IsTended)
                 {
@@ -155,7 +185,11 @@ namespace SimWorld.Bench.Suites
                     if (fatal && h.Severity > c.Peak) c.Peak = h.Severity;
                     continue;
                 }
-                if (!who.health.hediffSet.hediffs.Contains(h)) c.Outcome = 1;
+                if (!who.health.hediffSet.hediffs.Contains(h))
+                {
+                    c.Outcome = 1;
+                    c.Excised = c.LastImmunity < 1f && c.LastSeverity > c.LastImmunity;
+                }
             }
         }
 
@@ -163,13 +197,15 @@ namespace SimWorld.Bench.Suites
         {
             SettleCourses();
             var all = new List<Course>(courses.Values);
-            int beaten = 0, died = 0, other = 0, open = 0, never = 0, extreme = 0, inBed = 0, samples = 0, qn = 0;
+            int beaten = 0, excised = 0, died = 0, other = 0, open = 0, never = 0, extreme = 0, inBed = 0, samples = 0, qn = 0, noMed = 0, skillN = 0;
+            double skillSum = 0;
             double q = 0, speed = 0;
             var first = new List<int>();
             var eraDeaths = new Dictionary<string, int[]>();
             var eraSeen = new List<string>();
             foreach (Course c in all)
             {
+                if (c.Excised) excised++;
                 switch (c.Outcome) { case 1: beaten++; break; case 2: died++; break; case 3: other++; break; default: open++; break; }
                 if (c.FirstTendHours < 0) never++; else first.Add(c.FirstTendHours);
                 if (c.Peak >= 0.78f) extreme++;
@@ -177,6 +213,8 @@ namespace SimWorld.Bench.Suites
                 samples += c.Samples;
                 q += c.QSum;
                 qn += c.QN;
+                noMed += c.NoMedicineSamples;
+                if (c.BestHealerSkill >= 0) { skillSum += c.BestHealerSkill; skillN++; }
                 speed += c.Speed;
                 if (!eraDeaths.TryGetValue(c.Era, out int[]? e)) { e = new int[2]; eraDeaths[c.Era] = e; eraSeen.Add(c.Era); }
                 e[0]++;
@@ -188,13 +226,18 @@ namespace SimWorld.Bench.Suites
             foreach (Course c in all) if (c.Outcome == 1) peaks.Add(c.Peak);
             peaks.Sort();
             string P(double f) => peaks.Count == 0 ? "-" : peaks[(int)((peaks.Count - 1) * f)].ToString("0.00", CultureInfo.InvariantCulture);
-            var sb = new StringBuilder("infection courses: ").Append(all.Count).Append(" (beaten ").Append(beaten)
+            var sb = new StringBuilder("infection courses: ").Append(all.Count).Append(" (beaten ").Append(beaten).Append(" of which cut out ").Append(excised)
                 .Append(", died of it ").Append(died).Append(", died otherwise ").Append(other).Append(", open ").Append(open)
                 .Append("); first tend h median ").Append(F(0.5)).Append(" p90 ").Append(F(0.9)).Append(", never tended ").Append(never)
                 .Append("; tend q ").Append(qn == 0 ? "-" : (q / qn).ToString("0.00", CultureInfo.InvariantCulture))
+                .Append(", tended ").Append(Pct(qn, samples)).Append(" of hours")
+                .Append(", no medicine on the map ").Append(Pct(noMed, samples)).Append(" of hours")
+                .Append(", best healer skill ").Append(skillN == 0 ? "-" : (skillSum / skillN).ToString("0.0", CultureInfo.InvariantCulture))
                 .Append("; in bed ").Append(Pct(inBed, samples))
                 .Append("; immunity speed ").Append(all.Count == 0 ? "-" : (speed / all.Count).ToString("0.00", CultureInfo.InvariantCulture))
                 .Append("; beaten peak median ").Append(P(0.5)).Append(" p90 ").Append(P(0.9)).Append(", reached extreme ").Append(extreme)
+                .Append("; medicine on hand mean ").Append(medicineSamples == 0 ? "-" : ((double)medicineUnits / medicineSamples).ToString("0", CultureInfo.InvariantCulture))
+                .Append(", none ").Append(Pct(medicineEmptySamples, medicineSamples)).Append(" of hours")
                 .Append("; by era [");
             for (int i = 0; i < eraSeen.Count; i++)
             {

@@ -138,10 +138,13 @@ namespace SimWorld.Tests.Quests
             float threat = StorytellerUtility.DefaultThreatPointsNow(target);
             Assert.True(threat > 0f);
 
-            int silver = QuestOfferTerms.SilverDemanded(Generate(0f));
+            Quest quest = Generate(0f);
+            int silver = QuestOfferTerms.SilverDemanded(quest);
             float factor = TributeDemanders.DemandFactor(TributeStrength.RivalPeople / (float)TributeStrength.PlayerPeople);
             Assert.True(silver > 0, "a quest offer's own points are 0; the demand must not be for nothing");
-            Assert.Equal(TributeDemanders.Rounded(threat * factor), silver);
+            // The threat now sizes what a refusal brings; the demand itself is held to what 500 silver can bear.
+            Assert.Equal(TributeDemanders.Rounded(threat * factor), DemandOf(quest).ReprisalPoints);
+            Assert.Equal(TributeDemanders.Rounded(TributeBurden.Demand(threat, factor, 500f)), silver);
         }
 
         // ---- the demander gone ----
@@ -187,7 +190,6 @@ namespace SimWorld.Tests.Quests
             (CivilizationTarget target, Settlement seat) = CivilizationHolding(500);
             (Quest quest, ChoiceLetter letter) = Offer(target);
             QuestPart_Tribute demand = DemandOf(quest);
-            int silver = QuestOfferTerms.SilverDemanded(quest);
 
             string words = IfRefused(letter);
             output.WriteLine(words);
@@ -200,7 +202,10 @@ namespace SimWorld.Tests.Quests
             QueuedIncident raid = Assert.Single(Find.Storyteller.incidentQueue.Queued);
             Assert.Same(IncidentDefOf.RaidEnemy, raid.def);
             Assert.Same(rival, raid.faction);
-            Assert.Equal(silver, (int)raid.points);
+            // Sized to what the demander could field (the demand before it was held to what the stores bear,
+            // backlog 16), and no more than a little past an ordinary raid on the town now (backlog 69).
+            Assert.Equal(ReprisalSize.Points(demand.ReprisalPoints, target), (int)raid.points);
+            Assert.True(raid.points > 0f);
             Assert.Same(target, raid.target);
             Assert.True(raid.fireTick > now, "the raid comes later, with time to see it coming");
             Assert.Equal(now + QuestPart_Tribute.ReprisalRaidDelayTicks, raid.fireTick);
@@ -243,7 +248,7 @@ namespace SimWorld.Tests.Quests
             (Faction player, Faction rival) = TwoFactions();
             Standing(player, rival, -100);
             PastEarliestRaidDay(rival);
-            CivilizationHolding(0);
+            CivilizationHolding(1_000_000);
 
             Quest small = Generate(100f);
             Quest large = Generate(400f);
@@ -252,8 +257,8 @@ namespace SimWorld.Tests.Quests
 
             IReadOnlyList<QueuedIncident> raids = Find.Storyteller.incidentQueue.Queued;
             Assert.Equal(2, raids.Count);
-            Assert.Equal(QuestOfferTerms.SilverDemanded(small), (int)raids[0].points);
-            Assert.Equal(QuestOfferTerms.SilverDemanded(large), (int)raids[1].points);
+            Assert.Equal(DemandOf(small).ReprisalPoints, (int)raids[0].points);
+            Assert.Equal(DemandOf(large).ReprisalPoints, (int)raids[1].points);
             Assert.True(raids[1].points > raids[0].points);
         }
 
@@ -390,8 +395,9 @@ namespace SimWorld.Tests.Quests
             (Faction player, Faction rival) = TwoFactions();
             Standing(player, rival, -80);
             PastEarliestRaidDay(rival);
-            CivilizationHolding(0);
+            (_, Settlement seat) = CivilizationHolding(500);
             Quest quest = Generate();
+            seat.SetStoreCount(Silver, 0); // spent between the offer and the due day
 
             AcceptAndRunToTheDueDay(quest);
 

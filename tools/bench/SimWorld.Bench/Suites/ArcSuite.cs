@@ -109,10 +109,14 @@ namespace SimWorld.Bench.Suites
             var homeLife = new HomeLifeReading();
             var study = new ResearchReading();
             var raids = new RaidReading(game);
+            var neighbours = new NeighbourReading(game);
             var care = new CareReading();
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
+            TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
             var interval = Stopwatch.StartNew();
+            int births = 0;
+            int chronicleSeen = 0;
             long ticks = 0;
             int finishedSeen = 0;
             int erasSeen = 0;
@@ -137,6 +141,7 @@ namespace SimWorld.Bench.Suites
                 }
 
                 raids.DayTick();
+                tribute?.DayTick();
                 if (edicts != null)
                 {
                     rollup.Recompute(game.CivilizationTarget.Seat ?? home);
@@ -144,6 +149,7 @@ namespace SimWorld.Bench.Suites
                 }
 
                 wear.Daily(game.CivilizationTarget.Seat ?? home);
+                births += BirthsSince(ref chronicleSeen);
 
                 if (opt.SaveAtDay > 0 && day == opt.SaveAtDay && opt.SavePath != null)
                 {
@@ -169,6 +175,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + MoodReading.ComfortLine(current));
                 Console.WriteLine("  " + ArmouryReading.MaterialsLine(current));
                 Console.WriteLine("  " + OreTradeReading.Line(current));
+                Console.WriteLine("  " + neighbours.Line(current));
                 Console.WriteLine("  " + WildReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
                 Console.WriteLine("  " + wear.Line(current));
@@ -204,6 +211,7 @@ namespace SimWorld.Bench.Suites
             EmitCost(samples, total.Elapsed.TotalSeconds, ticks);
             Console.WriteLine();
             Console.WriteLine(raids.Summary());
+            if (tribute != null) Console.WriteLine(tribute.Summary());
             if (edicts != null)
             {
                 Console.WriteLine();
@@ -213,6 +221,79 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine(study.Summary());
             Console.WriteLine();
             Console.WriteLine(DwellingReading.Line(game.CivilizationTarget.Seat ?? home));
+            Console.WriteLine();
+            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births));
+        }
+
+        /// <summary>
+        /// The whole run on one line of <c>key=value</c> pairs, for <c>tools/bench/compare.py</c> to pool across seeds
+        /// (docs/perf/comparing-runs.md). Everything on it is also somewhere in the prose above; this is the same
+        /// reading in a shape a script can rely on. <b>Keep its keys stable</b>: add a key rather than rename one, and
+        /// never put a space inside a value (the script splits on spaces).
+        /// </summary>
+        private static string ResultLine(
+            int seed, List<Sample> samples, List<(int Day, string From, string To)> derived, ResearchManager research,
+            RaidReading raids, HomeLifeReading homeLife, int births)
+        {
+            Sample last = samples[samples.Count - 1];
+            List<Sample> taken = samples.Skip(1).ToList();
+            var parts = new List<string>
+            {
+                "seed=" + seed.ToString(CultureInfo.InvariantCulture),
+                "day=" + last.Day.ToString(CultureInfo.InvariantCulture),
+                "pop=" + last.Population.ToString(CultureInfo.InvariantCulture),
+                "popPeak=" + samples.Max(x => x.Population).ToString(CultureInfo.InvariantCulture),
+                "citizens=" + last.Citizens.ToString(CultureInfo.InvariantCulture),
+                "mood=" + last.Mood.ToString("0.000", CultureInfo.InvariantCulture),
+                "moodMean=" + (taken.Count == 0 ? last.Mood : taken.Average(x => x.Mood)).ToString("0.000", CultureInfo.InvariantCulture),
+                "moodMin=" + (taken.Count == 0 ? last.Mood : taken.Min(x => x.Mood)).ToString("0.000", CultureInfo.InvariantCulture),
+                "foodStores=" + last.FoodInStores.ToString("0", CultureInfo.InvariantCulture),
+                "foodStoresMin=" + (taken.Count == 0 ? last.FoodInStores : taken.Min(x => x.FoodInStores)).ToString("0", CultureInfo.InvariantCulture),
+                "foodMap=" + last.FoodOnMap.ToString("0", CultureInfo.InvariantCulture),
+                "wealth=" + last.Wealth.ToString("0", CultureInfo.InvariantCulture),
+                "raids=" + raids.Count.ToString(CultureInfo.InvariantCulture),
+                "raidDeaths=" + raids.DeathsAfterRaids.ToString(CultureInfo.InvariantCulture),
+                "raidLargest=" + raids.LargestPoints.ToString("0", CultureInfo.InvariantCulture),
+                "deaths=" + Find.Storyteller.deaths.Total.ToString(CultureInfo.InvariantCulture),
+                "births=" + births.ToString(CultureInfo.InvariantCulture),
+            };
+            foreach (DeathCause c in (DeathCause[])Enum.GetValues(typeof(DeathCause)))
+            {
+                parts.Add("deaths." + c + "=" + Find.Storyteller.deaths[c].ToString(CultureInfo.InvariantCulture));
+            }
+            foreach (KeyValuePair<string, int> kv in Find.Storyteller.deaths.BySource.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                parts.Add("killedBy." + kv.Key.Replace(' ', '_') + "=" + kv.Value.ToString(CultureInfo.InvariantCulture));
+            }
+            (long insults, long slights, long fights) = homeLife.SocialTotals;
+            parts.Add("insults=" + insults.ToString(CultureInfo.InvariantCulture));
+            parts.Add("slights=" + slights.ToString(CultureInfo.InvariantCulture));
+            parts.Add("fights=" + fights.ToString(CultureInfo.InvariantCulture));
+            parts.Add("era=" + (research.CurrentEra?.defName ?? "-"));
+            foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading.OrderBy(e => e.order))
+            {
+                int turned = derived.FindIndex(e => e.To == era.defName);
+                if (turned >= 0) parts.Add("eraDay." + era.defName + "=" + derived[turned].Day.ToString(CultureInfo.InvariantCulture));
+            }
+            parts.Add("moments=" + last.Moments.ToString(CultureInfo.InvariantCulture));
+            return "arc-result: " + string.Join(" ", parts);
+        }
+
+        /// <summary>Births written to the chronicle since the last call (<c>FamilyManager</c> writes every one as
+        /// "Birth: ..."). Read from the chronicle rather than the curated moments, which keep only some births; called
+        /// once a day, and the chronicle is trimmed from the front only past hundreds of entries, so a day's lines are
+        /// always still there. <paramref name="seenTick"/> is the last tick already counted.</summary>
+        private static int BirthsSince(ref int seenTick)
+        {
+            IReadOnlyList<ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
+            int n = 0, latest = seenTick;
+            for (int i = chronicle.Count - 1; i >= 0 && chronicle[i].tick > seenTick; i--)
+            {
+                if (chronicle[i].incidentDefName.StartsWith("Birth: ", StringComparison.Ordinal)) n++;
+                if (chronicle[i].tick > latest) latest = chronicle[i].tick;
+            }
+            seenTick = latest;
+            return n;
         }
 
         internal static DifficultyDef MediumWithoutThreats() => new DifficultyDef

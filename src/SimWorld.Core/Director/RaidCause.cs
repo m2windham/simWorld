@@ -39,7 +39,7 @@ namespace SimWorld.Director
         internal static string WhyHostile(Faction faction)
         {
             string name = string.IsNullOrEmpty(faction.name) ? (faction.def?.label ?? "These raiders") : faction.name;
-            if (faction.def != null && faction.def.permanentEnemy) return name + " have always been enemies of your people.";
+            if (faction.def != null && faction.IsPermanentEnemy) return name + " have always been enemies of your people.";
 
             Faction? player = Find.FactionManager?.OfPlayer;
             if (player == null) return name + " are hostile to you.";
