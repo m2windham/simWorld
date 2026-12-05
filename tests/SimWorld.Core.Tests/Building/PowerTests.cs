@@ -350,18 +350,25 @@ namespace SimWorld.Tests.Building
             RoomGroup room = map.roomTracker.RoomAt(bed.GetSleepingSlotPos())!.Group;
             room.temperature = 10f;
 
-            // Fed and switched on for the cold (switches flip at once here, as if a hauler had walked over).
+            // Fed, with the engine cold: it is started for the cold and the heater waits for it, so the net is not
+            // browned out while a hauler walks to the generator (backlog 18). Once the engine makes power the heater
+            // goes on (switches flip at once here, as if a hauler had walked over).
             CompFlickable heaterSwitch = ((ThingWithComps)heater).GetComp<CompFlickable>()!;
             heaterSwitch.SetWantSwitchOn(false);
             heaterSwitch.SwitchIsOn = false;
+            CompFlickable engine = ((ThingWithComps)generator).GetComp<CompFlickable>()!;
+            engine.SetWantSwitchOn(false);
+            engine.SwitchIsOn = false;
             Tank(generator).Refuel(75f);
             SettlementPower.Tick(v.Settlement, map);
-            foreach (Thing t in new[] { heater, generator })
-            {
-                CompFlickable flick = ((ThingWithComps)t).GetComp<CompFlickable>()!;
-                Assert.True(flick.WantSwitchOn, t.def.defName + " was not switched on for the cold");
-                flick.SwitchIsOn = true;
-            }
+            Assert.True(engine.WantSwitchOn, "the generator was not started for the cold");
+            Assert.False(heaterSwitch.WantSwitchOn, "the heater was switched on before its engine made power");
+            engine.SwitchIsOn = true;
+            map.MapTick();
+            SettlementPower.Tick(v.Settlement, map);
+            Assert.True(heaterSwitch.WantSwitchOn, "the heater was not switched on once its engine ran");
+            Assert.True(engine.WantSwitchOn, "the generator was let go out under its heater");
+            heaterSwitch.SwitchIsOn = true;
             map.MapTick();
             Assert.True(SettlementPower.HeatsHouse(map, v.House));
 
