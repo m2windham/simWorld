@@ -272,6 +272,10 @@ namespace SimWorld.World
         /// the exact spacing rule world generation itself uses, so an emerged settlement never lands
         /// implausibly close to one placed at world start. False when nothing scored above zero (no
         /// necessity-satisfying tile available) or no candidate was far enough from an existing settlement.
+        ///
+        /// <para/>A candidate whose land cannot feed a people with no map is passed over
+        /// (<see cref="Economy.SubsistenceGround.Feeds"/>, backlog 71): the scorer reads soil and game around a tile, the
+        /// harvest reads the tile's biome, and on desert the two disagreed until a village of 38 starved to one.
         /// </summary>
         private static bool TryPickBestSite(WorldGrid grid, IEnumerable<int> candidates, IReadOnlyList<WorldObject> existing, SiteWeightDef weights, out int tile)
         {
@@ -286,6 +290,7 @@ namespace SimWorld.World
                     if (grid.ApproxDistanceInTiles(candidate, existing[i].tile) < minDistance) { tooClose = true; break; }
                 }
                 if (tooClose) continue;
+                if (!Economy.SubsistenceGround.Feeds(grid.Tiles[candidate].biome)) continue;
 
                 float score = SiteScorer.Score(grid, candidate, weights);
                 if (score > bestScore)
