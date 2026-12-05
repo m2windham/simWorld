@@ -20,6 +20,16 @@ namespace SimWorld.Research
         /// <c>ScholarTests</c> as a band (a few scholars per bench, far fewer than the town), not as this number.
         /// </summary>
         public const int ScholarsPerBench = 2;
+
+        /// <summary>
+        /// How many more seats of learning a town raises while an edict sends its people to study (patronage of
+        /// learning, mass higher education). A patron did not only order people to their desks; it paid for the
+        /// desks: the Medici's academy, the Abbasid House of Wisdom, the post-war universities. With dedicated
+        /// scholars already keeping the town's benches staffed, the push alone left little to fill, so the decree
+        /// also doubles the benches the town wants (and so its scholars). Unsourced as a literal; pinned by
+        /// <c>EdictProgressionMapTests</c> as "more benches under the decree", not as this number.
+        /// </summary>
+        public const int DecreedBenchFactor = 2;
     }
 
     /// <summary>
@@ -114,6 +124,17 @@ namespace SimWorld.Research
                 if (!other.Dead && other.Faction == pawn.Faction && PutsStudyFirst(other.workSettings?.Role)) return false;
             }
             return true;
+        }
+
+        /// <summary>Whether an active edict sends the civilization's people to study.</summary>
+        public static bool StudyDecreed()
+        {
+            IReadOnlyList<God.EdictDef> active = Find.God.ActiveEdicts;
+            for (int i = 0; i < active.Count; i++)
+            {
+                if (active[i].prioritizedWork.Contains(WorkTypeDefOf.Research)) return true;
+            }
+            return false;
         }
 
         private static bool EdictSendsToStudy(Pawn pawn)
