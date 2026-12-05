@@ -56,11 +56,16 @@
     (Exotic's: the ladder fully learned at year 17.75). The town in the replay is the one the 600-day arcs
     showed: 20 citizens founding, about 30 by day 150, 35 by day 300 and 40 by day 600 (20 + 22(1 - e^(-day/250))),
     earning about 300 points a day in its first fortnight and 450 to day 45 while its scholars learn their craft,
-    then 550 with one bench and 240 for each bench beyond (raw points: 255-515 a day early, 536-668 with one
-    bench, 754-788 with two, 1,069-1,193 with three to four, 1,532-1,582 with five).
+    then 550 with one bench and 650 for each bench beyond (raw points: 255-515 a day early, 536-668 with one
+    bench). The second and later benches earned 240 each until 2026-12-05, when spare hands took turns at them;
+    since the town keeps dedicated scholars (Research.ScholarInitiative, backlog 43) they earn 600-720 each
+    (1,263-1,420 with two, 2,345-2,732 with four, 5,310-5,722 with eight, on four 900-day arcs), so Classical to
+    Exotic were re-derived: at the old factors those arcs reached Medieval 31, Industrial 66 and Information 93
+    days earlier. A learned class works its desk better than the whole town in turns, and the frontier is
+    priced for the people who actually do the work.
       SticksAndStones  1.0, the starting kit, at RimWorld's price
-      Agrarian         7.48   Bronze 2.57   Classical 4.89   Medieval 4.13
-      Industrial       1.95   Information 1.91   Exotic 1.22
+      Agrarian         7.48   Bronze 2.57   Classical 7.77   Medieval 6.71
+      Industrial       3.90   Information 4.55   Exotic 3.01
     The factors are uneven because the spines are, and so is RimWorld's tech factor: Agrarian's spine is a third
     of its era and is nearly all the town has to learn in its first year, while Bronze's is half its era and
     already carries a tech factor of 1.5. Generated endless projects carry the last era's factor
@@ -151,7 +156,7 @@
     <description>Law, mathematics, and monumental building organize a civilization at scale. Scholars are kept, and the town is planned in streets.</description>
     <order>3</order>
     <techLevel>Medieval</techLevel>
-    <researchCostFactor>4.89</researchCostFactor>
+    <researchCostFactor>7.77</researchCostFactor>
     <citizensPerScholar>20</citizensPerScholar>
     <intendedYears>2</intendedYears>
     <conditions>
@@ -177,7 +182,7 @@
     <description>Iron and steel, castles and cathedrals, and the long road toward gunpowder.</description>
     <order>4</order>
     <techLevel>Medieval</techLevel>
-    <researchCostFactor>4.13</researchCostFactor>
+    <researchCostFactor>6.71</researchCostFactor>
     <citizensPerScholar>18</citizensPerScholar>
     <intendedYears>2.5</intendedYears>
     <conditions>
@@ -200,7 +205,7 @@
     <description>Steam, steel mills, and the factory line remake how a civilization builds.</description>
     <order>5</order>
     <techLevel>Industrial</techLevel>
-    <researchCostFactor>1.95</researchCostFactor>
+    <researchCostFactor>3.9</researchCostFactor>
     <citizensPerScholar>12</citizensPerScholar>
     <intendedYears>3</intendedYears>
     <conditions>
@@ -229,7 +234,7 @@
     <description>Electronics, computing, and orbit turn a civilization's knowledge outward.</description>
     <order>6</order>
     <techLevel>Spacer</techLevel>
-    <researchCostFactor>1.91</researchCostFactor>
+    <researchCostFactor>4.55</researchCostFactor>
     <citizensPerScholar>8</citizensPerScholar>
     <intendedYears>3.5</intendedYears>
     <conditions>
@@ -248,7 +253,7 @@
     <description>Beyond the authored tree: the far end of the ladder, where SimWorld's later procedural extension picks up.</description>
     <order>7</order>
     <techLevel>Archotech</techLevel>
-    <researchCostFactor>1.22</researchCostFactor>
+    <researchCostFactor>3.01</researchCostFactor>
     <citizensPerScholar>6</citizensPerScholar>
     <intendedYears>4</intendedYears>
   </EraDef>

@@ -169,11 +169,17 @@ the authored ladder at year 17.75.
 | Sticks and stones | 1.0 | 1.0 |
 | Agrarian | 3.0 | 7.48 |
 | Bronze | 1.7 | 2.57 |
-| Classical | 1.9 | 4.89 |
-| Medieval | 1.5 | 4.13 |
-| Industrial | 0.78 | 1.95 |
-| Information | 1.0 | 1.91 |
-| Exotic | 1.15 | 1.22 |
+| Classical | 1.9 | 4.89, then 7.77 |
+| Medieval | 1.5 | 4.13, then 6.71 |
+| Industrial | 0.78 | 1.95, then 3.90 |
+| Information | 1.0 | 1.91, then 4.55 |
+| Exotic | 1.15 | 1.22, then 3.01 |
+
+**Re-derived for dedicated scholars (2026-12-05, backlog 43).** Once the town kept two scholars to a bench
+instead of sending whoever was idle, the second and later benches earned 600 to 720 points a day each, not 240.
+At the old factors, four 900-day arcs reached Medieval 31 days, Industrial 66 and Information 93 days earlier.
+The same replay with 650 per extra bench gives the second figure in each row from Classical on; Agrarian and
+Bronze, which run on one bench, did not move.
 
 The factors are uneven because the spines are, and so is RimWorld's tech factor. Agrarian's spine is a third of
 its era and is nearly all a young town has to learn in its first year. Bronze's spine is half its era and

@@ -41,10 +41,11 @@ namespace SimWorld.Tests.Research
 
         /// <summary>Raw research points that town earns in a day with <paramref name="benches"/> benches, as measured
         /// (<c>tools/bench --suite arc</c>, the research line): about 300 in the first fortnight and 450 to day 45 while
-        /// its scholars learn their craft, then 550 with one bench and 240 for each bench beyond. Research is the
-        /// lowest-priority work, so a bench is staffed by spare hands and the second and later benches run part-time.</summary>
+        /// its scholars learn their craft, then 550 with one bench and 650 for each bench beyond. The town keeps two
+        /// dedicated scholars to a bench (<c>ScholarInitiative</c>, backlog 43), so a second bench earns about what the
+        /// first does; before that, spare hands took turns at the later benches and each earned about 240.</summary>
         private static float MeasuredPointsPerDay(int day, int benches) =>
-            day < 15 ? 300f : day < 45 ? 450f : 550f + 240f * (benches - 1);
+            day < 15 ? 300f : day < 45 ? 450f : 550f + 650f * (benches - 1);
 
         private readonly ResearchManager manager;
 
