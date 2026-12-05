@@ -124,7 +124,7 @@ The rival clock uses the same timing (`FactionAdvancement.DayReached`).
 | Classical | Law, scholars, planned streets | 15 days of food, three in four housed, 100 iron smelted | Edict: Patronage of learning. House: courtyard house | Bronze-age kinds (bowmen, legionaries) | 2 | 165 |
 | Medieval | Iron, castles | 24 people and 60 steel made | Edict: Iron discipline. House: stone town house | Classical kinds (longbowmen, men-at-arms) | 2.5 | 285 |
 | Industrial | Steam and the factory | 28 people, 20 days of food, 500 steel made, a grid in service 60 days | Edict: Industrial mobilization. House: terrace house | Medieval kinds (crossbows, early rifles) | 3 | 435 |
-| Information | Electronics and orbit | 32 people and a grid in service 240 days | House: suburban house. No new edict yet (section 5) | Industrial kinds | 3.5 | 615 |
+| Information | Electronics and orbit | 32 people and a grid in service 270 days | House: suburban house. No new edict yet (section 5) | Industrial kinds | 3.5 | 615 |
 | Exotic | The procedural tail | (last era) | House: arcology apartment | Information-era kinds | 4 | 825 |
 
 Take Hunter's mandate as a lever for an era, not a whole era of play. Take Agrarian and Bronze as the first
@@ -244,7 +244,7 @@ So from Bronze on, each era's way out asks for one or two material milestones ne
 | Classical | 100 iron smelted | Iron working spread for centuries before iron displaced bronze in tools and arms; the medieval world was an iron one. |
 | Medieval | 60 steel made | Cementation and crucible steel were rare and dear; a town making some steel at all is a town ready for the next step. |
 | Industrial | 500 steel made and a grid in service for 60 days | The industrial revolution was steel in quantity and engines doing work. |
-| Information | A grid in service for 240 days | Electronics, computing and communications all assume a grid that stays up. |
+| Information | A grid in service for 270 days | Electronics, computing and communications all assume a grid that stays up. |
 
 **Counted, not held.** `IndustryRecord` (on `ResearchManager`, saved with it) counts every product of a finished
 bill (`JobDriver_DoBill`) by `defName`, and, once per god tick, credits the gap to the grid if any measured
@@ -269,6 +269,26 @@ and the town left Industrial once it had run 60 days. The bronze, iron and steel
 each era's research was done (seed 99 had made 460 bronze, 190 iron and 1,208 steel at its turns), so they
 are floors for a metal-poor town rather than the pace on these maps. Exotic now comes around day 650,
 against about 546 before and the designed 825; the remaining gap is research pace in the early eras.
+
+**How long Information holds** (backlog 66, 900-day arcs, threats on, integration `3a262f3`). The grid bar is
+counted from first power, not from the day the era turned, so whenever the grid is what holds the town in both
+eras, Information lasts its bar less Industrial's. At 240 that is 180 days, and it was exactly 180 on every run:
+
+| Seed | Edicts | Information | Exotic | Days |
+| --- | --- | --- | --- | --- |
+| 99 | none | 600 | 780 | 180 |
+| 101 | none | 537 | 717 | 180 |
+| 102 | none | 571 | 751 | 180 |
+| 2025 | none | 586 | 766 | 180 |
+| 99 | auto | 540 | 720 | 180 |
+| 101 | auto | 512 | 692 | 180 |
+
+Research for Exotic was done 0 to 35 days before the grid gate on every seed, so the grid binds. The design
+asks 3.5 years (210 days), and history agrees the computer age came long after the grid: Pearl Street lit
+lower Manhattan in 1882, ENIAC ran in 1945, and computing spread only once power was dependable for decades.
+The bar is now 270, which makes the era 210 days when the grid binds and puts Exotic 30 days later, around
+day 720 to 810 against the designed 825. `InformationEraLengthTests` pins the gap between the two power
+bars to Information's intended years.
 
 **Where it can stall.** The only loads the town wires are its house heaters: the electric smelter is never
 placed and the cooler is passive. A town on a map that never wants heat would build no grid and wait in
