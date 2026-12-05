@@ -76,7 +76,11 @@
       Medieval:        24 people, and 60 steel made. A kingdom needs subjects; steel at all is the next step.
       Industrial:      28 people, 20 days of food, 500 steel made and a grid in service 60 days. Steel in quantity,
                        and engines doing work.
-      Information:     32 people and a grid in service 240 days. Electronics assume power that stays on.
+      Information:     32 people and a grid in service 270 days. Electronics assume power that stays on.
+                       The grid bar is cumulative from first power, so Information lasts this bar less
+                       Industrial's 60 whenever the grid is what holds the town (it was, on every seed): 270
+                       makes that 210 days, Information's 3.5 intended years. At 240 the 900-day arcs on four
+                       seeds, with and without edicts, all held Information exactly 180 days (backlog 66).
     INDUSTRY, NOT KNOWLEDGE (era-progression.md section 2, backlog item 3). The material and power milestones read
     Research.IndustryRecord: what the town has made at its own benches (not what it holds, not what it bought) and
     the days its grid was in service. Without them research alone carried the town to Exotic by about day 540 with
@@ -233,7 +237,7 @@
         <count>32</count>
       </li>
       <li Class="SimWorld.Research.EraCondition_PoweredDays">
-        <days>240</days>
+        <days>270</days>
       </li>
     </conditions>
   </EraDef>
