@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4451,
+  "testsTotal": 4455,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -340,11 +340,11 @@
       "id": "worldgen",
       "n": 2,
       "rimworld": "World Generation",
-      "translation": "Implemented: planet generation at civilization scale — biomes, rivers and roads unchanged; the player's civilization alone at world gen, many rival civilizations seeded over time instead by World.EmergenceManager, population-scaled and era-seeded off the world's current era. Who arrives on an open frontier is weighted apart from how a world was shared out at its start (FactionDef.newcomerWeight): raiding bands are about one newcomer in six before industry and one in ten after, and they camp two days or more from settled people, or at the far edge of the land in reach on a small world, never on the doorstep (backlog 68).",
+      "translation": "Implemented: planet generation at civilization scale — biomes, rivers and roads unchanged; the player's civilization alone at world gen, many rival civilizations seeded over time instead by World.EmergenceManager, population-scaled and era-seeded off the world's current era. Who arrives on an open frontier is weighted apart from how a world was shared out at its start (FactionDef.newcomerWeight): raiding bands are about one newcomer in six before industry and one in ten after, and they camp two days or more from settled people, or at the far edge of the land in reach on a small world, never on the doorstep (backlog 68). The founding seat is a farming site: its score is scaled by the deep soil on its own tile, as the first towns rose on floodplains and not in hill rainforest (backlog 76).",
       "translationState": "implemented",
       "module": "src/SimWorld.Core/World · Noise · Factions (minimal) · World.EmergenceManager",
       "status": "verified",
-      "tests": 64,
+      "tests": 68,
       "items": [
         {
           "id": "worldgen.tiles",
@@ -394,6 +394,11 @@
         {
           "id": "worldgen.foundingground",
           "label": "The founding band settles on a tile whose map can carry a sowable food crop (FoundingGround.CanFarm over GenStep_Terrain.BaseTerrainsFor), ranked ahead of the site score. Seed 2024 had founded on 98% sand and starved; it now founds on AridShrubland soil and holds 20 to day 60. BaseTerrainsFor reads the biome's terrainsByFertility bands (2026-11-18).",
+          "done": true
+        },
+        {
+          "id": "worldgen.foundingsoil",
+          "label": "The founding seat stands on deep soil (FoundingGround.SoilFactor): its site score keeps 20% with no ArableSoil on the tile and all of it from 0.4 up. Before, SiteScorer read food as the best of soil, game and timber, and every bench seed (8 of 8) founded on a hill tile in tropical rainforest with no deep soil, rain over half the time and no winter; now seeds found in temperate forest, arid river valleys, desert floodplain and rainforest lowland (backlog 76, 2026-12-06).",
           "done": true
         },
         {
