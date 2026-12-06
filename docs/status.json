@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4456,
+  "testsTotal": 4462,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -913,11 +913,11 @@
       "id": "health",
       "n": 8,
       "rimworld": "Health System",
-      "translation": "Unchanged, except who doctors. RimWorld's player sets the best doctor or two to Doctor priority 1 on the work tab; a god game has no work tab, so the settlement does it: routine tending (DoctorTend) goes to its healers, the top ceil(n/6) Medicine skills among citizens able to doctor on the map (HealerUtility, stateless, recomputed per ask, so succession is automatic). Emergency tending, rescue and a direct order stay open to anyone. A landed tend teaches Medicine, so concentrating the work grows healers over the arc. A baby lies down because it cannot walk yet (LifeStageDef.alwaysDowned), not because it is hurt: Pawn_HealthTracker.DownedOtherThanByAge is what the health readout's 25% downed cap and the roster's 'down' read (playtest-bugs4; the third playtest's babies read '25%, down' for three years). Medical knowledge is this port's own: RimWorld's research unlocks things and the knowledge changes nothing, but across eight eras what cut deaths was mostly knowledge (washing, antisepsis, asepsis, antibiotics, vaccines), so each MedicineHealth step carries a MedicalAdvanceDef that multiplies or offsets RimWorld's own numbers at the tend, the infection roll, the immunity race and the surgeon's odds. Before antisepsis a dressing could not cure an established infection, only slow it: dressing an already infected wound does half of RimWorld's tend (HealthTuning.PreModernInfectionTreatmentFactor), a little more with Pharmacology's spirits, and RimWorld's own tend from Antiseptics on, so the hard cases are lost before carbolic and survive after it (backlog 65).",
+      "translation": "Unchanged, except who doctors. RimWorld's player sets the best doctor or two to Doctor priority 1 on the work tab; a god game has no work tab, so the settlement does it: routine tending (DoctorTend) goes to its healers, the top ceil(n/6) Medicine skills among citizens able to doctor on the map (HealerUtility, stateless, recomputed per ask, so succession is automatic). Emergency tending, rescue and a direct order stay open to anyone. A landed tend teaches Medicine, so concentrating the work grows healers over the arc. A baby lies down because it cannot walk yet (LifeStageDef.alwaysDowned), not because it is hurt: Pawn_HealthTracker.DownedOtherThanByAge is what the health readout's 25% downed cap and the roster's 'down' read (playtest-bugs4; the third playtest's babies read '25%, down' for three years). Medical knowledge is this port's own: RimWorld's research unlocks things and the knowledge changes nothing, but across eight eras what cut deaths was mostly knowledge (washing, antisepsis, asepsis, antibiotics, vaccines), so each MedicineHealth step carries a MedicalAdvanceDef that multiplies or offsets RimWorld's own numbers at the tend, the infection roll, the immunity race and the surgeon's odds. Before antisepsis a dressing could not cure an established infection, only slow it: dressing an already infected wound does half of RimWorld's tend (HealthTuning.PreModernInfectionTreatmentFactor), a little more with Pharmacology's spirits, and RimWorld's own tend from Antiseptics on, so the hard cases are lost before carbolic and survive after it (backlog 65). Medicine is made, not only grown (backlog 19): RimWorld's drug lab makes it from neutroamine, herbal medicine and cloth, and this port has neither the drug lab nor neutroamine, so a town raises an apothecary's bench (Crafting.ApothecaryInitiative) and makes one medicine from one herbal salve and three cloth, worked under Crafting. The recipe needs Pharmacology and Antiseptics, so factory medicine arrives in the Industrial era, when isolated drugs and carbolic dressings did. The bill keeps one dose a citizen, the comfrey field's own target, so the two together hold the town at one dose a head and the bench upgrades salve to medicine one for one.",
       "translationState": "decided",
       "module": "src/SimWorld.Core/Health · Data/Core/Defs (bodies, hediffs, damages)",
       "status": "verified",
-      "tests": 239,
+      "tests": 245,
       "items": [
         {
           "id": "health.body",
@@ -1030,8 +1030,13 @@
           "done": true
         },
         {
+          "id": "health.manufacturedmedicine",
+          "label": "Medicine is manufactured (backlog 19): once Pharmacology and Antiseptics are known, a town raises an apothecary's bench (Buildings_Apothecary.xml) and keeps a standing bill (Make_MedicineIndustrial, Recipes_Medicine.xml) for one medicine per living citizen, made from one herbal salve and three cloth, with a stockpile of both beside the bench (Crafting.ApothecaryInitiative, ApothecaryTests).",
+          "done": true
+        },
+        {
           "id": "health.medicalresearch",
-          "label": "Medical research changes care (MedicalAdvanceDef, MedicalPractice, Data/Core/Defs/MedicalAdvanceDefs). Each step is read where care is decided: tended-wound infection chance (herbal, washing, wine, spirits, carbolic, sterile technique: 0.95 Stone to 0.16 Information, untended wounds unchanged), tend quality and the salve's ceiling, bone wounds left permanent (BoneSetting halves it), surgery success (Surgery, Anatomy, Antiseptics, Anesthesia), antibiotics on a tended infection (Biochemistry), vaccination of citizens against Flu and Plague, and wards: once Hospitals is known a casualty is carried to a bed in no household's house and tended and recovers better there. Microscope, Midwifery, Genomics and LifeExtension change no care, on purpose (see the XML). Arc 600 days, threats on, seeds 2025/99/7: wound-infection deaths 5 to 0 (all five were Information-era raid wounds on 2025); every remaining injury death on every seed was killed by the blow itself, so no medicine could reach it. Open: no medicine is manufactured (MedicineIndustrial has no recipe), no childbirth risk for Midwifery (MedicalPracticeTests).",
+          "label": "Medical research changes care (MedicalAdvanceDef, MedicalPractice, Data/Core/Defs/MedicalAdvanceDefs). Each step is read where care is decided: tended-wound infection chance (herbal, washing, wine, spirits, carbolic, sterile technique: 0.95 Stone to 0.16 Information, untended wounds unchanged), tend quality and the salve's ceiling, bone wounds left permanent (BoneSetting halves it), surgery success (Surgery, Anatomy, Antiseptics, Anesthesia), antibiotics on a tended infection (Biochemistry), vaccination of citizens against Flu and Plague, and wards: once Hospitals is known a casualty is carried to a bed in no household's house and tended and recovers better there. Microscope, Midwifery, Genomics and LifeExtension change no care, on purpose (see the XML). Arc 600 days, threats on, seeds 2025/99/7: wound-infection deaths 5 to 0 (all five were Information-era raid wounds on 2025); every remaining injury death on every seed was killed by the blow itself, so no medicine could reach it. Manufactured medicine: health.manufacturedmedicine. Childbirth risk for Midwifery: PR 158.",
           "done": true
         },
         {

@@ -19,8 +19,10 @@
     (rimworldwiki.com/wiki/Scenario), numbers this port's own TribalStart/Landfall scenarios match.
 
     MedicineIndustrial ships as content — its MedicalPotency/MedicalQualityMax back
-    MedicalCareCategory.NormalOrWorse's threshold and Landfall's starting stock — but nothing crafts it yet:
-    RimWorld's own recipe needs a drug lab and Neutroamine, neither of which this port has.
+    MedicalCareCategory.NormalOrWorse's threshold and Landfall's starting stock. RimWorld makes it at a drug lab
+    from neutroamine, herbal medicine and cloth. This port has neither the lab nor neutroamine, so an Industrial
+    town makes it at an apothecary's bench from herbal salve and cloth (RecipeDefs/Recipes_Medicine.xml,
+    Crafting.ApothecaryInitiative, backlog 19).
   -->
 
   <ThingDef>

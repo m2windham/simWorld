@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The apothecary's bench (backlog 19), where a town makes medicine from herbal salve and cloth
+    (RecipeDefs/Recipes_Medicine.xml). It stands in for RimWorld's drug lab, which makes the same medicine
+    there. This port has no drug lab, no neutroamine and no Drugs work type, so the bench is worked under
+    Crafting through the existing WorkGiver_DoBill.
+
+    The bench needs only Pharmacology, a Medieval project, because an apothecary's shop is a Medieval
+    institution. The recipe also needs Antiseptics, so manufactured medicine arrives in the Industrial era,
+    when it did historically: alkaloids were isolated as drugs from the 1820s and carbolic dressings came in
+    the 1860s. Crafting.ApothecaryInitiative raises the bench only once the recipe can be worked, so a
+    Medieval town is never given an idle bench.
+
+    The cost and market value copy the tailoring bench, its nearest neighbour in this port. They are not
+    sourced.
+  -->
+
+  <ThingDef>
+    <defName>Apothecary</defName>
+    <researchPrerequisites>
+      <li>Pharmacology</li>
+    </researchPrerequisites>
+    <label>apothecary's bench</label>
+    <description>A bench with mortar, still and scales, where herbal remedies and clean cloth are made into proper medicine.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <statBases><MarketValue>220</MarketValue></statBases>
+    <stuffCategories>
+      <li>Metallic</li>
+      <li>Woody</li>
+      <li>Stony</li>
+    </stuffCategories>
+    <costStuffCount>10</costStuffCount>
+    <comps>
+      <li Class="SimWorld.Things.CompProperties_BillGiver">
+        <workType>Crafting</workType>
+      </li>
+    </comps>
+  </ThingDef>
+
+  <!-- Its blueprint and frame, without which GenConstruct.BlueprintDefFor finds nothing to lay. -->
+
+  <ThingDef>
+    <defName>Blueprint_Apothecary</defName>
+    <label>apothecary's bench (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>Apothecary</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_Apothecary</defName>
+    <label>apothecary's bench (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>Standable</passability>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>Apothecary</entityToBuild>
+  </ThingDef>
+
+</Defs>
