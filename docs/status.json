@@ -2509,7 +2509,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/God · EdictDef · EdictWorker · EdictWorker_ExemptMinors · ThoughtWorker_UnderEdict · GodManager · GodRollup · GodTuning; src/SimWorld.Core/AI/JobGiver_Edicts.cs · WorkGiverScanUtility.cs (shared with JobGiver_Work)",
       "status": "verified",
-      "tests": 140,
+      "tests": 149,
       "items": [
         {
           "id": "god.edicts",
@@ -2599,6 +2599,11 @@
         {
           "id": "god.late-ages",
           "label": "Later ages have something new to decide (era-progression §5 items 2, 3 and 5): nine edicts for the Medieval to Exotic ages (Edicts_LateAges.xml), each an institution with a real-world trade-off the simulation shows — guild apprenticeship and a university charter, a public health act and the ten-hour day, state broadcasting, universal healthcare and mass higher education, the four-day week and machine tutoring. An edict can now carry statFactors/statOffsets, folded into StatWorker for the player's own citizens as RimWorld folds an ideoligion's precepts, and only into stats something reads (research, learning, immunity, tending, rest, breakdown threshold). Edict slots grow with the era, 3/3/3/4/4/5/6/6 (GodTuning.EdictSlotsIn: the Classical, Industrial and Information states' administrative reach). No raid lull on an era turn — nobody stopped raiding a neighbour for its new age — but the rivals' arms lag the town's own turn by a season (FactionAdvancement.ArmsLagTicks), so the turn does not arm them overnight. LateAgeEdictTests.",
+          "done": true
+        },
+        {
+          "id": "god.view.host-ui-seam",
+          "label": "Seam reads for the host's UI rebuild (host REQ_009, ux-plan C5/C9, decision card, Needs you): EraOutlook.CurrentEraOrder/NextEraOrder/EraCount (index on the ladder ResearchManager walks); GodViewSnapshot.PendingDecisions (quest and choice letters, visiting traders, treaties lapsing within PendingDecisionView.TreatyWarningTicks, soonest first, each with TicksLeft/DaysLeft and a summary); GodViewSnapshot.NeedsYou(tile) (AttentionLine per citizen: downed, in a break, starving, break risk, sick, very hungry, all work switched off, ranked by AttentionSeverity); GodViewSnapshot.AmbienceAt(tile) (season, quadrum, outdoor temperature, weather defName, rain, snow, wind); break and disease letters carry a location. Reads only; no simulation behaviour changes.",
           "done": true
         }
       ],
