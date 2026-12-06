@@ -272,17 +272,26 @@ namespace SimWorld.Tests.World
         }
 
         [Fact]
-        public void Coal_never_appears_above_small_hills_where_ore_instead_dominates()
+        public void Coal_lies_under_hills_only_in_a_buried_basin_and_never_under_impassable_ground()
         {
+            // Backlog 32: coal measures run under hill country (South Wales, the Ruhr, Appalachia), so a hill tile may
+            // carry coal, but only where a basin runs, a minority of hill ground, and weaker under mountains.
             global::SimWorld.World.World world = Generate("coal-vs-ore-hilliness");
+            int hills = 0, hillsWithCoal = 0;
             foreach (Tile tile in world.grid.Tiles)
             {
                 if (tile.WaterCovered) continue;
-                if (tile.hilliness == Hilliness.LargeHills || tile.hilliness == Hilliness.Mountainous || tile.hilliness == Hilliness.Impassable)
-                {
-                    Assert.Equal(0f, tile.DepositMagnitude(DepositDefOf.Coal));
-                }
+                float coal = tile.DepositMagnitude(DepositDefOf.Coal);
+                if (tile.hilliness == Hilliness.Impassable) Assert.Equal(0f, coal);
+                if (tile.hilliness == Hilliness.Mountainous) Assert.True(coal <= DepositTuning.CoalMeasuresMountainousFactor + 1e-4f, $"mountain coal {coal}");
+                if (tile.hilliness == Hilliness.LargeHills) Assert.True(coal <= DepositTuning.CoalMeasuresLargeHillsFactor + 1e-4f, $"large-hills coal {coal}");
+                if (tile.hilliness != Hilliness.LargeHills && tile.hilliness != Hilliness.Mountainous) continue;
+                hills++;
+                if (coal > 0f) hillsWithCoal++;
             }
+            Assert.True(hills > 0);
+            double share = hillsWithCoal / (double)hills;
+            Assert.InRange(share, 0.03, 0.45);
         }
 
         [Fact]

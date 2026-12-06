@@ -36,6 +36,7 @@ namespace SimWorld.MapGen
                 ThingDef dominantRock = rand.Element(RockTypes[0], RockTypes[1], RockTypes[2]);
                 SpawnRock(map, rock, dominantRock);
                 PlaceOreVeins(map, rand, rock, tile.DepositMagnitude(DepositDefOf.Ore));
+                PlaceCoalSeams(map, rand, rock, tile.DepositMagnitude(DepositDefOf.Coal));
             }
 
             ctx.rock = rock;
@@ -115,6 +116,40 @@ namespace SimWorld.MapGen
                 GrowLump(map, rand, rock, cell, veinDef);
             }
         }
+
+        /// <summary>
+        /// Coal seams in the rock, as many as the tile's Coal deposit promises (backlog 32), the same way
+        /// <see cref="PlaceOreVeins"/> honours its Ore deposit. Before this the world map knew where coal lay and
+        /// the local map never showed it: the one vein step drew from the ore pool alone, where coal was one weight
+        /// among a dozen, so in four bench seeds not one town ever saw a seam. Drawn after the ore veins, from the
+        /// same stream, so every map without coal is generated exactly as it was.
+        /// </summary>
+        private static void PlaceCoalSeams(Map.Map map, RandomStream rand, bool[] rock, float coalMagnitude)
+        {
+            if (coalMagnitude <= 0f) return;
+            ThingDef? seam = DefDatabase<ThingDef>.GetNamedSilentFail(CoalSeamDefName);
+            if (seam == null) return;
+            int seams = (int)Math.Round(coalMagnitude * MapGenTuning.CoalSeamsPerFullMagnitude);
+            if (seams <= 0) return;
+
+            List<IntVec3> rockCells = CollectRockCells(map, rock);
+            rockCells.RemoveAll(c => map.edificeGrid[c] is Thing t && t.def.mineableScatterCommonality > 0f);
+            seams = Math.Min(seams, rockCells.Count);
+            for (int k = 0; k < seams; k++)
+            {
+                int pick = rand.Range(k, rockCells.Count);
+                (rockCells[k], rockCells[pick]) = (rockCells[pick], rockCells[k]);
+                IntVec3 cell = rockCells[k];
+                Thing? existing = map.edificeGrid[cell];
+                if (existing != null && existing.def.mineableScatterCommonality > 0f) continue; // a lump grown since
+                existing?.Destroy();
+                GenSpawn.Spawn(ThingMaker.MakeThing(seam), cell, map);
+                GrowLump(map, rand, rock, cell, seam);
+            }
+        }
+
+        /// <summary>The coal seam's defName, read by name rather than bound: content without it simply has no seams.</summary>
+        internal const string CoalSeamDefName = "MineableCoal";
 
         /// <summary>
         /// Grows the vein seeded at <paramref name="seed"/> to its Def's

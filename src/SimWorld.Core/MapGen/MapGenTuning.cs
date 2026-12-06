@@ -60,6 +60,11 @@ namespace SimWorld.MapGen
         /// <summary>Guaranteed mineable ore veins per full unit of the tile's Ore deposit magnitude, so any nonzero magnitude reads as "ore is here" rather than a coin flip.</summary>
         public const float OreVeinsPerFullMagnitude = 12f;
 
+        /// <summary>Coal seams a tile carries at full Coal deposit magnitude (backlog 32), placed after the ore
+        /// veins. Unsourced: as many as ore at full strength, and each seam grows to the coal def's own lump size.
+        /// A basin's edge (magnitude 0.3) still shows a few.</summary>
+        public const float CoalSeamsPerFullMagnitude = 12f;
+
         // ---- Caves (GenStep_Caves): a directional random walk, not cellular automata — see the report. ----
 
         /// <summary>Caves attempted per full-mountain (rock fraction 1.0) map; scaled down linearly by actual rock fraction.</summary>

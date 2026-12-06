@@ -56,7 +56,33 @@ namespace SimWorld.Bench.Suites
             return "routes: home tile " + town.tile + " " + (home.biome?.defName ?? "-") + " " + home.hilliness
                 + ", neighbours " + neighbours + " (water " + waterNeighbours + ", impassable " + impassableNeighbours + ")"
                 + ", tiles reachable " + seen.Count + " of " + grid.Tiles.Count
-                + ", settlements reachable " + reachable + " of " + settlements + " (on impassable tiles " + blockedHome + ")";
+                + ", settlements reachable " + reachable + " of " + settlements + " (on impassable tiles " + blockedHome + ")"
+                + "; deposits " + Deposits(home) + "; coal tiles " + CoalTiles(grid, seen);
+        }
+
+        // The home tile's deposits that read above nothing, two places (backlog 32: does this town sit on coal?).
+        private static string Deposits(Tile tile)
+        {
+            var parts = new List<string>();
+            foreach (DepositDef def in DefDatabase<DepositDef>.AllDefsListForReading)
+            {
+                float m = tile.DepositMagnitude(def);
+                if (m > 0.005f) parts.Add(def.defName + " " + m.ToString("0.00", CultureInfo.InvariantCulture));
+            }
+            return parts.Count == 0 ? "none" : string.Join(" ", parts);
+        }
+
+        // Land tiles carrying a coal deposit at CoalSupply's local floor: in the world, and among those reachable.
+        private static string CoalTiles(WorldGrid grid, HashSet<int> seen)
+        {
+            int all = 0, reach = 0;
+            for (int i = 0; i < grid.Tiles.Count; i++)
+            {
+                if (grid.Tiles[i].DepositMagnitude(DepositDefOf.Coal) < CoalSupply.LocalCoalFloor) continue;
+                all++;
+                if (seen.Contains(i)) reach++;
+            }
+            return all + " (reachable " + reach + ")";
         }
 
         public static string Line(SimWorld.World.Settlement town)

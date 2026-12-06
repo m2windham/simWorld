@@ -49,6 +49,8 @@ namespace SimWorld.Tests.Economy
             CoreMap map = town.EnterMap(world);
 
             foreach (Thing log in map.listerThings.ThingsOfDef(Wood).ToList()) log.Destroy();
+            // A seam on the map would have the generator burn coal (backlog 32); these tests are about wood.
+            foreach (Thing coal in map.listerThings.ThingsOfDef(DefDatabase<ThingDef>.GetNamed("MineableCoal")).ToList()) coal.Destroy();
             foreach (Thing site in map.listerThings.ThingsInGroup(SimWorld.Map.ThingRequestGroup.Blueprint)
                 .Concat(map.listerThings.ThingsInGroup(SimWorld.Map.ThingRequestGroup.BuildingFrame)).ToList()) site.Destroy();
             return (world, town, map);
