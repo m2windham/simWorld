@@ -93,24 +93,66 @@ namespace SimWorld.Economy
         /// <summary>
         /// Fuel burned per day by every burner on <paramref name="map"/> switched on now, by fuel: the settlement's
         /// standing draw on its woodpile. For whoever sizes how much wood to cut (a stock target counts this beside what
-        /// building takes). A burner whose filter allows several fuels is counted against the first in defName order.
+        /// building takes). A burner whose filter allows several fuels is counted against the one it will burn
+        /// (<see cref="BurnFuel"/>): coal where the town can come by coal, so a coal town stops felling for its boilers.
         /// </summary>
         public static Dictionary<ThingDef, float> DailyBurn(Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             var burn = new Dictionary<ThingDef, float>();
+            Settlement? settlement = null;
             IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial);
             for (int i = 0; i < buildings.Count; i++)
             {
                 if (!(buildings[i] is ThingWithComps building) || !building.Spawned) continue;
                 CompRefuelable? tank = building.GetComp<CompRefuelable>();
                 if (tank == null || !FlickUtility.WantsToBeOn(building) || tank.Props.consumeFuelOnlyWhenUsed) continue;
-                ThingDef? fuel = FirstFuel(tank);
+                ThingDef? fuel = BurnFuel(map, tank, settlement ??= AI.HuntingInitiative.SettlementFor(map));
                 if (fuel == null) continue;
                 burn.TryGetValue(fuel, out float had);
                 burn[fuel] = had + tank.Props.fuelConsumptionRate;
             }
             return burn;
+        }
+
+        /// <summary>
+        /// What the miners should keep dug of each mined fuel (coal) for the burners on <paramref name="map"/> that burn
+        /// it (<see cref="BurnFuel"/>): every such burner switched on tops up its tank and keeps a season of its burn in
+        /// the coal yard, the same <see cref="Building.WoodStock.ReserveDays"/> the woodpile keeps for the fires that
+        /// burn wood. <see cref="AI.MiningInitiative"/> counts it as a need, so a seam is dug as the boilers want it and
+        /// no faster. Empty on a map whose burners burn no mined fuel, so a town without coal mines as before.
+        /// </summary>
+        public static Dictionary<ThingDef, int> MinedFuelWanted(Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            var wanted = new Dictionary<ThingDef, int>();
+            Settlement? settlement = null;
+            bool looked = false;
+            IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial);
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                if (!(buildings[i] is ThingWithComps building) || !building.Spawned) continue;
+                CompRefuelable? tank = building.GetComp<CompRefuelable>();
+                if (tank == null || !FlickUtility.WantsToBeOn(building) || !HasMinedFuel(tank)) continue;
+                if (!looked) { settlement = AI.HuntingInitiative.SettlementFor(map); looked = true; }
+                ThingDef? fuel = BurnFuel(map, tank, settlement);
+                if (fuel == null || !AI.MiningInitiative.IsMinedYield(fuel)) continue;
+                float season = tank.Props.consumeFuelOnlyWhenUsed ? 0f : tank.Props.fuelConsumptionRate * Building.WoodStock.ReserveDays;
+                int wants = (int)Math.Ceiling(Math.Max(0f, tank.TargetFuelLevel - tank.Fuel) + season - 0.0001f);
+                if (wants <= 0) continue;
+                wanted.TryGetValue(fuel, out int had);
+                wanted[fuel] = had + wants;
+            }
+            return wanted;
+        }
+
+        private static bool HasMinedFuel(CompRefuelable tank)
+        {
+            foreach (ThingDef def in tank.Props.fuelFilter.AllowedThingDefs)
+            {
+                if (AI.MiningInitiative.IsMinedYield(def)) return true;
+            }
+            return false;
         }
 
         /// <summary>Every spawned burner of the settlement's that is switched on or asked to be, with the fuel it would
@@ -130,7 +172,7 @@ namespace SimWorld.Economy
                 bool burning = flick == null || flick.SwitchIsOn || flick.WantSwitchOn;
                 if (!burning && !tank.Props.refuelWhileSwitchedOff) continue;
 
-                ThingDef? fuel = LedgerFuel(settlement, tank);
+                ThingDef? fuel = LedgerFuel(settlement, map, tank);
                 if (fuel == null) continue;
                 // On standby it burns nothing, so it wants its tank full and no day's burn beside it.
                 float reserve = !burning || tank.Props.consumeFuelOnlyWhenUsed ? 0f : tank.Props.fuelConsumptionRate * ReserveDays;
@@ -142,10 +184,13 @@ namespace SimWorld.Economy
             return list;
         }
 
-        /// <summary>The fuel <paramref name="tank"/> burns that the ledger holds most of (ties by defName); null when it
-        /// holds none.</summary>
-        private static ThingDef? LedgerFuel(Settlement settlement, CompRefuelable tank)
+        /// <summary>The fuel <paramref name="tank"/> burns that the ledger issues: the one it will burn
+        /// (<see cref="BurnFuel"/>) when the ledger holds any, otherwise the one it holds most of (ties by defName); null
+        /// when it holds none.</summary>
+        private static ThingDef? LedgerFuel(Settlement settlement, Map.Map map, CompRefuelable tank)
         {
+            ThingDef? preferred = BurnFuel(map, tank, settlement);
+            if (preferred != null && settlement.StoreCountOf(preferred) > 0) return preferred;
             ThingDef? best = null;
             int bestCount = 0;
             foreach (ThingDef def in tank.Props.fuelFilter.AllowedThingDefs)
@@ -161,14 +206,35 @@ namespace SimWorld.Economy
             return best;
         }
 
-        private static ThingDef? FirstFuel(CompRefuelable tank)
+        /// <summary>
+        /// The fuel <paramref name="tank"/> burns where its filter allows more than one (backlog 32): a mined fuel, coal,
+        /// when the town can come by it (some on the map or in <paramref name="settlement"/>'s ledger, or a seam a miner
+        /// can reach); otherwise the first fuel no miner digs (wood), else the first allowed, each in defName order.
+        /// <para/>Why coal first: a boiler house stoked with coal where coal could be dug, because a ton of it carries
+        /// about twice the heat of a ton of seasoned wood and a seam yields far more than a stand of trees (Britain's
+        /// collieries fed its engines from the 1700s; wood-fired boilers lasted where forest was cheap and coal far,
+        /// as on American river steamers until the 1850s). Fuel here counts in units, as RimWorld's
+        /// <c>CompRefuelable</c> does, so coal's advantage is the seam's yield (<c>MineableCoal</c>), not a heat value.
+        /// A town with no coal to be had burns wood exactly as before.
+        /// </summary>
+        internal static ThingDef? BurnFuel(Map.Map map, CompRefuelable tank, Settlement? settlement)
         {
-            ThingDef? first = null;
-            foreach (ThingDef def in tank.Props.fuelFilter.AllowedThingDefs)
+            IEnumerable<ThingDef> allowed = tank.Props.fuelFilter.AllowedThingDefs;
+            ThingDef? mined = null, cut = null, any = null;
+            foreach (ThingDef def in allowed)
             {
-                if (first == null || string.CompareOrdinal(def.defName, first.defName) < 0) first = def;
+                if (any == null || string.CompareOrdinal(def.defName, any.defName) < 0) any = def;
+                if (!AI.MiningInitiative.IsMinedYield(def))
+                {
+                    if (cut == null || string.CompareOrdinal(def.defName, cut.defName) < 0) cut = def;
+                    continue;
+                }
+                if (mined != null && string.CompareOrdinal(def.defName, mined.defName) > 0) continue;
+                if (MaterialLadder.OnMap(map, def) > 0 || (settlement != null && settlement.StoreCountOf(def) > 0)
+                    || MaterialLadder.HasReachableVein(map, def))
+                    mined = def;
             }
-            return first;
+            return mined ?? cut ?? any;
         }
 
         /// <summary>What the blueprints and frames on <paramref name="map"/> still wait for of <paramref name="def"/>:

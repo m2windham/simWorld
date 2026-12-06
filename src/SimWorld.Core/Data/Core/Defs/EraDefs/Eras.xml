@@ -89,7 +89,8 @@
     INDUSTRY, NOT KNOWLEDGE (era-progression.md section 2, backlog item 3). The material and power milestones read
     Research.IndustryRecord: what the town has made at its own benches (not what it holds, not what it bought) and
     the days its grid was in service. Without them research alone carried the town to Exotic by about day 540 with
-    muskets in hand. Coal is not asked: nothing in the port burns it yet.
+    muskets in hand. Coal is not asked yet: the steam generator burns it where the town can dig it (backlog 32), and
+    a coal target waits for runs that show how much coal towns burn.
   -->
 
   <EraDef>
