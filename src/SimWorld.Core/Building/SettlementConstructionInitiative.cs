@@ -132,6 +132,7 @@ namespace SimWorld.Building
             DwellingPlanner.Plan(settlement, map, dormitoryCovered);
             RenewalInitiative.TickSettlement(settlement, map);
             SettlementPower.Tick(settlement, map);
+            SimWorld.Research.ScholarInitiative.Tick(settlement, map);
             SettlementClimate.Tick(settlement, map);
             DormitoryPackUp.Tick(settlement, map);
             HouseFurnishing.Tick(settlement, map);

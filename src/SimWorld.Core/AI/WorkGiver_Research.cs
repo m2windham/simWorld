@@ -31,11 +31,15 @@ namespace SimWorld.AI
         public override PathEndMode PathEndMode => PathEndMode.InteractionCell;
 
         /// <summary>
+        /// The bench is the scholars' (backlog 43, <see cref="ScholarInitiative.MayStudy"/>): while
+        /// somebody on the map puts study first, nobody else sits down at it unless an edict sends them.
+        /// <para/>
         /// No current project at all: skip the scan outright rather than walking every bench on the map only
         /// to find nothing to do at any of them (RimWorld: <c>Find.ResearchManager.GetProject() == null</c> —
         /// the "what happens when CurrentProj is null" case this giver's brief calls for).
         /// </summary>
-        public override bool ShouldSkip(Pawn pawn, bool forced = false) => Find.ResearchManager.CurrentProj == null;
+        public override bool ShouldSkip(Pawn pawn, bool forced = false) =>
+            Find.ResearchManager.CurrentProj == null || (!forced && !ScholarInitiative.MayStudy(pawn));
 
         public override IEnumerable<Thing> PotentialWorkThingsGlobal(Pawn pawn)
         {

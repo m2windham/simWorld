@@ -65,8 +65,9 @@ namespace SimWorld.Tests.Research
             Thing bench = SpawnBench(map, new IntVec3(4, 0, 4));
             Pawn standIn = SpawnHuman(map, new IntVec3(1, 0, 1), "StandIn");
             Pawn scholar = SpawnHuman(map, new IntVec3(6, 0, 6), "Scholar");
-            scholar.workSettings.SetRole(Scholar);
             SitAtBench(standIn, bench);
+            // Named while the stand-in sits: once a town has a scholar nobody else sits down (backlog 43).
+            scholar.workSettings.SetRole(Scholar);
 
             Job? job = Scan(scholar);
 
@@ -85,8 +86,9 @@ namespace SimWorld.Tests.Research
             Thing bench = SpawnBench(map, new IntVec3(4, 0, 4));
             Pawn standIn = SpawnHuman(map, new IntVec3(1, 0, 1), "StandIn");
             Pawn scholar = SpawnHuman(map, new IntVec3(6, 0, 6), "Scholar");
-            scholar.workSettings.SetRole(Scholar);
             SitAtBench(standIn, bench);
+            // Named while the stand-in sits: once a town has a scholar nobody else sits down (backlog 43).
+            scholar.workSettings.SetRole(Scholar);
             scholar.jobs.StartJob(Scan(scholar)!);
 
             RunTicks(60, standIn, scholar);
