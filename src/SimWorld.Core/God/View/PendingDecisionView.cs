@@ -41,16 +41,16 @@ namespace SimWorld.God.View
         /// <summary>A treaty is listed once it lapses within this many ticks. Not sourced: RimWorld has no
         /// lapsing treaties to borrow a warning from. Three days is long enough to act on at normal speed and
         /// short enough that a treaty signed for a year is not "waiting" for most of it.
-        /// <c>PendingDecisionTests</c> pins the behaviour (listed inside the window, not outside it).</summary>
+        /// <c>HostSeamRequestsTests</c> pins the behaviour (listed inside the window, not outside it).</summary>
         public const int TreatyWarningTicks = 3 * GenDate.TicksPerDay;
 
         internal PendingDecisionView(
-            DecisionKind kind, string title, string summary, int? ticksLeft,
+            DecisionKind kind, string title, string gist, int? ticksLeft,
             string? letterID, int? settlementTile, string? civilizationId, string? treatyDefName)
         {
             Kind = kind;
             Title = title;
-            Summary = summary;
+            Summary = gist;
             TicksLeft = ticksLeft;
             LetterID = letterID;
             SettlementTile = settlementTile;
@@ -109,11 +109,11 @@ namespace SimWorld.God.View
                 QuestOfferView? q = l.Quest;
                 int? left = q?.TicksLeftToAnswer;
                 if (left == null && letterTimeouts.TryGetValue(l.LetterID, out int t)) left = t;
-                string summary = q != null
+                string gist = q != null
                     ? Join(q.Description, q.Asks == "nothing" ? null : "Asks " + q.Asks + ".")
                     : FirstSentence(l.Text);
                 rows.Add(new PendingDecisionView(
-                    q != null ? DecisionKind.Quest : DecisionKind.Letter, l.Label, summary, left,
+                    q != null ? DecisionKind.Quest : DecisionKind.Letter, l.Label, gist, left,
                     l.LetterID, null, q?.SenderCivilizationId, null));
             }
 
@@ -122,11 +122,11 @@ namespace SimWorld.God.View
             {
                 VisitingTraderView v = traders[i];
                 string who = v.FactionName == null ? v.TraderKindLabel : v.TraderKindLabel + " from " + v.FactionName;
-                string summary = Join(
+                string gist = Join(
                     who + " is trading at " + v.SettlementName + ".",
                     v.TrustAllowsTrade ? null : v.TrustReason);
                 rows.Add(new PendingDecisionView(
-                    DecisionKind.Trader, "Trader at " + v.SettlementName, summary, v.TicksUntilDeparture,
+                    DecisionKind.Trader, "Trader at " + v.SettlementName, gist, v.TicksUntilDeparture,
                     null, v.SettlementTile, null, null));
             }
 
