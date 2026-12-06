@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4437,
+  "testsTotal": 4444,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2301,11 +2301,11 @@
       "id": "demography",
       "n": 19,
       "rimworld": "Demography & Lineage",
-      "translation": "SimWorld original — RimWorld has no equivalent to port. A colony of twelve never needs generations; a civilization does. Built on the ported age/life-stage clock rather than a compressed one. Citizen tiering (§11.3) is the same idea pushed further: a civilization needs most of its population cheap, not absent — RimWorld's world-pawn precedent (identity/ageing kept, needs/jobs/health frozen off-map) generalised from \"on the map or not\" to \"significant or not\". Migration (demography.migration) closes the module's last open seam: MigrationManager mirrors the birth formula's own shape (base × (0.5 + quality) × a situational factor) for arrivals, where quality is the same per-citizen mood/food signal births already read, plus an era factor — a more advanced settlement has more to offer. Arrivals generate one adult migrant per successful roll and found their household through the existing FamilyManager.FoundHousehold(founder, null, tick) hook (built for exactly this); a settlement's bare Statistical cohort grows by the same closed-form percentage idiom Settlement.GrowStatisticalCohort already uses for births-minus-deaths, never by materialising real Pawns for it. Departures remove a distressed family's living members together from a caller-owned population list — the same list-mutation contract FamilyManager.DemographyTick already uses — but Settlement itself exposes no public way to shrink StatisticalPopulation or remove a citizen (World/** is out of this lane's bounds to add one), so the Settlement-aware overload can only ever floor migration at zero, never make it negative; see MigrationManager's own doc for the stated limitation.",
+      "translation": "SimWorld original — RimWorld has no equivalent to port. A colony of twelve never needs generations; a civilization does. Built on the ported age/life-stage clock rather than a compressed one. Citizen tiering (§11.3) is the same idea pushed further: a civilization needs most of its population cheap, not absent — RimWorld's world-pawn precedent (identity/ageing kept, needs/jobs/health frozen off-map) generalised from \"on the map or not\" to \"significant or not\". Migration (demography.migration) closes the module's last open seam: MigrationManager mirrors the birth formula's own shape (base × (0.5 + quality) × a situational factor) for arrivals, where quality is the same per-citizen mood/food signal births already read, plus an era factor — a more advanced settlement has more to offer. Arrivals generate one adult migrant per successful roll and found their household through the existing FamilyManager.FoundHousehold(founder, null, tick) hook (built for exactly this); a settlement's bare Statistical cohort grows by the same closed-form percentage idiom Settlement.GrowStatisticalCohort already uses for births-minus-deaths, never by materialising real Pawns for it. Departures remove a distressed family's living members together from a caller-owned population list — the same list-mutation contract FamilyManager.DemographyTick already uses — but Settlement itself exposes no public way to shrink StatisticalPopulation or remove a citizen (World/** is out of this lane's bounds to add one), so the Settlement-aware overload can only ever floor migration at zero, never make it negative; see MigrationManager's own doc for the stated limitation. Childbirth risk (backlog 20) is this port's own too: RimWorld's Biotech births are a ritual whose quality is the doctor's skill and the room, and this port has no labour, only a yearly birth roll, so the lever kept is what the civilization knows. A birth can be stillborn or cost the mother, at pre-modern rates (Sweden 1750, England before 1800), and midwifery, antisepsis and modern obstetrics each make both rarer, as they did historically.",
       "translationState": "implemented",
-      "module": "src/SimWorld.Core/Pawns — Family · FamilyManager · Pawn_RelationsTracker · DemographyTuning · Pawn_TierTracker · MigrationManager · MigrationTuning",
+      "module": "src/SimWorld.Core/Pawns — Family · FamilyManager · Pawn_RelationsTracker · DemographyTuning · Pawn_TierTracker · MigrationManager · MigrationTuning · ChildbirthRisk",
       "status": "verified",
-      "tests": 51,
+      "tests": 58,
       "items": [
         {
           "id": "demography.households",
@@ -2320,6 +2320,11 @@
         {
           "id": "demography.births",
           "label": "Birth roll per couple per interval, gated by fertility window, minimum birth interval and food security; only the shape of Epoch's formula is reused, every constant is SimWorld's own",
+          "done": true
+        },
+        {
+          "id": "demography.childbirthrisk",
+          "label": "Childbirth risk (backlog 20): each birth may be stillborn (4% with nothing known) or cost the mother (1%, about 1,000 per 100,000 as in Sweden 1750); Midwifery, Antiseptics and Biochemistry bring it to about 0.06% and 1.5%, never zero; the parents grieve a stillbirth, a mother lost dies of DeathCause.Childbirth",
           "done": true
         },
         {

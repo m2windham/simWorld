@@ -38,13 +38,24 @@
     Each factor is this port's own reading of that record, not a measured number; MedicalPracticeTests pins the
     shape (each step rarer, never zero, flu untouched until vaccination).
 
+    Childbirth (maternalDeathFactor, stillbirthFactor, backlog 20) is a fourth line, read by Pawns.ChildbirthRisk at
+    each birth, from 1% of mothers lost and 4% of children stillborn with nothing known (about 1,000 maternal deaths
+    per 100,000 births, Sweden 1750 and England before 1800):
+      Bronze     x0.5 mothers, x0.75 stillbirths   trained midwives (Sweden's licensed midwives halved it before
+                                                   antisepsis; Hogberg, Am J Public Health 2004)
+      Industrial x0.5 mothers                      clean hands against childbed fever (Semmelweis, Vienna 1847:
+                                                   about 10% to under 2%; Sweden about 230 by 1900)
+      Information x0.25 mothers, x0.5 stillbirths  sulfonamides, penicillin, transfusion, the safe caesarean
+                                                   (England and Wales about 400 in the 1930s, under 100 by 1950;
+                                                   Loudon, Death in Childbirth, 1992)
+    So 1%, then 0.5%, 0.25% and about 0.06%; ChildbirthRiskTests pins that each step is safer and none is safe.
+
     Nothing here makes injury safe: bleeding, destroyed parts and untended wounds kill as before, and an
     infection still has to be fought by the body, only from a stronger position.
 
     Not given an effect, on purpose:
       Microscope (Industrial): seeing bacteria changed no treatment by itself; Leeuwenhoek saw them in the
         1670s and wound care was unchanged for two centuries. It is the step germ theory stands on.
-      Midwifery (Bronze): this port has no childbirth risk for it to lower (backlog).
       Genomics, LifeExtension (Exotic): already counted by a newborn's lifespan budget (Pawn_AgeTracker reads
         the MedicineHealth track); no wound or disease mechanic of theirs exists yet.
   -->
@@ -66,6 +77,17 @@
     <description>A broken bone splinted and held still knits straight: half as many bone wounds leave a lasting injury.</description>
     <research>BoneSetting</research>
     <bonePermanentInjuryFactor>0.5</bonePermanentInjuryFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Bronze -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Midwifery</defName>
+    <label>midwifery</label>
+    <description>A trained midwife at every birth, who can turn a child lying wrong and knows a bleeding in time: half as many mothers die, and fewer children are born dead.</description>
+    <research>Midwifery</research>
+    <maternalDeathFactor>0.5</maternalDeathFactor>
+    <stillbirthFactor>0.75</stillbirthFactor>
   </MedicalAdvanceDef>
 
   <!-- Agrarian -->
@@ -166,12 +188,14 @@
   <MedicalAdvanceDef>
     <defName>Advance_Antiseptics</defName>
     <label>antiseptics</label>
-    <description>Carbolic acid on the wound, the dressing and the surgeon's hands: most wounds that would have festered now heal clean.</description>
+    <description>Carbolic acid on the wound, the dressing and the surgeon's hands: most wounds that would have festered now heal clean, and far fewer mothers die of childbed fever.</description>
     <research>Antiseptics</research>
     <tendedWoundInfectionFactor>0.4</tendedWoundInfectionFactor>
     <tendedInfectionTreatmentFactor>2</tendedInfectionTreatmentFactor>
     <tendQualityMaxOffset>0.05</tendQualityMaxOffset>
     <surgerySuccessFactor>1.1</surgerySuccessFactor>
+    <!-- Clean hands at a birth: childbed fever, about half of mothers lost. See the header. -->
+    <maternalDeathFactor>0.5</maternalDeathFactor>
   </MedicalAdvanceDef>
 
   <MedicalAdvanceDef>
@@ -223,9 +247,12 @@
   <MedicalAdvanceDef>
     <defName>Advance_Biochemistry</defName>
     <label>biochemistry</label>
-    <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread.</description>
+    <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread, and with transfusion and a safe caesarean, death in childbirth becomes rare.</description>
     <research>Biochemistry</research>
     <tendedInfectionImmunityFactor>1.5</tendedInfectionImmunityFactor>
+    <!-- Modern obstetrics: antibiotics, transfusion, the safe caesarean. See the header. -->
+    <maternalDeathFactor>0.25</maternalDeathFactor>
+    <stillbirthFactor>0.5</stillbirthFactor>
   </MedicalAdvanceDef>
 
 </Defs>

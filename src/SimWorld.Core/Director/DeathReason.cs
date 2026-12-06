@@ -113,6 +113,8 @@ namespace SimWorld.Director
                     return who + " died of exposure to the cold or heat.";
                 case DeathCause.Disease:
                     return who + " died of illness" + Caught(from) + ".";
+                case DeathCause.Childbirth:
+                    return who + " died giving birth.";
                 case DeathCause.Injury:
                     return occasion != null
                         ? who + " was killed " + occasion + "."
