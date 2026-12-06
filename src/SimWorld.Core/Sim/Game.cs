@@ -390,6 +390,9 @@ namespace SimWorld.Sim
         /// (<see cref="SimWorld.World.Siting.FoundingGround"/>): the founding band is not set down on bare sand
         /// to starve. Only this founding path does that; later settlements may still land on hard ground.
         ///
+        /// <para/><b>And deep soil on the tile</b> (<see cref="SimWorld.World.Siting.FoundingGround.SoilFactor"/>): the first
+        /// towns stood on floodplains, not in hill rainforest, and without it every bench seed founded there.
+        ///
         /// <para/><b>And ground with a summer long enough to bring that crop in</b> (<see cref="GrowsLongEnoughToFound"/>).
         /// A translation, not a port: RimWorld's player reads a tile's growing period in the world inspector before
         /// settling, and this method is the one choosing. Without it a band of twenty was founded on a tundra
@@ -426,7 +429,7 @@ namespace SimWorld.Sim
             for (int i = 0; i < grid.TilesCount; i++)
             {
                 if (grid.Tiles[i].WaterCovered) continue;
-                float score = SimWorld.World.Siting.SiteScorer.Score(grid, i, weights);
+                float score = SimWorld.World.Siting.SiteScorer.Score(grid, i, weights) * SimWorld.World.Siting.FoundingGround.SoilFactor(grid, i);
                 bool farms = score > 0f && SimWorld.World.Siting.FoundingGround.CanFarm(grid.Tiles[i])
                     && GrowsLongEnoughToFound(world, i, growingDaysNeeded);
 

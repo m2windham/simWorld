@@ -57,7 +57,7 @@ namespace SimWorld.Tests.Map
         }
 
         private static Game NewSoloGame(string seed) =>
-            Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed), bandSize: 20);
 
         /// <summary>Same two-step every live-map test in this codebase uses — attention <b>and</b> a real,
         /// generated interior — since <see cref="MapCommands"/> resolves its map exactly as

@@ -34,7 +34,7 @@ namespace SimWorld.Tests.PlayerIntervention
         [Fact]
         public void Cancelling_a_half_built_wall_stops_it_and_gives_back_what_was_delivered()
         {
-            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "half-built-wall", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "half-built-wall", subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of("half-built-wall"), bandSize: 20);
             Settlement home = game.CivilizationTarget.Seat!;
             GodCommands.OpenSettlement(home.tile);
             CoreMap map = home.InteriorMap!;

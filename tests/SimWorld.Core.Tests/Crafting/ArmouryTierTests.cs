@@ -101,7 +101,7 @@ namespace SimWorld.Tests.Crafting
 
         private static CraftingTown Open(global::SimWorld.Scenario.Scenario scenario, string seed, int band)
         {
-            Game game = Game.NewGame(scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: band);
+            Game game = Game.NewGame(scenario, seed, subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed), bandSize: band);
             global::SimWorld.World.Settlement settlement = game.World!.worldObjects.OfType<global::SimWorld.World.Settlement>().First();
             Assert.Equal(global::SimWorld.God.View.GodCommandOutcome.Done, global::SimWorld.God.View.GodCommands.OpenSettlement(settlement.tile).Outcome);
             CoreMap map = settlement.InteriorMap!;
