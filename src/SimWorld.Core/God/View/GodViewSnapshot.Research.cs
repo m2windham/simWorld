@@ -97,11 +97,15 @@ namespace SimWorld.God.View
     {
         internal ResearchOverview(
             string? currentProjectDefName, float currentProjectProgressPercent,
-            IReadOnlyList<ResearchProjectOption> projects)
+            IReadOnlyList<ResearchProjectOption> projects,
+            bool chosenByPlayer, int? researchPickTicksLeft, string? suggestedProjectDefName)
         {
             CurrentProjectDefName = currentProjectDefName;
             CurrentProjectProgressPercent = currentProjectProgressPercent;
             Projects = projects;
+            ChosenByPlayer = chosenByPlayer;
+            ResearchPickTicksLeft = researchPickTicksLeft;
+            SuggestedProjectDefName = suggestedProjectDefName;
         }
 
         /// <summary>The defName of <see cref="ResearchManager.CurrentProj"/>, or null when nothing is
@@ -114,6 +118,33 @@ namespace SimWorld.God.View
         /// <summary>Every loaded project — current, available, finished, and locked alike — so a host can
         /// draw the whole tree from one read rather than asking three different questions.</summary>
         public IReadOnlyList<ResearchProjectOption> Projects { get; }
+
+        /// <summary>Whether the current project is one the player named with
+        /// <see cref="GodCommands.SetResearchProject"/>, rather than the scholars' own pick or an edict's focus.
+        /// False with nothing current.</summary>
+        public bool ChosenByPlayer { get; }
+
+        /// <summary>
+        /// A project has just finished and the next one is still the player's to pick (host ux-plan 2.2, core
+        /// request C3). The scholars do not wait: they have already begun <see cref="SuggestedProjectDefName"/>,
+        /// or will at their next look, and if the player says nothing that pick stands. Answer with
+        /// <see cref="GodCommands.SetResearchProject"/>: naming the suggestion confirms it, naming another
+        /// changes course, and progress on the suggestion stays banked either way. False once the player picks
+        /// or <see cref="ResearchPickTicksLeft"/> runs out. See <see cref="ResearchPickTuning"/>.
+        /// </summary>
+        public bool AwaitingResearchPick => ResearchPickTicksLeft.HasValue;
+
+        /// <summary>Game ticks left in the pick window while <see cref="AwaitingResearchPick"/>; null otherwise.</summary>
+        public int? ResearchPickTicksLeft { get; }
+
+        /// <summary><see cref="ResearchPickTicksLeft"/> as "5 hours"; null when no pick is awaited.</summary>
+        public string? ResearchPickTimeLeftText =>
+            ResearchPickTicksLeft.HasValue ? GenDate.ToStringTicksToPeriod(ResearchPickTicksLeft.Value) : null;
+
+        /// <summary>The scholars' pick while <see cref="AwaitingResearchPick"/>: the project they have begun, or
+        /// the one <see cref="ResearchAgenda.NextProject"/> would choose when they have not looked yet. Null when
+        /// no pick is awaited or nothing can be started.</summary>
+        public string? SuggestedProjectDefName { get; }
 
         internal static ResearchOverview Capture()
         {
@@ -128,8 +159,18 @@ namespace SimWorld.God.View
                 projects.Add(ResearchProjectOption.For(def, def == current));
             }
 
+            int? pickLeft = null;
+            string? suggested = null;
+            int left = manager.PickOpenUntilTick - Find.TickManager.TicksGame;
+            if (manager.PickOpenUntilTick >= 0 && left > 0 && !manager.CurrentChosenByPlayer)
+            {
+                pickLeft = left;
+                suggested = current != null ? current.defName : ResearchAgenda.NextProject()?.defName;
+            }
+
             return new ResearchOverview(
-                current?.defName, current == null ? 0f : manager.ProgressPercent(current), projects);
+                current?.defName, current == null ? 0f : manager.ProgressPercent(current), projects,
+                manager.CurrentChosenByPlayer, pickLeft, suggested);
         }
     }
 

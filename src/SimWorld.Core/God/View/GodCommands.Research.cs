@@ -57,7 +57,14 @@ namespace SimWorld.God.View
 
             if (manager.CurrentProj == project)
             {
-                return GodCommandResult.NoChange(project.LabelCap + " is already the current research project.");
+                if (manager.CurrentChosenByPlayer)
+                {
+                    return GodCommandResult.NoChange(project.LabelCap + " is already the current research project.");
+                }
+
+                // The scholars' own pick, confirmed: it becomes the player's, and the open question closes.
+                manager.SetProjectByPlayer(project);
+                return GodCommandResult.Done(project.LabelCap + " stays the civilization's research focus.");
             }
 
             if (project.IsFinished)
@@ -71,7 +78,7 @@ namespace SimWorld.God.View
                     project.LabelCap + " is locked behind " + UnmetPrerequisitesOf(project) + ".");
             }
 
-            manager.CurrentProj = project;
+            manager.SetProjectByPlayer(project);
             return GodCommandResult.Done(project.LabelCap + " is now the civilization's research focus.");
         }
 
