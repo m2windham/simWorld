@@ -187,7 +187,8 @@ namespace SimWorld.AI
 
         /// <summary>Every material the blueprints and frames on the map still need delivered, plus the fixed
         /// ingredients of every bill a bench would start now (RepeatCount: its remaining count; TargetCount: up to
-        /// its target; Forever: <see cref="MiningTuning.ForeverBillIterations"/>).</summary>
+        /// its target; Forever: <see cref="MiningTuning.ForeverBillIterations"/>), plus the coal the boilers burning
+        /// it want in their yard (<see cref="Economy.SettlementFuelStock.MinedFuelWanted"/>).</summary>
         public static Dictionary<ThingDef, int> MaterialsNeeded(Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -202,6 +203,8 @@ namespace SimWorld.AI
             // A weapon bill takes any stuff on the ladder, so it names no fixed def above; the ladder says which
             // mined stuff (flint, for a stone-age knife) it is short of (crafting.materialladder).
             foreach (KeyValuePair<ThingDef, int> raw in MaterialLadder.RawWanted(map)) Add(needs, raw.Key, raw.Value);
+            // A boiler that burns coal wants its coal yard kept (backlog 32): dug as the fires want it, as wood is felled.
+            foreach (KeyValuePair<ThingDef, int> fuel in Economy.SettlementFuelStock.MinedFuelWanted(map)) Add(needs, fuel.Key, fuel.Value);
             return needs;
         }
 

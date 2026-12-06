@@ -47,7 +47,7 @@
   <DepositDef>
     <defName>Coal</defName>
     <label>coal</label>
-    <description>Seams laid down in ancient swamp and floodplain ground, distinct from Ore's hills and mountains.</description>
+    <description>Seams laid down in ancient swamp and floodplain ground, and in buried basins that run under hill country too.</description>
   </DepositDef>
 
   <DepositDef>

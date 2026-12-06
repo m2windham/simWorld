@@ -127,6 +127,36 @@ namespace SimWorld.World
         /// the same idea as <see cref="ArableFloodplainBonus"/> and <see cref="ClayFloodplainMagnitude"/>.</summary>
         public const float CoalFloodplainBonus = 0.2f;
 
+        // ---- Coal measures (backlog 32). The swamp reading above describes where coal forms, not where it lies
+        // now: the coal an industrial town dug was laid down hundreds of millions of years before, and the ground
+        // has been lifted and folded since. The coalfields that fired the real industrial age sat as often under
+        // hill country as under plains (South Wales and the Pennines, the Ruhr's low hills, the Appalachian
+        // plateau), and they owed nothing to where a swamp lies today. So coal also comes from buried basins
+        // that ignore the present terrain: a slow noise field over the globe, its top share of land carrying
+        // seams. Read with the swamp term as whichever is stronger. Before this, coal was barred from every
+        // hill, the founding scorer put the first town in the hills for its ore and defence, and no bench town in
+        // four seeds had coal within a caravan's reach (backlog 32). Every number here is this port's own
+        // judgement; the tests pin the share in a band and that coal still does not follow ore. ----
+
+        /// <summary>The share of land tiles a buried coal basin underlies. Unsourced: a judgement that workable
+        /// coal is common, as it was across the industrial world, without being everywhere.</summary>
+        public const float CoalMeasuresLandShare = 0.2f;
+
+        /// <summary>Magnitude at the edge of a basin, rising to 1 at its heart; above <c>CoalSupply.LocalCoalFloor</c>
+        /// so every basin tile counts as coal in reach.</summary>
+        public const float CoalMeasuresEdgeMagnitude = 0.3f;
+
+        /// <summary>How the present terrain over a basin scales its seams: full on plains and gentle hills, a
+        /// little less under large hills where the strata are cut by valleys, much less in mountains where they
+        /// are folded thin, and none on impassable ground.</summary>
+        public const float CoalMeasuresLargeHillsFactor = 0.8f;
+
+        public const float CoalMeasuresMountainousFactor = 0.4f;
+
+        /// <summary>The basin noise's frequency over the unit sphere: low, so a basin spans a handful of tiles
+        /// rather than one, as a coalfield spans a region.</summary>
+        public const double CoalMeasuresFrequency = 3.0;
+
         // ---- Salt ----
 
         /// <summary>Magnitude for a tile touching open ocean (not a lake) — salt panning/harvesting.</summary>

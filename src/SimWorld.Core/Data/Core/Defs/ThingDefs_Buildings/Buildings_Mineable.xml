@@ -65,6 +65,9 @@
     <mineableThing>Coal</mineableThing>
     <mineableYield>50</mineableYield>
     <mineableScatterCommonality>0.35</mineableScatterCommonality>
+    <!-- Unsourced (backlog 32): a seam runs on through the rock, longer than any ore pocket. The tile's Coal
+         deposit places these (GenStep_RocksAndMountains.PlaceCoalSeams); the ore pool's odd coal vein grows the same. -->
+    <mineableScatterLumpSizeRange>15~40</mineableScatterLumpSizeRange>
     <statBases>
       <MaxHitPoints>250</MaxHitPoints>
     </statBases>

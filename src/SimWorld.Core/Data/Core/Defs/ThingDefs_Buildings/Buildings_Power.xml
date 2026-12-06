@@ -43,8 +43,8 @@
 
   <ThingDef>
     <defName>WoodFiredGenerator</defName>
-    <label>wood-fired generator</label>
-    <description>Produces power by consuming wood. Must be fueled by hand.</description>
+    <label>steam generator</label>
+    <description>A firebox, a boiler and an engine turning a dynamo. Burns wood, or coal where the town can dig it, and must be stoked by hand.</description>
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>PassThroughOnly</passability>
@@ -73,9 +73,15 @@
         <fuelCapacity>75.0</fuelCapacity>
         <!-- Not RimWorld's: kept full while switched off, so it starts when the grid calls on it (see the field). -->
         <refuelWhileSwitchedOff>true</refuelWhileSwitchedOff>
+        <!-- Coal as well as wood (backlog 32): a boiler's firebox takes either, and the industrial age's ran on
+             coal wherever a town could get it. One unit of either fills one unit of the tank: the port counts fuel
+             in units, as RimWorld does, and a seam cell yields fifty where a tree yields a fraction of that, which
+             is coal's real advantage of more heat from less ground. A town mines it for the fire once a seam lies in
+             reach (AI.MiningInitiative, SettlementFuelStock). -->
         <fuelFilter>
           <thingDefs>
             <li>WoodLog</li>
+            <li>Coal</li>
           </thingDefs>
         </fuelFilter>
       </li>
