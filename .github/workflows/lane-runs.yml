@@ -1,7 +1,8 @@
 name: lane-runs
 
-# Full suites, 21-seed benches and era arcs for lane branches, so they stay off the dev PC.
-# Runs only on a push to ci/lane-runs; edit the refs below to choose what is measured.
+# Long before/after arcs for lane branches, so they stay off the dev PC.
+# Runs only on a push to ci/lane-runs; edit the SHAs and seeds below to choose what is measured.
+# Each arm/seed is one job (the same command tools/bench/compare.py runs); the report job pools them.
 on:
   push:
     branches: [ci/lane-runs]
@@ -13,90 +14,51 @@ concurrency:
   group: lane-runs
   cancel-in-progress: true
 
+env:
+  BEFORE: dd543aad52c0169988e1f928611992e14b1ec79e # integration/2026-11 (PR 159)
+  AFTER: ad89daba38c82d1d83c67bec72f8767218e76849 # aa/33-steel (PR 160)
+  DAYS: "900"
+
 jobs:
-  suite:
-    strategy:
-      fail-fast: false
-      matrix:
-        ref:
-          - { name: raidfix, sha: 93eac84d59cdfc4142ee582037d7b6051f886da2 }
-    name: suite ${{ matrix.ref.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref.sha }}" }
-      - uses: actions/setup-dotnet@v4
-        with: { global-json-file: global.json }
-      - run: uname -a; nproc; git rev-parse HEAD
-      - name: Test
-        run: |
-          set -o pipefail
-          dotnet test tests/SimWorld.Core.Tests -c Release 2>&1 | tee suite.log
-      - if: always()
-        run: grep -E "^(Passed|Failed)!" suite.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "suite-${{ matrix.ref.name }}", path: suite.log }
-
-  bench:
-    strategy:
-      fail-fast: false
-      matrix:
-        ref:
-          - { name: raidfix, sha: 93eac84d59cdfc4142ee582037d7b6051f886da2 }
-        threats: ["false", "true"]
-        shard:
-          - { n: 1, runs: "20:105 20:99 20:777 20:2024 20:12345 20:31337 20:101" }
-          - { n: 2, runs: "20:102 20:103 20:104 20:106 20:107 20:108 20:109 20:110" }
-          - { n: 3, runs: "40:777 40:12345 40:201 40:202 40:203 40:204" }
-    name: bench ${{ matrix.ref.name }} threats=${{ matrix.threats }} ${{ matrix.shard.n }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref.sha }}" }
-      - uses: actions/setup-dotnet@v4
-        with: { global-json-file: global.json }
-      - run: dotnet build tools/bench/SimWorld.Bench -c Release
-      - name: Bench
-        env:
-          RUNS: ${{ matrix.shard.runs }}
-          THREATS: ${{ matrix.threats }}
-        run: |
-          mkdir out
-          export THREATS
-          printf '%s\n' $RUNS | xargs -P "$(nproc)" -I{} bash -c '
-            r={}; b=${r%%:*}; s=${r##*:}
-            dotnet run -c Release --no-build --project tools/bench/SimWorld.Bench -- --suite storyteller --solo false --days 60 --threats "$THREATS" --band "$b" --seed "$s" > "out/st_${b}_${s}.txt" 2>&1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "bench-${{ matrix.ref.name }}-threats-${{ matrix.threats }}-${{ matrix.shard.n }}", path: out }
-
   arc:
     strategy:
       fail-fast: false
       matrix:
-        run:
-          - { name: raidfix-20-99-on, sha: 93eac84d59cdfc4142ee582037d7b6051f886da2, threats: "true", pop: "20:99" }
-          - { name: raidfix-20-101-on, sha: 93eac84d59cdfc4142ee582037d7b6051f886da2, threats: "true", pop: "20:101" }
-          - { name: raidfix-40-201-on, sha: 93eac84d59cdfc4142ee582037d7b6051f886da2, threats: "true", pop: "40:201" }
-          - { name: raidfix-40-201-off, sha: 93eac84d59cdfc4142ee582037d7b6051f886da2, threats: "false", pop: "40:201" }
-    name: arc ${{ matrix.run.name }}
+        arm: [before, after]
+        seed: [7, 8, 9, 11, 99, 101, 102, 2025]
+    name: arc ${{ matrix.arm }} ${{ matrix.seed }}
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 350
     steps:
+      - id: sha
+        run: echo "sha=${{ matrix.arm == 'before' && env.BEFORE || env.AFTER }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.run.sha }}" }
+        with: { ref: "${{ steps.sha.outputs.sha }}" }
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: global.json }
-      - run: dotnet build tools/bench/SimWorld.Bench -c Release
-      - name: Arc, 10 years
-        env:
-          POP: ${{ matrix.run.pop }}
+      - run: git rev-parse HEAD; nproc
+      - run: dotnet build -c Release tools/bench/SimWorld.Bench/SimWorld.Bench.csproj -v q -nologo
+      - name: Arc
         run: |
-          set -o pipefail +e
-          timeout 300m dotnet run -c Release --no-build --project tools/bench/SimWorld.Bench -- --suite arc --days 600 --arc-every 30 --solo false --threats ${{ matrix.run.threats }} --band "${POP%%:*}" --seed "${POP##*:}" 2>&1 | tee arc.txt; rc=$?; echo "arc exit $rc" | tee -a arc.txt; exit $rc
+          set +e
+          timeout 340m dotnet artifacts/bin/SimWorld.Bench/release/SimWorld.Bench.dll --suite arc --arc-every 30 --band 20 --solo false --threats true --death-detail true --days "$DAYS" --seed ${{ matrix.seed }} > ${{ matrix.arm }}-${{ matrix.seed }}.txt 2>&1
+          echo "arc exit $?"; tail -3 ${{ matrix.arm }}-${{ matrix.seed }}.txt
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "arc-${{ matrix.run.name }}", path: arc.txt }
+        with: { name: "arc-${{ matrix.arm }}-${{ matrix.seed }}", path: "${{ matrix.arm }}-${{ matrix.seed }}.txt" }
+
+  report:
+    needs: arc
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.AFTER }}" }
+      - uses: actions/download-artifact@v4
+        with: { path: runs, pattern: "arc-*", merge-multiple: true }
+      - run: |
+          ls runs
+          python3 tools/bench/compare.py report --before 'runs/before-*.txt' --after 'runs/after-*.txt' | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: report, path: report.md }
