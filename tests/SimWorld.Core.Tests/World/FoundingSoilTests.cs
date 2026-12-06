@@ -32,17 +32,21 @@ namespace SimWorld.Tests.World
                 "founding-soil", 0.3f, OverallRainfall.Normal, OverallTemperature.Normal,
                 OverallPopulation.Normal, "FoundingSoil", 3, soloStart: true);
             WorldGrid grid = world.grid;
+            int tile = Enumerable.Range(0, grid.TilesCount).First(i => !grid.Tiles[i].WaterCovered);
 
-            int bare = Enumerable.Range(0, grid.TilesCount)
-                .First(i => !grid.Tiles[i].WaterCovered && grid.Tiles[i].DepositMagnitude(DepositDefOf.ArableSoil) <= 0f);
-            int deep = Enumerable.Range(0, grid.TilesCount)
-                .First(i => grid.Tiles[i].DepositMagnitude(DepositDefOf.ArableSoil) >= FoundingGround.FoundingArableFloor);
-            int some = Enumerable.Range(0, grid.TilesCount)
-                .First(i => grid.Tiles[i].DepositMagnitude(DepositDefOf.ArableSoil) is > 0f and < FoundingGround.FoundingArableFloor);
+            float FactorWith(float soil)
+            {
+                grid.Tiles[tile].deposits.RemoveAll(d => d.def == DepositDefOf.ArableSoil);
+                if (soil > 0f) grid.Tiles[tile].deposits.Add(new TileDeposit(DepositDefOf.ArableSoil, soil));
+                return FoundingGround.SoilFactor(grid, tile);
+            }
 
-            Assert.Equal(FoundingGround.FoundingNoSoilShare, FoundingGround.SoilFactor(grid, bare), 4);
-            Assert.Equal(1f, FoundingGround.SoilFactor(grid, deep), 4);
-            Assert.InRange(FoundingGround.SoilFactor(grid, some), FoundingGround.FoundingNoSoilShare + 0.0001f, 0.9999f);
+            Assert.Equal(FoundingGround.FoundingNoSoilShare, FactorWith(0f), 4);
+            Assert.Equal(1f, FactorWith(FoundingGround.FoundingArableFloor), 4);
+            Assert.Equal(1f, FactorWith(0.9f), 4);
+            float half = FactorWith(FoundingGround.FoundingArableFloor / 2f);
+            Assert.InRange(half, FoundingGround.FoundingNoSoilShare + 0.0001f, 0.9999f);
+            Assert.True(FactorWith(FoundingGround.FoundingArableFloor * 0.75f) > half);
         }
 
         /// <summary>Seeds 7, 8 and 11 founded in tropical rainforest on hills with no deep soil at all before this.</summary>
