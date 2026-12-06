@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using SimWorld.Defs;
 using SimWorld.Sim;
 using SimWorld.World;
 
@@ -104,9 +105,40 @@ namespace SimWorld.Director
                 }
             }
 
-            if (biomesRead == 0) return Props.baseMtbDays * difficultyFactor;
+            float prevention = PreventionFactor(Props.category);
+            if (biomesRead == 0) return Props.baseMtbDays * difficultyFactor / prevention;
             if (ratePerDay <= 0f) return float.PositiveInfinity; // every settlement sits in a biome that never sickens anyone.
-            return 1f / ratePerDay * appetite * difficultyFactor;
+            return 1f / ratePerDay * appetite * difficultyFactor / prevention;
+        }
+
+        /// <summary>
+        /// How much of the category's disease still gets through what the civilization knows (backlog 21): the
+        /// mean of each disease's <see cref="Health.MedicalPractice.OutbreakChanceFactor"/>, weighted by its
+        /// incident's base chance, so 1 when nothing is known and, say, 0.6 once quarantine and sewers have cut
+        /// plague without touching flu. It stretches the mean time between diseases; the pick then weighs each
+        /// disease by its own factor (<see cref="StorytellerComp.IncidentChanceFinal"/>), so each disease's own
+        /// rate falls by exactly its own factor. Reads every def of the category, not only those usable now, so
+        /// the rate does not hang on who happens to be sick.
+        ///
+        /// <para/><b>Why.</b> The epidemiological transition: European plague outbreaks recurred every decade or
+        /// so after 1348 and were gone from the west after Marseille in 1720, a retreat credited in large part to
+        /// quarantine and the lazaretto (Ragusa 1377, Venice 1423), and infectious mortality in England fell by
+        /// most of its weight between 1850 and 1950, much of it before any cure, through sewers and clean water.
+        /// Before this, an Information-age town caught plague exactly as often as a band of hunters did.
+        /// </summary>
+        public static float PreventionFactor(IncidentCategoryDef? category)
+        {
+            if (category == null) return 1f;
+            float weight = 0f, through = 0f;
+            IReadOnlyList<IncidentDef> all = DefDatabase<IncidentDef>.AllDefsListForReading;
+            for (int i = 0; i < all.Count; i++)
+            {
+                IncidentDef d = all[i];
+                if (d.category != category || d.diseaseIncident == null || d.baseChance <= 0f) continue;
+                weight += d.baseChance;
+                through += d.baseChance * Health.MedicalPractice.OutbreakChanceFactor(d.diseaseIncident);
+            }
+            return weight <= 0f ? 1f : through / weight;
         }
 
         /// <summary>The biome of the world tile a settlement stands on, or null when no world is current or

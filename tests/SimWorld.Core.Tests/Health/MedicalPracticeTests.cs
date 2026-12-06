@@ -91,6 +91,16 @@ namespace SimWorld.Tests.Health
             }
             foreach (MedicalAdvanceDef a in all)
             {
+                // Sanitation is a works project, not a medical one, and that is the history: public health was dug
+                // before it was prescribed. Its advance only keeps disease out; it changes nothing about care.
+                if (a.research.defName == "Sanitation")
+                {
+                    Assert.Equal(1f, a.tendedWoundInfectionFactor);
+                    Assert.Equal(0f, a.tendQualityOffset);
+                    Assert.Equal(1f, a.wardImmunityFactor);
+                    Assert.NotEmpty(a.outbreakAgainst);
+                    continue;
+                }
                 Assert.Contains("MedicineHealth", a.research.tags ?? new List<string>());
             }
         }
@@ -104,6 +114,49 @@ namespace SimWorld.Tests.Health
             Assert.Equal(1f, MedicalPractice.SurgerySuccessFactor());
             Assert.Equal(1f, MedicalPractice.BonePermanentInjuryFactor());
             Assert.False(MedicalPractice.KeepsWards());
+            Assert.Equal(1f, MedicalPractice.OutbreakChanceFactor(Plague));
+            Assert.Equal(1f, MedicalPractice.OutbreakChanceFactor(Flu));
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Keeping disease out (backlog 21)
+        // ------------------------------------------------------------------------------------------------
+
+        private static HediffDef Plague => DefDatabase<HediffDef>.GetNamed("Plague");
+
+        /// <summary>
+        /// Plague grows rarer at each step that history credits with keeping it out (sewers, then quarantine,
+        /// then the carrier known) and never reaches zero: plague is still caught in the world today. Asserted as
+        /// an ordering and a floor, not as the factors themselves.
+        /// </summary>
+        [Fact]
+        public void Plague_comes_less_often_with_sewers_then_quarantine_then_the_flea_known_but_never_never()
+        {
+            float none = MedicalPractice.OutbreakChanceFactor(Plague);
+            Learn("Sanitation");
+            float sewers = MedicalPractice.OutbreakChanceFactor(Plague);
+            Learn("Hospitals");
+            float quarantine = MedicalPractice.OutbreakChanceFactor(Plague);
+            Learn("GermTheory");
+            float carrier = MedicalPractice.OutbreakChanceFactor(Plague);
+
+            Assert.Equal(1f, none);
+            Assert.True(sewers < none, "sewers: " + sewers);
+            Assert.True(quarantine < sewers, "quarantine: " + quarantine);
+            Assert.True(carrier < quarantine, "carrier: " + carrier);
+            Assert.True(carrier > 0f);
+        }
+
+        /// <summary>Flu is spread by breath: no sewer or lazaretto slowed it, so none of those steps touches it.
+        /// Prevention also never reaches the sick themselves: a citizen who does catch plague recovers no faster.</summary>
+        [Fact]
+        public void Flu_is_not_kept_out_by_sewers_or_quarantine_and_prevention_does_not_cure()
+        {
+            Pawn citizen = NewHuman();
+            float immunityBefore = MedicalPractice.ImmunityGainFactor(citizen, Plague);
+            Learn("Sanitation", "Hospitals", "GermTheory");
+            Assert.Equal(1f, MedicalPractice.OutbreakChanceFactor(Flu));
+            Assert.Equal(immunityBefore, MedicalPractice.ImmunityGainFactor(citizen, Plague), 5);
         }
 
         // ------------------------------------------------------------------------------------------------

@@ -58,7 +58,10 @@ namespace SimWorld.Director
 
         /// <summary>
         /// Final selection weight for a def: its base chance, scaled for threat categories by the storyteller's
-        /// population-intent factor (RimWorld: <c>RimWorld.StorytellerUtilityPopulation.PopulationIntent</c>).
+        /// population-intent factor (RimWorld: <c>RimWorld.StorytellerUtilityPopulation.PopulationIntent</c>),
+        /// and for a disease by what the civilization knows to keep it out
+        /// (<see cref="Health.MedicalPractice.OutbreakChanceFactor"/>, backlog 21; this port's own, RimWorld's
+        /// research never touches how often disease comes).
         /// </summary>
         protected static float IncidentChanceFinal(IncidentDef incidentDef, IIncidentTarget target)
         {
@@ -67,6 +70,7 @@ namespace SimWorld.Director
             {
                 chance *= StorytellerUtilityPopulation.PopulationIntentFactor(Find.Storyteller.def, target.PlayerPawnsForStoryteller.Count());
             }
+            if (incidentDef.diseaseIncident != null) chance *= Health.MedicalPractice.OutbreakChanceFactor(incidentDef.diseaseIncident);
             return Math.Max(chance, 0f);
         }
 
