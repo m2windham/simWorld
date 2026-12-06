@@ -116,6 +116,7 @@ namespace SimWorld.Bench.Suites
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
             var interval = Stopwatch.StartNew();
             int births = 0;
+            int stillbirths = 0;
             int chronicleSeen = 0;
             long ticks = 0;
             int finishedSeen = 0;
@@ -149,7 +150,8 @@ namespace SimWorld.Bench.Suites
                 }
 
                 wear.Daily(game.CivilizationTarget.Seat ?? home);
-                births += BirthsSince(ref chronicleSeen);
+                births += BirthsSince(ref chronicleSeen, out int stillbornToday);
+                stillbirths += stillbornToday;
 
                 if (opt.SaveAtDay > 0 && day == opt.SaveAtDay && opt.SavePath != null)
                 {
@@ -222,7 +224,7 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine();
             Console.WriteLine(DwellingReading.Line(game.CivilizationTarget.Seat ?? home));
             Console.WriteLine();
-            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births));
+            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths));
         }
 
         /// <summary>
@@ -233,7 +235,7 @@ namespace SimWorld.Bench.Suites
         /// </summary>
         private static string ResultLine(
             int seed, List<Sample> samples, List<(int Day, string From, string To)> derived, ResearchManager research,
-            RaidReading raids, HomeLifeReading homeLife, int births)
+            RaidReading raids, HomeLifeReading homeLife, int births, int stillbirths)
         {
             Sample last = samples[samples.Count - 1];
             List<Sample> taken = samples.Skip(1).ToList();
@@ -256,6 +258,7 @@ namespace SimWorld.Bench.Suites
                 "raidLargest=" + raids.LargestPoints.ToString("0", CultureInfo.InvariantCulture),
                 "deaths=" + Find.Storyteller.deaths.Total.ToString(CultureInfo.InvariantCulture),
                 "births=" + births.ToString(CultureInfo.InvariantCulture),
+                "stillbirths=" + stillbirths.ToString(CultureInfo.InvariantCulture),
             };
             foreach (DeathCause c in (DeathCause[])Enum.GetValues(typeof(DeathCause)))
             {
@@ -282,14 +285,17 @@ namespace SimWorld.Bench.Suites
         /// <summary>Births written to the chronicle since the last call (<c>FamilyManager</c> writes every one as
         /// "Birth: ..."). Read from the chronicle rather than the curated moments, which keep only some births; called
         /// once a day, and the chronicle is trimmed from the front only past hundreds of entries, so a day's lines are
-        /// always still there. <paramref name="seenTick"/> is the last tick already counted.</summary>
-        private static int BirthsSince(ref int seenTick)
+        /// always still there. <paramref name="seenTick"/> is the last tick already counted. Children born dead
+        /// (<c>"Stillborn: ..."</c>, backlog 20) are not births; they come back in <paramref name="stillborn"/>.</summary>
+        private static int BirthsSince(ref int seenTick, out int stillborn)
         {
             IReadOnlyList<ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
             int n = 0, latest = seenTick;
+            stillborn = 0;
             for (int i = chronicle.Count - 1; i >= 0 && chronicle[i].tick > seenTick; i--)
             {
                 if (chronicle[i].incidentDefName.StartsWith("Birth: ", StringComparison.Ordinal)) n++;
+                else if (chronicle[i].incidentDefName.StartsWith("Stillborn: ", StringComparison.Ordinal)) stillborn++;
                 if (chronicle[i].tick > latest) latest = chronicle[i].tick;
             }
             seenTick = latest;

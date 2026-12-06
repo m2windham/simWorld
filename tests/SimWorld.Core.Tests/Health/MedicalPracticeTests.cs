@@ -83,7 +83,7 @@ namespace SimWorld.Tests.Health
             var covered = new HashSet<string>(all.Select(a => a.research.defName));
             foreach (string step in new[]
             {
-                "HerbalRemedies", "BoneSetting", "WoundCare", "Medicine", "Surgery", "PublicHygiene", "Hospitals",
+                "HerbalRemedies", "BoneSetting", "WoundCare", "Midwifery", "Medicine", "Surgery", "PublicHygiene", "Hospitals",
                 "Anatomy", "Pharmacology", "Antiseptics", "Anesthesia", "GermTheory", "Vaccination", "Biochemistry",
             })
             {

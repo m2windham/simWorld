@@ -83,6 +83,32 @@ namespace SimWorld.Health
             return f;
         }
 
+        /// <summary>Product of <see cref="MedicalAdvanceDef.maternalDeathFactor"/> over every known advance
+        /// (backlog 20). Read by <see cref="Pawns.ChildbirthRisk"/>.</summary>
+        public static float MaternalDeathFactor()
+        {
+            float f = 1f;
+            IReadOnlyList<MedicalAdvanceDef> all = Advances;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].maternalDeathFactor != 1f && Known(all[i])) f *= all[i].maternalDeathFactor;
+            }
+            return f;
+        }
+
+        /// <summary>Product of <see cref="MedicalAdvanceDef.stillbirthFactor"/> over every known advance
+        /// (backlog 20). Read by <see cref="Pawns.ChildbirthRisk"/>.</summary>
+        public static float StillbirthFactor()
+        {
+            float f = 1f;
+            IReadOnlyList<MedicalAdvanceDef> all = Advances;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].stillbirthFactor != 1f && Known(all[i])) f *= all[i].stillbirthFactor;
+            }
+            return f;
+        }
+
         /// <summary>Sum of <see cref="MedicalAdvanceDef.tendQualityOffset"/> over every known advance.</summary>
         public static float TendQualityOffset()
         {

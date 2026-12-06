@@ -30,5 +30,9 @@ namespace SimWorld.Pawns
         /// <summary>Hypothermia or heatstroke: the air killed them. Last, so the death ledger's positional
         /// save (<c>countsByCause</c>) still loads older games, which simply have no entry for it.</summary>
         Exposure,
+
+        /// <summary>A mother lost giving birth (<see cref="ChildbirthRisk"/>, backlog 20). Last, for the same
+        /// positional-save reason as <see cref="Exposure"/>.</summary>
+        Childbirth,
     }
 }

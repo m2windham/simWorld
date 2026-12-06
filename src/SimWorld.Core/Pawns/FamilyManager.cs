@@ -176,10 +176,48 @@ namespace SimWorld.Pawns
                 float chance = ComputeBirthChance(mood, foodSecure);
                 if (!Rand.Chance(chance)) continue;
 
-                Pawn newborn = DoBirth(family, a, b);
-                population.Add(newborn);
-                byId[newborn.thingIDNumber] = newborn;
+                // What can go wrong at a birth (backlog 20; ChildbirthRisk has the record behind the numbers).
+                // Both rolled every birth, in this order, so the stream does not depend on which came true.
+                bool stillborn = Rand.Chance(ChildbirthRisk.StillbirthChance());
+                bool motherLost = Rand.Chance(ChildbirthRisk.MaternalDeathChance());
+
+                if (stillborn)
+                {
+                    RecordStillbirth(family, a, b);
+                }
+                else
+                {
+                    Pawn newborn = DoBirth(family, a, b);
+                    population.Add(newborn);
+                    byId[newborn.thingIDNumber] = newborn;
+                }
+
+                if (motherLost)
+                {
+                    Pawn? mother = ChildbirthRisk.MotherOf(a, b);
+                    if (mother != null) HandleDeath(mother, DeathCause.Childbirth, byId);
+                }
             }
+        }
+
+        /// <summary>
+        /// A child born dead. No pawn is made, as none lived; the household still waits its usual spacing before
+        /// the next (the pregnancy happened), both parents carry the loss as a memory, and the chronicle says so
+        /// under its own prefix, so a reader counting <c>"Birth: "</c> lines counts live births only.
+        /// </summary>
+        private static void RecordStillbirth(Family family, Pawn parentA, Pawn parentB)
+        {
+            family.lastBirthTick = Find.TickManager.TicksGame;
+            GrieveStillbirth(parentA);
+            GrieveStillbirth(parentB);
+            string household = string.IsNullOrEmpty(family.surname) ? "a household" : "the " + family.surname + " household";
+            Find.Storyteller.RecordChronicle("Stillborn: a child of " + household + " was born dead.");
+        }
+
+        private static void GrieveStillbirth(Pawn parent)
+        {
+            if (ChildbirthThoughtDefOf.Stillbirth == null) return;
+            parent.needs?.mood?.thoughts?.memories?.TryGainMemory(ChildbirthThoughtDefOf.Stillbirth);
         }
 
         /// <summary>

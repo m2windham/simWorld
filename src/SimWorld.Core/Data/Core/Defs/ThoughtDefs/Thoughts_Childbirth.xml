@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <!--
+    A child born dead (backlog 20, Pawns.ChildbirthRisk). Only the two parents carry it: a stillbirth was a
+    family's grief, and the settlement at large did not mourn it as it mourned a citizen (KnowColonistDied).
+    Heavier and longer than hearing of a neighbour's death; this port's own size, not a RimWorld number.
+    A mother who dies giving birth is mourned through the ordinary death path, like any citizen.
+  -->
+  <ThoughtDef>
+    <defName>Stillbirth</defName>
+    <durationDays>20</durationDays>
+    <stackLimit>2</stackLimit>
+    <nullifyingTraits>
+      <li>Psychopath</li>
+    </nullifyingTraits>
+    <stages>
+      <li>
+        <label>our child was stillborn</label>
+        <description>Our baby never drew breath.</description>
+        <baseMoodEffect>-10</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>
