@@ -25,6 +25,19 @@
       Industrial x2     carbolic irrigation of infected wounds (Lister, then Carrel-Dakin in 1915), capped at
                         RimWorld's own tend
 
+    Keeping disease out (outbreakChanceFactor on outbreakAgainst, backlog 21) is a third line, read by the
+    storyteller: it changes how often a disease strikes the civilization, never how ill the one who catches it
+    gets. Flu is spread by breath and nothing before vaccination slowed it much, so only plague is listed:
+      Classical  x0.8  sewers and refuse carted out of town, fewer rats and fleas (the Sanitation project's own
+                       promise); a modest cut, since Rome's sewers did not spare it the Antonine plague
+      Medieval   x0.5  quarantine and the lazaretto, the plague hospital outside the walls (Ragusa's forty days,
+                       1377; Venice's Lazzaretto Vecchio, 1423); the retreat of plague from western Europe by 1720
+                       is credited in large part to quarantine and the cordon
+      Information x0.5 the carrier known (Yersin 1894, Simond's flea 1898): rat and flea control
+    So a Medieval or Industrial town catches plague at 0.4 of a Stone Age band's rate, an Information one at 0.2.
+    Each factor is this port's own reading of that record, not a measured number; MedicalPracticeTests pins the
+    shape (each step rarer, never zero, flu untouched until vaccination).
+
     Nothing here makes injury safe: bleeding, destroyed parts and untended wounds kill as before, and an
     infection still has to be fought by the body, only from a stronger position.
 
@@ -84,6 +97,21 @@
     <surgerySuccessFactor>1.05</surgerySuccessFactor>
   </MedicalAdvanceDef>
 
+  <!--
+    Sanitation is a works project (tagged ConstructionSettlement, not MedicineHealth), and that is the history:
+    public health was dug before it was prescribed. Its own description promises the sewers keep disease out.
+  -->
+  <MedicalAdvanceDef>
+    <defName>Advance_Sanitation</defName>
+    <label>sanitation</label>
+    <description>Covered sewers and refuse carted out of town: fewer rats about the houses, and plague comes less often.</description>
+    <research>Sanitation</research>
+    <outbreakAgainst>
+      <li>Plague</li>
+    </outbreakAgainst>
+    <outbreakChanceFactor>0.8</outbreakChanceFactor>
+  </MedicalAdvanceDef>
+
   <MedicalAdvanceDef>
     <defName>Advance_PublicHygiene</defName>
     <label>public hygiene</label>
@@ -104,10 +132,15 @@
   <MedicalAdvanceDef>
     <defName>Advance_Hospitals</defName>
     <label>hospitals</label>
-    <description>The sick are kept and nursed in a ward of the communal hall, and the wounded are carried there first.</description>
+    <description>The sick are kept and nursed in a ward of the communal hall, the wounded are carried there first, and plague is kept out by quarantine.</description>
     <research>Hospitals</research>
     <wardTendQualityOffset>0.10</wardTendQualityOffset>
     <wardImmunityFactor>1.04</wardImmunityFactor>
+    <!-- Quarantine: the lazaretto was the plague hospital. See the header. -->
+    <outbreakAgainst>
+      <li>Plague</li>
+    </outbreakAgainst>
+    <outbreakChanceFactor>0.5</outbreakChanceFactor>
   </MedicalAdvanceDef>
 
   <MedicalAdvanceDef>
@@ -157,6 +190,11 @@
     <description>Knowing what causes infection: instruments and dressings are sterilised, not merely cleaned.</description>
     <research>GermTheory</research>
     <tendedWoundInfectionFactor>0.6</tendedWoundInfectionFactor>
+    <!-- The carrier known (rat and flea): see the header. -->
+    <outbreakAgainst>
+      <li>Plague</li>
+    </outbreakAgainst>
+    <outbreakChanceFactor>0.5</outbreakChanceFactor>
   </MedicalAdvanceDef>
 
   <!--
