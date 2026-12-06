@@ -65,7 +65,7 @@ namespace SimWorld.Tests.Building
             CoreMap.ResetMapIdCounter();
             var v = new Village
             {
-                Game = Game.NewGame(DefDatabase<ScenarioDef>.GetNamed("TribalStart").scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20),
+                Game = Game.NewGame(DefDatabase<ScenarioDef>.GetNamed("TribalStart").scenario, seed, subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed), bandSize: 20),
             };
             v.Settlement = v.Game.World!.worldObjects.OfType<Settlement>().First();
             Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(v.Settlement.tile).Outcome);

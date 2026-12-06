@@ -66,5 +66,18 @@ namespace SimWorld.Tests.World
                 + soil.ToString("0.00", CultureInfo.InvariantCulture));
             Assert.True(FoundingGround.CanFarm(tile));
         }
+
+        /// <summary>Soil steers only the game's own pick. A player who names a tile founds there, even on the
+        /// rainforest hill seed 7 used to be given, where there is no deep soil at all.</summary>
+        [Fact]
+        public void A_start_tile_the_player_names_still_wins_over_the_soil()
+        {
+            const int RainforestHill = 324;
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "7", subdivisionOverride: 3, soloStart: true,
+                startTile: RainforestHill, bandSize: 20);
+
+            Assert.Equal(RainforestHill, game.CivilizationTarget.Seat!.tile);
+            Assert.Equal(0f, Find.World!.grid.Tiles[RainforestHill].DepositMagnitude(DepositDefOf.ArableSoil));
+        }
     }
 }

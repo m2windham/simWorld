@@ -56,7 +56,7 @@ namespace SimWorld.Tests.Map
         private static ThingDef Def(string name) => DefDatabase<ThingDef>.GetNamed(name);
 
         private static Game NewSoloGame(string seed) =>
-            Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed), bandSize: 20);
 
         /// <summary>Founds a settlement and opens it — attention <b>and</b> a generated interior.
         /// <see cref="MapCommands"/> resolves its map off <c>Find.God.Attention.FocusedSettlement</c> and has

@@ -46,7 +46,7 @@ namespace SimWorld.Tests.God
 
         private static (Settlement settlement, CoreMap map, List<Pawn> citizens) Opened(string seed)
         {
-            Game game = Game.NewGame(DefDatabase<ScenarioDef>.GetNamed("AgrarianVillage").scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            Game game = Game.NewGame(DefDatabase<ScenarioDef>.GetNamed("AgrarianVillage").scenario, seed, subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed), bandSize: 20);
             Settlement settlement = game.World!.worldObjects.OfType<Settlement>().First();
             Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(settlement.tile).Outcome);
             CoreMap map = settlement.InteriorMap!;
