@@ -132,6 +132,10 @@ namespace SimWorld.God.View
             CurrentEraLabel = current?.LabelCap;
             NextEraDefName = next?.defName;
             NextEraLabel = next?.LabelCap;
+            List<EraDef> ladder = ResearchManager.OrderedEras();
+            CurrentEraOrder = current == null ? -1 : ladder.IndexOf(current);
+            NextEraOrder = next == null ? (int?)null : ladder.IndexOf(next);
+            EraCount = ladder.Count;
             ReachedEraDefName = mastered?.defName;
             ReachedEraLabel = mastered?.LabelCap;
             FrontierEraDefName = next == null && current != null && current.IsComplete ? null : current?.defName;
@@ -172,6 +176,18 @@ namespace SimWorld.God.View
         public string? NextEraDefName { get; }
 
         public string? NextEraLabel { get; }
+
+        /// <summary>Where the current era stands on the ladder: 0 for the first era, counting up in the order the
+        /// core walks for progress (<see cref="EraDef.order"/>). -1 only when no era is loaded. A host bands by
+        /// this ("before Bronze", "Industrial or later") rather than by naming defNames, so an era the core adds
+        /// or renames lands in the right band without a host edit.</summary>
+        public int CurrentEraOrder { get; }
+
+        /// <summary>The <see cref="CurrentEraOrder"/> of <see cref="NextEraDefName"/>; null in the last era.</summary>
+        public int? NextEraOrder { get; }
+
+        /// <summary>How many eras the ladder holds, so the last one is <c>EraCount - 1</c>.</summary>
+        public int EraCount { get; }
 
         /// <summary>The era mastered: the one before the current era; null in the first.</summary>
         public string? ReachedEraDefName { get; }
