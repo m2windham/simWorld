@@ -299,7 +299,9 @@ namespace SimWorld.Research
         }
 
         /// <summary>Every loaded era, earliest first. A later, still-empty era (no seed content yet) sorts after one with content.</summary>
-        private static List<EraDef> OrderedEras()
+        /// <summary>Every era in ladder order (<see cref="EraDef.order"/>): the list <see cref="NextEra"/> and
+        /// <see cref="MasteredEra"/> step through, and the one <c>EraOutlook.CurrentEraOrder</c> indexes.</summary>
+        internal static List<EraDef> OrderedEras()
         {
             var eras = new List<EraDef>(DefDatabase<EraDef>.AllDefsListForReading);
             eras.Sort((a, b) => a.order.CompareTo(b.order));

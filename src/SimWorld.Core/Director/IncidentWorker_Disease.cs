@@ -65,6 +65,25 @@ namespace SimWorld.Director
         /// is promoted there because the player is looking at their settlement, and demoted the instant that
         /// stops being true) — so this needs no second lookup of which settlement the god currently has open.
         /// </summary>
+        /// <summary>The settlement whose roster holds <paramref name="pawn"/>, as a place; null when none does.
+        /// For an unwatched citizen, who is on no map: the letter still says which town it happened in.</summary>
+        private static EventLocation? SettlementLocationOf(Pawn pawn)
+        {
+            World.World? world = Find.World;
+            if (world == null) return null;
+            IReadOnlyList<World.WorldObject> objects = world.worldObjects;
+            for (int i = 0; i < objects.Count; i++)
+            {
+                if (!(objects[i] is World.Settlement settlement)) continue;
+                IReadOnlyList<Pawn> roster = settlement.Citizens;
+                for (int c = 0; c < roster.Count; c++)
+                {
+                    if (roster[c] == pawn) return new EventLocation(settlement.tile);
+                }
+            }
+            return null;
+        }
+
         private static void SendLetter(Pawn pawn, HediffDef disease)
         {
             bool watched = pawn.tier.Tier == PawnTier.Full;
@@ -73,8 +92,10 @@ namespace SimWorld.Director
                 ? $"{pawn.Label} has come down with {diseaseLabel}."
                 : $"Word reaches you late: {pawn.Label} has come down with {diseaseLabel} while your attention was elsewhere.";
 
-            Find.LetterStack?.ReceiveLetter(
+            Letter? letter = Find.LetterStack?.ReceiveLetter(
                 "Disease: " + pawn.Label, text, LetterDefOf.NegativeEvent, new List<string> { pawn.GetUniqueLoadID() });
+            // Where they fell ill, or at least which settlement: a letter about somewhere (host ux-plan C5).
+            if (letter != null) letter.location = EventLocation.Of(pawn) ?? SettlementLocationOf(pawn);
         }
     }
 }
