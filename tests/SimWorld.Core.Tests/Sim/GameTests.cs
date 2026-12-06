@@ -140,6 +140,8 @@ namespace SimWorld.Tests.Sim
             Game game = NewSoloGame();
 
             Assert.Single(game.TickManager.PreTickers);
+            // 22 since the apothecary joined them (SimWorld.Crafting.ApothecaryInitiative.Tick, which raises
+            // the bench and keeps its medicine bill once Pharmacology and Antiseptics are known). It was
             // 21 since the graveyard joined them
             // (SimWorld.Building.GraveyardInitiative.Tick, which digs a grave for each of the settlement's own dead
             // lying on a map and lays the one dump for everyone else's — GraveyardIsWiredTests is what proves the
@@ -158,7 +160,7 @@ namespace SimWorld.Tests.Sim
             // (SimWorld.Economy.SettlementStockInitiative.Tick and SimWorld.Crafting.GuildInitiative.Tick),
             // the works initiative (SimWorld.Building.SettlementWorksInitiative.Tick) made it 14 and the
             // stonework initiative (SimWorld.Crafting.StonecutterInitiative.Tick) made it 13.
-            Assert.Equal(21, game.TickManager.PostTickers.Count);
+            Assert.Equal(22, game.TickManager.PostTickers.Count);
         }
 
         [Fact]
