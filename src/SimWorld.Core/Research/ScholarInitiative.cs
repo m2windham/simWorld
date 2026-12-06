@@ -22,14 +22,21 @@ namespace SimWorld.Research
         public const int ScholarsPerBench = 2;
 
         /// <summary>
-        /// How many more seats of learning a town raises while an edict sends its people to study (patronage of
-        /// learning, mass higher education). A patron did not only order people to their desks; it paid for the
-        /// desks: the Medici's academy, the Abbasid House of Wisdom, the post-war universities. With dedicated
-        /// scholars already keeping the town's benches staffed, the push alone left little to fill, so the decree
-        /// also doubles the benches the town wants (and so its scholars). Unsourced as a literal; pinned by
-        /// <c>EdictProgressionMapTests</c> as "more benches under the decree", not as this number.
+        /// The share of its benches a town adds while an edict sends its people to study (patronage of learning,
+        /// mass higher education), rounded up so even a one-bench village gains a desk. A patron did not only order
+        /// people to their desks; it paid for some more of them: the Medici's academy, the Abbasid House of Wisdom,
+        /// the post-war universities. With dedicated scholars already keeping the town's benches staffed, the push
+        /// alone left little to fill, so the decree adds desks too. A quarter, not double: doubling put 14 to 24
+        /// benches and up to 55 people at study in a town of 60, and brought every era from the Medieval on 60 to
+        /// 90 days sooner than the same decree did before scholars, where a quarter more restores its old margin
+        /// of about a month. Unsourced as a literal; pinned by <c>EdictProgressionMapTests</c> as "more benches
+        /// under the decree" and by <c>ScholarTests</c> as "fewer than double", not as this number.
         /// </summary>
-        public const int DecreedBenchFactor = 2;
+        public const float DecreedBenchShare = 0.25f;
+
+        /// <summary>The benches a town wants while study is decreed, from the <paramref name="ordinary"/> count.</summary>
+        public static int DecreedBenches(int ordinary) =>
+            ordinary <= 0 ? ordinary : ordinary + (int)Math.Ceiling(ordinary * DecreedBenchShare);
     }
 
     /// <summary>

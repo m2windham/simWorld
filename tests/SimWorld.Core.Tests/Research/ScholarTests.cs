@@ -168,5 +168,19 @@ namespace SimWorld.Tests.Research
             ScholarInitiative.Tick(town, map);
             Assert.True(Scholars(people.Where(p => !p.Spawned)) == 0, "a scholar who left the map gives up the seat");
         }
+
+        [Fact]
+        public void A_decree_adds_some_desks_but_never_doubles_a_town_of_learning()
+        {
+            // A patron paid for more desks, not for a second academy: every town gains at least one under the
+            // decree, and from a few benches up it gains fewer than it already had (backlog 43).
+            Assert.Equal(0, ScholarTuning.DecreedBenches(0));
+            for (int ordinary = 1; ordinary <= 30; ordinary++)
+            {
+                int decreed = ScholarTuning.DecreedBenches(ordinary);
+                Assert.True(decreed > ordinary, $"{decreed} benches under the decree for {ordinary} ordinary");
+                if (ordinary >= 3) Assert.True(decreed < 2 * ordinary, $"{decreed} benches under the decree for {ordinary} ordinary");
+            }
+        }
     }
 }
