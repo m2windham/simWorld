@@ -136,6 +136,6 @@ namespace SimWorld.Economy
         /// <see cref="Faction.TryAffectGoodwillWith"/> will actually move.</summary>
         private static bool CanMoveGoodwill(Faction? ours, Faction? theirs) =>
             ours != null && theirs != null && !ReferenceEquals(ours, theirs)
-            && !ours.def.permanentEnemy && !theirs.def.permanentEnemy;
+            && !ours.IsPermanentEnemy && !theirs.IsPermanentEnemy;
     }
 }

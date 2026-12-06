@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Opening and cleaning an infection the body is losing to (backlog 67). Doctor work between urgent tending
+       (100) and routine tending (90): a festering wound that is winning outranks a fresh dressing, a bleed does
+       not wait for it. Its own file (CLAUDE.md). See SimWorld.AI.WorkGiver_ExciseInfection. -->
+
+  <WorkGiverDef>
+    <defName>DoctorExciseInfection</defName>
+    <label>clean out infections</label>
+    <verb>operate on</verb>
+    <gerund>operating on</gerund>
+    <workType>Doctor</workType>
+    <priorityInType>95</priorityInType>
+    <giverClass>SimWorld.AI.WorkGiver_ExciseInfection</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

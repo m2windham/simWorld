@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 
+using SimWorld.Health;
 using SimWorld.Pawns;
 using SimWorld.Sim;
 
@@ -53,17 +54,24 @@ namespace SimWorld.Director
         /// (<see cref="StorytellerDeathEvents.Notify_PawnDied"/>, which charges every death of ours): two
         /// events at two times, which RimWorld charges separately too.
         ///
-        /// <para/><b>Not yet RimWorld's rule, and recorded here so it is not mistaken for it.</b> RimWorld
-        /// charges a downing only when <c>dinfo</c> is present and <c>ExternalViolenceFor</c> the pawn, and
-        /// holds it until the end of the tick so that a pawn downed and killed in the same tick is charged
-        /// for the death alone (<c>StoryWatcher_Adaptation.pawnsJustDownedThisTick</c>). This port charges any
-        /// downing except one the life stage imposes, at once. So it charges a collapse from blood loss,
-        /// hunger or disease, which RimWorld does not.
+        /// <para/><b>Only violence counts, and only once the tick is over.</b> RimWorld's rule, read in the
+        /// decompile's <c>StoryWatcher_Adaptation.Notify_PawnEvent</c>: a downing is charged only when the blow's
+        /// <see cref="DamageInfo"/> is present and its damage is external violence, and it is queued
+        /// (<c>pawnsJustDownedThisTick</c>) so that a pawn downed and killed in the same tick is charged for the
+        /// death alone. A collapse from blood loss, hunger, disease or exhaustion has no blow behind it and moves
+        /// nothing: the curve measures how hard the civilization is being hit, and a citizen fainting from hunger
+        /// is not that. The death, if it comes, is still charged, whatever it was
+        /// (<see cref="StorytellerDeathEvents"/>). This port used to charge every downing at once, which counted a
+        /// raid's casualty twice when the blow that downed them also killed them, and eased the storyteller for
+        /// every collapse from want.
         /// </summary>
-        public static bool Notify_PawnDowned(Pawn pawn)
+        /// <param name="pawn">Who went down.</param>
+        /// <param name="dinfo">The blow that put them down, or null when nothing struck them.</param>
+        public static bool Notify_PawnDowned(Pawn pawn, DamageInfo? dinfo)
         {
+            if (dinfo == null || !dinfo.Def.externalViolence) return false;
             if (!IsCivilizationMember(pawn)) return false;
-            Find.Storyteller.adaptation.Notify_ColonistDowned(LivingMemberCount());
+            Find.Storyteller.adaptation.Notify_ColonistDownedThisTick(pawn, LivingMemberCount());
             return true;
         }
 

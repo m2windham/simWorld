@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 
 using SimWorld.Defs;
 using SimWorld.Director;
 using SimWorld.Factions;
+using SimWorld.Health;
 using SimWorld.Pawns;
 using SimWorld.Sim;
 using SimWorld.Tests.Content;
@@ -33,6 +35,14 @@ namespace SimWorld.Tests.Director
     /// What downing does have, and death did not, is that the funnel runs for raiders and animals as well as
     /// for citizens: the guard those tests pin is the whole reason
     /// <see cref="StorytellerPawnEvents"/> exists as a class rather than as one more line.
+    ///
+    /// <para/><b>Only a beating counts, and only once the tick is over (backlog 58).</b> The hook used to
+    /// charge every downing the moment it happened: a citizen fainting from hunger eased the storyteller as
+    /// much as one clubbed in a raid, and a citizen shot dead in one blow paid for a downing and a death.
+    /// RimWorld's <c>StoryWatcher_Adaptation.Notify_PawnEvent</c> does neither: a downing counts only when the
+    /// blow that caused it was external violence, it waits in <c>pawnsJustDownedThisTick</c>, and a death in
+    /// the same tick takes it back out. The fixtures here down citizens with real blows through the damage
+    /// workers, and resolve the tick as the game does, through <see cref="Storyteller.StorytellerTick"/>.
     /// </summary>
     public class DownedAdaptationTests : ContentTestBase
     {
@@ -77,6 +87,30 @@ namespace SimWorld.Tests.Director
         private static Faction Raiders() =>
             new Faction(DefDatabase<FactionDef>.GetNamed("RoughOutlanders"), "Rough", "F_Rough");
 
+        /// <summary>Clubs the pawn about the legs, through the real damage worker, until it cannot stand.
+        /// Asserted alive: a downing, not a killing.</summary>
+        private static void Beat(Pawn pawn) => HurtUntilDown(pawn, DamageDefOf.Blunt);
+
+        /// <summary>The same, with a damage that is not violence (a surgeon's knife), so the classification is
+        /// the only thing that differs.</summary>
+        private static void HurtUntilDown(Pawn pawn, DamageDef damage)
+        {
+            List<BodyPartRecord> legs = pawn.RaceProps.body!.AllParts.Where(p => p.def.defName.Contains("Leg")).ToList();
+            Assert.NotEmpty(legs);
+            for (int i = 0; i < 60 && !pawn.health.Downed; i++)
+            {
+                BodyPartRecord leg = legs[i % legs.Count];
+                damage.Worker.Apply(new DamageInfo(damage, 6f, hitPart: leg), pawn);
+            }
+            Assert.True(pawn.health.Downed, "the blows never put the pawn down");
+            Assert.False(pawn.Dead, "the blows killed the pawn instead of downing it");
+        }
+
+        /// <summary>The end of the tick: what the storyteller's post-ticker does first every tick, without the
+        /// incident interval it also runs on tick zero (whose own adaptation tick would blur the arithmetic).
+        /// The wiring itself is pinned by <see cref="The_game_clock_resolves_the_tick_through_the_storytellers_post_ticker"/>.</summary>
+        private static void EndOfTick() => Adaptation.ResolveDownedThisTick();
+
         // ---- the headline ----
 
         [Fact]
@@ -86,9 +120,10 @@ namespace SimWorld.Tests.Director
             Pawn citizen = NewHuman("Citizen");
             CivilizationOf(citizen);
 
-            // Through the real funnel — the health tracker's own mobile-to-down transition, not the hook by
-            // hand. Before this lane nothing in the core raised Notify_ColonistDowned at all.
-            citizen.health.ForceDowned = true;
+            // Through the real funnel — blows through the damage worker, the health tracker's own mobile-to-down
+            // transition, and the end of the tick — not the hook by hand.
+            Beat(citizen);
+            EndOfTick();
 
             Assert.True(citizen.health.Downed);
             Assert.True(Adaptation.AdaptDays < quiet,
@@ -105,7 +140,8 @@ namespace SimWorld.Tests.Director
             Pawn citizen = NewHuman("Citizen");
             CivilizationOf(citizen);
 
-            citizen.health.ForceDowned = true;
+            Beat(citizen);
+            EndOfTick();
             float costOfDowning = quiet - Adaptation.AdaptDays;
 
             float beforeDeath = Adaptation.AdaptDays;
@@ -126,10 +162,12 @@ namespace SimWorld.Tests.Director
             Pawn citizen = NewHuman("Citizen");
             CivilizationOf(citizen);
 
-            citizen.health.ForceDowned = true;
+            Beat(citizen);
+            EndOfTick();
             float afterDowning = Adaptation.AdaptDays;
             Assert.Equal(quiet - Downed, afterDowning, 4);
 
+            // Dying a later tick (here, on the ground): the downing stands, it was its own bad news.
             // Pawn_HealthTracker.Kill sets the dead state directly and never passes back through MakeDowned,
             // so the downing is not charged again on the way out. The death is charged, once, whatever it was:
             // this one carries no DamageInfo, like a bleed-out, and RimWorld's AdaptationEvent.Died does not
@@ -147,12 +185,17 @@ namespace SimWorld.Tests.Director
             Pawn citizen = NewHuman("Citizen");
             CivilizationOf(citizen);
 
-            citizen.health.ForceDowned = true;
+            Beat(citizen);
+            EndOfTick();
             float afterDowning = Adaptation.AdaptDays;
 
             // Every later health re-check on an already-downed pawn (a hediff tick, another hit) re-enters
             // the same state machine; only the mobile-to-down transition may charge.
-            for (int i = 0; i < 20; i++) citizen.health.CheckForStateChange(null, null);
+            for (int i = 0; i < 20; i++)
+            {
+                citizen.health.CheckForStateChange(new DamageInfo(DamageDefOf.Blunt, 1f), null);
+                EndOfTick();
+            }
 
             Assert.True(citizen.health.Downed);
             Assert.Equal(afterDowning, Adaptation.AdaptDays, 4);
@@ -168,10 +211,12 @@ namespace SimWorld.Tests.Director
             Pawn citizen = NewHuman("Citizen");
             CivilizationOf(citizen);
 
-            citizen.health.ForceDowned = true;
-            citizen.health.ForceDowned = false;
+            Beat(citizen);
+            EndOfTick();
+            foreach (Hediff h in citizen.health.hediffSet.hediffs.ToList()) citizen.health.RemoveHediff(h);
             Assert.False(citizen.health.Downed);
-            citizen.health.ForceDowned = true;
+            Beat(citizen);
+            EndOfTick();
 
             Assert.Equal(quiet - 2f * Downed, Adaptation.AdaptDays, 4);
         }
@@ -189,7 +234,8 @@ namespace SimWorld.Tests.Director
 
             Pawn raider = NewHuman("Raider");
             raider.faction = Raiders();
-            raider.health.ForceDowned = true;
+            Beat(raider);
+            EndOfTick();
 
             Assert.True(raider.health.Downed);
             Assert.Equal(quiet, Adaptation.AdaptDays, 4);
@@ -204,7 +250,8 @@ namespace SimWorld.Tests.Director
             var husky = new Pawn(Husky, "Dog");
             CivilizationOf(husky);
 
-            husky.health.ForceDowned = true;
+            Beat(husky);
+            EndOfTick();
 
             Assert.True(husky.health.Downed);
             Assert.Equal(quiet, Adaptation.AdaptDays, 4);
@@ -218,11 +265,99 @@ namespace SimWorld.Tests.Director
             float quiet = BuildQuietTime();
             Pawn stranger = NewHuman("Stranger");
 
-            stranger.health.ForceDowned = true;
+            Beat(stranger);
+            EndOfTick();
 
             Assert.True(stranger.health.Downed);
             Assert.Equal(quiet, Adaptation.AdaptDays, 4);
-            Assert.False(StorytellerPawnEvents.Notify_PawnDowned(stranger));
+            Assert.False(StorytellerPawnEvents.Notify_PawnDowned(stranger, new DamageInfo(DamageDefOf.Blunt, 1f)));
+        }
+
+        // ---- violence, and the end of the tick (backlog 58) ----
+
+        [Fact]
+        public void A_citizen_who_collapses_without_a_blow_does_not_move_it()
+        {
+            // Fainting from hunger, sickness or exhaustion: the health tracker downs them with no DamageInfo at
+            // all. Nothing attacked the settlement; RimWorld's adaptation does not count it, and neither do we.
+            float quiet = BuildQuietTime();
+            Pawn citizen = NewHuman("Citizen");
+            CivilizationOf(citizen);
+
+            citizen.health.ForceDowned = true;
+            EndOfTick();
+
+            Assert.True(citizen.health.Downed);
+            Assert.Equal(quiet, Adaptation.AdaptDays, 4);
+        }
+
+        [Fact]
+        public void A_citizen_downed_by_a_wound_that_is_not_violence_does_not_move_it()
+        {
+            // The same legs, the same wounds, through the same worker, but a surgeon's knife
+            // (externalViolence false). Only the classification differs from the beating above, so it is the
+            // classification that is being read.
+            float quiet = BuildQuietTime();
+            Pawn citizen = NewHuman("Patient");
+            CivilizationOf(citizen);
+
+            HurtUntilDown(citizen, SurgeryDamageDefOf.SurgicalCut);
+            EndOfTick();
+
+            Assert.Equal(quiet, Adaptation.AdaptDays, 4);
+        }
+
+        [Fact]
+        public void A_downing_waits_for_the_end_of_the_tick()
+        {
+            float quiet = BuildQuietTime();
+            Pawn citizen = NewHuman("Citizen");
+            CivilizationOf(citizen);
+
+            Beat(citizen);
+
+            Assert.Equal(1, Adaptation.PendingDowned);
+            Assert.Equal(quiet, Adaptation.AdaptDays, 4);
+
+            EndOfTick();
+
+            Assert.Equal(0, Adaptation.PendingDowned);
+            Assert.Equal(quiet - Downed, Adaptation.AdaptDays, 4);
+        }
+
+        [Fact]
+        public void A_citizen_cut_down_and_killed_in_the_same_tick_pays_only_for_the_death()
+        {
+            // One fight, one outcome: a man felled and finished in the same moment is a death, not a downing
+            // and a death. RimWorld takes the pending downing back out when the death arrives that tick.
+            float quiet = BuildQuietTime();
+            Pawn citizen = NewHuman("Citizen");
+            CivilizationOf(citizen);
+
+            Beat(citizen);
+            citizen.health.Kill(new DamageInfo(DamageDefOf.Blunt, 999f), null);
+            EndOfTick();
+
+            Assert.True(citizen.Dead);
+            Assert.Equal(0, Adaptation.PendingDowned);
+            Assert.Equal(quiet - Death, Adaptation.AdaptDays, 4);
+        }
+
+        [Fact]
+        public void The_game_clock_resolves_the_tick_through_the_storytellers_post_ticker()
+        {
+            // The wiring, not the method: the storyteller runs as a post-ticker in the real game loop
+            // (Game.cs), after everything that could have downed or killed someone that tick.
+            float quiet = BuildQuietTime();
+            Pawn citizen = NewHuman("Citizen");
+            CivilizationOf(citizen);
+            TickManager tm = Find.TickManager;
+            tm.PostTickers.Add(_ => Find.Storyteller.StorytellerTick());
+
+            Beat(citizen);
+            tm.DoSingleTick();
+
+            Assert.Equal(quiet - Downed, Adaptation.AdaptDays, 4);
         }
 
         // ---- persistence ----
@@ -235,7 +370,8 @@ namespace SimWorld.Tests.Director
             float quiet = BuildQuietTime();
             Pawn citizen = NewHuman("Citizen");
             CivilizationOf(citizen);
-            citizen.health.ForceDowned = true;
+            Beat(citizen);
+            EndOfTick();
 
             float afterDowning = Adaptation.AdaptDays;
             Assert.True(afterDowning < quiet);

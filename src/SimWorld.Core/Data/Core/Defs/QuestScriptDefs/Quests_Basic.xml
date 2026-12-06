@@ -20,7 +20,7 @@
     <autoAccept>false</autoAccept>
     <!-- The offer letter's risk line is read off the demand itself (QuestOfferTerms.RiskText), with the figure
          and the rival's name; this text stands in only where a quest has no demand part to read. -->
-    <riskText>the silver is taken from your treasury when the demand falls due, and if the treasury cannot cover it the rival takes it badly</riskText>
+    <riskText>silver or goods are taken from your stores when the demand falls due, and if the stores cannot cover it the rival takes it badly</riskText>
     <!--
       This script used to set demandSilver, send the letter, wait out the offer and end Fail — always.
       Nothing read demandSilver, no coin moved either way, and refusing cost nothing, so "or threatens
@@ -40,8 +40,9 @@
       Who demands it (QuestNode_GetTributeDemander, TributeDemanders): any faction that really exists, is not
       your ally or bound by a pact, and is either clearly stronger than you or an enemy not hopelessly weaker. It
       used to be the first OutlanderCivilization in the world, which on a solo start does not exist until the
-      industrial era. The demand is the civilization's threat points scaled by the strength gap, and the
-      reprisal raid is sized to the demand. If the demander is gone by the day the demand falls due, the demand
+      industrial era. The demand is the civilization's threat points scaled by the strength gap, held to a tenth
+      (more from a stronger power, less from a weaker) of what the treasury could hand over, and paid in silver or
+      goods (TributeBurden, backlog 16); the reprisal raid is sized to the unheld figure. If the demander is gone by the day the demand falls due, the demand
       lapses: nothing is paid and nothing is punished.
     -->
     <root Class="SimWorld.Quests.QuestNode_Sequence">
@@ -60,6 +61,7 @@
           <delayTicksRef>expireTicks</delayTicksRef>
           <node Class="SimWorld.Quests.QuestNode_Tribute">
             <silverRef>demandSilver</silverRef>
+            <reprisalRef>demandSilver_reprisal</reprisalRef>
             <factionRef>demander</factionRef>
             <goodwillOnPayment>0</goodwillOnPayment>
             <goodwillOnRefusal>-15</goodwillOnRefusal>

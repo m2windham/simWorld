@@ -193,6 +193,7 @@ namespace SimWorld.Tests.Director
             Pawn raider = Raider();
 
             DownWithBleedingStumps(victim, raider);
+            Adaptation.ResolveDownedThisTick();   // the end of the tick the shots landed in
             Assert.True(victim.Downed, "two legs off should down them on the spot");
             Assert.False(victim.Dead, "the blows themselves must not kill, or this is the other test");
             float afterDowning = Adaptation.AdaptDays;

@@ -27,7 +27,9 @@ namespace SimWorld.Quests
     ///
     /// <para/><b>Where the silver comes from.</b> <see cref="QuestCivilization.TreasuryOf"/> — the same seat a
     /// reward is paid into. Symmetry is the point: a reward that lands in one ledger and a tribute taken from
-    /// another would be two different civilizations wearing one name.
+    /// another would be two different civilizations wearing one name. Paid in silver first and then in goods
+    /// worth carrying off, at market value (backlog 16, <see cref="TributeBurden"/>): tribute was paid in grain,
+    /// cattle and cloth wherever there was no coin, and a town that never trades has none.
     ///
     /// <para/><b>All or nothing.</b> A civilization that cannot cover the demand in full refuses; it does not
     /// hand over what it has. Two reasons. A tribute part-paid is not a tribute — the demanding faction either
@@ -57,8 +59,10 @@ namespace SimWorld.Quests
     /// <list type="bullet">
     /// <item>goodwill with them falls by <see cref="goodwillOnRefusal"/>, every time; and</item>
     /// <item>if that leaves them hostile, and they are able to raid yet (<see cref="FactionRaidRules.CanRaidYet"/>),
-    /// they raid once, <see cref="ReprisalRaidDelayTicks"/> later, at the demand's own figure as raid points —
-    /// the threat points the demand was set from, so a larger demand brings a larger raid. The raid is the
+    /// they raid once, <see cref="ReprisalRaidDelayTicks"/> later, at <see cref="ReprisalPoints"/> — the threat
+    /// points the demand was set from, before it was held to what the town can bear, so a stronger demander
+    /// brings a larger raid, held to a little more than an ordinary raid on the town as it stands
+    /// (<see cref="ReprisalSize"/>, backlog 69). The raid is the
     /// ordinary <see cref="IncidentWorker_RaidEnemy"/> carried out by that faction, through the storyteller's
     /// own queue.</item>
     /// </list>
@@ -83,6 +87,12 @@ namespace SimWorld.Quests
         /// <summary>How much silver is demanded. Rounded away from zero; a demand that rounds to nothing is
         /// treated as no demand at all and paid for free.</summary>
         public float silverDemanded;
+
+        /// <summary>The points a reprisal raid is sized to. 0 (a demand built without one, and saves from before
+        /// backlog 16) sizes it to <see cref="silverDemanded"/>, as it always was. The shipped script sets it to
+        /// what the demander could field, because the demand itself is now held to what the town can bear and a
+        /// modest demand refused does not buy a modest punishment (<see cref="TributeBurden"/>).</summary>
+        public float reprisalPoints;
 
         /// <summary>The faction doing the demanding, by <c>defName</c> (the shape
         /// <see cref="RewardRecord.factionDefName"/> already uses, and resolved the same deterministic way —
@@ -138,24 +148,26 @@ namespace SimWorld.Quests
                 return;
             }
             Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
-            int held = treasury != null && EconomyThingDefOf.Silver != null
-                ? treasury.StoreCountOf(EconomyThingDefOf.Silver)
-                : 0;
+            int held = Held(treasury);
 
             bool paid = demanded <= held;
             int handedOver = 0;
+            string handedText = "";
 
-            if (paid && demanded > 0 && treasury != null && EconomyThingDefOf.Silver != null)
+            if (paid && demanded > 0)
             {
-                treasury.AddStore(EconomyThingDefOf.Silver, -demanded);
-                handedOver = demanded;
+                TributeHandOver handOver = TributeBurden.TryHandOver(treasury, demanded);
+                handedOver = handOver.Total;
+                handedText = handOver.Description;
             }
 
             int goodwill = ApplyGoodwill(paid ? goodwillOnPayment : goodwillOnRefusal,
                 paid ? PaidReason : RefusedReason);
             int raidTick = paid ? -1 : QueueReprisalRaid();
+            if (paid && demanded > 0) BuyTruce();
 
-            Outcome = new TributeOutcome(paid, demanded, handedOver, held, goodwill, treasury?.name ?? "", raidTick, declined: false);
+            Outcome = new TributeOutcome(paid, demanded, handedOver, held, goodwill, treasury?.name ?? "", raidTick, declined: false,
+                handedOverText: handedText);
             RecordChronicle(Outcome.Value);
             if (raidTick >= 0) WarnOfRaid();
 
@@ -176,9 +188,7 @@ namespace SimWorld.Quests
             if (demanded <= 0) return;
 
             Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
-            int held = treasury != null && EconomyThingDefOf.Silver != null
-                ? treasury.StoreCountOf(EconomyThingDefOf.Silver)
-                : 0;
+            int held = Held(treasury);
 
             int goodwill = ApplyGoodwill(goodwillOnRefusal, RefusedReason);
             int raidTick = QueueReprisalRaid();
@@ -187,6 +197,13 @@ namespace SimWorld.Quests
             RecordChronicle(Outcome.Value);
             if (raidTick >= 0) WarnOfRaid();
         }
+
+        /// <summary>What <paramref name="treasury"/> could hand over now, in silver and goods at market value,
+        /// rounded down: the figure a demand is met or refused on (<see cref="TributeBurden.PayableValue"/>).</summary>
+        private static int Held(Settlement? treasury) => (int)TributeBurden.PayableValue(treasury);
+
+        /// <summary>The points a reprisal raid is sized to: <see cref="reprisalPoints"/>, or the demand without one.</summary>
+        public int ReprisalPoints => Rounded(reprisalPoints > 0f ? reprisalPoints : silverDemanded);
 
         /// <summary>The faction making the demand as it stands in this world, or null with none of its kind (a
         /// solo start) or no player faction to be refused by.</summary>
@@ -248,7 +265,8 @@ namespace SimWorld.Quests
             Faction? other = DemandingFaction();
             Faction? player = Find.FactionManager.OfPlayer;
             CivilizationTarget? target = QuestCivilization.Current;
-            int points = Rounded(silverDemanded);
+            // Held to what this town faces now, so a reprisal punishes and does not wipe out (backlog 69).
+            int points = target == null ? 0 : ReprisalSize.Points(ReprisalPoints, target);
             if (other == null || player == null || target == null || points <= 0) return -1;
             if (!player.HostileTo(other) || !FactionRaidRules.CanRaidYet(other)) return -1;
 
@@ -256,6 +274,37 @@ namespace SimWorld.Quests
             var parms = new IncidentParms { target = target, points = points, forced = true, faction = other };
             Find.Storyteller.incidentQueue.Add(new FiringIncident(IncidentDefOf.RaidEnemy, null, parms), fireTick);
             return fireTick;
+        }
+
+        /// <summary>How long a paid tribute keeps the demander's raiders away: one year (backlog 68). Danegeld bought
+        /// England a season or a few years at a time (991, 994, 1002, 1007, 1012), and the demand came round again;
+        /// tribute to the steppe was paid yearly. This port's own figure; tests pin that a paid demander does not
+        /// raid while it holds and may again once it lapses.</summary>
+        public const int TruceTicks = GenDate.TicksPerYear;
+
+        /// <summary>
+        /// What paying buys, beyond no reprisal (backlog 68): a truce of <see cref="TruceTicks"/>, during which the
+        /// demander's raiders stay away (<see cref="IncidentWorker_RaidEnemy.Sworn"/>), even a permanent enemy's; and,
+        /// once a raiding band has been paid often enough, the band settles on its land as a neighbour
+        /// (<see cref="Faction.TrySettleDown"/>). Before this a payment bought only the absence of the reprisal, and a
+        /// reaver band paid in full was back two weeks later on the storyteller's schedule.
+        /// </summary>
+        private void BuyTruce()
+        {
+            Faction? other = DemandingFaction();
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (other == null || player == null) return;
+            other.GrantTruce(player, TruceTicks);
+            if (!other.TrySettleDown(player)) return;
+
+            Find.Storyteller.RecordChronicle("Raiders settled: " + other.name + " took their tribute as their due and settled on their land as neighbours.");
+            Find.LetterStack.ReceiveLetter(new StandardLetter
+            {
+                def = LetterDefOf.PositiveEvent,
+                label = "Raiders settle down",
+                text = other.name + " have been paid often enough that raiding no longer pays them better than staying put. "
+                       + "They have settled on their land as wary neighbours: no longer at war with you, and open to gifts and treaties.",
+            });
         }
 
         /// <summary>A raid that arrives unannounced two days after a refusal reads as the storyteller's, not as
@@ -298,9 +347,10 @@ namespace SimWorld.Quests
             string line = outcome.Lapsed
                 ? "Tribute lapsed: " + Num(outcome.Demanded) + " silver was demanded by a power that is no more."
                 : outcome.Paid
-                ? "Tribute paid: " + Num(outcome.HandedOver) + " silver out of "
+                ? "Tribute paid: " + Num(outcome.HandedOver) + " silver's worth"
+                  + (outcome.HandedOverText.Length > 0 ? " (" + outcome.HandedOverText + ")" : "") + " out of "
                   + (outcome.Recipient.Length > 0 ? outcome.Recipient + "'s stores" : "the treasury") + "."
-                : "Tribute refused: " + Num(outcome.Demanded) + " silver demanded, "
+                : "Tribute refused: " + Num(outcome.Demanded) + " silver's worth demanded, "
                   + (outcome.Declined ? "offer turned down" : Num(outcome.Held) + " held")
                   + (outcome.GoodwillApplied != 0 ? ", goodwill down " + Num(-outcome.GoodwillApplied) : "")
                   + (outcome.RaidArrivalTick >= 0 ? ", a reprisal raid coming" : "") + ".";
@@ -316,6 +366,7 @@ namespace SimWorld.Quests
         {
             base.ExposeData();
             Scribe_Values.Look(ref silverDemanded, "silverDemanded");
+            Scribe_Values.Look(ref reprisalPoints, "reprisalPoints");
             Scribe_Values.Look(ref factionDefName, "factionDefName");
             Scribe_Values.Look(ref factionLoadId, "factionLoadId");
             Scribe_Values.Look(ref goodwillOnPayment, "goodwillOnPayment");
@@ -334,8 +385,9 @@ namespace SimWorld.Quests
     public readonly struct TributeOutcome
     {
         internal TributeOutcome(bool paid, int demanded, int handedOver, int held, int goodwillApplied, string recipient,
-            int raidArrivalTick = -1, bool declined = false, bool lapsed = false)
+            int raidArrivalTick = -1, bool declined = false, bool lapsed = false, string handedOverText = "")
         {
+            HandedOverText = handedOverText;
             Lapsed = lapsed;
             RaidArrivalTick = raidArrivalTick;
             Declined = declined;
@@ -354,10 +406,15 @@ namespace SimWorld.Quests
         /// <summary>Silver asked for, after rounding.</summary>
         public int Demanded { get; }
 
-        /// <summary>Silver that actually left the treasury — <see cref="Demanded"/> when paid, zero otherwise.</summary>
+        /// <summary>What actually left the treasury, silver and goods at market value: at least
+        /// <see cref="Demanded"/> when paid (whole units of a good can overshoot by a sliver), zero otherwise.</summary>
         public int HandedOver { get; }
 
-        /// <summary>Silver the treasury held when the demand arrived, which is what the decision was made on.</summary>
+        /// <summary>What it was paid in, "120 silver, 40 rice and 2 other goods"; "" when nothing was paid.</summary>
+        public string HandedOverText { get; }
+
+        /// <summary>What the treasury could hand over when the demand fell due, silver and goods at market value
+        /// (<see cref="TributeBurden.PayableValue"/>), which is what the decision was made on.</summary>
         public int Held { get; }
 
         /// <summary>Goodwill points that actually moved, in whichever direction. Zero when the demanding

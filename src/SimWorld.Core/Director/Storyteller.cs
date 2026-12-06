@@ -157,9 +157,13 @@ namespace SimWorld.Director
 
         public void DeregisterTarget(IIncidentTarget target) => allIncidentTargets.Remove(target);
 
-        /// <summary>Call once per game tick (RimWorld runs this from the map's post-tickers). Only acts every <see cref="IncidentCycleLengthTicks"/> ticks.</summary>
+        /// <summary>Call once per game tick (RimWorld runs this from the map's post-tickers). Charges this tick's downings
+        /// every tick (<see cref="StoryWatcher_Adaptation.ResolveDownedThisTick"/>); otherwise acts only every
+        /// <see cref="IncidentCycleLengthTicks"/> ticks.</summary>
         public void StorytellerTick()
         {
+            // The end of the tick for adaptation: downings that nothing killed this tick are charged now.
+            adaptation.ResolveDownedThisTick();
             if (Find.TickManager.TicksGame % IncidentCycleLengthTicks != 0) return;
             MakeIncidentsForInterval();
             incidentQueue.IncidentQueueTick();

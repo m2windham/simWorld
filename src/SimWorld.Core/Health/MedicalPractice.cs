@@ -64,6 +64,51 @@ namespace SimWorld.Health
         public static float TendedSeverityFactor(HediffDef def) =>
             ReferenceEquals(def, HediffDefOf.WoundInfection) ? InfectionTreatmentFactor() : 1f;
 
+        /// <summary>
+        /// How often an outbreak of <paramref name="disease"/> strikes, against a civilization that knows nothing
+        /// (backlog 21): the product of <see cref="MedicalAdvanceDef.outbreakChanceFactor"/> over every known
+        /// advance that lists it. Prevention only: it never touches how ill a citizen who does catch it gets.
+        /// Read by <see cref="Director.StorytellerComp_Disease"/> for both how often disease comes and which one.
+        /// </summary>
+        public static float OutbreakChanceFactor(HediffDef? disease)
+        {
+            if (disease == null) return 1f;
+            float f = 1f;
+            IReadOnlyList<MedicalAdvanceDef> all = Advances;
+            for (int i = 0; i < all.Count; i++)
+            {
+                MedicalAdvanceDef a = all[i];
+                if (a.outbreakChanceFactor != 1f && a.outbreakAgainst.Contains(disease) && Known(a)) f *= a.outbreakChanceFactor;
+            }
+            return f;
+        }
+
+        /// <summary>Product of <see cref="MedicalAdvanceDef.maternalDeathFactor"/> over every known advance
+        /// (backlog 20). Read by <see cref="Pawns.ChildbirthRisk"/>.</summary>
+        public static float MaternalDeathFactor()
+        {
+            float f = 1f;
+            IReadOnlyList<MedicalAdvanceDef> all = Advances;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].maternalDeathFactor != 1f && Known(all[i])) f *= all[i].maternalDeathFactor;
+            }
+            return f;
+        }
+
+        /// <summary>Product of <see cref="MedicalAdvanceDef.stillbirthFactor"/> over every known advance
+        /// (backlog 20). Read by <see cref="Pawns.ChildbirthRisk"/>.</summary>
+        public static float StillbirthFactor()
+        {
+            float f = 1f;
+            IReadOnlyList<MedicalAdvanceDef> all = Advances;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].stillbirthFactor != 1f && Known(all[i])) f *= all[i].stillbirthFactor;
+            }
+            return f;
+        }
+
         /// <summary>Sum of <see cref="MedicalAdvanceDef.tendQualityOffset"/> over every known advance.</summary>
         public static float TendQualityOffset()
         {

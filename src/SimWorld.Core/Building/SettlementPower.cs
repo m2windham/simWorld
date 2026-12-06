@@ -40,7 +40,8 @@ namespace SimWorld.Building
     /// <para/>
     /// <b>How it runs it.</b> A heater is switched on while its household would want its hearth built (the season's mean
     /// below its comfort, or somebody at home cold: <see cref="SettlementClimate"/>'s reading), and off otherwise, so a
-    /// summer grid draws nothing. A works (the electric smelter, raised by <see cref="Electrification"/> the season the
+    /// summer grid draws nothing. A heater that is off waits for its net to make the power before it is switched on, the engine
+    /// started for it first, so a cold engine never browns the net out. A works (the electric smelter, raised by <see cref="Electrification"/> the season the
     /// town learns Electricity) asks for power while it has a bill to work, and its first generator is laid out the
     /// moment the works is planned: the town electrifies for its works, as real towns did, and heat comes after. Each pass the generators on a net are switched so that, with the wind blowing now, they
     /// would carry every switched-on heater at full draw: a still night puts the fires on, a gale lets them go out. A
@@ -68,8 +69,8 @@ namespace SimWorld.Building
             if (map == null) throw new ArgumentNullException(nameof(map));
             if (!PowerThingDefOf.WoodFiredGenerator.IsResearchFinished || map.settlementCompound == null) return 0;
             ClimateOutlook outlook = SettlementClimate.Outlook(map);
-            SwitchHeaters(settlement, map, outlook);
-            SwitchGenerators(map);
+            Dictionary<PowerNet, float> waiting = SwitchHeaters(settlement, map, outlook);
+            SwitchGenerators(map, waiting);
             return Build(settlement, map, outlook);
         }
 
@@ -166,9 +167,19 @@ namespace SimWorld.Building
         // Switching.
         // -------------------------------------------------------------------------------------------------
 
-        /// <summary>Each heater on while its household would want its hearth (season or somebody cold), off otherwise.</summary>
-        private static void SwitchHeaters(Settlement settlement, Map.Map map, ClimateOutlook outlook)
+        /// <summary>
+        /// Each heater on while its household would want its hearth (season or somebody cold), off otherwise; but a
+        /// heater that is off is switched on only once its net is making the power to carry it (backlog 18). Whoever
+        /// needs power starts the engine first and puts the load on after: a stove switched on to a cold engine puts
+        /// the whole net into brownout (<see cref="PowerNet.PowerNetTick"/>), every other heater on it with it, until a
+        /// hauler has walked over and lit the generator. On the 900-day arcs that was 18 to 191 blackouts a run, an hour
+        /// or so each, nearly all with plenty of logs in the yard. A heater kept waiting is counted toward the generators
+        /// its net is to run (<see cref="SwitchGenerators"/>), so its engine is lit for it, and its house keeps its
+        /// hearth meanwhile (<see cref="HeatsHouse"/>). Switching off is at once. Returns the watts waiting on each net.
+        /// </summary>
+        private static Dictionary<PowerNet, float> SwitchHeaters(Settlement settlement, Map.Map map, ClimateOutlook outlook)
         {
+            var waiting = new Dictionary<PowerNet, float>();
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
             for (int i = 0; i < dwellings.Count; i++)
             {
@@ -177,17 +188,41 @@ namespace SimWorld.Building
                 bool wanted = d.householdId != Pawn_RelationsTracker.None && !d.beingDemolished
                     && SettlementClimate.TryComfortOf(settlement, d.householdId, out FloatRange comfy)
                     && (outlook.DailyMean < comfy.min || SettlementClimate.SomeoneHomeIsCold(settlement, map, d, lit: false));
+                if (wanted && !flick.WantSwitchOn && heater.GetComp<CompPowerTrader>()?.powerNet is PowerNet net)
+                {
+                    float watts = HeaterWatts;
+                    waiting.TryGetValue(net, out float already);
+                    if (Spare(net) - already < watts)
+                    {
+                        waiting[net] = already + watts;
+                        continue;
+                    }
+                }
                 if (flick.WantSwitchOn != wanted) flick.SetWantSwitchOn(wanted);
             }
+            return waiting;
+        }
+
+        /// <summary>Watts <paramref name="net"/> makes now (<see cref="PowerNet.Generation"/>, a switched-on plant that
+        /// is fuelled or turning) beyond every consumer switched on, or about to be, at its full draw.</summary>
+        private static float Spare(PowerNet net)
+        {
+            float spare = net.Generation();
+            foreach (CompPowerTrader t in net.Traders())
+            {
+                if (!t.IsProducer && WantsPower(t.parent)) spare -= t.BasePowerConsumption;
+            }
+            return spare;
         }
 
         /// <summary>
         /// On each net, as many wood-fired generators switched on as would carry every switched-on consumer at full draw
         /// with the wind as it blows now, and a battery's charge to ride the gap while a hauler walks to flick one on. The
         /// ones kept on are those on already, then those with the most fuel, so a cold generator is not lit to sit beside
-        /// a warm one.
+        /// a warm one. The heaters <see cref="SwitchHeaters"/> keeps waiting for power count toward the load
+        /// (<paramref name="waiting"/>), so their engine is started before they are.
         /// </summary>
-        private static void SwitchGenerators(Map.Map map)
+        private static void SwitchGenerators(Map.Map map, Dictionary<PowerNet, float> waiting)
         {
             IReadOnlyList<PowerNet> nets = map.powerNetManager.Nets;
             for (int n = 0; n < nets.Count; n++)
@@ -202,6 +237,7 @@ namespace SimWorld.Building
                     else if (WantsPower(t.parent)) need += t.BasePowerConsumption;
                 }
                 if (fired.Count == 0) continue;
+                if (waiting.TryGetValue(net, out float queued)) need += queued;
                 int wanted = need - wind <= 0f ? 0 : Math.Min(fired.Count, (int)Math.Ceiling((need - wind) / RatedWatts(PowerThingDefOf.WoodFiredGenerator)));
                 fired.Sort((a, b) =>
                 {

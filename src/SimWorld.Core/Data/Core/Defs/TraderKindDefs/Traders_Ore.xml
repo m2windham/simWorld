@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Ore traders (backlog 41). Real towns traded for the metal their ground lacked: Bronze Age tin came from a
+    handful of places (Cornwall, Afghanistan, the Erzgebirge) and reached everyone else by caravan and boat, as
+    the Old Assyrian tin trade at Kanesh records in thousands of letters. No trader in this game carried ore of
+    any kind, so a town whose map had no tin waited on prospecting alone. These kinds carry raw ore: tin as the
+    raw commodity this game smelts it from (Items_Minerals.xml), copper and iron as ore. A load is sized to a
+    few smelting batches (Recipes_Smelting.xml: tin bronze takes 1 tin a batch, arsenical bronze 25 copper ore,
+    a bloom 20 iron ore), not to a season's smelting. Commonality below the bulk goods caravan's: ore is one
+    trade among many. Not RimWorld's (it has no tin and no ore traders); counts are this port's own.
+  -->
+
+  <TraderKindDef>
+    <defName>Caravan_Tribal_OreGoods</defName>
+    <label>tribal ore caravan</label>
+    <commonality>0.6</commonality>
+    <orbital>false</orbital>
+    <requestable>true</requestable>
+    <tradeCurrency>Silver</tradeCurrency>
+    <stockGenerators>
+      <li Class="SimWorld.Economy.StockGenerator_MultiDef">
+        <thingDefs>
+          <li><def>Tin</def><count>10~30</count></li>
+          <li><def>CopperOre</def><count>40~120</count></li>
+          <li><def>Pemmican</def><count>5~20</count></li>
+        </thingDefs>
+      </li>
+      <li Class="SimWorld.Economy.StockGenerator_SingleDef">
+        <thingDef>Silver</thingDef>
+        <countRange>100~300</countRange>
+      </li>
+    </stockGenerators>
+  </TraderKindDef>
+
+  <TraderKindDef>
+    <defName>Caravan_Outlander_OreGoods</defName>
+    <label>borderland ore caravan</label>
+    <commonality>0.6</commonality>
+    <orbital>false</orbital>
+    <requestable>true</requestable>
+    <tradeCurrency>Silver</tradeCurrency>
+    <stockGenerators>
+      <li Class="SimWorld.Economy.StockGenerator_MultiDef">
+        <thingDefs>
+          <li><def>IronOre</def><count>60~160</count></li>
+          <li><def>CopperOre</def><count>40~100</count></li>
+          <li><def>Tin</def><count>10~30</count></li>
+          <li><def>Coal</def><count>30~90</count></li>
+        </thingDefs>
+      </li>
+      <li Class="SimWorld.Economy.StockGenerator_SingleDef">
+        <thingDef>Silver</thingDef>
+        <countRange>200~500</countRange>
+      </li>
+    </stockGenerators>
+  </TraderKindDef>
+
+</Defs>

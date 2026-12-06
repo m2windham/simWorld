@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SimWorld.Defs;
 using SimWorld.Director;
+using SimWorld.Research;
 using SimWorld.Sim;
 using SimWorld.Tests.Content;
 using SimWorld.World;
@@ -202,6 +203,77 @@ namespace SimWorld.Tests.Director
             Assert.True(
                 swampFirings > tundraFirings * 2,
                 $"Swamp firings ({swampFirings}) should clearly outrun tundra firings ({tundraFirings}); the biomes' rates differ by about 5x.");
+        }
+
+        // ----- knowledge keeping disease out (backlog 21) -----
+
+        private static void Learn(params string[] names)
+        {
+            foreach (string n in names) Find.ResearchManager.SetProjectFinishedForSetup(DefDatabase<ResearchProjectDef>.GetNamed(n));
+        }
+
+        /// <summary>
+        /// A town that knows sewers, quarantine and the flea is sick less often than one that knows nothing, by
+        /// exactly the share of its disease that still gets through: the mean time stretches by the inverse of
+        /// <see cref="StorytellerComp_Disease.PreventionFactor"/>, and that share is below one but above zero.
+        /// </summary>
+        [Fact]
+        public void A_town_that_knows_how_to_keep_plague_out_falls_ill_less_often_but_still_falls_ill()
+        {
+            Teller();
+            StorytellerComp_Disease comp = Comp();
+            CivilizationTarget town = CivilizationIn("TemperateForest");
+
+            Assert.Equal(1f, StorytellerComp_Disease.PreventionFactor(IncidentCategoryDefOf.DiseaseHuman));
+            float before = comp.MeanTimeBetweenDiseaseDays(town);
+
+            Learn("Sanitation", "Hospitals", "GermTheory");
+            float share = StorytellerComp_Disease.PreventionFactor(IncidentCategoryDefOf.DiseaseHuman);
+            float after = comp.MeanTimeBetweenDiseaseDays(town);
+
+            Assert.True(share > 0f && share < 1f, "share getting through: " + share);
+            Assert.True(after > before, $"knowing should lengthen the mean time ({before}d -> {after}d)");
+            Assert.Equal(before / share, after, 2);
+        }
+
+        /// <summary>
+        /// End to end, from the same seeded stream: plague fires far less often once it is kept out, and flu,
+        /// which nothing before vaccination slowed, fires about as often as before. The rate cut and the pick
+        /// together leave each disease falling by its own factor, so flu does not quietly rise to fill plague's
+        /// place.
+        /// </summary>
+        [Fact]
+        public void Keeping_plague_out_cuts_plague_and_leaves_flu_about_where_it_was()
+        {
+            Teller();
+            StorytellerComp_Disease comp = Comp();
+            CivilizationTarget town = CivilizationIn("TropicalSwamp", "TropicalSwamp", "TropicalSwamp");
+            const int intervals = 600000;
+
+            (int plagueBefore, int fluBefore) = CountByDisease(comp, town, intervals, seed: 2121);
+            Learn("Sanitation", "Hospitals", "GermTheory");
+            (int plagueAfter, int fluAfter) = CountByDisease(comp, town, intervals, seed: 2121);
+
+            Assert.True(plagueBefore > 150, "the swamp should catch plague often enough to count: " + plagueBefore);
+            Assert.True(plagueAfter < plagueBefore / 2, $"plague {plagueBefore} -> {plagueAfter}");
+            Assert.True(plagueAfter > 0, "plague is rarer, never gone");
+            Assert.InRange(fluAfter, fluBefore * 0.8, fluBefore * 1.25);
+        }
+
+        private static (int Plague, int Flu) CountByDisease(StorytellerComp_Disease comp, CivilizationTarget target, int intervals, int seed)
+        {
+            Rand.Current = new RandomStream(seed);
+            int plague = 0, flu = 0;
+            for (int i = 0; i < intervals; i++)
+            {
+                foreach (FiringIncident f in comp.MakeIntervalIncidents(target))
+                {
+                    string disease = f.def.diseaseIncident?.defName ?? "";
+                    if (disease == "Plague") plague++;
+                    else if (disease == "Flu") flu++;
+                }
+            }
+            return (plague, flu);
         }
 
         private static int CountFirings(StorytellerComp_Disease comp, CivilizationTarget target, int intervals, int seed)

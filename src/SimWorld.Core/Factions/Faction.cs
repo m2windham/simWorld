@@ -22,6 +22,34 @@ namespace SimWorld.Factions
         /// <summary>True once this faction has been wiped out; RandomEnemyFaction/etc. exclude it by default.</summary>
         public bool defeated;
 
+        /// <summary>
+        /// A band whose <see cref="FactionDef.permanentEnemy"/> no longer holds: it has taken tribute long enough
+        /// to settle on its land as a neighbour (backlog 68, <see cref="TrySettleDown"/>). The Danes of the
+        /// Danelaw, the Northmen given Normandy in 911 and the Magyars after Lechfeld all stopped being raiders by
+        /// becoming landholders; a raiding people was never an enemy by nature, only for as long as raiding paid
+        /// better than staying put.
+        /// </summary>
+        public bool settledDown;
+
+        /// <summary>How many tribute payments this faction has taken from the player's civilization, for
+        /// <see cref="TrySettleDown"/>.</summary>
+        public int tributesTaken;
+
+        /// <summary>Never at peace with anyone: <see cref="FactionDef.permanentEnemy"/>, until the band settles
+        /// down (<see cref="settledDown"/>). Every rule about relations reads this, not the def.</summary>
+        public bool IsPermanentEnemy => def.permanentEnemy && !settledDown;
+
+        /// <summary>How many paid tributes turn a raiding band into a settled neighbour: two. One payment is
+        /// protection money; a second, a year on, is a standing arrangement, and in history that was the road
+        /// from raiders to landholders (Danegeld twice over and then the Danelaw; Rollo's raids and then the
+        /// grant of Normandy). This port's own number; tests pin that one payment does not settle a band and
+        /// that enough do.</summary>
+        public const int TributesToSettle = 2;
+
+        /// <summary>Goodwill with the payer a band settles at: wary but no longer at war (Neutral). This port's
+        /// own number.</summary>
+        public const int SettledGoodwill = -50;
+
         private readonly List<FactionRelation> relations = new List<FactionRelation>();
 
         /// <summary>
@@ -136,7 +164,7 @@ namespace SimWorld.Factions
             if (rand == null) throw new ArgumentNullException(nameof(rand));
             if (ReferenceEquals(other, this)) return;
 
-            if (def.permanentEnemy || other.def.permanentEnemy)
+            if (IsPermanentEnemy || other.IsPermanentEnemy)
             {
                 SetRelationDirect(other, FactionRelationKind.Hostile, -100);
                 // A permanent enemy is permanently at war, not merely permanently Hostile — see WarState's
@@ -168,7 +196,7 @@ namespace SimWorld.Factions
         {
             if (other == null) throw new ArgumentNullException(nameof(other));
             if (ReferenceEquals(other, this) || goodwillChange == 0) return false;
-            if (def.permanentEnemy || other.def.permanentEnemy) return false;
+            if (IsPermanentEnemy || other.IsPermanentEnemy) return false;
 
             int current = GoodwillWith(other);
             int updated = GenMath.Clamp(current + goodwillChange, -100, 100);
@@ -248,7 +276,7 @@ namespace SimWorld.Factions
         {
             if (other == null) throw new ArgumentNullException(nameof(other));
             if (ReferenceEquals(other, this)) return false;
-            if (def.permanentEnemy || other.def.permanentEnemy) return false;
+            if (IsPermanentEnemy || other.IsPermanentEnemy) return false;
             if (!WarWith(other)) return false;
 
             SetWarState(other, WarState.Peace);
@@ -260,6 +288,61 @@ namespace SimWorld.Factions
         {
             GetOrAddRelation(other).warState = state;
             other.GetOrAddRelation(this).warState = state;
+        }
+
+        // ---- truces bought with tribute (backlog 68) ----
+
+        /// <summary>Whether a truce bought with tribute holds between this faction and <paramref name="other"/>
+        /// now. A truce binds even a permanent enemy: Danegeld was paid to the very raiders it bought off.</summary>
+        public bool InTruceWith(Faction other)
+        {
+            if (other == null) throw new ArgumentNullException(nameof(other));
+            FactionRelation? rel = RelationWith(other, allowNull: true);
+            return rel != null && rel.truceUntilTick >= 0 && Find.TickManager.TicksGame < rel.truceUntilTick;
+        }
+
+        /// <summary>The tick the truce with <paramref name="other"/> runs until, or -1 when none holds now.</summary>
+        public int TruceUntilWith(Faction other)
+        {
+            if (other == null) throw new ArgumentNullException(nameof(other));
+            return InTruceWith(other) ? RelationWith(other, allowNull: true)!.truceUntilTick : -1;
+        }
+
+        /// <summary>
+        /// Records a truce with <paramref name="other"/> lasting <paramref name="ticks"/> from now, on both sides,
+        /// extending (never shortening) one already in force. It changes neither goodwill nor war: an armed truce
+        /// is bought, not a friendship, and when it runs out the two stand where they stood.
+        /// </summary>
+        public void GrantTruce(Faction other, int ticks)
+        {
+            if (other == null) throw new ArgumentNullException(nameof(other));
+            if (ReferenceEquals(other, this) || ticks <= 0) return;
+            int until = Find.TickManager.TicksGame + ticks;
+            FactionRelation mine = GetOrAddRelation(other);
+            FactionRelation theirs = other.GetOrAddRelation(this);
+            int current = Math.Max(mine.truceUntilTick, theirs.truceUntilTick);
+            if (until < current) until = current;
+            mine.truceUntilTick = until;
+            theirs.truceUntilTick = until;
+        }
+
+        /// <summary>
+        /// Counts a tribute this faction took from <paramref name="payer"/> and, once it has taken
+        /// <see cref="TributesToSettle"/>, settles it down: the band stops being a permanent enemy, makes peace
+        /// with the payer at <see cref="SettledGoodwill"/> and from then on drifts as its def's ordinary goodwill
+        /// does. True when this call settled it. A faction that was never a permanent enemy only counts.
+        /// </summary>
+        public bool TrySettleDown(Faction payer)
+        {
+            if (payer == null) throw new ArgumentNullException(nameof(payer));
+            if (ReferenceEquals(payer, this)) return false;
+            tributesTaken++;
+            if (!IsPermanentEnemy || tributesTaken < TributesToSettle) return false;
+
+            settledDown = true;
+            SetWarState(payer, WarState.Peace);
+            SetRelationDirect(payer, KindFromGoodwill(SettledGoodwill), SettledGoodwill);
+            return true;
         }
 
         // ---- treaties (SimWorld's own translation — see TreatyDef's own doc) ----
@@ -280,7 +363,7 @@ namespace SimWorld.Factions
             if (other == null) throw new ArgumentNullException(nameof(other));
             if (def == null) throw new ArgumentNullException(nameof(def));
             if (ReferenceEquals(other, this)) return false;
-            if (this.def.permanentEnemy || other.def.permanentEnemy) return false;
+            if (IsPermanentEnemy || other.IsPermanentEnemy) return false;
             if (!def.nonAggression && WarWith(other)) return false;
 
             if (def.nonAggression && WarWith(other))
@@ -362,7 +445,7 @@ namespace SimWorld.Factions
             if (def.isPlayer) return;
             Faction? player = Find.FactionManager.OfPlayer;
             if (player == null || ReferenceEquals(player, this)) return;
-            if (def.permanentEnemy || player.def.permanentEnemy) return;
+            if (IsPermanentEnemy || player.IsPermanentEnemy) return;
 
             float target = def.naturalColonyGoodwill.Average;
             int current = GoodwillWith(player);
@@ -409,6 +492,8 @@ namespace SimWorld.Factions
             Scribe_Values.Look(ref name, "name", "");
             Scribe_Values.Look(ref loadID, "loadID", "");
             Scribe_Values.Look(ref defeated, "defeated");
+            Scribe_Values.Look(ref settledDown, "settledDown");
+            Scribe_Values.Look(ref tributesTaken, "tributesTaken");
 
             List<FactionRelation>? r = new List<FactionRelation>(relations);
             Scribe_Collections.Look(ref r, "relations", LookMode.Deep);

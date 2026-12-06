@@ -56,9 +56,13 @@ namespace SimWorld.Building
         }
 
         /// <summary>The bench count for <paramref name="settlement"/>'s citizens at the civilization's current
-        /// era (<see cref="ResearchManager.CurrentEra"/>).</summary>
-        public static int ResearchBenchesWanted(Settlement settlement) =>
-            ResearchBenchesWanted(settlement.Citizens.Count, Find.ResearchManager.CurrentEra);
+        /// era (<see cref="ResearchManager.CurrentEra"/>), more while an edict sends the town to study
+        /// (<see cref="SimWorld.Research.ScholarTuning.DecreedBenchShare"/>).</summary>
+        public static int ResearchBenchesWanted(Settlement settlement)
+        {
+            int ordinary = ResearchBenchesWanted(settlement.Citizens.Count, Find.ResearchManager.CurrentEra);
+            return SimWorld.Research.ScholarInitiative.StudyDecreed() ? SimWorld.Research.ScholarTuning.DecreedBenches(ordinary) : ordinary;
+        }
 
         /// <summary>Citizens per bench with no era loaded: the same as the first era's in content.</summary>
         private const float DefaultCitizensPerScholar = 25f;

@@ -203,7 +203,7 @@ namespace SimWorld.Economy
             }
         }
 
-        private static List<(ThingDef, int)> FoodsByDefName(Settlement settlement)
+        internal static List<(ThingDef, int)> FoodsByDefName(Settlement settlement)
         {
             var foods = new List<(ThingDef, int)>();
             foreach (KeyValuePair<ThingDef, int> kv in settlement.Stores)

@@ -243,6 +243,8 @@ namespace SimWorld.Map
 
             // And where no seam can be found, a caravan buys the ore from a neighbour with some.
             Economy.MetalImport.TickMap(this);
+            // Or a caravan at the gate sells it (backlog 41).
+            Economy.CaravanOreTrade.TickMap(this);
 
             // Raids: each lord notices who it has lost and whether that, or the clock, ends the assault.
             lordManager.LordManagerTick();

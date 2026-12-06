@@ -126,8 +126,8 @@ namespace SimWorld.God.View
         internal static string? TreatyRefusal(Faction player, Faction target)
         {
             if (ReferenceEquals(target, player)) return "A civilization cannot sign a treaty with itself.";
-            if (target.def.permanentEnemy) return target.name + " is a permanent enemy — no treaty is possible.";
-            if (player.def.permanentEnemy) return player.name + " is a permanent enemy of every civilization — no treaty is possible.";
+            if (target.IsPermanentEnemy) return target.name + " is a permanent enemy — no treaty is possible.";
+            if (player.IsPermanentEnemy) return player.name + " is a permanent enemy of every civilization — no treaty is possible.";
             return null;
         }
 

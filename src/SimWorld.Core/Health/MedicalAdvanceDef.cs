@@ -72,6 +72,23 @@ namespace SimWorld.Health
         /// <summary>Multiplies immunity gain for a patient lying in a ward bed, on top of what any bed gives.</summary>
         public float wardImmunityFactor = 1f;
 
+        /// <summary>Diseases whose outbreaks this knowledge makes rarer (backlog 21): the sick kept apart, refuse
+        /// and rats cleared, the carrier known. Read by <see cref="MedicalPractice.OutbreakChanceFactor"/>.</summary>
+        public List<HediffDef> outbreakAgainst = new List<HediffDef>();
+
+        /// <summary>Multiplies how often an outbreak of each disease in <see cref="outbreakAgainst"/> strikes the
+        /// civilization. Prevention, not cure: it changes how often someone falls ill, never how ill they get.</summary>
+        public float outbreakChanceFactor = 1f;
+
+        /// <summary>Multiplies the chance a mother dies giving birth (backlog 20; read by
+        /// <see cref="MedicalPractice.MaternalDeathFactor"/>): a trained midwife who can turn a breech and
+        /// knows a haemorrhage, then clean hands against childbed fever, then antibiotics and transfusion.</summary>
+        public float maternalDeathFactor = 1f;
+
+        /// <summary>Multiplies the chance a child is born dead (<see cref="MedicalPractice.StillbirthFactor"/>):
+        /// an obstructed labour delivered in time.</summary>
+        public float stillbirthFactor = 1f;
+
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;
@@ -83,6 +100,17 @@ namespace SimWorld.Health
             if (bonePermanentInjuryFactor < 0f) yield return "bonePermanentInjuryFactor must not be negative.";
             if (surgerySuccessFactor <= 0f) yield return "surgerySuccessFactor must be above 0.";
             if (wardImmunityFactor <= 0f) yield return "wardImmunityFactor must be above 0.";
+            if (outbreakChanceFactor <= 0f) yield return "outbreakChanceFactor must be above 0; no knowledge has ended a disease outright.";
+            if (maternalDeathFactor <= 0f) yield return "maternalDeathFactor must be above 0; no medicine has made childbirth entirely safe.";
+            if (stillbirthFactor <= 0f) yield return "stillbirthFactor must be above 0.";
+            if (outbreakChanceFactor != 1f && outbreakAgainst.Count == 0)
+            {
+                yield return "outbreakChanceFactor is set but outbreakAgainst is empty.";
+            }
+            for (int i = 0; i < outbreakAgainst.Count; i++)
+            {
+                if (outbreakAgainst[i] == null) yield return "outbreakAgainst contains a null entry.";
+            }
             if (vaccineImmunityFactor != 1f && vaccinatedAgainst.Count == 0)
             {
                 yield return "vaccineImmunityFactor is set but vaccinatedAgainst is empty.";

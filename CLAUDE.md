@@ -31,6 +31,12 @@ Build output goes to `artifacts/`, not `bin/` and `obj/`.
   it affects and how a run moving through them is better for it. Colony detail
   that serves no era is parked, however faithful. A 60-day bench is not evidence
   about the arc; a long run through the ages is.
+- **One seed is an anecdote.** Two builds of the same seed diverge within days,
+  so a before/after on one seed mostly measures chance: seed 102 alone gave 8 to
+  over 20 deaths across builds that never touched death. Judge deaths, food, mood
+  or era pace with `tools/bench/compare.py` over at least four seeds, comparing
+  per-raid rates where raid counts differ, and read its `detects` column before
+  calling anything a change (`docs/perf/comparing-runs.md`).
 - **Translations are recorded, not improvised.** A civilization-scale change to a
   system goes in that system's `translation` field in `docs/status.json`.
 - **Determinism is a feature.** All randomness goes through a seeded

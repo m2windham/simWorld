@@ -488,12 +488,22 @@ faction step gains a solo mode that creates the player's faction and nothing
 else; rival civilizations **emerge** from the simulation over time instead of
 existing at time zero (`World.EmergenceManager`, ticked from `World.WorldTick`
 — "something a caller ticks", not a second game loop). This is the truer
-sticks-and-stones arc, and its cost is accepted deliberately: factions, trade
-and diplomacy sit idle through the opening decades. When a rival civilization
-does emerge it is founded exactly like the player's own start — a real
+sticks-and-stones arc. It is not a lonely one: settlers, herders and refugees
+drift into empty land within a generation, so the emptier the world the sooner
+the next people arrive (`EmergenceTuning.NewCivilizationMTBYearsFor`: about a
+year while the player is alone, rising with the square of the civilizations
+already present to the old sixty-year ceiling). A newcomer settles where the
+people already there can meet it — within `EmergenceTuning.MigrationReachDays`
+of travel, over water only as far as its own age sails
+(`World.MigrationReach`) — so it trades, demands tribute and raids from the
+first years. (Backlog 13: at one check a year and a sixty-year mean, a solo
+600-day game met nobody, and a newcomer sited anywhere on the planet usually
+stood on a landmass the player could never reach.) When a rival civilization
+emerges it is founded exactly like the player's own start — a real
 `Settlement` via `SettlementFounder.Found` (a live 20-40 person Full-tier
 founding band, chronicled), sited by `Siting.SiteScorer` decisively against
-wherever the world actually rewards settling, never sprinkled at random.
+wherever the world actually rewards settling within that reach, never
+sprinkled at random.
 
 Two things shape _how_ emergence happens, both reusing content already
 authored for world generation rather than inventing a parallel scale:

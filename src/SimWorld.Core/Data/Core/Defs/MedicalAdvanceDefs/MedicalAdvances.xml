@@ -25,13 +25,37 @@
       Industrial x2     carbolic irrigation of infected wounds (Lister, then Carrel-Dakin in 1915), capped at
                         RimWorld's own tend
 
+    Keeping disease out (outbreakChanceFactor on outbreakAgainst, backlog 21) is a third line, read by the
+    storyteller: it changes how often a disease strikes the civilization, never how ill the one who catches it
+    gets. Flu is spread by breath and nothing before vaccination slowed it much, so only plague is listed:
+      Classical  x0.8  sewers and refuse carted out of town, fewer rats and fleas (the Sanitation project's own
+                       promise); a modest cut, since Rome's sewers did not spare it the Antonine plague
+      Medieval   x0.5  quarantine and the lazaretto, the plague hospital outside the walls (Ragusa's forty days,
+                       1377; Venice's Lazzaretto Vecchio, 1423); the retreat of plague from western Europe by 1720
+                       is credited in large part to quarantine and the cordon
+      Information x0.5 the carrier known (Yersin 1894, Simond's flea 1898): rat and flea control
+    So a Medieval or Industrial town catches plague at 0.4 of a Stone Age band's rate, an Information one at 0.2.
+    Each factor is this port's own reading of that record, not a measured number; MedicalPracticeTests pins the
+    shape (each step rarer, never zero, flu untouched until vaccination).
+
+    Childbirth (maternalDeathFactor, stillbirthFactor, backlog 20) is a fourth line, read by Pawns.ChildbirthRisk at
+    each birth, from 1% of mothers lost and 4% of children stillborn with nothing known (about 1,000 maternal deaths
+    per 100,000 births, Sweden 1750 and England before 1800):
+      Bronze     x0.5 mothers, x0.75 stillbirths   trained midwives (Sweden's licensed midwives halved it before
+                                                   antisepsis; Hogberg, Am J Public Health 2004)
+      Industrial x0.5 mothers                      clean hands against childbed fever (Semmelweis, Vienna 1847:
+                                                   about 10% to under 2%; Sweden about 230 by 1900)
+      Information x0.25 mothers, x0.5 stillbirths  sulfonamides, penicillin, transfusion, the safe caesarean
+                                                   (England and Wales about 400 in the 1930s, under 100 by 1950;
+                                                   Loudon, Death in Childbirth, 1992)
+    So 1%, then 0.5%, 0.25% and about 0.06%; ChildbirthRiskTests pins that each step is safer and none is safe.
+
     Nothing here makes injury safe: bleeding, destroyed parts and untended wounds kill as before, and an
     infection still has to be fought by the body, only from a stronger position.
 
     Not given an effect, on purpose:
       Microscope (Industrial): seeing bacteria changed no treatment by itself; Leeuwenhoek saw them in the
         1670s and wound care was unchanged for two centuries. It is the step germ theory stands on.
-      Midwifery (Bronze): this port has no childbirth risk for it to lower (backlog).
       Genomics, LifeExtension (Exotic): already counted by a newborn's lifespan budget (Pawn_AgeTracker reads
         the MedicineHealth track); no wound or disease mechanic of theirs exists yet.
   -->
@@ -53,6 +77,17 @@
     <description>A broken bone splinted and held still knits straight: half as many bone wounds leave a lasting injury.</description>
     <research>BoneSetting</research>
     <bonePermanentInjuryFactor>0.5</bonePermanentInjuryFactor>
+  </MedicalAdvanceDef>
+
+  <!-- Bronze -->
+
+  <MedicalAdvanceDef>
+    <defName>Advance_Midwifery</defName>
+    <label>midwifery</label>
+    <description>A trained midwife at every birth, who can turn a child lying wrong and knows a bleeding in time: half as many mothers die, and fewer children are born dead.</description>
+    <research>Midwifery</research>
+    <maternalDeathFactor>0.5</maternalDeathFactor>
+    <stillbirthFactor>0.75</stillbirthFactor>
   </MedicalAdvanceDef>
 
   <!-- Agrarian -->
@@ -84,6 +119,21 @@
     <surgerySuccessFactor>1.05</surgerySuccessFactor>
   </MedicalAdvanceDef>
 
+  <!--
+    Sanitation is a works project (tagged ConstructionSettlement, not MedicineHealth), and that is the history:
+    public health was dug before it was prescribed. Its own description promises the sewers keep disease out.
+  -->
+  <MedicalAdvanceDef>
+    <defName>Advance_Sanitation</defName>
+    <label>sanitation</label>
+    <description>Covered sewers and refuse carted out of town: fewer rats about the houses, and plague comes less often.</description>
+    <research>Sanitation</research>
+    <outbreakAgainst>
+      <li>Plague</li>
+    </outbreakAgainst>
+    <outbreakChanceFactor>0.8</outbreakChanceFactor>
+  </MedicalAdvanceDef>
+
   <MedicalAdvanceDef>
     <defName>Advance_PublicHygiene</defName>
     <label>public hygiene</label>
@@ -104,10 +154,15 @@
   <MedicalAdvanceDef>
     <defName>Advance_Hospitals</defName>
     <label>hospitals</label>
-    <description>The sick are kept and nursed in a ward of the communal hall, and the wounded are carried there first.</description>
+    <description>The sick are kept and nursed in a ward of the communal hall, the wounded are carried there first, and plague is kept out by quarantine.</description>
     <research>Hospitals</research>
     <wardTendQualityOffset>0.10</wardTendQualityOffset>
     <wardImmunityFactor>1.04</wardImmunityFactor>
+    <!-- Quarantine: the lazaretto was the plague hospital. See the header. -->
+    <outbreakAgainst>
+      <li>Plague</li>
+    </outbreakAgainst>
+    <outbreakChanceFactor>0.5</outbreakChanceFactor>
   </MedicalAdvanceDef>
 
   <MedicalAdvanceDef>
@@ -133,12 +188,14 @@
   <MedicalAdvanceDef>
     <defName>Advance_Antiseptics</defName>
     <label>antiseptics</label>
-    <description>Carbolic acid on the wound, the dressing and the surgeon's hands: most wounds that would have festered now heal clean.</description>
+    <description>Carbolic acid on the wound, the dressing and the surgeon's hands: most wounds that would have festered now heal clean, and far fewer mothers die of childbed fever.</description>
     <research>Antiseptics</research>
     <tendedWoundInfectionFactor>0.4</tendedWoundInfectionFactor>
     <tendedInfectionTreatmentFactor>2</tendedInfectionTreatmentFactor>
     <tendQualityMaxOffset>0.05</tendQualityMaxOffset>
     <surgerySuccessFactor>1.1</surgerySuccessFactor>
+    <!-- Clean hands at a birth: childbed fever, about half of mothers lost. See the header. -->
+    <maternalDeathFactor>0.5</maternalDeathFactor>
   </MedicalAdvanceDef>
 
   <MedicalAdvanceDef>
@@ -157,6 +214,11 @@
     <description>Knowing what causes infection: instruments and dressings are sterilised, not merely cleaned.</description>
     <research>GermTheory</research>
     <tendedWoundInfectionFactor>0.6</tendedWoundInfectionFactor>
+    <!-- The carrier known (rat and flea): see the header. -->
+    <outbreakAgainst>
+      <li>Plague</li>
+    </outbreakAgainst>
+    <outbreakChanceFactor>0.5</outbreakChanceFactor>
   </MedicalAdvanceDef>
 
   <!--
@@ -185,9 +247,12 @@
   <MedicalAdvanceDef>
     <defName>Advance_Biochemistry</defName>
     <label>biochemistry</label>
-    <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread.</description>
+    <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread, and with transfusion and a safe caesarean, death in childbirth becomes rare.</description>
     <research>Biochemistry</research>
     <tendedInfectionImmunityFactor>1.5</tendedInfectionImmunityFactor>
+    <!-- Modern obstetrics: antibiotics, transfusion, the safe caesarean. See the header. -->
+    <maternalDeathFactor>0.25</maternalDeathFactor>
+    <stillbirthFactor>0.5</stillbirthFactor>
   </MedicalAdvanceDef>
 
 </Defs>
