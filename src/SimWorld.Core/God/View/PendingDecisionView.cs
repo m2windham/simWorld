@@ -23,6 +23,11 @@ namespace SimWorld.God.View
         /// <summary>A treaty about to lapse that could be signed again now: <see cref="GodCommands.SignTreaty"/>
         /// with <see cref="PendingDecisionView.CivilizationId"/> and <see cref="PendingDecisionView.TreatyDefName"/>.</summary>
         TreatyLapsing,
+
+        /// <summary>A research project has finished and the next is the player's to pick
+        /// (<see cref="ResearchOverview.AwaitingResearchPick"/>): <see cref="GodCommands.SetResearchProject"/>.
+        /// <see cref="PendingDecisionView.ResearchDefName"/> is the scholars' pick, which stands if ignored.</summary>
+        Research,
     }
 
     /// <summary>
@@ -46,8 +51,10 @@ namespace SimWorld.God.View
 
         internal PendingDecisionView(
             DecisionKind kind, string title, string gist, int? ticksLeft,
-            string? letterID, int? settlementTile, string? civilizationId, string? treatyDefName)
+            string? letterID, int? settlementTile, string? civilizationId, string? treatyDefName,
+            string? researchDefName = null)
         {
+            ResearchDefName = researchDefName;
             Kind = kind;
             Title = title;
             Summary = gist;
@@ -91,9 +98,15 @@ namespace SimWorld.God.View
         /// <summary>For <see cref="DecisionKind.TreatyLapsing"/>: the treaty's defName. Null otherwise.</summary>
         public string? TreatyDefName { get; }
 
+        /// <summary>For <see cref="DecisionKind.Research"/>: the scholars' pick
+        /// (<see cref="ResearchOverview.SuggestedProjectDefName"/>), null when nothing can be started. Null
+        /// otherwise.</summary>
+        public string? ResearchDefName { get; }
+
         /// <summary>
         /// Every decision waiting now, soonest to lapse first; those that never lapse follow, in the order their
-        /// sources list them (letters in stack order, then traders, then treaties). Read from the snapshot's own
+        /// sources list them (letters in stack order, then traders, then treaties, then the research pick). Read
+        /// from the snapshot's own
         /// <see cref="GodViewSnapshot.PendingLetters"/>, <see cref="GodViewSnapshot.VisitingTraders"/> and
         /// <see cref="GodViewSnapshot.Civilizations"/>, so this list and those views always agree.
         /// </summary>
@@ -135,6 +148,20 @@ namespace SimWorld.God.View
             for (int i = 0; i < civs.Count; i++)
             {
                 AddLapsingTreaties(civs[i], now, rows);
+            }
+
+            ResearchOverview research = snapshot.Research;
+            if (research.AwaitingResearchPick)
+            {
+                string? label = research.SuggestedProjectDefName == null
+                    ? null
+                    : Find.ResearchManager.GetProject(research.SuggestedProjectDefName)?.LabelCap;
+                string gist = label == null
+                    ? "Choose what the scholars study next."
+                    : "The scholars have chosen " + label + ". Pick another to change course.";
+                rows.Add(new PendingDecisionView(
+                    DecisionKind.Research, "Pick the next research", gist, research.ResearchPickTicksLeft,
+                    null, null, null, null, research.SuggestedProjectDefName));
             }
 
             // Stable sort: soonest first, never-lapsing last, source order within a tie.
