@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BEFORE: dd543aad52c0169988e1f928611992e14b1ec79e # integration/2026-11 (PR 159)
-  AFTER: ad89daba38c82d1d83c67bec72f8767218e76849 # aa/33-steel (PR 160)
+  BEFORE: ba5b1a2cd49a1b471fa58e277b369cdcf8a5d4ca # integration/2026-11 (PR 164)
+  AFTER: 2605650fc482adf3d916a4d3b1feb998205ba2a7 # claude/era-choice (C2 era paths)
   DAYS: "900"
 
 jobs:
