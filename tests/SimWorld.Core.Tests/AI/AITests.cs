@@ -102,12 +102,14 @@ namespace SimWorld.Tests.AI
             Assert.IsType<JobGiver_DirectedOrder>(root.subNodes[11]);
             // Dressing and arming between the directed order and the edicts (crafting.billcreators).
             Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[12]);
-            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[13]);
-            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[14]);
-            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[15]).emergency);
-            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[16]);
-            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[17]);
-            Assert.Equal(18, root.subNodes.Count);
+            // Mending (backlog item 34) just under dressing: change into a sound spare first, patch the old piece if none.
+            Assert.IsType<global::SimWorld.Crafting.JobGiver_MendApparel>(root.subNodes[13]);
+            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[14]);
+            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[15]);
+            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[16]).emergency);
+            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[17]);
+            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[18]);
+            Assert.Equal(19, root.subNodes.Count);
 
             // And the mental-state tier hands a brawling pawn a job rather than leaving the mental state to
             // swing a verb out of its own tick at range zero — see MentalState_SocialFighting.
