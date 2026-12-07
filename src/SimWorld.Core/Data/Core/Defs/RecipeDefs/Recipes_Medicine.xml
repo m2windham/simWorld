@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Medicine, made at the apothecary's bench (backlog 19). Before this, nothing crafted MedicineIndustrial, so
+    an Information-age town dressed wounds with the same herbal salve as a Stone Age one.
+
+    The recipe follows RimWorld's Make_MedicineIndustrial: one herbal medicine and three cloth, made with
+    Intellectual skill. RimWorld also needs one neutroamine, which this port does not have, so it is left out.
+    The work amount of 700 is from memory of RimWorld's recipe and was not re-checked against the game files.
+    ApothecaryTests pin behaviour instead: one dose goes in, one better dose comes out, and the bill stops once
+    the town holds enough.
+
+    The recipe needs both Pharmacology and Antiseptics, so manufactured medicine arrives in the Industrial era.
+    See Buildings_Apothecary.xml for the history behind that choice.
+  -->
+
+  <RecipeDef>
+    <defName>Make_MedicineIndustrial</defName>
+    <researchPrerequisites>
+      <li>Pharmacology</li>
+      <li>Antiseptics</li>
+    </researchPrerequisites>
+    <label>make medicine</label>
+    <jobString>Making medicine.</jobString>
+    <workAmount>700</workAmount>
+    <workSkill>Intellectual</workSkill>
+    <ingredients>
+      <li>
+        <filter><thingDefs><li>MedicineHerbal</li></thingDefs></filter>
+        <count>1</count>
+      </li>
+      <li>
+        <filter><thingDefs><li>Cloth</li></thingDefs></filter>
+        <count>3</count>
+      </li>
+    </ingredients>
+    <products><MedicineIndustrial>1</MedicineIndustrial></products>
+    <recipeUsers><li>Apothecary</li></recipeUsers>
+  </RecipeDef>
+
+</Defs>
