@@ -470,14 +470,20 @@ namespace SimWorld.Crafting
                 float gain = score;
                 bool replaces = false;
                 bool replacesWorn = false;
+                bool mending = false;
                 IReadOnlyList<ThingWithComps> worn = p.apparel.WornApparel;
                 for (int w = 0; w < worn.Count; w++)
                 {
                     if (worn[w].def.apparel == null || !worn[w].def.apparel!.ConflictsWith(armour.apparel)) continue;
                     gain -= JobGiver_OptimizeApparel.ApparelScoreRaw(worn[w]);
                     replaces = true;
-                    if (ApparelWear.IsWorn(worn[w])) replacesWorn = true;
+                    if (!ApparelWear.IsWorn(worn[w])) continue;
+                    // A dented helmet the wearer can beat out at the smithy now is neither a gap nor an upgrade
+                    // yet: its score is down only for the dent (Crafting.Mending). Counted again once mended.
+                    if (Mending.DueForReplacing(p, worn[w])) replacesWorn = true;
+                    else mending = true;
                 }
+                if (mending) continue;
                 if (!replaces) gain *= 10f;
                 // The same change-out-of-worn rule the wearer keeps (JobGiver_OptimizeApparel.ApparelScoreGain).
                 if (gain >= JobGiver_OptimizeApparel.MinScoreGainToCare || (replacesWorn && gain > 0f)) n++;

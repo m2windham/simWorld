@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Mending (backlog item 34, SimWorld.Crafting.Mending). Its own file rather than an addition to
+       JobDefs_Apparel.xml (CLAUDE.md). Bound by SimWorld.Crafting.MendingDefOf. -->
+
+  <JobDef>
+    <defName>MendApparel</defName>
+    <label>mend apparel</label>
+    <driverClass>SimWorld.Crafting.JobDriver_MendApparel</driverClass>
+    <reportString>mending clothes at TargetA.</reportString>
+  </JobDef>
+
+</Defs>
