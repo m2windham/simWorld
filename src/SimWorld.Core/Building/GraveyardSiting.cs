@@ -22,6 +22,13 @@ namespace SimWorld.Building
     /// mean of the huts — so the graveyard fills outward from its first grave as a compact patch of rows. Nothing
     /// is stored: a saved and loaded settlement finds the graveyard in the graves and blueprints that stand.
     /// <para/>
+    /// <b>Apart from where people work.</b> Neither a grave nor the dump goes on ground the settlement's compound keeps
+    /// (<see cref="SettlementCompound.Village"/>: its yard, its street and its house plots), as every other fallback
+    /// search already refuses it (<see cref="SettlementCompound.Refuses"/>). Before this a graveyard begun beside the
+    /// dormitory could fill the work yard (ten graves among the benches on one 900-day run), where the bench, the
+    /// smithy and the town's first generator had to stand. Real towns kept their dead apart: Rome's Twelve Tables
+    /// forbade burial inside the city, and the medieval churchyard was its own walled ground, not the workshop floor.
+    /// <para/>
     /// <b>Why a global grid and not "rows from an origin".</b> An earlier form measured the rows from the lowest
     /// x and z among the graves, and asked the ground for a clear 11x5 rectangle. A real generated valley has
     /// sixty cells in a hundred under rock and no clear 11x5 rectangle anywhere on it (measured on the tribal
@@ -164,6 +171,9 @@ namespace SimWorld.Building
         private static bool SlotIsFree(Map.Map map, IntVec3 cell, bool[] nearBeds, Area? within)
         {
             ThingDef grave = GraveDefOf.Grave;
+            // Never on ground the compound keeps (its yard, street and plots): real towns buried their dead apart
+            // from where they worked and lived (backlog 77).
+            if (SettlementCompound.Refuses(map, grave, cell)) return false;
             if (!GenConstruct.CanPlaceBlueprintAt(grave, cell, map, out _)) return false;
             foreach (IntVec3 c in GenAdj.OccupiedRect(cell, default, grave.size).Cells)
             {
@@ -256,6 +266,7 @@ namespace SimWorld.Building
             }
             foreach (IntVec3 bed in beds) Block(blocked, window, bed, bedClearance);
             Block(blocked, window, SettlementConstructionInitiative.RoadHub(map), hubClearance);
+            if (map.settlementCompound != null) BlockRect(blocked, window, map.settlementCompound.Village);
             if (avoid.HasValue) BlockRect(blocked, window, avoid.Value.ExpandedBy(avoidClearance));
 
             var prefix = new int[w + 1, h + 1];
