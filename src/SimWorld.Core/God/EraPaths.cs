@@ -40,6 +40,9 @@ namespace SimWorld.God
         /// <summary>Every path the civilization has followed, one per era that offered any, oldest first.</summary>
         private List<EraPathDef> taken = new List<EraPathDef>();
 
+        /// <summary>Whether the player chose each entry of <see cref="taken"/>, index for index.</summary>
+        private List<bool> takenByPlayer = new List<bool>();
+
         /// <summary>The path in force; null in an era that offers none, or in a save made before paths existed
         /// until its next era turns.</summary>
         public EraPathDef? Current => current;
@@ -60,6 +63,10 @@ namespace SimWorld.God
         /// <see cref="Current"/> while it stands.</summary>
         public IReadOnlyList<EraPathDef> Taken => taken;
 
+        /// <summary>Whether the player chose <see cref="Taken"/>[<paramref name="index"/>] rather than the town
+        /// taking the default.</summary>
+        public bool TakenByPlayer(int index) => takenByPlayer[index];
+
         /// <summary>
         /// The era turned to <paramref name="to"/>: the town takes its default path and the choice opens. An era
         /// that offers no path clears the last one, which belonged to the era left behind. Called from
@@ -78,6 +85,7 @@ namespace SimWorld.God
             }
             openUntilTick = Find.TickManager.TicksGame + EraPathTuning.WindowTicks;
             taken.Add(path);
+            takenByPlayer.Add(false);
             Find.Storyteller.RecordChronicle(
                 "Path of the " + GodManager.AgeName(to) + ": " + path.LabelCap + ", unless another is chosen.");
         }
@@ -108,10 +116,15 @@ namespace SimWorld.God
             if (changed)
             {
                 if (taken.Count > 0 && taken[taken.Count - 1] == current) taken[taken.Count - 1] = path;
-                else taken.Add(path);
+                else
+                {
+                    taken.Add(path);
+                    takenByPlayer.Add(false);
+                }
                 current = path;
             }
             chosenByPlayer = true;
+            if (taken.Count > 0 && taken[taken.Count - 1] == path) takenByPlayer[taken.Count - 1] = true;
             openUntilTick = -1;
             Find.Storyteller.RecordChronicle((changed ? "Path chosen: " : "Path confirmed: ") + path.LabelCap + ".");
         }
@@ -148,6 +161,16 @@ namespace SimWorld.God
             List<EraPathDef>? list = taken;
             Scribe_Collections.Look(ref list, "taken", LookMode.Def);
             taken = list ?? new List<EraPathDef>();
+            List<bool>? byPlayer = takenByPlayer;
+            Scribe_Collections.Look(ref byPlayer, "takenByPlayer", LookMode.Value);
+            takenByPlayer = byPlayer ?? new List<bool>();
+            if (Scribe.mode == LoadSaveMode.LoadingVars && takenByPlayer.Count != taken.Count)
+            {
+                // A save from before the record kept who chose: only the path in force can be told.
+                takenByPlayer = new List<bool>(taken.Count);
+                for (int i = 0; i < taken.Count; i++) takenByPlayer.Add(false);
+                if (taken.Count > 0 && taken[taken.Count - 1] == current) takenByPlayer[taken.Count - 1] = chosenByPlayer;
+            }
         }
     }
 }

@@ -2534,7 +2534,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/God · EdictDef · EdictWorker · EdictWorker_ExemptMinors · ThoughtWorker_UnderEdict · EraPathDef · EraPaths · ThoughtWorker_UnderEraPath · GodManager · GodRollup · GodTuning; src/SimWorld.Core/AI/JobGiver_Edicts.cs · WorkGiverScanUtility.cs (shared with JobGiver_Work)",
       "status": "verified",
-      "tests": 197,
+      "tests": 218,
       "items": [
         {
           "id": "god.edicts",
@@ -2633,7 +2633,7 @@
         },
         {
           "id": "god.era-paths",
-          "label": "A choice at each era change (host ux-plan 2.5, core request C2): each era after the first offers two or three civic paths with real levers (stats, edict slots, field size, raid deterrence, research cost, ore import cost, mood). The default is taken at once; the player may choose another within three days (DecisionKind.EraPath, GodCommands.ChooseEraPath); EraOutlook.Path shows it. EraPathTests forces every path and checks each lever moves what the simulation reads.",
+          "label": "A choice at each era change (host ux-plan 2.5, core request C2): each era after the first offers two or three civic paths with real levers (stats, edict slots, field size, raid deterrence, research cost, ore import cost, mood). The default is taken at once; the player may choose another within three days (DecisionKind.EraPath, GodCommands.ChooseEraPath); EraOutlook.Path shows it. EraPathTests forces every path and checks each lever moves what the simulation reads. Host REQ_010: EraPathOption.EffectLines pairs each Effects line with its EffectSide (Gain/Cost/Neutral, judged for the player; a stat's direction from StatDef.higherIsBetter, false for MentalBreakThreshold), and EraOutlook.PathHistory lists each era's path with era and path labels and ChosenByPlayer, oldest first (saved as eraPaths.takenByPlayer; an older save marks only the current pick). EraPathSideAndHistoryTests pins the side of every line of every shipped path.",
           "done": true
         }
       ],

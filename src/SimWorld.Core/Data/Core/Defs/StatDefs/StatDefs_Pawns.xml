@@ -81,6 +81,8 @@
     <category>BasicsPawn</category>
     <defaultBaseValue>0.35</defaultBaseValue>
     <minValue>0.01</minValue>
+    <!-- A higher threshold breaks at a better mood: raising it is a cost (StatDef.higherIsBetter). -->
+    <higherIsBetter>false</higherIsBetter>
   </StatDef>
 
   <!--
