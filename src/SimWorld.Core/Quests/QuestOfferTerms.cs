@@ -154,7 +154,8 @@ namespace SimWorld.Quests
 
         /// <summary>
         /// The reprisal an unmet demand brings, as it stands now: "goodwill with Varn Reach falls by 15, which
-        /// leaves them hostile, so they raid you 2 days later with a force sized to the demand", or the goodwill
+        /// leaves them hostile, so they raid you 2 days later with about 14 raiders, against the 22 of your people who
+        /// would stand to meet them" (<see cref="ForceText"/>), or the goodwill
         /// loss with the reason no raid follows. "" when the demand brings nothing (no such rival in this world,
         /// or no goodwill at stake). Read off <see cref="QuestPart_Tribute.RefusalWouldBringRaid"/>, the same
         /// test the reprisal itself runs.
@@ -172,7 +173,7 @@ namespace SimWorld.Quests
             if (demand.RefusalWouldBringRaid())
             {
                 string raid = "they raid you " + GenDate.ToStringTicksToPeriod(QuestPart_Tribute.ReprisalRaidDelayTicks)
-                              + " later with a force sized to the demand";
+                              + " later with " + ForceText(demand);
                 if (text.Length == 0) return raid;
                 return player.HostileTo(sender) ? text + ", and being hostile " + raid : text + ", which leaves them hostile, so " + raid;
             }
@@ -180,6 +181,21 @@ namespace SimWorld.Quests
             return player.HostileTo(sender) || Faction.KindFromGoodwill(player.GoodwillWith(sender) + drop) == FactionRelationKind.Hostile
                 ? text + "; it is too early for them to raid"
                 : text + "; they are not hostile, so no raid";
+        }
+
+        /// <summary>
+        /// The reprisal's war party in heads, for the offer (backlog 14, <see cref="ReprisalForce"/>): "about 14
+        /// raiders, against the 22 of your people who would stand to meet them"; without a muster, the raiders alone;
+        /// with no war band to count, "a war party sized to the demand", as before.
+        /// </summary>
+        public static string ForceText(QuestPart_Tribute demand)
+        {
+            int? raiders = ReprisalForce.Raiders(demand);
+            if (raiders == null) return "a war party sized to the demand";
+            string text = "about " + Num(raiders.Value) + (raiders.Value == 1 ? " raider" : " raiders");
+            int? defenders = ReprisalForce.Defenders();
+            if (defenders == null || defenders.Value <= 0) return text;
+            return text + ", against the " + Num(defenders.Value) + " of your people who would stand to meet them";
         }
 
         /// <summary>Ticks from acceptance until the first reward is paid; -1 with no reward, or one nothing wakes.</summary>
