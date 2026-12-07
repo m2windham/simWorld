@@ -13,9 +13,10 @@ using Xunit;
 namespace SimWorld.Tests.Social
 {
     /// <summary>
-    /// A conversation moves opinion and not mood (backlog 23). Both kinds of talk used to lift mood as well, and
-    /// because people talk all day the two were held at full stack by nearly every citizen all game: +12 to +15 of
-    /// the town's mood on four 900-day seeds, the same for everyone whatever their day had been.
+    /// A conversation moves opinion, and a heart-to-heart leaves a small, short lift behind (backlog 23). Both kinds
+    /// of talk used to lift mood for up to a day and a half, stacked, and because people talk all day the two were
+    /// held at full stack by nearly every citizen all game: +12 to +15 of the town's mood on four 900-day seeds,
+    /// the same for everyone whatever their day had been.
     /// </summary>
     [Collection("GlobalDefs")]
     public class ConversationMoodTests : ContentTestBase
@@ -39,23 +40,56 @@ namespace SimWorld.Tests.Social
         }
 
         [Fact]
-        public void A_day_of_good_talk_warms_people_to_each_other_and_leaves_their_mood_as_it_was()
+        public void Small_talk_warms_people_and_leaves_mood_as_it_was()
+        {
+            Pawn a = NewHuman("A");
+            Pawn b = NewHuman("B");
+            float moodA = a.needs.mood!.thoughts.TotalMoodOffset();
+            int opinionAB = a.relations.OpinionOf(b);
+
+            for (int i = 0; i < 4; i++) InteractionDefOf.Chitchat.Worker.Interacted(a, b);
+
+            Assert.True(a.relations.OpinionOf(b) > opinionAB);
+            Assert.Equal(moodA, a.needs.mood.thoughts.TotalMoodOffset());
+        }
+
+        [Fact]
+        public void A_day_of_heart_to_hearts_lifts_mood_a_little_and_no_more_than_one_does()
         {
             Pawn a = NewHuman("A");
             Pawn b = NewHuman("B");
             Pawn c = NewHuman("C");
-            float moodA = a.needs.mood!.thoughts.TotalMoodOffset();
-            int opinionAB = a.relations.OpinionOf(b);
+            float before = a.needs.mood!.thoughts.TotalMoodOffset();
 
+            InteractionDefOf.DeepTalk.Worker.Interacted(a, b);
+            float afterOne = a.needs.mood.thoughts.TotalMoodOffset();
             for (int i = 0; i < 4; i++)
             {
-                InteractionDefOf.Chitchat.Worker.Interacted(a, b);
                 InteractionDefOf.DeepTalk.Worker.Interacted(a, b);
-                InteractionDefOf.DeepTalk.Worker.Interacted(a, c);
+                InteractionDefOf.DeepTalk.Worker.Interacted(c, a);
+            }
+            float afterMany = a.needs.mood.thoughts.TotalMoodOffset();
+
+            Assert.True(afterOne > before, "a heart-to-heart lifts the day a little");
+            Assert.InRange(afterOne - before, 0.5f, 5f);
+            Assert.Equal(afterOne, afterMany, 3);
+            Assert.True(b.needs.mood!.thoughts.TotalMoodOffset() > 0f, "both people share the lift");
+        }
+
+        [Fact]
+        public void The_lift_from_a_good_talk_is_gone_by_the_next_day()
+        {
+            Pawn a = NewHuman("A");
+            Pawn b = NewHuman("B");
+            InteractionDefOf.DeepTalk.Worker.Interacted(a, b);
+            Assert.Contains(a.needs.mood!.thoughts.memories.Memories, m => m.def == TalkThoughtDefOf.HadGoodTalk);
+
+            for (int t = 0; t < GenDate.TicksPerDay; t += SocialTuning.InteractionIntervalTicks)
+            {
+                a.needs.mood.thoughts.memories.MemoryThoughtIntervalBulk(SocialTuning.InteractionIntervalTicks);
             }
 
-            Assert.True(a.relations.OpinionOf(b) > opinionAB);
-            Assert.Equal(moodA, a.needs.mood.thoughts.TotalMoodOffset());
+            Assert.DoesNotContain(a.needs.mood.thoughts.memories.Memories, m => m.def == TalkThoughtDefOf.HadGoodTalk);
             Assert.Contains(a.needs.mood.thoughts.memories.Memories, m => m.def == SocialThoughtDefOf.HadDeepTalk);
         }
 
@@ -69,7 +103,7 @@ namespace SimWorld.Tests.Social
         }
 
         [Fact]
-        public void Scribe_round_trip_keeps_the_talk_and_still_no_mood()
+        public void Scribe_round_trip_keeps_the_talk_and_its_lift()
         {
             Pawn a = NewHuman("A");
             Pawn b = NewHuman("B");
@@ -87,6 +121,7 @@ namespace SimWorld.Tests.Social
             Assert.Equal(opinion, la.relations.OpinionOf(lb));
             Assert.Contains(la.needs.mood!.thoughts.memories.Memories, m => m.def == SocialThoughtDefOf.HadDeepTalk);
             Assert.Equal(0f, la.needs.mood.thoughts.memories.Memories.Where(m => m.def == SocialThoughtDefOf.HadDeepTalk).Sum(m => m.MoodOffset()));
+            Assert.Single(la.needs.mood.thoughts.memories.Memories, m => m.def == TalkThoughtDefOf.HadGoodTalk);
         }
 
         private sealed class Holder : IExposable

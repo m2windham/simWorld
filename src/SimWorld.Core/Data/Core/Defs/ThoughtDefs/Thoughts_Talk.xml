@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- The small lift a good conversation gives the rest of the day (backlog 23). A conversation's lasting effect
+       is on opinion (HadChitchat, HadDeepTalk in Thoughts_Social.xml); this is the mood it leaves behind, and it
+       is deliberately small and short. People in a village talk all day, so a talk that lifted mood for a day and
+       a half, and stacked, was held by nearly everyone all game at +12 to +15. One heart-to-heart's warmth lasts
+       hours, not days, and a second one the same afternoon does not double it: one memory, renewed rather than
+       stacked, for half a day. Only a heart-to-heart gives it, and those come only between people who already
+       get on, so the lift is what having people to talk to is worth, and someone with nobody does without it. -->
+
+  <ThoughtDef>
+    <defName>HadGoodTalk</defName>
+    <durationDays>0.5</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages>
+      <li>
+        <label>had a good talk</label>
+        <description>Talking it through with someone who gets me lifted my day.</description>
+        <baseMoodEffect>3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>

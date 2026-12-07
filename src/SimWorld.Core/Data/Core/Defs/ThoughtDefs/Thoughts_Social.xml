@@ -10,8 +10,9 @@
        people talk all day both were held by nearly everyone at the full stack all game: +12 to +15 of every
        town's mood on four 900-day seeds, the largest positive thoughts after expectations, and the same for
        every person whatever their day was like. Talking to your neighbours is the ordinary run of a village day,
-       not a bonus on top of it; what a good talk does is make you think better of the person you had it with,
-       and that is what reaches mood, through friendship (HasFriend). -->
+       not a bonus on top of it. What a good talk does is make you think better of the person you had it with,
+       which reaches mood through friendship (HasFriend), and leave a small, short lift behind (HadGoodTalk,
+       Thoughts_Talk.xml). -->
 
   <ThoughtDef>
     <defName>HadChitchat</defName>
