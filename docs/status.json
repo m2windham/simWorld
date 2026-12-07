@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4545,
+  "testsTotal": 4549,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2199,7 +2199,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Social · Social/Ideology",
       "status": "verified",
-      "tests": 77,
+      "tests": 81,
       "items": [
         {
           "id": "social.opinion",
@@ -2234,6 +2234,11 @@
         {
           "id": "social.socialfight",
           "label": "Three porting defects, and the first is structural. (1) MentalState_SocialFighting.MentalStateTick built a Verb_MeleeAttack and cast it at the other pawn AT DISTANCE ZERO - no map, no position, no reach check. RimWorld's mental state throws nothing: it is lifecycle only, and the blows come from a job (JobGiver_SocialFighting -> JobDefOf.SocialFight) that returns null unless both pawns are spawned on the same map and then has to walk across it. That is why citizens of a settlement NOBODY HAD EVER OPENED - with no map in existence - were injuring each other from nowhere, and why three to five of twenty-five founders were gone by day eight in a world none of it could have happened in. (2) The hand-built fists Tool used a 1-second cooldown against Tool's own 2-second default: the same punch at two speeds. Fists now come from AttackVerbUtility.NaturalWeaponFor, which is also RimWorld's reason a colonist with a knife on their belt still brawls bare-handed - the fight verb is drawn from verbTracker.AllVerbs, which holds natural tools and never the equipped weapon. (3) The escalation roll was a flat 15% behind two gates RimWorld does not have (opinion < -20 AND mood < 0.4), and its own doc claimed it was RimWorld's. Pawn_InteractionsTracker.SocialFightChance is 4% base scaled by continuous factors - manipulation and moving capacity, opinion, traits, age gap - now ported; the 4% comes from the wiki rather than a def and is flagged as a secondary source. HadCatharticFight and HadAngeringFight were missing outright, so a fight could only ever cost mood; RimWorld hands both parties one at 50/50 in PostEnd. Consequence, three seeds, eight days: an unwatched settlement went from losing 3-5 of 25 to losing NOBODY, with no injuries and no Pain anywhere. Stated at the site: an unwatched settlement can no longer brawl at all, since a fight now requires both parties spawned on one map.",
+          "done": true
+        },
+        {
+          "id": "social.talkopinion",
+          "label": "A conversation moves opinion, not mood (backlog 23): small talk and heart-to-hearts are social memories with an opinion offset only, as RimWorld's Chitchat and DeepTalk are. Both used to lift mood too and were held at full stack by nearly every citizen all game (+12 to +15 of every town's mood on four 900-day seeds). The heart-to-heart rate, about five times RimWorld's, is kept: a village of kin and neighbours, gated to people who get on. MindState/BreakTally counts mood breaks for the bench.",
           "done": true
         }
       ],
