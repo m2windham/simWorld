@@ -178,6 +178,8 @@
           colonists are armed by a player and this civilization has none.
         -->
         <li Class="SimWorld.AI.JobGiver_OptimizeApparel" />
+        <!-- Mending (backlog item 34): with no sound spare to change into, patch the worn piece at its bench. -->
+        <li Class="SimWorld.Crafting.JobGiver_MendApparel" />
         <li Class="SimWorld.AI.JobGiver_PickUpOpportunisticWeapon">
           <maxDistance>9999</maxDistance>
         </li>

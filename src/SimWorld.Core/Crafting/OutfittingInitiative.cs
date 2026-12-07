@@ -193,7 +193,8 @@ namespace SimWorld.Crafting
             {
                 ApparelProperties? props = wearing[i].def.apparel;
                 if (props == null || !props.ConflictsWith(product.apparel)) continue;
-                if (ApparelWear.IsWorn(wearing[i])) worn = true;
+                // Worn and not mendable now: a piece somebody is about to patch is not a gap (Crafting.Mending).
+                if (Mending.DueForReplacing(pawn, wearing[i])) worn = true;
                 gain -= JobGiver_OptimizeApparel.ApparelScoreRaw(wearing[i]);
             }
             return worn && gain > 0f;
