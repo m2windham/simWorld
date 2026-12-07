@@ -69,11 +69,13 @@ namespace SimWorld.MindState
             string text = Pawns.PawnUtility.FormatWithPawn(def.beginLetter, pawn);
             if (!string.IsNullOrEmpty(reason)) text = text + "\n\n" + reason;
 
-            Find.LetterStack.ReceiveLetter(
+            Letters.Letter letter = Find.LetterStack.ReceiveLetter(
                 label + ": " + pawn.Label,
                 text,
                 def.beginLetterDef ?? Letters.LetterDefOf.NegativeEvent,
                 new List<string> { pawn.GetUniqueLoadID() });
+            // Where it began, so the letter can jump there after the pawn has wandered off (host ux-plan C5).
+            letter.location = Letters.EventLocation.Of(pawn);
         }
 
         public virtual void PostEnd()

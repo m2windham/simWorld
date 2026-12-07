@@ -17,6 +17,8 @@ namespace SimWorld.Research
         public const float ResearchPointsPerWorkTick = 0.00825f;
 
         private ResearchProjectDef? currentProj;
+        private bool currentChosenByPlayer;
+        private int pickOpenUntilTick = -1;
         private Dictionary<ResearchProjectDef, float> progress = new Dictionary<ResearchProjectDef, float>();
         private TechLevel researcherTechLevel = TechLevel.Neolithic;
 
@@ -50,10 +52,37 @@ namespace SimWorld.Research
         /// </summary>
         public event Action<EraDef?, EraDef>? EraReached;
 
+        /// <summary>The project being studied. Setting it directly (the agenda, an edict's focus) marks it as not
+        /// the player's own pick; <see cref="SetProjectByPlayer"/> is the player's route.</summary>
         public ResearchProjectDef? CurrentProj
         {
             get => currentProj;
-            set => currentProj = value;
+            set
+            {
+                currentProj = value;
+                currentChosenByPlayer = false;
+            }
+        }
+
+        /// <summary>Whether <see cref="CurrentProj"/> is one the player named (<c>GodCommands.SetResearchProject</c>),
+        /// rather than the agenda's or an edict's. False with nothing current.</summary>
+        public bool CurrentChosenByPlayer => currentProj != null && currentChosenByPlayer;
+
+        /// <summary>
+        /// The tick until which the pick after the last finished project is still the player's to make
+        /// (<see cref="ResearchPickTuning.WindowTicks"/> from the finish), or -1 when no finish has opened one or
+        /// the player has since picked. Bookkeeping for the view only: nothing in the simulation reads it, so a
+        /// run nobody watches studies exactly what it did before it existed.
+        /// </summary>
+        public int PickOpenUntilTick => pickOpenUntilTick;
+
+        /// <summary>The player's pick: makes <paramref name="def"/> current, marks it theirs and closes any open
+        /// pick window. Validation is the caller's (<c>GodCommands.SetResearchProject</c>).</summary>
+        public void SetProjectByPlayer(ResearchProjectDef def)
+        {
+            currentProj = def ?? throw new ArgumentNullException(nameof(def));
+            currentChosenByPlayer = true;
+            pickOpenUntilTick = -1;
         }
 
         /// <summary>
@@ -143,7 +172,12 @@ namespace SimWorld.Research
             _ = CurrentEra;
 
             progress[def] = def.baseCost;
-            if (currentProj == def) currentProj = null;
+            if (currentProj == def)
+            {
+                currentProj = null;
+                currentChosenByPlayer = false;
+                pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
+            }
             Notify_ResearchProjectFinished(def);
             ProjectFinished?.Invoke(def);
             TryAdvanceEra();
@@ -299,7 +333,9 @@ namespace SimWorld.Research
         }
 
         /// <summary>Every loaded era, earliest first. A later, still-empty era (no seed content yet) sorts after one with content.</summary>
-        private static List<EraDef> OrderedEras()
+        /// <summary>Every era in ladder order (<see cref="EraDef.order"/>): the list <see cref="NextEra"/> and
+        /// <see cref="MasteredEra"/> step through, and the one <c>EraOutlook.CurrentEraOrder</c> indexes.</summary>
+        internal static List<EraDef> OrderedEras()
         {
             var eras = new List<EraDef>(DefDatabase<EraDef>.AllDefsListForReading);
             eras.Sort((a, b) => a.order.CompareTo(b.order));
@@ -368,6 +404,9 @@ namespace SimWorld.Research
             // is identical either way (a defName string), so this is a change to how a loaded name resolves,
             // not to what a save contains.
             ExposeProjectRef(ref currentProj, "currentProj");
+            // Absent from a save made before the pick was tracked: nobody's pick, no window open.
+            Scribe_Values.Look(ref currentChosenByPlayer, "currentChosenByPlayer", false);
+            Scribe_Values.Look(ref pickOpenUntilTick, "pickOpenUntilTick", -1);
 
             Dictionary<string, float>? progressByName = Scribe.mode == LoadSaveMode.Saving ? ToNameKeyed(progress) : null;
             Scribe_Collections.Look(ref progressByName, "progress", LookMode.Value, LookMode.Value);
