@@ -558,6 +558,9 @@ namespace SimWorld.Sim
             // standing bill on it, so the cut stone the construction initiative above now spends on walls
             // actually gets cut. Self-gated on the same rare tick, for the same reason.
             tm.PostTickers.Add(_ => SimWorld.Crafting.StonecutterInitiative.Tick());
+            // health.medicine (backlog 19): once Pharmacology and Antiseptics are known, settlements raise an
+            // apothecary's bench and keep medicine made from herbal salve and cloth.
+            tm.PostTickers.Add(_ => SimWorld.Crafting.ApothecaryInitiative.Tick());
             // research + mining + needs.beauty: the civilization picks what to study next, and its
             // settlements raise the research bench that WorkGiver_Research refuses to produce a job without,
             // plus the sculpture that spends the gold and jade they mine. Before this, nothing in src/ ever
