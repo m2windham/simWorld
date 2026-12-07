@@ -324,7 +324,7 @@ namespace SimWorld.Tests.Social
         }
 
         [Fact]
-        public void Repeated_chitchat_raises_opinion_and_mood()
+        public void Repeated_chitchat_raises_opinion_and_not_mood()
         {
             Pawn a = NewHuman("A");
             Pawn b = NewHuman("B");
@@ -337,7 +337,8 @@ namespace SimWorld.Tests.Social
             float moodAfter = a.needs.mood!.thoughts.TotalMoodOffset();
 
             Assert.True(opinionAfter > opinionBefore, $"repeated chitchat should raise opinion: {opinionBefore} -> {opinionAfter}");
-            Assert.True(moodAfter > moodBefore, $"and mood along with it: {moodBefore} -> {moodAfter}");
+            // Backlog 23: a conversation moves opinion, as in RimWorld, and not mood.
+            Assert.Equal(moodBefore, moodAfter);
             // Chitchat is mutual: the other side gains a matching memory of its own.
             Assert.NotEmpty(b.needs.mood!.thoughts.memories.Memories);
         }

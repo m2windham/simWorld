@@ -3,7 +3,15 @@
 
   <!-- Social memories about a specific other pawn (RimWorld's social thought stack), gained by
        SimWorld.Social's InteractionWorkers. "Insulted" reuses Thoughts_Memories.xml's existing thought
-       rather than duplicating it here. -->
+       rather than duplicating it here.
+
+       A conversation moves opinion and not mood (backlog 23), as in RimWorld, where Chitchat and DeepTalk are
+       social memories with an opinion offset and no mood effect. Here both used to lift mood too, and because
+       people talk all day both were held by nearly everyone at the full stack all game: +12 to +15 of every
+       town's mood on four 900-day seeds, the largest positive thoughts after expectations, and the same for
+       every person whatever their day was like. Talking to your neighbours is the ordinary run of a village day,
+       not a bonus on top of it; what a good talk does is make you think better of the person you had it with,
+       and that is what reaches mood, through friendship (HasFriend). -->
 
   <ThoughtDef>
     <defName>HadChitchat</defName>
@@ -14,7 +22,6 @@
       <li>
         <label>passed the time of day</label>
         <description>We chatted for a bit. Pleasant enough.</description>
-        <baseMoodEffect>2</baseMoodEffect>
         <baseOpinionOffset>2</baseOpinionOffset>
       </li>
     </stages>
@@ -29,7 +36,6 @@
       <li>
         <label>had a heart-to-heart</label>
         <description>We really talked. I feel closer to them.</description>
-        <baseMoodEffect>5</baseMoodEffect>
         <baseOpinionOffset>6</baseOpinionOffset>
       </li>
     </stages>
