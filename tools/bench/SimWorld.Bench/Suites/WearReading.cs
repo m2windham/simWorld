@@ -25,7 +25,8 @@ namespace SimWorld.Bench.Suites
         private readonly HashSet<int> seen = new HashSet<int>();
         private readonly HashSet<int> knownCitizens = new HashSet<int>();
         private bool started;
-        private int madeClothes, madeArmour, cutUpClothes, cutUpArmour, droppedSound;
+        private int madeClothes, madeArmour, cutUpClothes, cutUpArmour, droppedSound, mended;
+        private readonly Dictionary<int, float> conditionYesterday = new Dictionary<int, float>();
         private double conditionSum;
         private int conditionDays;
 
@@ -51,6 +52,11 @@ namespace SimWorld.Bench.Suites
                     bool armour = Armoury.IsArmour(a.def);
                     wornToday[a.thingIDNumber] = (p.thingIDNumber, armour);
                     wornThings[a.thingIDNumber] = a;
+                    // Mended (backlog item 34): the same piece, worn yesterday under half, whole today. Wear only
+                    // ever lowers hit points, so a rise that large is a mend, read without the core's helpers.
+                    float now = Condition(a);
+                    if (conditionYesterday.TryGetValue(a.thingIDNumber, out float before) && before < 0.5f && now > 0.9f) mended++;
+                    conditionYesterday[a.thingIDNumber] = now;
                     sum += Condition(a);
                     count++;
                     if (seen.Add(a.thingIDNumber) && started && !newcomer)
@@ -81,7 +87,11 @@ namespace SimWorld.Bench.Suites
                     droppedSound++;
                 }
             }
-            foreach (int id in wornYesterday.Keys.Where(id => !wornToday.ContainsKey(id)).ToList()) wornThings.Remove(id);
+            foreach (int id in wornYesterday.Keys.Where(id => !wornToday.ContainsKey(id)).ToList())
+            {
+                wornThings.Remove(id);
+                conditionYesterday.Remove(id);
+            }
             wornYesterday.Clear();
             foreach (KeyValuePair<int, (int, bool)> kv in wornToday) wornYesterday[kv.Key] = kv.Value;
 
@@ -110,7 +120,7 @@ namespace SimWorld.Bench.Suites
                 + " armour " + Avg(armour) + " (run average " + runAvg + "), under half " + wornOut
                 + ", ragged " + ragged + " on " + raggedPeople + " citizens; since start made clothes " + madeClothes
                 + " armour " + madeArmour + ", worn pieces cut up clothes " + cutUpClothes + " armour " + cutUpArmour
-                + ", sound pieces changed out of " + droppedSound
+                + ", sound pieces changed out of " + droppedSound + ", mended " + mended
                 + "; ragged by kind [" + ByKind(worn.Where(a => Condition(a) < 0.2f).Select(a => (Thing)a)) + "]"
                 + ", ragged why [" + RaggedWhy(citizens, map) + "]"
                 + ", spare on the map [" + ByKind(map.listerThings.ThingsInGroup(ThingRequestGroup.Item)
