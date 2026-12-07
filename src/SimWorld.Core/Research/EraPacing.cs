@@ -31,7 +31,11 @@ namespace SimWorld.Research
         /// factor. Without that the tail would open cheaper than the era it follows. Any other project with no
         /// era is off the ladder and is not paced.
         /// </summary>
-        public static float CostFactorFor(ResearchProjectDef project)
+        public static float CostFactorFor(ResearchProjectDef project) =>
+            EraCostFactorFor(project) * Find.God.EraPaths.ResearchCostFactor;
+
+        /// <summary><see cref="CostFactorFor"/> before the era's path (<see cref="God.EraPathDef.researchCostFactor"/>).</summary>
+        private static float EraCostFactorFor(ResearchProjectDef project)
         {
             if (project.era != null) return IsMastered(project.era) ? 1f : project.era.researchCostFactor;
             if (!EndlessResearch.IsGenerated(project)) return 1f;

@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The civic paths each era offers when the civilization enters it (host ux-plan 2.5, core request C2,
+    God/EraPathDef.cs). The town takes the default at once; for three days the player may choose another, and the
+    path then stands until the next era asks again. Ignoring the question never hurts a town nobody watches: it
+    lives as a town whose player chose the default.
+
+    What each era's question is about follows the arc: how the first village feeds itself, who holds power in the
+    Bronze age, what a classical state is for, who keeps a medieval town, what drives an industrial one, how an
+    information society is run, and what the last age reaches for. Every path gives something and takes something.
+
+    Levers, all read live by machinery the simulation already runs (never written into state):
+      statFactors / statOffsets  the civilization's people's stats, folded into StatWorker beside the edicts
+                                 (as RimWorld folds an ideoligion's precepts). Only stats something consumes:
+                                 ResearchSpeed (JobDriver_Research), GlobalLearningFactor (SkillRecord.Learn),
+                                 MiningSpeed (JobDriver_Mine), MiningYield (Mineable), PainShockThreshold (downing),
+                                 ImmunityGainSpeed (disease), MedicalTendQuality (TendUtility),
+                                 MentalBreakThreshold (mental breaks). ConstructionSpeed is not used: building
+                                 reads the Construction skill curve, not the stat.
+      moodThought                a situational thought while the path stands (ThoughtWorker_UnderEraPath).
+      edictSlotOffset            edicts that can stand at once (GodManager.EdictSlots).
+      fieldSizeFactor            the field the settlement keeps (FarmingInitiative.FieldCellsWantedFor).
+      raidDeterrenceFactor       the quiet a beaten-off raid buys (RaidReputation.QuietDays).
+      researchCostFactor         every project's price (EraPacing.CostFactorFor).
+      importCostFactor           what a caravan pays for ore (MetalImport.TryImport).
+
+    The figures are SimWorld's own judgement, not RimWorld's (which has no eras), except where a comment names a
+    source. They are sized so a path is felt and none is free, and the defaults are kept off research speed so an
+    unwatched run's era pace is the same as before paths existed. EraPathTests pins their directions, not their
+    literals.
+  -->
+
+  <!-- ===================== Agrarian: how the village feeds itself ===================== -->
+
+  <!-- The plough feeds more mouths from the same land, and the crowded farming village sickens more: skeletons from
+       the first farming settlements show more infection than the foragers before them (the "Neolithic
+       demographic transition"; the size of the effect here is not sourced). -->
+  <EraPathDef>
+    <defName>EraPath_Tillage</defName>
+    <label>tillage</label>
+    <description>The village ploughs. More ground is kept under crops, and the crowded houses beside the fields breed sickness.</description>
+    <era>Agrarian</era>
+    <isDefault>true</isDefault>
+    <fieldSizeFactor>1.25</fieldSizeFactor>
+    <statFactors>
+      <ImmunityGainSpeed>0.9</ImmunityGainSpeed>
+    </statFactors>
+  </EraPathDef>
+
+  <!-- Herders keep fewer fields and are hardy, mobile and quick to fight for their beasts. -->
+  <EraPathDef>
+    <defName>EraPath_Herding</defName>
+    <label>herding</label>
+    <description>The village follows its herds. Fewer fields are sown; the herders are hardy, and raiders learn that their beasts are dearly bought.</description>
+    <era>Agrarian</era>
+    <fieldSizeFactor>0.85</fieldSizeFactor>
+    <raidDeterrenceFactor>1.5</raidDeterrenceFactor>
+    <statOffsets>
+      <PainShockThreshold>0.1</PainShockThreshold>
+    </statOffsets>
+  </EraPathDef>
+
+  <!-- ===================== Bronze: who holds power ===================== -->
+
+  <!-- Knossos, Pylos and Ur: a palace that took tribute into its stores and redistributed it, run by scribes
+       keeping accounts on clay. The people owed it labour. -->
+  <EraPathDef>
+    <defName>EraPath_PalaceEconomy</defName>
+    <label>palace economy</label>
+    <description>A palace gathers tribute into its stores and its scribes keep the accounts. The fields are wider and the decrees more, and everyone owes the palace their labour.</description>
+    <era>Bronze</era>
+    <isDefault>true</isDefault>
+    <edictSlotOffset>1</edictSlotOffset>
+    <fieldSizeFactor>1.1</fieldSizeFactor>
+    <moodThought>EraPathPalaceCorvee</moodThought>
+  </EraPathDef>
+
+  <!-- Mycenaean and Homeric chiefs: a warrior class in bronze, honoured for the raids it beat off and fed by the
+       work of others. -->
+  <EraPathDef>
+    <defName>EraPath_WarriorAristocracy</defName>
+    <label>warrior aristocracy</label>
+    <description>A warrior class in bronze rules. Its people fight on through wounds and raiders fear their name; learning waits on the spear.</description>
+    <era>Bronze</era>
+    <raidDeterrenceFactor>1.5</raidDeterrenceFactor>
+    <statOffsets>
+      <PainShockThreshold>0.1</PainShockThreshold>
+    </statOffsets>
+    <statFactors>
+      <ResearchSpeed>0.85</ResearchSpeed>
+    </statFactors>
+  </EraPathDef>
+
+  <!-- ===================== Classical: what the state is for ===================== -->
+
+  <!-- The Twelve Tables and the Roman magistracies: written law, more of the state's business run by office, and
+       tempers kept by courts rather than feuds; magistrates were not loved. -->
+  <EraPathDef>
+    <defName>EraPath_Law</defName>
+    <label>law</label>
+    <description>Written law and magistrates. The state runs more decrees at once and quarrels go to the courts, under a heavy official hand.</description>
+    <era>Classical</era>
+    <isDefault>true</isDefault>
+    <edictSlotOffset>1</edictSlotOffset>
+    <statOffsets>
+      <MentalBreakThreshold>-0.02</MentalBreakThreshold>
+    </statOffsets>
+    <moodThought>EraPathMagistrates</moodThought>
+  </EraPathDef>
+
+  <!-- Athens and Alexandria: schools and libraries. Knowledge written down is cheaper to build on; a city of
+       philosophers was a poor one to besiege for. -->
+  <EraPathDef>
+    <defName>EraPath_Letters</defName>
+    <label>letters</label>
+    <description>Schools and libraries. What is written down is cheaper to build on and the young learn faster; the city's name frightens nobody.</description>
+    <era>Classical</era>
+    <researchCostFactor>0.85</researchCostFactor>
+    <raidDeterrenceFactor>0.75</raidDeterrenceFactor>
+    <statFactors>
+      <GlobalLearningFactor>1.1</GlobalLearningFactor>
+    </statFactors>
+  </EraPathDef>
+
+  <!-- The Marian legions: a standing army of citizens, drilled and feared, paid for out of everything else. -->
+  <EraPathDef>
+    <defName>EraPath_Legions</defName>
+    <label>legions</label>
+    <description>A standing army of citizens. Drilled soldiers fight on through wounds and raiders keep their distance; the levy is resented and the schools are empty.</description>
+    <era>Classical</era>
+    <raidDeterrenceFactor>1.5</raidDeterrenceFactor>
+    <statOffsets>
+      <PainShockThreshold>0.1</PainShockThreshold>
+    </statOffsets>
+    <statFactors>
+      <ResearchSpeed>0.85</ResearchSpeed>
+    </statFactors>
+    <moodThought>EraPathLevy</moodThought>
+  </EraPathDef>
+
+  <!-- ===================== Medieval: who keeps the town ===================== -->
+
+  <!-- The craft guilds: masters, apprentices and dues; skills passed on fast, and the dues resented. -->
+  <EraPathDef>
+    <defName>EraPath_Guilds</defName>
+    <label>guilds</label>
+    <description>The craft guilds keep the town. Masters teach and the miners' guild works the pits hard; everyone pays their dues.</description>
+    <era>Medieval</era>
+    <isDefault>true</isDefault>
+    <statFactors>
+      <GlobalLearningFactor>1.15</GlobalLearningFactor>
+      <MiningSpeed>1.1</MiningSpeed>
+    </statFactors>
+    <moodThought>EraPathGuildDues</moodThought>
+  </EraPathDef>
+
+  <!-- The parish and the monastery: comfort, feast days and the monks' infirmaries; learning kept to what the
+       Church allowed. -->
+  <EraPathDef>
+    <defName>EraPath_Church</defName>
+    <label>the church</label>
+    <description>The Church keeps the town. The parish comforts and the infirmaries tend the sick well; learning is kept to what the faith allows.</description>
+    <era>Medieval</era>
+    <statFactors>
+      <MedicalTendQuality>1.15</MedicalTendQuality>
+      <ResearchSpeed>0.85</ResearchSpeed>
+      <GlobalLearningFactor>0.9</GlobalLearningFactor>
+    </statFactors>
+    <moodThought>EraPathParish</moodThought>
+  </EraPathDef>
+
+  <!-- ===================== Industrial: what drives the town ===================== -->
+
+  <!-- Coal and steam: deep pits worked fast, and the smoke of the mill towns; life expectancy in Manchester in the
+       1840s was far below the countryside's (the size of the effect here is not sourced). -->
+  <EraPathDef>
+    <defName>EraPath_CoalAndSteam</defName>
+    <label>coal and steam</label>
+    <description>The town digs its own coal and ore and drives its mills with steam. The pits give more, faster, and the smoke settles in every chest.</description>
+    <era>Industrial</era>
+    <isDefault>true</isDefault>
+    <statFactors>
+      <MiningSpeed>1.25</MiningSpeed>
+      <MiningYield>1.1</MiningYield>
+      <ImmunityGainSpeed>0.85</ImmunityGainSpeed>
+    </statFactors>
+  </EraPathDef>
+
+  <!-- Canals and trade: the Bridgewater Canal (1761) halved the price of coal in Manchester, which is where the
+       import factor of 0.5 comes from. Goods in the shops; the town's own pits left to others. -->
+  <EraPathDef>
+    <defName>EraPath_CanalsAndTrade</defName>
+    <label>canals and trade</label>
+    <description>The town cuts canals and buys what it needs. Ore comes by water at half the price and the shops fill; the town's own pits are left to others.</description>
+    <era>Industrial</era>
+    <importCostFactor>0.5</importCostFactor>
+    <statFactors>
+      <MiningSpeed>0.85</MiningSpeed>
+      <MiningYield>0.9</MiningYield>
+    </statFactors>
+    <moodThought>EraPathFullShops</moodThought>
+  </EraPathDef>
+
+  <!-- ===================== Information: how the society is run ===================== -->
+
+  <!-- A planned state: ministries, a national health service, and queues. -->
+  <EraPathDef>
+    <defName>EraPath_PlannedState</defName>
+    <label>the planned state</label>
+    <description>Ministries plan everything. More decrees stand at once and the health service tends everyone well; the queues and quotas wear on people.</description>
+    <era>Information</era>
+    <isDefault>true</isDefault>
+    <edictSlotOffset>1</edictSlotOffset>
+    <statFactors>
+      <MedicalTendQuality>1.15</MedicalTendQuality>
+      <ImmunityGainSpeed>1.1</ImmunityGainSpeed>
+    </statFactors>
+    <moodThought>EraPathQueues</moodThought>
+  </EraPathDef>
+
+  <!-- Open networks: everyone talks to everyone; ideas move fast and nobody switches off. -->
+  <EraPathDef>
+    <defName>EraPath_OpenNetworks</defName>
+    <label>open networks</label>
+    <description>Everyone is connected to everyone. Ideas move fast and research with them; nobody ever switches off, and tempers fray.</description>
+    <era>Information</era>
+    <statFactors>
+      <ResearchSpeed>1.2</ResearchSpeed>
+      <GlobalLearningFactor>1.1</GlobalLearningFactor>
+    </statFactors>
+    <statOffsets>
+      <MentalBreakThreshold>0.04</MentalBreakThreshold>
+    </statOffsets>
+  </EraPathDef>
+
+  <!-- ===================== Exotic: what the last age reaches for ===================== -->
+
+  <EraPathDef>
+    <defName>EraPath_Garden</defName>
+    <label>the garden</label>
+    <description>The people tend what they have built. Life is good and health better; the frontier of knowledge moves slowly.</description>
+    <era>Exotic</era>
+    <isDefault>true</isDefault>
+    <statFactors>
+      <ImmunityGainSpeed>1.15</ImmunityGainSpeed>
+      <ResearchSpeed>0.85</ResearchSpeed>
+    </statFactors>
+    <moodThought>EraPathGarden</moodThought>
+  </EraPathDef>
+
+  <EraPathDef>
+    <defName>EraPath_Frontier</defName>
+    <label>the frontier</label>
+    <description>The people reach for what nobody has known. Research runs fast and costs less; the drive leaves no one at rest.</description>
+    <era>Exotic</era>
+    <researchCostFactor>0.9</researchCostFactor>
+    <statFactors>
+      <ResearchSpeed>1.25</ResearchSpeed>
+    </statFactors>
+    <moodThought>EraPathRestless</moodThought>
+  </EraPathDef>
+
+</Defs>

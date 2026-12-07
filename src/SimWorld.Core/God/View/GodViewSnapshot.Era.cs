@@ -282,6 +282,30 @@ namespace SimWorld.God.View
         /// the first time it is read, like <see cref="GodViewSnapshot.Era"/> itself.</summary>
         public RenewalSummary Renewal => renewal ??= RenewalSummary.Capture();
 
+        private EraPathView? path;
+        private bool pathCaptured;
+
+        /// <summary>The era's civic path and the choice of it (<see cref="EraPathView"/>, host ux-plan 2.5); null when
+        /// the current era offers none. Built the first time it is read.</summary>
+        public EraPathView? Path
+        {
+            get
+            {
+                if (!pathCaptured)
+                {
+                    path = EraPathView.Capture();
+                    pathCaptured = true;
+                }
+                return path;
+            }
+        }
+
+        private IReadOnlyList<string>? pathsTaken;
+
+        /// <summary>Every path the civilization has followed, one per era that offered any, oldest first, by defName:
+        /// the run's story of the ages ("tillage, then the palace, then letters").</summary>
+        public IReadOnlyList<string> PathsTaken => pathsTaken ??= EraPathView.TakenDefNames();
+
         internal static EraOutlook Capture()
         {
             ResearchManager manager = Find.ResearchManager;

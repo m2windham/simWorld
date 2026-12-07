@@ -360,13 +360,13 @@ namespace SimWorld.God.View
             return lines;
         }
 
-        private static string StatLine(StatDef stat, float percent)
+        internal static string StatLine(StatDef stat, float percent)
         {
             string label = stat.label ?? stat.defName;
             return char.ToUpperInvariant(label[0]) + label.Substring(1) + " " + Signed((float)System.Math.Round(percent)) + "%.";
         }
 
-        private static float MoodOf(Thoughts.ThoughtDef? thought) =>
+        internal static float MoodOf(Thoughts.ThoughtDef? thought) =>
             thought == null || thought.stages == null || thought.stages.Count == 0 || thought.stages[0] == null
                 ? 0f
                 : thought.stages[0]!.baseMoodEffect;
@@ -379,7 +379,7 @@ namespace SimWorld.God.View
             return name.EndsWith(" age", StringComparison.Ordinal) ? name : name + " era";
         }
 
-        private static string Signed(float value) => (value > 0f ? "+" : "") + value.ToString("0.#");
+        internal static string Signed(float value) => (value > 0f ? "+" : "") + value.ToString("0.#");
 
         internal static string Days(float days) => days == 1f ? "1 day" : days.ToString("0.#") + " days";
 
