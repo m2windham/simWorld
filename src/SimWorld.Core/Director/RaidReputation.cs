@@ -68,6 +68,12 @@ namespace SimWorld.Director
         public static float DeterredDays(int remembered) =>
             Math.Min(MaxDeterredDays, DeterredDaysPerRepulse * Math.Max(0, remembered));
 
+        /// <summary>The quiet <paramref name="remembered"/> victories buy now: <see cref="DeterredDays"/> times the
+        /// era path's <see cref="God.EraPathDef.raidDeterrenceFactor"/> (a people known for its warriors is let
+        /// alone longer). Applied after the cap, so a warrior path can stretch the longest quiet too.</summary>
+        public static float QuietDays(int remembered) =>
+            DeterredDays(remembered) * Find.God.EraPaths.RaidDeterrenceFactor;
+
         /// <summary>A raid was beaten off at <paramref name="now"/> by <paramref name="from"/>'s band.</summary>
         public void Notify_RaidRepulsed(int now, string? from)
         {
@@ -75,7 +81,7 @@ namespace SimWorld.Director
             repulseTicks.Add(now);
             repulsesEver++;
             int remembered = repulseTicks.Count;
-            int until = now + (int)(DeterredDays(remembered) * GenDate.TicksPerDay);
+            int until = now + (int)(QuietDays(remembered) * GenDate.TicksPerDay);
             if (until > deterredUntilTick) deterredUntilTick = until;
             if (remembered >= RenownedAt) Announce(remembered, from);
         }
@@ -83,7 +89,7 @@ namespace SimWorld.Director
         private static void Announce(int remembered, string? from)
         {
             string band = string.IsNullOrEmpty(from) ? "The band" : "The band from " + from;
-            string days = DeterredDays(remembered).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+            string days = QuietDays(remembered).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
             string text = band + " went home beaten, the " + Ordinal(remembered) + " this year, and they will tell everyone "
                 + "why. Raiders look for easier taking: for about " + days + " days nobody will try us.";
             Find.Storyteller?.RecordChronicle("Renown: " + remembered + " raids beaten off this year; raiders keep away.");

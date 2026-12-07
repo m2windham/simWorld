@@ -42,6 +42,7 @@ namespace SimWorld.God
         /// defName. Written when it ends; an entry in the past is spent. Saved.</summary>
         private Dictionary<string, int> availableAgainTick = new Dictionary<string, int>();
         private AttentionManager attention = new AttentionManager();
+        private EraPaths eraPaths = new EraPaths();
 
         /// <summary>The tick the civilization last entered a new era, or -1 if it has not in this game. Saved.</summary>
         private int lastEraTurnTick = -1;
@@ -65,7 +66,11 @@ namespace SimWorld.God
         /// (<see cref="GodTuning.EdictSlotsIn"/>). Slots only ever grow with the era; were one ever lost, nothing
         /// issued would be rescinded for it, only nothing more issued until the count fell below it.
         /// </summary>
-        public int EdictSlots => GodTuning.EdictSlotsIn(Find.ResearchManager.CurrentEra);
+        public int EdictSlots => GodTuning.EdictSlotsIn(Find.ResearchManager.CurrentEra) + eraPaths.EdictSlotOffset;
+
+        /// <summary>The civic path the civilization follows in this era and whether it is still the player's to
+        /// choose (<see cref="EraPathDef"/>, host ux-plan 2.5).</summary>
+        public EraPaths EraPaths => eraPaths;
 
         /// <summary>Issued edicts waiting on a vacant seat.</summary>
         public IReadOnlyList<EdictDef> SuspendedEdicts => suspendedEdicts;
@@ -412,6 +417,7 @@ namespace SimWorld.God
 
             DeactivateEdictsObsoleteAt(to);
             ChronicleNewlyUnlockedEdicts(to);
+            eraPaths.Notify_EraReached(to);
         }
 
         /// <summary>
@@ -490,6 +496,11 @@ namespace SimWorld.God
             AttentionManager? att = attention;
             Scribe_Deep.Look(ref att, "attention");
             attention = att ?? new AttentionManager();
+
+            // Absent from a save made before era paths: no path stands until the next era turns.
+            EraPaths? paths = eraPaths;
+            Scribe_Deep.Look(ref paths, "eraPaths");
+            eraPaths = paths ?? new EraPaths();
 
             // Re-establish the EraReached subscription against whatever ResearchManager is live on this
             // thread once loading has settled — see EnsureSubscribedToEraTransitions's own doc. A loaded

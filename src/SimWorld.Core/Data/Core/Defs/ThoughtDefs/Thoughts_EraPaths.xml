@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Mood while an era's civic path stands (EraPathDefs/EraPaths.xml). Situational, so each comes and goes
+       with its path (ThoughtWorker_UnderEraPath). Sizes are SimWorld's judgement, matched to the edicts' own
+       mood costs (Thoughts_EdictsLateAges.xml); not sourced. -->
+
+  <ThoughtDef>
+    <defName>EraPathPalaceCorvee</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>the palace's due</label>
+        <description>Every season the palace takes its share of the harvest and a month of my labour.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathMagistrates</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>the magistrates</label>
+        <description>The magistrates' men are everywhere, with a law for everything.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathLevy</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>the levy</label>
+        <description>The legions take the young men for twenty years.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathGuildDues</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>guild dues</label>
+        <description>The guild takes its dues whether trade is good or not.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathParish</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>the parish</label>
+        <description>The bells, the feast days and a priest who knows my name.</description>
+        <baseMoodEffect>4</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathFullShops</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>full shops</label>
+        <description>The canal boats bring everything; the shops have never been so full.</description>
+        <baseMoodEffect>2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathQueues</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>queues and quotas</label>
+        <description>A form for everything and a queue for every form.</description>
+        <baseMoodEffect>-3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathGarden</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>the garden</label>
+        <description>We have enough, and time to enjoy it.</description>
+        <baseMoodEffect>3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EraPathRestless</defName>
+    <workerClass>SimWorld.God.ThoughtWorker_UnderEraPath</workerClass>
+    <stages>
+      <li>
+        <label>the frontier</label>
+        <description>Always further, always faster. When do we rest?</description>
+        <baseMoodEffect>-3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>

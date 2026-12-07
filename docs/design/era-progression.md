@@ -347,6 +347,31 @@ All of these are in the think tree, none is a setter:
 - `durationDays` and `cooldownDays` are handled in `GodManager` and saved.
 - `completedThought` is granted on lapse to every living citizen the edict applies to.
 
+### Era paths: a choice at each era change
+
+An era turn used to be a banner and a letter. Each era after the first now offers two or three civic paths
+(`EraPathDef`, `EraPathDefs/EraPaths.xml`; host ux-plan 2.5, core request C2). The town takes the default at once,
+and for three days the player may choose another (`DecisionKind.EraPath`, `GodCommands.ChooseEraPath`). Ignoring
+the question never hurts: the town lives as one whose player chose the default. One pick per era; the next era asks
+again.
+
+| Era | Paths (default first) | What each gives and takes |
+| --- | --- | --- |
+| Agrarian | Tillage, herding | Fields +25%, immunity −10%; or fields −15%, pain threshold +10 points, raiders kept away 50% longer |
+| Bronze | Palace economy, warrior aristocracy | One more edict, fields +10%, mood −2; or pain threshold +10 points, raid quiet +50%, research −15% |
+| Classical | Law, letters, legions | One more edict, breakdown threshold −2 points, mood −2; or research costs −15%, learning +10%, raid quiet −25%; or pain threshold +10 points, raid quiet +50%, research −15%, mood −2 |
+| Medieval | Guilds, the church | Learning +15%, mining +10%, mood −2; or tending +15%, mood +4, research −15%, learning −10% |
+| Industrial | Coal and steam, canals and trade | Mining speed +25%, yield +10%, immunity −15%; or ore by caravan at half price, mood +2, mining −15%, yield −10% |
+| Information | The planned state, open networks | One more edict, tending +15%, immunity +10%, mood −3; or research +20%, learning +10%, breakdown threshold +4 points |
+| Exotic | The garden, the frontier | Mood +3, immunity +15%, research −15%; or research +25% and costs −10%, mood −3 |
+
+Every lever is read live by machinery that already runs: stats through `StatWorker` (as RimWorld folds an
+ideoligion's precepts), `GodManager.EdictSlots`, `FarmingInitiative.FieldCellsWantedFor`,
+`RaidReputation.QuietDays`, `EraPacing.CostFactorFor`, `MetalImport.TryImport` and a situational mood thought. No
+default touches research speed before the last era, so an unwatched run's era pace stays where it was. The figures
+are this port's judgement except canals' half price (the Bridgewater Canal halved Manchester's coal price);
+`EraPathTests` pins their directions.
+
 ## 4. The rival clock
 
 Three options were considered:
