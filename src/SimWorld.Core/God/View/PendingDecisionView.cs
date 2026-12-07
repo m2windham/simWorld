@@ -28,6 +28,12 @@ namespace SimWorld.God.View
         /// (<see cref="ResearchOverview.AwaitingResearchPick"/>): <see cref="GodCommands.SetResearchProject"/>.
         /// <see cref="PendingDecisionView.ResearchDefName"/> is the scholars' pick, which stands if ignored.</summary>
         Research,
+
+        /// <summary>A new era has turned and its civic path is the player's to choose
+        /// (<see cref="EraPathView.AwaitingChoice"/>): <see cref="GodCommands.ChooseEraPath"/> with one of
+        /// <see cref="EraPathView.Options"/>. <see cref="PendingDecisionView.EraPathDefName"/> is the path the town
+        /// has taken, which stands if ignored.</summary>
+        EraPath,
     }
 
     /// <summary>
@@ -52,8 +58,9 @@ namespace SimWorld.God.View
         internal PendingDecisionView(
             DecisionKind kind, string title, string gist, int? ticksLeft,
             string? letterID, int? settlementTile, string? civilizationId, string? treatyDefName,
-            string? researchDefName = null)
+            string? researchDefName = null, string? eraPathDefName = null)
         {
+            EraPathDefName = eraPathDefName;
             ResearchDefName = researchDefName;
             Kind = kind;
             Title = title;
@@ -103,9 +110,14 @@ namespace SimWorld.God.View
         /// otherwise.</summary>
         public string? ResearchDefName { get; }
 
+        /// <summary>For <see cref="DecisionKind.EraPath"/>: the path the town has taken
+        /// (<see cref="EraPathView.CurrentPathDefName"/>), which stands if the choice lapses. Null otherwise.</summary>
+        public string? EraPathDefName { get; }
+
         /// <summary>
         /// Every decision waiting now, soonest to lapse first; those that never lapse follow, in the order their
-        /// sources list them (letters in stack order, then traders, then treaties, then the research pick). Read
+        /// sources list them (letters in stack order, then traders, then treaties, then the research pick, then
+        /// the era's path). Read
         /// from the snapshot's own
         /// <see cref="GodViewSnapshot.PendingLetters"/>, <see cref="GodViewSnapshot.VisitingTraders"/> and
         /// <see cref="GodViewSnapshot.Civilizations"/>, so this list and those views always agree.
@@ -162,6 +174,21 @@ namespace SimWorld.God.View
                 rows.Add(new PendingDecisionView(
                     DecisionKind.Research, "Pick the next research", gist, research.ResearchPickTicksLeft,
                     null, null, null, null, research.SuggestedProjectDefName));
+            }
+
+            EraPathView? path = snapshot.Era.Path;
+            if (path != null && path.AwaitingChoice)
+            {
+                var others = new List<string>();
+                for (int i = 0; i < path.Options.Count; i++)
+                {
+                    if (!path.Options[i].IsCurrent) others.Add(path.Options[i].Label);
+                }
+                string gist = "The town has taken " + path.CurrentPathLabel + "."
+                    + (others.Count == 0 ? "" : " Choose " + string.Join(" or ", others) + " instead to change course.");
+                rows.Add(new PendingDecisionView(
+                    DecisionKind.EraPath, "Choose the path of the " + AgeOf(snapshot.Era.CurrentEraLabel), gist,
+                    path.ChoiceTicksLeft, null, null, null, null, null, path.CurrentPathDefName));
             }
 
             // Stable sort: soonest first, never-lapsing last, source order within a tie.
@@ -245,6 +272,13 @@ namespace SimWorld.God.View
                 if (letters[i] is Letters.ChoiceLetter c && c.TimeoutActive) map[c.letterID] = c.TimeoutTicks;
             }
             return map;
+        }
+
+        /// <summary>"Agrarian age", and "Bronze age" rather than "Bronze age age".</summary>
+        private static string AgeOf(string? eraLabel)
+        {
+            string label = eraLabel ?? "new";
+            return label.EndsWith(" age", System.StringComparison.OrdinalIgnoreCase) ? label : label + " age";
         }
 
         private static string Join(string first, string? second) =>

@@ -21,9 +21,15 @@ namespace SimWorld.God
         /// <summary>The summed <see cref="EdictDef.statOffsets"/> on <paramref name="stat"/> for <paramref name="pawn"/>.</summary>
         public static float OffsetFor(Pawn pawn, StatDef stat)
         {
-            IReadOnlyList<EdictDef>? edicts = InForce();
-            if (edicts == null) return 0f;
             float offset = 0f;
+            // The era's path in force, as a second precept everyone keeps (EraPathDef).
+            EraPathDef? path = Find.God.EraPaths.Current;
+            if (path != null && path.statOffsets.Count > 0 && EraPaths.Reaches(pawn))
+            {
+                offset += path.statOffsets.GetStatOffsetFromList(stat);
+            }
+            IReadOnlyList<EdictDef>? edicts = InForce();
+            if (edicts == null) return offset;
             for (int i = 0; i < edicts.Count; i++)
             {
                 EdictDef def = edicts[i];
@@ -36,9 +42,14 @@ namespace SimWorld.God
         /// <summary>The product of <see cref="EdictDef.statFactors"/> on <paramref name="stat"/> for <paramref name="pawn"/>.</summary>
         public static float FactorFor(Pawn pawn, StatDef stat)
         {
-            IReadOnlyList<EdictDef>? edicts = InForce();
-            if (edicts == null) return 1f;
             float factor = 1f;
+            EraPathDef? path = Find.God.EraPaths.Current;
+            if (path != null && path.statFactors.Count > 0 && EraPaths.Reaches(pawn))
+            {
+                factor *= path.statFactors.GetStatFactorFromList(stat);
+            }
+            IReadOnlyList<EdictDef>? edicts = InForce();
+            if (edicts == null) return factor;
             for (int i = 0; i < edicts.Count; i++)
             {
                 EdictDef def = edicts[i];

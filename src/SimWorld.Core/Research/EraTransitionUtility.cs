@@ -43,12 +43,27 @@ namespace SimWorld.Research
         /// when content gave it none.</summary>
         private static string Name(EraDef era) => era.label != null ? era.LabelCap : era.defName;
 
+        /// <summary>The era's choice of path, in one line (host ux-plan 2.5): "The age asks a choice: Tillage or
+        /// Herding. Until you choose, the town takes Tillage." Null when the era offers none.</summary>
+        internal static string? PathsLine(EraDef to)
+        {
+            List<God.EraPathDef> paths = God.EraPathDef.PathsFor(to);
+            God.EraPathDef? fallback = God.EraPathDef.DefaultFor(to);
+            if (fallback == null) return null;
+            var labels = new List<string>(paths.Count);
+            for (int i = 0; i < paths.Count; i++) labels.Add(paths[i].LabelCap);
+            return "The age asks a choice: " + string.Join(" or ", labels) + ". Until you choose, the town takes "
+                + fallback.LabelCap + ".";
+        }
+
         private static string LetterText(EraDef? from, EraDef to)
         {
             string body = ChronicleLine(from, to);
             if (!string.IsNullOrEmpty(to.description)) body += "\n\n" + to.description;
             List<string> changes = EraUnlocks.Describe(to);
             if (changes.Count > 0) body += "\n\n" + string.Join("\n", changes);
+            string? paths = PathsLine(to);
+            if (paths != null) body += "\n\n" + paths;
             return body;
         }
     }

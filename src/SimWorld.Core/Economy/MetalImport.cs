@@ -91,7 +91,9 @@ namespace SimWorld.Economy
             {
                 Settlement? supplier = CheapestSupplier(grid, settlement, ore, out TradeRouteAccess route);
                 if (supplier == null) continue;
-                int bought = Buy(settlement, supplier, ore, shortBy, route.UnitCostFor(ore));
+                // The era's path can cheapen the haul (EraPathDef.importCostFactor: canals).
+                float unitCost = route.UnitCostFor(ore) * Find.God.EraPaths.ImportCostFactor;
+                int bought = Buy(settlement, supplier, ore, shortBy, unitCost);
                 if (bought > 0) return (ore, bought);
             }
             return null;

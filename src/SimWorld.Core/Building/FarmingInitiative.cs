@@ -323,7 +323,9 @@ namespace SimWorld.Building
             float burnedPerDay = wantedInHand / HuntingTuning.DaysOfFoodWanted;
 
             int breakEven = (int)Math.Ceiling(burnedPerDay / perCellPerDay);
-            return (int)Math.Ceiling(breakEven * FarmingTuning.FieldSizeMargin / GrowingShareOfYear(map));
+            // The era's path can keep more ground under the plough, or less (EraPathDef.fieldSizeFactor).
+            return (int)Math.Ceiling(breakEven * FarmingTuning.FieldSizeMargin / GrowingShareOfYear(map)
+                * Find.God.EraPaths.FieldSizeFactor);
         }
 
         /// <summary>
