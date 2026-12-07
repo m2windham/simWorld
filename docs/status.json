@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4539,
+  "testsTotal": 4548,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2252,7 +2252,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Quests · Scenario · Letters (quests.moments' curator lives in src/SimWorld.Core/Director — see director.chronicle)",
       "status": "verified",
-      "tests": 96,
+      "tests": 105,
       "items": [
         {
           "id": "quests.scenario",
@@ -2317,6 +2317,11 @@
         {
           "id": "quests.tributetruce",
           "label": "A paid tribute buys a year's truce from its demander, and a raiding band paid twice settles down as a neighbour whose goodwill moves again (backlog 68; TributeTruceTests).",
+          "done": true
+        },
+        {
+          "id": "quests.reprisalforce",
+          "label": "A tribute offer names the war party behind it (backlog 14; ReprisalForce): 'about 14 raiders, against the 22 of your people who would stand to meet them' where it said 'a force sized to the demand'. The raiders are the reprisal's own points spent on the demander's era fighters at the weighted mean price of each affordable pick, held to what its people can field; no roll, so reading the offer never moves the seeded stream. Within a quarter of the squads really bought (ReprisalForceTests).",
           "done": true
         }
       ],
