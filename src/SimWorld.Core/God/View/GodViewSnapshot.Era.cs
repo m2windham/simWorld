@@ -306,6 +306,12 @@ namespace SimWorld.God.View
         /// the run's story of the ages ("tillage, then the palace, then letters").</summary>
         public IReadOnlyList<string> PathsTaken => pathsTaken ??= EraPathView.TakenDefNames();
 
+        private IReadOnlyList<EraPathTaken>? pathHistory;
+
+        /// <summary><see cref="PathsTaken"/> with each era's and path's label and whether the player chose it, oldest
+        /// first, for the path history ("tillage, then the palace, then letters"; host request REQ 010).</summary>
+        public IReadOnlyList<EraPathTaken> PathHistory => pathHistory ??= EraPathView.History();
+
         internal static EraOutlook Capture()
         {
             ResearchManager manager = Find.ResearchManager;
