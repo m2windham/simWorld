@@ -47,6 +47,17 @@ namespace SimWorld.Social
         /// <summary>Opinion at/above which a deep talk becomes selectable at all — a stranger or a disliked pawn does not get one.</summary>
         public const float DeepTalkMinOpinion = 10f;
 
+        /// <summary>
+        /// Base selection weight for a deep talk, against <see cref="ChitchatBaseWeight"/>'s 10: two in every five
+        /// conversations between people who already like each other. RimWorld's DeepTalk weighs 0.075 against
+        /// Chitchat's 1 (recalled, not read), so this runs about five times its rate (backlog 23), and that is kept
+        /// on purpose. RimWorld's colonists are strangers thrown together; here they are a village of kin and
+        /// neighbours, and the gate (<see cref="DeepTalkMinOpinion"/>) already keeps it to people who get on.
+        /// Recordings of ordinary days find a real share of what people say to each other is substantive rather
+        /// than small talk (Mehl and colleagues, 2010), so a heart-to-heart among friends is common, not rare.
+        /// What made the rate matter was the mood the talk used to carry; a conversation now moves only opinion
+        /// (<c>Thoughts_Social.xml</c>), so the rate sets how fast people warm to each other and nothing else.
+        /// </summary>
         public const float DeepTalkBaseWeight = 4f;
 
         /// <summary>

@@ -29,8 +29,14 @@ namespace SimWorld.Social
             return SocialTuning.DeepTalkBaseWeight;
         }
 
-        public override void Interacted(Pawn initiator, Pawn recipient) =>
+        /// <summary>Both warm to each other (the opinion memory) and both have their day lifted a little
+        /// (<see cref="TalkThoughtDefOf.HadGoodTalk"/>, half a day, renewed rather than stacked: backlog 23).</summary>
+        public override void Interacted(Pawn initiator, Pawn recipient)
+        {
             GainMemoryBothWays(initiator, recipient, SocialThoughtDefOf.HadDeepTalk);
+            initiator.needs.mood?.thoughts.memories.TryGainMemory(TalkThoughtDefOf.HadGoodTalk);
+            recipient.needs.mood?.thoughts.memories.TryGainMemory(TalkThoughtDefOf.HadGoodTalk);
+        }
     }
 
     /// <summary>
