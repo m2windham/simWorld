@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-03",
-  "testsTotal": 4572,
+  "testsTotal": 4574,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1991,7 +1991,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Building",
       "status": "verified",
-      "tests": 421,
+      "tests": 423,
       "items": [
         {
           "id": "building.zones",
@@ -2186,6 +2186,11 @@
         {
           "id": "building.graves.pit",
           "label": "The dump is a pit and is filled in: a stranger's body that has lain in it half a day is covered over and leaves the map (SimWorld's own; RimWorld's player burns or buries by hand). Before it, seed 102 had 66 bodies lying by day 180 and 75-87% of citizens carrying the rotting-body memory.",
+          "done": true
+        },
+        {
+          "id": "building.power.besideworks",
+          "label": "The first generator goes in the work yard where a run from there reaches the works it is for, and beside the works (within 6 cells, on ground the compound does not keep) where it does not; a works raised across the map no longer leaves the town in the dark (found on backlog 42's seed 102)",
           "done": true
         }
       ],
