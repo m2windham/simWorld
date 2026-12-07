@@ -176,6 +176,22 @@ namespace SimWorld.Director
         public static float TargetWeight(CoreSettlement settlement, float days) =>
             Math.Max(1, settlement.TotalPopulation) / (1f + Math.Max(0f, days));
 
+        /// <summary>
+        /// Days of travel from <paramref name="fromTile"/> to <paramref name="toTile"/> over water as far as
+        /// <paramref name="reach"/> allows, by the caravan reckoning every raid here uses; infinite when no route
+        /// exists. False when there is no world grid to measure on. The one measure a war party marching the other
+        /// way (<see cref="PunitiveStrike"/>) reads, so a strike and a raid between the same two places take the
+        /// same days.
+        /// </summary>
+        public static bool TryTravelDaysBetween(int fromTile, int toTile, SeaReach reach, out float days)
+        {
+            days = float.PositiveInfinity;
+            WorldGrid? grid = Find.World?.grid;
+            if (grid == null) return false;
+            days = RouteDays(grid, fromTile, toTile, reach);
+            return true;
+        }
+
         private static float RouteDays(WorldGrid grid, int from, int to, SeaReach reach)
         {
             if (!ReferenceEquals(cachedGrid, grid) || routeDays == null)

@@ -120,11 +120,24 @@ namespace SimWorld.Director
             CoreSettlement? home = HomeOf(raider, fightTile);
             if (home == null) return 0;
 
+            int taken = TakeLosses(home, killed);
+            if (home.TotalPopulation < MinViableBand) BreakUp(home);
+            return taken;
+        }
+
+        /// <summary>
+        /// Takes <paramref name="killed"/> people from <paramref name="home"/> itself, the anonymous cohort first and
+        /// then the named roster's fighting men, without deciding whether the camp can still be held: the half of
+        /// <see cref="ChargeLosses"/> a caller that names the camp and narrates its own end uses
+        /// (<see cref="PunitiveStrike"/>, whose column is at that camp and nowhere else). Returns how many were taken.
+        /// </summary>
+        internal static int TakeLosses(CoreSettlement home, int killed)
+        {
+            if (home == null) throw new ArgumentNullException(nameof(home));
+            if (killed <= 0) return 0;
             int taken = home.RemoveStatisticalPeople(killed);
             int fromRoster = killed - taken;
             if (fromRoster > 0) taken += TakeFromRoster(home, fromRoster);
-
-            if (home.TotalPopulation < MinViableBand) BreakUp(home);
             return taken;
         }
 
@@ -175,6 +188,29 @@ namespace SimWorld.Director
             return taken;
         }
 
+        /// <summary>
+        /// Takes the camp out of the world, and marks its people defeated when it was the last of theirs with anybody
+        /// in it. False when it was already gone. No letter and no chronicle: <see cref="BreakUp"/> narrates a band
+        /// bled away by its own raids, and <see cref="PunitiveStrike"/> a camp burned by a war party, and the two are
+        /// told differently.
+        /// </summary>
+        internal static bool Abandon(CoreSettlement home)
+        {
+            if (home == null) throw new ArgumentNullException(nameof(home));
+            CoreWorld? world = Find.World;
+            if (world == null || !world.worldObjects.Contains(home)) return false;
+            Faction? faction = home.faction;
+            world.worldObjects.Remove(home);
+
+            bool anyLeft = false;
+            foreach (CoreSettlement s in world.Settlements)
+            {
+                if (ReferenceEquals(s.faction, faction) && s.TotalPopulation > 0) { anyLeft = true; break; }
+            }
+            if (faction != null && !anyLeft) faction.defeated = true;
+            return true;
+        }
+
         /// <summary>Lower goes first: adults of fighting age (16 to 50), then everyone else, each by age.</summary>
         private static int FightingOrder(Pawn p)
         {
@@ -190,17 +226,8 @@ namespace SimWorld.Director
         public static void BreakUp(CoreSettlement home)
         {
             if (home == null) throw new ArgumentNullException(nameof(home));
-            CoreWorld? world = Find.World;
-            if (world == null || !world.worldObjects.Contains(home)) return;
+            if (!Abandon(home)) return;
             Faction? faction = home.faction;
-            world.worldObjects.Remove(home);
-
-            bool anyLeft = false;
-            foreach (CoreSettlement s in world.Settlements)
-            {
-                if (ReferenceEquals(s.faction, faction) && s.TotalPopulation > 0) { anyLeft = true; break; }
-            }
-            if (faction != null && !anyLeft) faction.defeated = true;
 
             string who = faction?.name ?? "A band";
             Find.Storyteller?.RecordChronicle("Camp abandoned: " + who + " left " + home.name + ", too few to hold it after their losses.");
