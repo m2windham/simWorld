@@ -48,7 +48,7 @@ namespace SimWorld.Tests.Crafting
         }
 
         [Fact]
-        public void The_tailor_makes_a_robe_pants_and_a_parka_for_a_child_in_a_shirt_and_the_child_wears_them()
+        public void The_tailor_and_armoury_dress_a_child_in_a_shirt_in_a_warm_coat_pants_and_a_parka()
         {
             Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "warm-clothes", subdivisionOverride: 3, soloStart: true, bandSize: 20);
             Settlement settlement = game.World!.worldObjects.OfType<Settlement>().First();
@@ -87,19 +87,16 @@ namespace SimWorld.Tests.Crafting
             tailor.workSettings.SetPriority(WorkTypeDefOf.Tailoring, 1);
             OutfittingInitiative.Run(map);
             CompBillGiver bills = ((ThingWithComps)bench).GetComp<CompBillGiver>()!;
-            Assert.Contains(bills.BillStack.Bills, b => b.recipe.defName == "Make_Apparel_TribalRobe");
+            // The robe is sewn only for somebody the armoury is not putting in a hide coat (ClothesUnderArmour, backlog
+            // item 38); here the hide coat is coming for the child, so the coat is its warm middle layer.
+            Assert.Contains(bills.BillStack.Bills, b => b.recipe.defName == "Make_Apparel_HideArmor");
             Assert.Contains(bills.BillStack.Bills, b => b.recipe.defName == "Make_Apparel_Pants");
             Assert.Contains(bills.BillStack.Bills, b => b.recipe.defName == "Make_Apparel_Parka");
 
-            // The armoury's hide coats are not what this test is about. Left running, one finished while the
-            // robe made for the child was taken by a founder who lacked one, and the child put on the hide coat
-            // instead, closing the robe's gap: who reaches a fresh garment first is a race, and which side won
-            // turned on the random stream (it flipped when item 45 changed how many draws a hunt makes).
-            foreach (Bill b in bills.BillStack.Bills.Where(b => b.recipe.defName == "Make_Apparel_HideArmor")) b.suspended = true;
-
             // A child takes one garment per look, and looks again after RimWorld's 6000-9000 ticks: give it two days.
-            static bool Dressed(Pawn c) => new[] { "Apparel_TribalRobe", "Apparel_Pants", "Apparel_Parka" }
-                .All(d => c.apparel.WornApparel.Any(a => a.def.defName == d));
+            static bool Has(Pawn c, string d) => c.apparel.WornApparel.Any(a => a.def.defName == d);
+            static bool Dressed(Pawn c) => (Has(c, "Apparel_TribalRobe") || Has(c, "Apparel_HideArmor"))
+                && Has(c, "Apparel_Pants") && Has(c, "Apparel_Parka");
             int ticks = 0;
             for (; ticks < 2 * GenDate.TicksPerDay && !Dressed(child); ticks += GenDate.TicksPerHour) Run(game, GenDate.TicksPerHour);
             output.WriteLine("dressed after " + (ticks / (float)GenDate.TicksPerHour).ToString("0") + " h; parkas made "
@@ -112,7 +109,7 @@ namespace SimWorld.Tests.Crafting
             output.WriteLine("child wears " + worn + "; comfortable from " + dressed.ToString("0.0") + " (shirt only "
                 + shirtOnly.ToString("0.0") + ", the founder " + founder.ToString("0.0") + " in "
                 + string.Join(",", tailor.apparel.WornApparel.Select(a => a.def.defName)) + ")");
-            Assert.Contains(child.apparel.WornApparel, a => a.def.defName == "Apparel_TribalRobe");
+            Assert.Contains(child.apparel.WornApparel, a => a.def.defName is "Apparel_TribalRobe" or "Apparel_HideArmor");
             Assert.Contains(child.apparel.WornApparel, a => a.def.defName == "Apparel_Pants");
             Assert.Contains(child.apparel.WornApparel, a => a.def.defName == "Apparel_Parka");
             Assert.True(dressed <= founder, "the dressed child still feels the cold before the founder does");

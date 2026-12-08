@@ -27,6 +27,9 @@ namespace SimWorld.Bench.Suites
         private bool started;
         private int madeClothes, madeArmour, cutUpClothes, cutUpArmour, droppedSound, mended;
         private readonly Dictionary<int, float> conditionYesterday = new Dictionary<int, float>();
+        private readonly Dictionary<string, int> madeByKind = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> droppedSoundByKind = new Dictionary<string, int>();
+        private readonly Dictionary<int, string> kindOf = new Dictionary<int, string>();
         private double conditionSum;
         private int conditionDays;
 
@@ -59,9 +62,11 @@ namespace SimWorld.Bench.Suites
                     conditionYesterday[a.thingIDNumber] = now;
                     sum += Condition(a);
                     count++;
+                    kindOf[a.thingIDNumber] = a.def.defName;
                     if (seen.Add(a.thingIDNumber) && started && !newcomer)
                     {
                         if (armour) madeArmour++; else madeClothes++;
+                        Tally(madeByKind, a.def.defName);
                     }
                 }
             }
@@ -71,6 +76,7 @@ namespace SimWorld.Bench.Suites
                 if (seen.Add(t.thingIDNumber) && started)
                 {
                     if (Armoury.IsArmour(t.def)) madeArmour++; else madeClothes++;
+                    Tally(madeByKind, t.def.defName);
                 }
             }
 
@@ -85,12 +91,14 @@ namespace SimWorld.Bench.Suites
                 else
                 {
                     droppedSound++;
+                    if (kindOf.TryGetValue(kv.Key, out string? kind)) Tally(droppedSoundByKind, kind);
                 }
             }
             foreach (int id in wornYesterday.Keys.Where(id => !wornToday.ContainsKey(id)).ToList())
             {
                 wornThings.Remove(id);
                 conditionYesterday.Remove(id);
+                kindOf.Remove(id);
             }
             wornYesterday.Clear();
             foreach (KeyValuePair<int, (int, bool)> kv in wornToday) wornYesterday[kv.Key] = kv.Value;
@@ -121,6 +129,7 @@ namespace SimWorld.Bench.Suites
                 + ", ragged " + ragged + " on " + raggedPeople + " citizens; since start made clothes " + madeClothes
                 + " armour " + madeArmour + ", worn pieces cut up clothes " + cutUpClothes + " armour " + cutUpArmour
                 + ", sound pieces changed out of " + droppedSound + ", mended " + mended
+                + "; made by kind [" + Tallies(madeByKind) + "], changed out of sound by kind [" + Tallies(droppedSoundByKind) + "]"
                 + "; ragged by kind [" + ByKind(worn.Where(a => Condition(a) < 0.2f).Select(a => (Thing)a)) + "]"
                 + ", ragged why [" + RaggedWhy(citizens, map) + "]"
                 + ", spare on the map [" + ByKind(map.listerThings.ThingsInGroup(ThingRequestGroup.Item)
@@ -169,6 +178,13 @@ namespace SimWorld.Bench.Suites
             string.Join(", ", things.GroupBy(t => t.def.defName).OrderBy(g => g.Key, System.StringComparer.Ordinal)
                 .Select(g => g.Key.Replace("Apparel_", "") + " " + g.Count()
                     + (spare ? " (" + g.Count(t => Condition(t) >= 0.5f) + " sound)" : "")));
+
+        private static void Tally(Dictionary<string, int> tally, string kind) =>
+            tally[kind] = tally.TryGetValue(kind, out int n) ? n + 1 : 1;
+
+        private static string Tallies(Dictionary<string, int> tally) =>
+            string.Join(", ", tally.OrderBy(kv => kv.Key, System.StringComparer.Ordinal)
+                .Select(kv => kv.Key.Replace("Apparel_", "") + " " + kv.Value));
 
         private static string Pct(double v) => (v * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
     }
