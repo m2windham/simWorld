@@ -199,6 +199,9 @@ namespace SimWorld.Director
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
             }
 
+            // The town remembers who raided it, whatever came of it (RaidGrievances, backlog 79).
+            if (LastRaidSettlement != null) Find.Storyteller.raidGrievances.Notify_Raid(LastRaidSettlement.tile, faction, Find.TickManager.TicksGame);
+
             // Neither path taken means the target has no settlement and no map hook — a bare
             // CivilizationTarget, which is a test pose rather than a state a running game reaches (Game's own
             // SyncCivilizationTargetIfDue attaches the player's settlements every storyteller interval). There

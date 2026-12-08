@@ -348,6 +348,7 @@ namespace SimWorld.Director
             // take the camp out of the world as it does. Removing an object after the one ticking skips nothing;
             // removing one before it would cost the next object its tick (see Economy.TraderCaravan's doc).
             world.worldObjects.Insert(0, strike);
+            Find.Storyteller.raidGrievances.Notify_StrikeLaunched(town.tile, now);
             return strike;
         }
 

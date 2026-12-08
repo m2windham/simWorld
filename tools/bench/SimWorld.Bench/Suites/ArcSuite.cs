@@ -114,6 +114,7 @@ namespace SimWorld.Bench.Suites
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
+            StrikeStandIn? strikes = opt.AutoStrike ? new StrikeStandIn() : null;
             var interval = Stopwatch.StartNew();
             int births = 0;
             int stillbirths = 0;
@@ -143,6 +144,7 @@ namespace SimWorld.Bench.Suites
 
                 raids.DayTick();
                 tribute?.DayTick();
+                strikes?.DayTick(day, game);
                 if (edicts != null)
                 {
                     rollup.Recompute(game.CivilizationTarget.Seat ?? home);
@@ -191,6 +193,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + IndustryLine());
                 Console.WriteLine("  " + MedicineReading.Line(current));
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
+                if (strikes != null) Console.WriteLine("  " + strikes.Line());
                 Console.WriteLine("  " + study.Line());
                 if (watch != null) Console.WriteLine(watch.CensusLine());
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
@@ -215,6 +218,7 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine();
             Console.WriteLine(raids.Summary());
             if (tribute != null) Console.WriteLine(tribute.Summary());
+            if (strikes != null) Console.WriteLine(strikes.Summary());
             if (edicts != null)
             {
                 Console.WriteLine();

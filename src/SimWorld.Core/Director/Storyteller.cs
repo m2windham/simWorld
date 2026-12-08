@@ -94,6 +94,9 @@ namespace SimWorld.Director
 
         /// <summary>A people that beats raids off is left alone for a while (<see cref="RaidReputation"/>).</summary>
         public RaidReputation raidReputation = new RaidReputation();
+
+        /// <summary>Who raided which town, and when each last sent a war party out (<see cref="RaidGrievances"/>).</summary>
+        public RaidGrievances raidGrievances = new RaidGrievances();
         public IncidentQueue incidentQueue = new IncidentQueue();
 
         /// <summary>Decides which chronicle entries are worth remembering as a moment (tracker item
@@ -356,6 +359,10 @@ namespace SimWorld.Director
             RaidReputation? rr = raidReputation;
             Scribe_Deep.Look(ref rr, "raidReputation");
             raidReputation = rr ?? new RaidReputation();
+
+            RaidGrievances? rg = raidGrievances;
+            Scribe_Deep.Look(ref rg, "raidGrievances");
+            raidGrievances = rg ?? new RaidGrievances();
 
             IncidentQueue? q = incidentQueue;
             Scribe_Deep.Look(ref q, "incidentQueue");

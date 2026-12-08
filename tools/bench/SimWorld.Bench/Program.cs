@@ -241,6 +241,14 @@ namespace SimWorld.Bench
                             else throw new ArgumentException("--tribute takes pay or ignore, not " + v);
                         }
                         break;
+                    case "--strike":
+                        {
+                            string v = Next(args, ref i);
+                            if (v == "auto") opt.AutoStrike = true;
+                            else if (v == "none") opt.AutoStrike = false;
+                            else throw new ArgumentException("--strike takes auto or none, not " + v);
+                        }
+                        break;
                     case "--death-detail":
                         opt.DeathDetail = ParseBool(Next(args, ref i), "--death-detail");
                         break;
@@ -399,6 +407,8 @@ OPTIONS
                           one change every 5 days); none (default) issues none.
   --tribute <pay|ignore>  for --suite arc: pay lets a stand-in player accept every tribute demand; ignore
                           (default) answers none, so each lapses and brings its reprisal.
+  --strike <auto|none>    for --suite arc: auto lets a stand-in player send a war party whenever a town's
+                          council would (StrikeCouncil); none (default) sends none.
   --layout-seed <s>       for --suite layout and band: new-game seed string (default simworld-host, the Unity host's).
   --layout-ticks <N>      for --suite layout and mining: ticks to run before reporting (default 60000).
   --layout-every <N>      for --suite layout: also print a brief line every N ticks (default 0, never).
