@@ -174,7 +174,7 @@ namespace SimWorld.Director
                 if (raids < RaidsToProvoke) continue;
                 if (ours.InTruceWith(theirs) || theirs.InTruceWith(ours) || ours.HasNonAggressionPactWith(theirs)) continue;
 
-                CoreSettlement? camp = NearestCamp(world, town, theirs, ours, out float days);
+                CoreSettlement? camp = CampOf(town, theirs, out float days);
                 if (camp == null || days > reach) continue;
                 if (PunitiveStrike.Refusal(town, camp, ours, fighters) != null) continue;
 
@@ -197,12 +197,18 @@ namespace SimWorld.Director
             return a.Camp.tile < b.Camp.tile;
         }
 
-        /// <summary><paramref name="theirs"/>' settlement with people in it nearest <paramref name="town"/> by march,
-        /// reachable or not (a farther one is not struck in its place); null when it holds none with a route.</summary>
-        private static CoreSettlement? NearestCamp(CoreWorld world, CoreSettlement town, Faction theirs, Faction ours, out float days)
+        /// <summary>The camp <paramref name="town"/> would march on to answer <paramref name="theirs"/>: their settlement
+        /// with people in it nearest by march, reachable or not (a farther one is not struck in its place); null when
+        /// they hold none with a route.</summary>
+        public static CoreSettlement? CampOf(CoreSettlement town, Faction theirs, out float days)
         {
+            if (town == null) throw new ArgumentNullException(nameof(town));
+            if (theirs == null) throw new ArgumentNullException(nameof(theirs));
             CoreSettlement? nearest = null;
             days = float.PositiveInfinity;
+            CoreWorld? world = Find.World;
+            Faction? ours = town.faction;
+            if (world == null || ours == null) return null;
             foreach (CoreSettlement s in world.Settlements)
             {
                 if (!ReferenceEquals(s.faction, theirs) || s.TotalPopulation <= 0) continue;

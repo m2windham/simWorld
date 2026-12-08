@@ -5,6 +5,7 @@ using System.Linq;
 using SimWorld.Director;
 using SimWorld.Factions;
 using SimWorld.God.View;
+using SimWorld.Pawns;
 using SimWorld.Sim;
 
 namespace SimWorld.Bench.Suites
@@ -20,6 +21,10 @@ namespace SimWorld.Bench.Suites
     {
         private readonly List<(int Day, string Why, StrikeParty Party)> launched = new List<(int, string, StrikeParty)>();
         private int refused;
+        private int provokedDays;
+        private int heldDays;
+        private float bestHeldOdds = -1f;
+        private string bestHeldWhy = "";
 
         public void DayTick(int day, Game game)
         {
@@ -30,6 +35,19 @@ namespace SimWorld.Bench.Suites
             foreach (SimWorld.World.Settlement town in world.Settlements.Where(s => ReferenceEquals(s.faction, player)).ToList())
             {
                 StrikeCounsel? counsel = StrikeCouncil.Consider(town, now);
+                if (Provoked(town, player, now, out float odds, out string why))
+                {
+                    provokedDays++;
+                    if (counsel == null)
+                    {
+                        heldDays++;
+                        if (odds > bestHeldOdds)
+                        {
+                            bestHeldOdds = odds;
+                            bestHeldWhy = "d" + Num(day) + " " + why;
+                        }
+                    }
+                }
                 if (counsel == null) continue;
                 GodCommandResult result = GodCommands.StrikeCamp(town.tile, counsel.Camp.tile, counsel.Fighters);
                 if (result.Outcome != GodCommandOutcome.Done)
@@ -42,11 +60,48 @@ namespace SimWorld.Bench.Suites
             }
         }
 
+        /// <summary>
+        /// Whether some people has raided <paramref name="town"/> often enough to provoke it and is still an enemy not
+        /// bound by a truce, and the best odds the party the council would send has against its camp. Read-only, for
+        /// the reading: it says why a provoked town held back.
+        /// </summary>
+        private static bool Provoked(SimWorld.World.Settlement town, Faction ours, int now, out float odds, out string why)
+        {
+            odds = -1f;
+            why = "";
+            bool any = false;
+            List<Pawn> able = PunitiveStrike.AbleFighters(town);
+            int fighters = able.Count - StrikeCouncil.HomeGuard(able.Count);
+            var seen = new HashSet<Faction>();
+            foreach (SimWorld.World.Settlement s in Find.World!.Settlements)
+            {
+                Faction? theirs = s.faction;
+                if (theirs == null || !PunitiveStrike.IsEnemyCamp(s, ours) || !seen.Add(theirs)) continue;
+                int raids = Find.Storyteller.raidGrievances.RaidsBy(town.tile, theirs, now);
+                if (raids < StrikeCouncil.RaidsToProvoke || ours.InTruceWith(theirs) || theirs.InTruceWith(ours)) continue;
+                any = true;
+                SimWorld.World.Settlement? camp = StrikeCouncil.CampOf(town, theirs, out float days);
+                if (camp == null || fighters < 1) continue;
+                float p = PunitiveStrike.WinChance(
+                    PunitiveStrike.PartyStrength(able.GetRange(0, fighters), StrikeCouncil.EstimatedProvisioned(town, fighters, days)),
+                    PunitiveStrike.CampStrength(camp));
+                if (p > odds)
+                {
+                    odds = p;
+                    why = Num(raids) + " raids from " + theirs.name + "; " + Num(fighters) + " of " + Num(able.Count)
+                        + " fit could go against " + Num(PunitiveStrike.FightingMenAt(camp)) + " men of " + Num(camp.TotalPopulation)
+                        + " at " + camp.name + ", " + days.ToString("0.#", CultureInfo.InvariantCulture) + " days; odds " + p.ToString("0.00", CultureInfo.InvariantCulture);
+                }
+            }
+            return any;
+        }
+
         /// <summary>Strikes launched so far, for the per-sample line.</summary>
         public string Line()
         {
             int away = launched.Count(l => !l.Party.Finished);
-            return "strikes: " + Num(launched.Count) + " launched, " + Num(away) + " away"
+            return "strikes: " + Num(launched.Count) + " launched, " + Num(away) + " away; town-days provoked " + Num(provokedDays)
+                + ", held back " + Num(heldDays)
                 + (launched.Count > 0 ? "; last d" + Num(launched[launched.Count - 1].Day) + " " + launched[launched.Count - 1].Why : "");
         }
 
@@ -77,7 +132,9 @@ namespace SimWorld.Bench.Suites
             string head = "strike stand-in: " + Num(launched.Count) + " launched (" + Num(sent) + " fighters), " + Num(burned)
                 + " burned, " + Num(beaten) + " beaten off, " + Num(gone) + " camp gone, " + Num(stood) + " stood down, "
                 + Num(none) + " none arrived, " + Num(pending) + " still out; camps broken " + Num(broken) + "; ours dead "
-                + Num(ourDead) + ", theirs dead " + Num(theirDead) + ", wounded " + Num(wounded) + "; refused " + Num(refused);
+                + Num(ourDead) + ", theirs dead " + Num(theirDead) + ", wounded " + Num(wounded) + "; refused " + Num(refused)
+                + "; town-days provoked " + Num(provokedDays) + ", held back " + Num(heldDays)
+                + (bestHeldOdds >= 0f ? " (best held-back odds: " + bestHeldWhy + ")" : "");
             return lines.Count == 0 ? head : head + "\n" + string.Join("\n", lines);
         }
 
