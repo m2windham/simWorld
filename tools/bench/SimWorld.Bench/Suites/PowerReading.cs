@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 using SimWorld.Building;
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Sim;
 using SimWorld.Things;
@@ -76,7 +78,13 @@ namespace SimWorld.Bench.Suites
             float fuel = gens.Sum(g => ((ThingWithComps)g).GetComp<CompRefuelable>()!.Fuel);
             float stored = map.powerNetManager.Nets.Sum(n => n.TotalStoredEnergy());
             float gen = map.powerNetManager.Nets.Sum(n => n.Generation());
-            float demand = map.powerNetManager.Nets.Sum(n => n.Demand());
+            // A works with nothing to work is switched on but asks for no power: SettlementPower keeps its engine cold
+            // (no ore, no bill, no boiler stoked). Counted apart, or an idle smelter reads as "0 W made / 700 W asked",
+            // the false alarm that opened backlog item 17.
+            float idle = map.powerNetManager.Nets.SelectMany(n => n.Traders())
+                .Where(t => !t.IsProducer && FlickUtility.WantsToBeOn(t.parent) && PoweredBench.IsPoweredWorks(t.parent.def) && !PoweredBench.HasWork(t.parent))
+                .Sum(t => Math.Max(0f, -t.DesiredPowerOutput));
+            float demand = map.powerNetManager.Nets.Sum(n => n.Demand()) - idle;
             List<Thing> heaters = map.listerThings.ThingsOfDef(PowerThingDefOf.Heater).Where(t => t.Spawned).ToList();
             int heatersOn = heaters.Count(h => FlickUtility.WantsToBeOn(h));
             int heatersPowered = heaters.Count(h => ((ThingWithComps)h).GetComp<CompPowerTrader>()!.PowerOn);
@@ -92,7 +100,7 @@ namespace SimWorld.Bench.Suites
                 + ", batteries " + Count(PowerThingDefOf.Battery) + " (" + stored.ToString("0") + " Wd), heaters " + Count(PowerThingDefOf.Heater)
                 + " (on " + heatersOn + ", powered " + heatersPowered + "), conduits " + Count(PowerThingDefOf.PowerConduit)
                 + "; houses with a heater " + withHeater + "/" + lived + "; now " + gen.ToString("0") + " W made / " + demand.ToString("0")
-                + " W asked; since start: generator-hours " + firedHours + " (~" + (firedHours * 22 / 24) + " logs), dark hours " + darkHours
+                + " W asked" + (idle > 0f ? " (" + idle.ToString("0") + " W of works idle)" : "") + "; since start: generator-hours " + firedHours + " (~" + (firedHours * 22 / 24) + " logs), dark hours " + darkHours
                 + " (" + darkColdHours + " in the cold), blackouts " + blackouts + (events.Count > 0 ? " [" + string.Join("; ", events) + "]" : "");
         }
     }
