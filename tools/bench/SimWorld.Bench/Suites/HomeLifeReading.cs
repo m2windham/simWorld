@@ -21,8 +21,8 @@ namespace SimWorld.Bench.Suites
     {
         public const int Every = 2500;
 
-        private readonly long insults0, slights0, fights0;
-        private long insultsSeen, slightsSeen, fightsSeen;
+        private readonly long insults0, slights0, fights0, breaks0;
+        private long insultsSeen, slightsSeen, fightsSeen, breaksSeen;
         private readonly List<float> homeAir = new List<float>();
 
         public HomeLifeReading()
@@ -30,6 +30,7 @@ namespace SimWorld.Bench.Suites
             insultsSeen = insults0 = SocialTally.Insults;
             slightsSeen = slights0 = SocialTally.Slights;
             fightsSeen = fights0 = SocialTally.FightsStarted;
+            breaksSeen = breaks0 = SimWorld.MindState.BreakTally.MoodBreaks;
         }
 
         /// <summary>The air of every finished house with somebody of its household inside, this hour.</summary>
@@ -62,9 +63,11 @@ namespace SimWorld.Bench.Suites
         public string Line(SimWorld.World.Settlement settlement)
         {
             long insults = SocialTally.Insults, slights = SocialTally.Slights, fights = SocialTally.FightsStarted;
+            long breaks = SimWorld.MindState.BreakTally.MoodBreaks;
             string social = "social: insults +" + (insults - insultsSeen) + " (total " + (insults - insults0) + "), slights +"
                 + (slights - slightsSeen) + " (total " + (slights - slights0) + "), fights +" + (fights - fightsSeen)
-                + " (total " + (fights - fights0) + ")";
+                + " (total " + (fights - fights0) + "), mood breaks +" + (breaks - breaksSeen) + " (total " + (breaks - breaks0) + ")";
+            breaksSeen = breaks;
             insultsSeen = insults;
             slightsSeen = slights;
             fightsSeen = fights;

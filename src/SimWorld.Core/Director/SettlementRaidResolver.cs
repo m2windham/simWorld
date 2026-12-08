@@ -270,9 +270,11 @@ namespace SimWorld.Director
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn citizen = citizens[i];
-                if (citizen == null || citizen.Dead || !citizen.RaceProps.Humanlike) continue;
+                // A suspended citizen is away from the town (a war party on the march, PunitiveStrike): not
+                // there to stand on the wall, and not there to be killed when the wall falls.
+                if (citizen == null || citizen.Dead || citizen.Suspended || !citizen.RaceProps.Humanlike) continue;
                 liveHeads++;
-                strength += CombatPowerOf(citizen) * HealthFactorOf(citizen) * SkillFactorOf(citizen);
+                strength += FighterStrengthOf(citizen);
             }
 
             // Arithmetic on a count — the cohort is never walked, because by §11.3's design there is nobody
@@ -304,6 +306,11 @@ namespace SimWorld.Director
             for (int i = 0; i < walls.Count; i++) count += settlement.StructureCount(walls[i]);
             return count * RaidResolutionTuning.DefenceStrengthPerWall;
         }
+
+        /// <summary>What one person brings to a fight, in <c>PawnKindDef.combatPower</c>: their kind's power,
+        /// scaled by how hurt they are and by their best combat skill. The muster's own per-head reading, shared
+        /// with <see cref="PunitiveStrike"/> so a war party sent out is weighed exactly as it would be at home.</summary>
+        internal static float FighterStrengthOf(Pawn pawn) => CombatPowerOf(pawn) * HealthFactorOf(pawn) * SkillFactorOf(pawn);
 
         private static float CombatPowerOf(Pawn pawn)
         {
@@ -385,7 +392,7 @@ namespace SimWorld.Director
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn citizen = citizens[i];
-                if (citizen != null && !citizen.Dead && citizen.RaceProps.Humanlike) candidates.Add(citizen);
+                if (citizen != null && !citizen.Dead && !citizen.Suspended && citizen.RaceProps.Humanlike) candidates.Add(citizen);
             }
             if (candidates.Count == 0) return 0;
 

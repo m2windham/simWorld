@@ -29,7 +29,8 @@ namespace SimWorld.Building
     /// <para/>
     /// <b>What it builds, in order, one project at a time.</b> Nothing new is placed while any power blueprint or frame
     /// stands unbuilt, so the town's steel goes to one thing and finishes it. First a generator in the work yard
-    /// (<see cref="SettlementCompound.WorkYard"/>), beside the benches. Then any powered workshop that stands unwired (the
+    /// (<see cref="SettlementCompound.WorkYard"/>), beside the benches, or, where no yard ground can be wired to the
+    /// works it is for, beside that works (<see cref="PlaceBesideGrid"/>). Then any powered workshop that stands unwired (the
     /// electric smelter) is wired. Then each finished, lived-in house that has ever needed its hearth gets a heater on
     /// the floor nearest the hearth spot, with conduit run to it along the shortest line from the grid (conduit goes under
     /// walls and doors, as RimWorld's does). Before each heater the wood-fired capacity is checked against every heater
@@ -445,10 +446,70 @@ namespace SimWorld.Building
                 }
             }
             found:
-            if (best == null) return 0;
+            if (best == null) return PlaceBesideGrid(map, def, grid);
             int placed = PlaceConduits(map, bestRun!);
             Spawn(map, def, best.Value);
             return placed + 1;
+        }
+
+        /// <summary>How far from a works, or a plant already standing, a plant may go up when the work yard has no ground
+        /// a run can join to the grid. Unsourced: a mill's own engine house stood against the mill. Pinned by a test on a
+        /// works raised beyond the yard's reach, not on this number.</summary>
+        public const int BesideRadius = 6;
+
+        /// <summary>
+        /// Where the work yard has no ground within a run of the grid (backlog 42's seed 102: the electric smelter went up
+        /// beside a smithy across the map, past <see cref="MaxRunCells"/> from the yard, and the town waited 300 days in
+        /// the dark for a generator it never placed), the plant goes up beside a works or plant the grid already holds,
+        /// on the nearest free ground the compound does not keep. Real works did the same: a mill or a foundry built where
+        /// its ore or water was had its engine house against its own wall, not a mile off by the town square.
+        /// </summary>
+        private static int PlaceBesideGrid(Map.Map map, ThingDef def, HashSet<IntVec3> grid)
+        {
+            if (grid.Count == 0) return 0;
+            var anchors = new List<IntVec3>();
+            foreach (IntVec3 g in grid)
+            {
+                if (!OnlyConduitAt(map, g)) anchors.Add(g);
+            }
+            var candidates = new List<(int dist, IntVec3 cell)>();
+            var seen = new HashSet<IntVec3>();
+            foreach (IntVec3 anchor in anchors)
+            {
+                foreach (IntVec3 c in CellRect.CenteredOn(anchor, BesideRadius).ClipInsideMap(map).Cells)
+                {
+                    if (grid.Contains(c) || !seen.Add(c)) continue;
+                    if (SettlementCompound.Refuses(map, def, c) || !Free(map, def, c)) continue;
+                    candidates.Add(((c - anchor).LengthHorizontalSquared, c));
+                }
+            }
+            candidates.Sort((a, b) =>
+            {
+                if (a.dist != b.dist) return a.dist.CompareTo(b.dist);
+                if (a.cell.x != b.cell.x) return a.cell.x.CompareTo(b.cell.x);
+                return a.cell.z.CompareTo(b.cell.z);
+            });
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                List<IntVec3>? run = FindRun(map, candidates[i].cell);
+                if (run == null) continue;
+                int placed = PlaceConduits(map, run);
+                Spawn(map, def, candidates[i].cell);
+                return placed + 1;
+            }
+            return 0;
+        }
+
+        /// <summary>Whether every power building, blueprint or frame at <paramref name="c"/> is conduit.</summary>
+        private static bool OnlyConduitAt(Map.Map map, IntVec3 c)
+        {
+            IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(c);
+            for (int i = 0; i < here.Count; i++)
+            {
+                ThingDef? def = here[i] is Blueprint || here[i] is Frame ? here[i].def.entityToBuild : here[i].def;
+                if (IsPowerDef(def) && !ReferenceEquals(def, PowerThingDefOf.PowerConduit)) return false;
+            }
+            return true;
         }
 
         /// <summary>Conduit from the grid to beside <paramref name="target"/>, for a consumer that already stands.</summary>

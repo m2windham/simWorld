@@ -510,7 +510,9 @@ namespace SimWorld.World
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn pawn = citizens[i];
-                if (pawn.tier.Tier != PawnTier.Full || pawn.Spawned) continue;
+                // Suspended is away from the town: in a caravan or a war party on the march
+                // (Director.PunitiveStrike). Still a citizen and still counted, but not standing here.
+                if (pawn.tier.Tier != PawnTier.Full || pawn.Spawned || pawn.Suspended) continue;
                 taken ??= OccupiedCitizenCells(map);
                 ground ??= GroundToJoin(map);
                 if (!TryFindCitizenPlacementCell(map, taken, ground, out IntVec3 cell)) continue; // tried again next sync

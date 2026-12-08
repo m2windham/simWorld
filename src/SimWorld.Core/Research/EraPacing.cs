@@ -26,7 +26,7 @@ namespace SimWorld.Research
     {
         /// <summary>
         /// The era multiplier on <paramref name="project"/>'s cost: its own era's
-        /// <see cref="EraDef.researchCostFactor"/>. A generated endless project carries no era
+        /// <see cref="EraDef.researchCostFactor"/>, lowered for a town the world has outrun (<see cref="IdeasSpread"/>). A generated endless project carries no era
         /// (<see cref="EndlessResearch"/>) but comes after the whole ladder, so it is priced at the last era's
         /// factor. Without that the tail would open cheaper than the era it follows. Any other project with no
         /// era is off the ladder and is not paced.
@@ -37,7 +37,7 @@ namespace SimWorld.Research
         /// <summary><see cref="CostFactorFor"/> before the era's path (<see cref="God.EraPathDef.researchCostFactor"/>).</summary>
         private static float EraCostFactorFor(ResearchProjectDef project)
         {
-            if (project.era != null) return IsMastered(project.era) ? 1f : project.era.researchCostFactor;
+            if (project.era != null) return IsMastered(project.era) ? 1f : IdeasSpread.CostFactor(project.era);
             if (!EndlessResearch.IsGenerated(project)) return 1f;
             EraDef? last = null;
             IReadOnlyList<EraDef> eras = DefDatabase<EraDef>.AllDefsListForReading;

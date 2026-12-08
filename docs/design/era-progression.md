@@ -214,6 +214,14 @@ on its grid in Industrial, so it reached Exotic seven weeks late. That gap comes
 gates intend, not from research pricing. No era ran out of things to study, because the town catches up on
 leftovers while a condition holds it.
 
+**A town the world has outrun (2026-12-07, backlog 42).** The frontier price assumes the town is breaking new
+ground. Once the world's clock has left an era, a town still learning it is not: its neighbours and traders
+already hold that knowledge. What is left of such an era falls evenly from the frontier price to RimWorld's
+over the era's own length again (`Research.IdeasSpread`). A town on the ladder leaves each era by the day the
+world does, so the replay above and its prices are unchanged; only a town held back by war, plague or a
+missing ore gets the help, the way late industrialisers adopted in years what the first had taken generations
+to find.
+
 `citizensPerScholar` moved one era later (25, 25, 25, 20, 18, 12, 8, 6). This keeps the bench count of the
 era being learned where it was.
 

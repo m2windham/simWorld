@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    A war party from one of the player's towns, on the march to a raiders' camp and back
+    (Director.StrikeParty, Director.PunitiveStrike; backlog 72). Its own file: DefLoader.AddDirectory loads
+    every XML file under a Def folder, so additive content edits no shared file (CLAUDE.md).
+  -->
+
+  <WorldObjectDef>
+    <defName>StrikeParty</defName>
+    <label>war party</label>
+    <worldObjectClass>SimWorld.Director.StrikeParty</worldObjectClass>
+  </WorldObjectDef>
+
+</Defs>
