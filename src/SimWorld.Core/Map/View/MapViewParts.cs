@@ -219,7 +219,11 @@ namespace SimWorld.Map.View
         public string DefName { get; }
 
         /// <summary>What it is made of (steel, wood, a granite block), or null for a Thing with no material of
-        /// its own. The host's registry keys tint or material off this; the core has no colour.</summary>
+        /// its own. The host's registry keys tint or material off this; the core has no colour.
+        ///
+        /// <para/>For a blueprint this is what it <i>will</i> be made of (<c>Blueprint.stuffToUse</c>, the stuff
+        /// the frame inherits), so a planned granite wall already reads granite; a frame reports its own stuff,
+        /// which is the same value carried forward. Null for a blueprint of a thing not made from stuff.</summary>
         public string? StuffDefName { get; }
 
         /// <summary>Its own cell — the Thing's <c>Position</c>, which for a multi-cell Thing is inside, not at

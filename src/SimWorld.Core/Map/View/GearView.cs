@@ -77,6 +77,16 @@ namespace SimWorld.Map.View
             return gear;
         }
 
+        /// <summary>The weapon in hand (<c>Pawn_EquipmentTracker.Primary</c>, the first held thing), as the roster
+        /// line carries it, or null for someone empty-handed or with no equipment tracker. The same reading
+        /// <see cref="Of"/> puts first, without building the apparel half a roster row does not show.</summary>
+        internal static GearView? WeaponOf(Pawn pawn)
+        {
+            if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            IReadOnlyList<ThingWithComps>? held = pawn.equipment?.AllEquipmentListForReading;
+            return held == null || held.Count == 0 ? null : ViewOf(held[0], GearSlot.Weapon);
+        }
+
         private static GearView ViewOf(Thing thing, GearSlot slot)
         {
             string label = thing.def.label ?? thing.def.defName;
