@@ -45,8 +45,19 @@ namespace SimWorld.AI
         /// <summary>Whether <paramref name="bed"/> is safe for <paramref name="baby"/> to be laid in now.</summary>
         public static bool IsSafeBedFor(Pawn baby, Thing bed) => IsSafeFor(baby, bed, bed.GetSleepingSlotPos());
 
-        /// <summary>The nearest bed (from the baby) that is safe for <paramref name="baby"/>, nobody else lies in, and
-        /// <paramref name="traveler"/> can reserve and reach; null when there is none. Never the bed it lies in.</summary>
+        /// <summary>
+        /// The bed that is safe for <paramref name="baby"/>, nobody else lies in, and <paramref name="traveler"/> can
+        /// reserve and reach, closest to its family first (<see cref="Belonging"/>): a bed of its own household's house,
+        /// then one that is nobody's (the dormitory), then a vacant house's, and a neighbour's house only when nothing
+        /// nearer its family is safe; the nearest (from the baby) within the first of those that has one. Null when
+        /// there is none. Never the bed it lies in.
+        /// <para/>
+        /// Backlog item 10, part 2. This used to be the nearest safe bed whoever's it was, so whenever a baby's own
+        /// house went cold with an empty hearth, or the dormitory of a household still waiting for a house cooled at
+        /// night, the baby was carried into whichever neighbour's house happened to stand closest, and (see
+        /// <see cref="HomecomingBedFor"/>) left there. An infant goes where its family is; a neighbour takes it in when
+        /// its family has nowhere safe, as in a real hard frost, and that fallback (the exposure lanes' deaths) stands.
+        /// </summary>
         public static Thing? SafeBedFor(Pawn baby, Pawn traveler)
         {
             Map.Map? map = baby.Map;
@@ -55,14 +66,17 @@ namespace SimWorld.AI
             bool tooWarm = IsTooWarm(baby);
             FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(baby);
             Thing? best = null;
+            int bestRank = int.MaxValue;
             int bestDistSq = int.MaxValue;
             IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
             for (int i = 0; i < beds.Count; i++)
             {
                 Thing bed = beds[i];
                 if (!bed.Spawned || ReferenceEquals(bed, current) || bed.IsBurning()) continue;
+                int rank = Belonging(baby, bed);
+                if (rank > bestRank) continue;
                 int distSq = (bed.Position - baby.Position).LengthHorizontalSquared;
-                if (distSq >= bestDistSq) continue;
+                if (rank == bestRank && distSq >= bestDistSq) continue;
                 if (!IsSafeFor(baby, bed, bed.GetSleepingSlotPos())) continue;
                 // Out of a room that is only too warm, a baby goes where the air is comfortable now, never to a cold bed
                 // on the promise of a hearth (WillWarm): see IsTooWarm.
@@ -71,6 +85,72 @@ namespace SimWorld.AI
                 if (RestUtility.OccupiedByAnother(bed, baby)) continue;
                 if (!Reachability.CanReach(traveler, bed, PathEndMode.OnCell)) continue;
                 best = bed;
+                bestRank = rank;
+                bestDistSq = distSq;
+            }
+            return best;
+        }
+
+        /// <summary>How close a bed stands to <paramref name="baby"/>'s family, lower first: see <see cref="SafeBedFor"/>.</summary>
+        internal const int OwnHouse = 0, NobodysBed = 1, VacantHouse = 2, NeighboursHouse = 3;
+
+        /// <summary>
+        /// Whose <paramref name="bed"/> is, seen from <paramref name="baby"/>: its own household's house
+        /// (<see cref="OwnHouse"/>), no house at all, the dormitory every household without a house shares
+        /// (<see cref="NobodysBed"/>), a house no household lives in (<see cref="VacantHouse"/>), or another household's
+        /// (<see cref="NeighboursHouse"/>).
+        /// </summary>
+        internal static int Belonging(Pawn baby, Thing bed)
+        {
+            Dwelling? house = DwellingUtility.DwellingOfBed(bed);
+            if (house == null) return NobodysBed;
+            if (house.householdId == Pawn_RelationsTracker.None) return VacantHouse;
+            int family = baby.relations?.familyId ?? Pawn_RelationsTracker.None;
+            return family != Pawn_RelationsTracker.None && house.householdId == family ? OwnHouse : NeighboursHouse;
+        }
+
+        /// <summary>
+        /// Where a <paramref name="baby"/> lodged in a house not its family's (a neighbour's, or a vacant one) is
+        /// carried back to once its family's side is fit for it again, though it is in no danger where it lies: a bed
+        /// closer to its family (<see cref="Belonging"/>) whose air is comfortable now and at least
+        /// <see cref="WarmerByAtLeast"/> above the baby's comfortable minimum, so a dormitory only just warm enough is
+        /// not where it is carried at dusk to be carried out again an hour later. Null when it lies in its own house or
+        /// the dormitory, or nowhere closer to its family is fit. Its own house, when safe, comes before this
+        /// (<see cref="WorkGiver_RescueDowned"/>).
+        /// <para/>
+        /// Backlog item 10, part 2: a baby taken into a neighbour's house on a cold night stayed there, because a baby
+        /// lying safe in any bed was never moved unless its own house was ready. A household still waiting for a house
+        /// had no such house, so its baby spent the rest of its infancy in the neighbours' bed. In life the family
+        /// fetches it in the morning: it sleeps where its parents do.
+        /// </summary>
+        public static Thing? HomecomingBedFor(Pawn baby, Pawn traveler)
+        {
+            Map.Map? map = baby.Map;
+            if (map == null || traveler.Map != map) return null;
+            Thing? current = baby.CurrentBed();
+            if (current == null) return null;
+            int lodged = Belonging(baby, current);
+            if (lodged <= NobodysBed) return null;
+            FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(baby);
+            Thing? best = null;
+            int bestRank = int.MaxValue;
+            int bestDistSq = int.MaxValue;
+            IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
+            for (int i = 0; i < beds.Count; i++)
+            {
+                Thing bed = beds[i];
+                if (!bed.Spawned || ReferenceEquals(bed, current) || bed.IsBurning()) continue;
+                int rank = Belonging(baby, bed);
+                if (rank >= lodged || rank > bestRank) continue;
+                int distSq = (bed.Position - baby.Position).LengthHorizontalSquared;
+                if (rank == bestRank && distSq >= bestDistSq) continue;
+                float air = RotUtility.AmbientTemperatureAt(map, bed.GetSleepingSlotPos());
+                if (!comfy.Includes(air) || air < comfy.min + WarmerByAtLeast) continue;
+                if (!map.reservationManager.CanReserve(traveler, bed)) continue;
+                if (RestUtility.OccupiedByAnother(bed, baby)) continue;
+                if (!Reachability.CanReach(traveler, bed, PathEndMode.OnCell)) continue;
+                best = bed;
+                bestRank = rank;
                 bestDistSq = distSq;
             }
             return best;
