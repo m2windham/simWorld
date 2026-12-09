@@ -86,6 +86,7 @@ namespace SimWorld.Map.View
                 }
             }
 
+            DesignationCategoryDef heading = DesignationCategoryDef.Of(def);
             return new BuildableOption(
                 def.defName,
                 def.LabelCap,
@@ -99,7 +100,12 @@ namespace SimWorld.Map.View
                 cost,
                 def.MadeFromStuff ? def.costStuffCount : 0,
                 stuffs,
-                GenStuff.DefaultStuffFor(def)?.defName);
+                GenStuff.DefaultStuffFor(def)?.defName)
+            {
+                CategoryDefName = heading.defName,
+                CategoryLabel = heading.label ?? heading.defName,
+                CategoryOrder = heading.order,
+            };
         }
 
         private static BuildCatalogue AbsentBuildables(string reason) =>

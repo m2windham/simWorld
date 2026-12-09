@@ -265,6 +265,7 @@ namespace SimWorld.God.View
                 HouseholdIdOf(pawn),
                 HouseholdNameOf(pawn));
             line.CurrentJobLabel = pawn.Spawned ? JobLabelOf(pawn.jobs?.curJob?.def) : null;
+            line.Weapon = Map.View.GearView.WeaponOf(pawn);
             return line;
         }
 

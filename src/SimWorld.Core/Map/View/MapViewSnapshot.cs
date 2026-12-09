@@ -467,10 +467,15 @@ namespace SimWorld.Map.View
             Building.CompRefuelable? refuelable = withComps?.GetComp<Building.CompRefuelable>();
             float fuel = refuelable == null ? -1f : Clamp01(refuelable.FuelPercentOfTarget);
 
+            // A blueprint holds no stuff of its own (Thing.Stuff is null until its frame is made), but it does
+            // hold what it will be made of: Blueprint.stuffToUse, which becomes the frame's Stuff. Reporting it
+            // here lets the inspector say a planned wall is granite (host request, backlog 11).
+            ThingDef? stuff = t is Building.Blueprint blueprint ? blueprint.stuffToUse ?? t.Stuff : t.Stuff;
+
             return new ThingView(
                 t.thingIDNumber,
                 t.def.defName,
-                t.Stuff?.defName,
+                stuff?.defName,
                 t.Position,
                 t.Rotation,
                 new IntVec3(occupied.minX, 0, occupied.minZ),

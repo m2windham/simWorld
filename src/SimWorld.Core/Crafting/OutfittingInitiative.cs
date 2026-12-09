@@ -146,14 +146,17 @@ namespace SimWorld.Crafting
         {
             if (recipe == null) throw new ArgumentNullException(nameof(recipe));
             int lacking = 0;
+            // The armour the town is making, read once: no robe for somebody a hide coat is coming for (ClothesUnderArmour).
+            Map.Map? map = citizens.Count > 0 ? citizens[0].Map : null;
+            IReadOnlyList<ThingDef> armour = map != null && IsClothing(recipe) ? ClothesUnderArmour.PlannedArmour(map) : Array.Empty<ThingDef>();
             for (int c = 0; c < citizens.Count; c++)
             {
-                if (LacksAny(recipe, citizens[c])) lacking++;
+                if (LacksAny(recipe, citizens[c], armour)) lacking++;
             }
             return lacking;
         }
 
-        private static bool LacksAny(RecipeDef recipe, Pawn pawn)
+        private static bool LacksAny(RecipeDef recipe, Pawn pawn, IReadOnlyList<ThingDef> armour)
         {
             if (recipe.products == null) return false;
             for (int i = 0; i < recipe.products.Count; i++)
@@ -163,6 +166,7 @@ namespace SimWorld.Crafting
                 if (product.IsApparel)
                 {
                     if (pawn.apparel == null) continue;
+                    if (ClothesUnderArmour.ArmourComingInstead(pawn, product, armour)) continue;
                     if (!pawn.apparel.WouldConflictWithWorn(product)) return true;
                     if (WantsReplacing(pawn, product)) return true;
                 }

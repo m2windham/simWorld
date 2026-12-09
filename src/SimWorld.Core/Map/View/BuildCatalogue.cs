@@ -128,6 +128,19 @@ namespace SimWorld.Map.View
         /// <summary>What it is built of when the command names no stuff, or null for a thing not made from
         /// stuff.</summary>
         public string? DefaultStuffDefName { get; }
+
+        /// <summary>The heading the build list files it under (a <c>DesignationCategoryDef</c> defName:
+        /// "Structure", "Furniture", "Storage", "Production", "Temperature", "Power", "Art", "Misc"), the
+        /// simulation's own grouping rather than one guessed from the defName's words (host request, backlog
+        /// 11). Never null: a building no heading names is under "Misc".</summary>
+        public string CategoryDefName { get; internal set; } = "Misc";
+
+        /// <summary>The heading in words, for display ("structure", "furniture").</summary>
+        public string CategoryLabel { get; internal set; } = "miscellaneous";
+
+        /// <summary>Where the heading sits among the others, lowest first: walls before furniture before
+        /// workshops. Sort the groups by this, not by the label.</summary>
+        public int CategoryOrder { get; internal set; }
     }
 
     /// <summary>One material and how many units of it, with how many the town holds now across the map and its

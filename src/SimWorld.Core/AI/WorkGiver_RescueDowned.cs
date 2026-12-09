@@ -108,7 +108,8 @@ namespace SimWorld.AI
             }
             else if (patient.InBed())
             {
-                return null;
+                // Safe where it lies; brought back from a neighbour's house once its family's side is fit for it again.
+                return BabySafetyUtility.HomecomingBedFor(patient, rescuer);
             }
             // Off the ground: a bed at home, or, with none, the nearest that is nobody's, as before.
             return home ?? RestUtility.FindBedFor(patient, rescuer);
