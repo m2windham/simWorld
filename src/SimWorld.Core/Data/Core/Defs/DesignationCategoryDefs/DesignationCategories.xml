@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!--
+    The build list's headings (Building.DesignationCategoryDef; RimWorld's architect tabs). Each heading lists
+    its own members, inverted from RimWorld's ThingDef.designationCategory so no building file is edited to
+    file it; a building no heading lists falls under Misc. A building belongs under one heading at most.
+  -->
+
+  <DesignationCategoryDef>
+    <defName>Structure</defName>
+    <label>structure</label>
+    <description>Walls and doors: what makes a room.</description>
+    <order>10</order>
+    <buildables>
+      <li>Wall</li>
+      <li>WallEarth</li>
+      <li>WallGranite</li>
+      <li>WallLimestone</li>
+      <li>WallSandstone</li>
+      <li>Door</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Furniture</defName>
+    <label>furniture</label>
+    <description>Beds, tables and the furnishings of a home.</description>
+    <order>20</order>
+    <buildables>
+      <li>Bed</li>
+      <li>DiningTable</li>
+      <li>Furnishing_Agrarian</li>
+      <li>Furnishing_Bronze</li>
+      <li>Furnishing_Classical</li>
+      <li>Furnishing_Medieval</li>
+      <li>Furnishing_Industrial</li>
+      <li>Furnishing_Information</li>
+      <li>Furnishing_Exotic</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Storage</defName>
+    <label>storage</label>
+    <description>Where the town keeps what it gathers and makes.</description>
+    <order>30</order>
+    <buildables>
+      <li>StorageHut</li>
+      <li>Granary</li>
+      <li>Storehouse</li>
+      <li>Horreum</li>
+      <li>TitheBarn</li>
+      <li>Warehouse</li>
+      <li>DistributionCentre</li>
+      <li>AutomatedDepot</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Production</defName>
+    <label>production</label>
+    <description>Benches, stoves and furnaces: where things are made, cooked, smelted and studied.</description>
+    <order>40</order>
+    <buildables>
+      <li>TableButcher</li>
+      <li>TableStonecutter</li>
+      <li>TableTailor</li>
+      <li>FueledStove</li>
+      <li>Smithy</li>
+      <li>Bloomery</li>
+      <li>SmeltingFurnace</li>
+      <li>ElectricSmelter</li>
+      <li>Apothecary</li>
+      <li>ResearchBench</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Temperature</defName>
+    <label>temperature</label>
+    <description>Fires, heaters and coolers that keep a room fit to live in.</description>
+    <order>50</order>
+    <buildables>
+      <li>Campfire</li>
+      <li>PassiveCooler</li>
+      <li>Cooler</li>
+      <li>Heater</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Power</defName>
+    <label>power</label>
+    <description>Generators, batteries and the conduits between them.</description>
+    <order>60</order>
+    <buildables>
+      <li>WoodFiredGenerator</li>
+      <li>WindTurbine</li>
+      <li>Battery</li>
+      <li>PowerConduit</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Art</defName>
+    <label>art</label>
+    <description>Sculpture, made for the look of it.</description>
+    <order>70</order>
+    <buildables>
+      <li>Sculpture</li>
+      <li>SculptureGold</li>
+      <li>SculptureJade</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+  <DesignationCategoryDef>
+    <defName>Misc</defName>
+    <label>miscellaneous</label>
+    <description>Everything else, and anything no other heading names.</description>
+    <order>90</order>
+    <buildables>
+      <li>Grave</li>
+    </buildables>
+  </DesignationCategoryDef>
+</Defs>
