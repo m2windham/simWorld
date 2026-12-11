@@ -1,0 +1,543 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+using SimWorld.Defs;
+using SimWorld.God.View;
+using SimWorld.Research;
+using SimWorld.Scenario;
+using SimWorld.Sim;
+
+namespace SimWorld.Bench.Suites
+{
+    /// <summary>
+    /// <b>A played game, played a particular way.</b> <c>--suite playstyle --style NAME</c> runs the arc run's world
+    /// (TribalStart, <c>--band</c>, <c>--solo</c>, <c>--threats</c>) and puts a stand-in player on it who acts only
+    /// through what the god view offers a host: the snapshot to read and <see cref="GodCommands"/> to act. It never
+    /// reaches into a manager, so a style can do nothing a real player could not, and every refusal it meets is the
+    /// one a player would read.
+    ///
+    /// <para/>The point is the record, not the score. Each run prints a timeline a person can read like a play
+    /// session: what the player did and was told, every chronicle line and letter as the player sees it (its own
+    /// text), era turns, raids and deaths, with a short status line every <c>--arc-every</c> days. A designer reads
+    /// that to judge pacing, decisions, feedback and tension; <c>playstyle-result:</c> at the end pools across seeds.
+    ///
+    /// <para/>The styles are deliberately plain policies, not good play. Their randomness (the chaotic style's) runs on
+    /// its own <see cref="RandomStream"/> seeded from the run seed, so it never draws from the simulation's stream.
+    /// </summary>
+    internal static class PlaystyleSuite
+    {
+        public static readonly string[] Styles = { "handsoff", "builder", "trader", "militarist", "rusher", "chaotic" };
+
+        public static void Run(BenchOptions opt)
+        {
+            if (opt == null) throw new ArgumentNullException(nameof(opt));
+            string style = opt.Style;
+            if (!Styles.Contains(style)) throw new ArgumentException("--style must be one of " + string.Join(", ", Styles));
+            int every = Math.Max(1, opt.ArcEvery);
+
+            Report.Heading("Play style '" + style + "', seed " + opt.Seed.ToString(CultureInfo.InvariantCulture) + ", " + Report.Int(opt.Days) + " days");
+            Bootstrap.ResetSim(opt.Seed);
+            Ablation.Clear();
+            int founded = Math.Min(opt.Band, SimWorld.World.SettlementTuning.FoundingBandRange.max);
+            Game game = Game.NewGame(
+                ScenarioDefOf.TribalStart.scenario,
+                opt.Seed.ToString(CultureInfo.InvariantCulture),
+                subdivisionOverride: 3,
+                soloStart: opt.Solo,
+                bandSize: founded,
+                difficultyDef: opt.Threats ? null : ArcSuite.MediumWithoutThreats());
+            SimWorld.World.Settlement? home = game.CivilizationTarget.Seat;
+            if (home == null) throw new InvalidOperationException("playstyle: the new game founded no settlement");
+            GodCommands.OpenSettlement(home.tile);
+
+            var player = new Player(style, opt.Seed);
+            var raids = new RaidReading(game);
+            ResearchManager research = Find.ResearchManager;
+            int day = 0;
+            string lastEra = research.CurrentEra?.defName ?? "-";
+            var eraDays = new List<(string Era, int Day)>();
+            var seenLetters = new HashSet<string>();
+            int lastTick = 0;
+            int popPeak = 0;
+            float moodMin = 1f, moodSum = 0f;
+            int moodN = 0;
+            float foodMin = float.MaxValue;
+            int quietStreak = 0, quietLongest = 0;
+            int lettersAll = 0, lettersChoice = 0, raidsSeen = 0;
+            var monthly = new List<string>();
+
+            Console.WriteLine("t d0 start: " + home.name + ", band " + founded + ", era " + lastEra);
+            for (day = 1; day <= opt.Days; day++)
+            {
+                for (int i = 0; i < GenDate.TicksPerDay; i++) game.TickManager.DoSingleTick();
+                raids.DayTick();
+
+                GodViewSnapshot snap = GodViewSnapshot.Capture(200);
+                SimWorld.World.Settlement current = game.CivilizationTarget.Seat ?? home;
+                int eventsToday = 0;
+
+                foreach (ChronicleLine line in snap.RecentHistory.Where(l => l.Tick > lastTick).OrderBy(l => l.Tick))
+                {
+                    Console.WriteLine("t d" + day + " " + line.Kind.ToString().ToLowerInvariant() + ": " + Flat(line.Text));
+                    eventsToday++;
+                }
+                if (snap.RecentHistory.Count > 0) lastTick = Math.Max(lastTick, snap.RecentHistory.Max(l => l.Tick));
+
+                foreach (LetterView letter in snap.Letters)
+                {
+                    if (!seenLetters.Add(letter.LetterID)) continue;
+                    lettersAll++;
+                    if (letter.IsChoice) lettersChoice++;
+                    Console.WriteLine("t d" + day + " letter" + (letter.IsChoice ? " (choice)" : "") + ": " + Flat(letter.Label) + " | " + Clip(Flat(letter.Text), 220));
+                    eventsToday++;
+                }
+
+                if (raids.Count > raidsSeen)
+                {
+                    Console.WriteLine("t d" + day + " raid: " + raids.Line());
+                    raidsSeen = raids.Count;
+                }
+
+                string era = research.CurrentEra?.defName ?? "-";
+                if (era != lastEra)
+                {
+                    eraDays.Add((era, day));
+                    Console.WriteLine("t d" + day + " ERA: " + lastEra + " -> " + era);
+                    lastEra = era;
+                    eventsToday++;
+                }
+
+                eventsToday += player.Act(day, snap, current, raids.Count);
+
+                SettlementSummary? s = snap.Settlements.FirstOrDefault(x => x.Tile == current.tile) ?? snap.Settlements.FirstOrDefault();
+                int pop = s?.TotalPopulation ?? 0;
+                float mood = s?.MeanMood ?? 0f;
+                float food = ArcSuite.StoresNutrition(current);
+                popPeak = Math.Max(popPeak, pop);
+                if (pop > 0)
+                {
+                    moodMin = Math.Min(moodMin, mood);
+                    moodSum += mood;
+                    moodN++;
+                    foodMin = Math.Min(foodMin, food);
+                }
+                quietStreak = eventsToday == 0 ? quietStreak + 1 : 0;
+                quietLongest = Math.Max(quietLongest, quietStreak);
+
+                if (day % every == 0 || day == opt.Days || pop == 0)
+                {
+                    EraOutlook eo = snap.Era;
+                    string line = "s d" + day + " pop " + pop + " mood " + mood.ToString("0.00", CultureInfo.InvariantCulture)
+                        + " food " + food.ToString("0", CultureInfo.InvariantCulture)
+                        + " wealth " + game.CivilizationTarget.PlayerWealthForStoryteller.ToString("0", CultureInfo.InvariantCulture)
+                        + " era " + era + " " + (eo.Progress * 100f).ToString("0", CultureInfo.InvariantCulture) + "%"
+                        + " conditions " + (eo.ConditionsMet ? "met" : string.Join("/", eo.Conditions.Where(c => !c.IsMet).Select(c => Flat(c.Text))))
+                        + " researching " + (snap.Research.CurrentProjectDefName ?? "-")
+                        + " edicts [" + string.Join(",", snap.Edicts.Where(e => e.IsActive).Select(e => e.DefName)) + "]"
+                        + " deaths " + Find.Storyteller.deaths.Total
+                        + " war " + snap.Civilizations.Count(c => c.AtWar) + "/" + snap.Civilizations.Count
+                        + " silver " + (snap.VisitingTraders.FirstOrDefault()?.SettlementSilver.ToString(CultureInfo.InvariantCulture) ?? "?");
+                    Console.WriteLine(line);
+                    monthly.Add(line);
+                }
+                if (pop == 0)
+                {
+                    Console.WriteLine("t d" + day + " EXTINCT: the settlement is gone.");
+                    break;
+                }
+            }
+
+            Console.WriteLine();
+            Console.WriteLine(player.Summary());
+            Console.WriteLine(raids.Summary());
+            var parts = new List<string>
+            {
+                "style=" + style,
+                "seed=" + opt.Seed.ToString(CultureInfo.InvariantCulture),
+                "day=" + Math.Min(day, opt.Days).ToString(CultureInfo.InvariantCulture),
+                "popPeak=" + popPeak.ToString(CultureInfo.InvariantCulture),
+                "moodMin=" + (moodN == 0 ? 0f : moodMin).ToString("0.000", CultureInfo.InvariantCulture),
+                "moodMean=" + (moodN == 0 ? 0f : moodSum / moodN).ToString("0.000", CultureInfo.InvariantCulture),
+                "foodStoresMin=" + (foodMin == float.MaxValue ? 0f : foodMin).ToString("0", CultureInfo.InvariantCulture),
+                "deaths=" + Find.Storyteller.deaths.Total.ToString(CultureInfo.InvariantCulture),
+                "raids=" + raids.Count.ToString(CultureInfo.InvariantCulture),
+                "raidDeaths=" + raids.DeathsAfterRaids.ToString(CultureInfo.InvariantCulture),
+                "letters=" + lettersAll.ToString(CultureInfo.InvariantCulture),
+                "choiceLetters=" + lettersChoice.ToString(CultureInfo.InvariantCulture),
+                "commands=" + player.Commands.ToString(CultureInfo.InvariantCulture),
+                "refused=" + player.Refusals.ToString(CultureInfo.InvariantCulture),
+                "quietLongest=" + quietLongest.ToString(CultureInfo.InvariantCulture),
+                "moments=" + game.Storyteller.Moments.Count.ToString(CultureInfo.InvariantCulture),
+                "era=" + lastEra,
+            };
+            foreach ((string era, int d) in eraDays) parts.Add("eraDay." + era + "=" + d.ToString(CultureInfo.InvariantCulture));
+            Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
+        }
+
+        internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+
+        private static string Clip(string s, int n) => s.Length <= n ? s : s.Substring(0, n) + "…";
+
+        /// <summary>One stand-in player. Each style reads the snapshot and calls god commands, and nothing else.</summary>
+        private sealed class Player
+        {
+            private readonly string style;
+            private readonly RandomStream rng;
+            private readonly Dictionary<string, int> outcomes = new Dictionary<string, int>();
+            private readonly HashSet<string> answered = new HashSet<string>();
+            private int raidsActedOn;
+            private int lastStrikeDay = -999;
+
+            public int Commands { get; private set; }
+            public int Refusals { get; private set; }
+
+            public Player(string style, int seed)
+            {
+                this.style = style;
+                rng = new RandomStream(seed * 7919 + 17);
+            }
+
+            /// <summary>Acts once for the day; returns how many things it did that a player would notice.</summary>
+            public int Act(int day, GodViewSnapshot snap, SimWorld.World.Settlement seat, int raidCount)
+            {
+                if (style == "handsoff") return 0;
+                int acted = 0;
+                acted += Letters(day, snap);
+                acted += EraPath(day, snap);
+                acted += Research(day, snap);
+                acted += Edicts(day, snap, raidCount);
+                acted += Diplomacy(day, snap);
+                acted += Trade(day, snap);
+                acted += Hands(day, snap, seat);
+                if (style == "chaotic" && day % 30 == 0)
+                {
+                    StorytellerView st = snap.Storyteller;
+                    if (st.Storytellers.Count > 0)
+                    {
+                        acted += Do(day, "storyteller", () => GodCommands.SetStoryteller(st.Storytellers[rng.Range(0, st.Storytellers.Count)].DefName));
+                    }
+                    if (st.Difficulties.Count > 0)
+                    {
+                        acted += Do(day, "difficulty", () => GodCommands.SetDifficulty(st.Difficulties[rng.Range(0, st.Difficulties.Count)].DefName));
+                    }
+                }
+                raidsActedOn = raidCount;
+                return acted;
+            }
+
+            private int Letters(int day, GodViewSnapshot snap)
+            {
+                int acted = 0;
+                foreach (PendingLetterView letter in snap.PendingLetters)
+                {
+                    if (letter.Choices.Count == 0 || answered.Contains(letter.LetterID)) continue;
+                    bool tribute = letter.Quest != null && letter.Quest.SilverAsked > 0;
+                    int accept = letter.Choices.ToList().FindIndex(c => IsAccept(c.Label));
+                    int decline = letter.Choices.ToList().FindIndex(c => !IsAccept(c.Label));
+                    int pick;
+                    switch (style)
+                    {
+                        case "chaotic":
+                            pick = rng.Range(0, letter.Choices.Count);
+                            break;
+                        case "militarist":
+                            // Pays nobody; takes every fight or job that is offered.
+                            pick = tribute ? decline : accept;
+                            break;
+                        default:
+                            pick = accept;
+                            if (tribute && letter.Quest!.CanPayNow == false && style == "rusher") pick = decline;
+                            break;
+                    }
+                    if (pick < 0) continue;
+                    answered.Add(letter.LetterID);
+                    PendingLetterChoiceView c = letter.Choices[pick];
+                    acted += Do(day, "letter '" + Flat(letter.Label) + "' -> " + Flat(c.Label)
+                        + (letter.Quest != null ? " [asks: " + Flat(letter.Quest.Asks) + "; reward: " + Flat(letter.Quest.Reward) + "; if refused: " + Flat(letter.Quest.IfRefused) + "]" : ""),
+                        () => GodCommands.ResolveLetterChoice(letter.LetterID, c.Index));
+                }
+                return acted;
+            }
+
+            private static bool IsAccept(string label)
+            {
+                string l = label.ToLowerInvariant();
+                return l.Contains("accept") || l.Contains("pay") || l.Contains("agree") || l.Contains("yes") || l.Contains("take") || l.Contains("welcome");
+            }
+
+            private int EraPath(int day, GodViewSnapshot snap)
+            {
+                EraPathView? path = snap.Era.Path;
+                if (path == null || !path.AwaitingChoice) return 0;
+                List<EraPathOption> can = path.Options.Where(o => o.CanChoose).ToList();
+                if (can.Count == 0) return 0;
+                string[] words = style switch
+                {
+                    "builder" => new[] { "build", "construct", "house", "home", "comfort" },
+                    "trader" => new[] { "trade", "silver", "merchant", "caravan", "goodwill" },
+                    "militarist" => new[] { "fight", "war", "defen", "arms", "raid", "shoot" },
+                    "rusher" => new[] { "research", "learn", "study", "knowledge", "scholar" },
+                    _ => Array.Empty<string>(),
+                };
+                EraPathOption pick = style == "chaotic"
+                    ? can[rng.Range(0, can.Count)]
+                    : can.OrderByDescending(o => words.Count(w => (o.Description + " " + string.Join(" ", o.Effects)).ToLowerInvariant().Contains(w))).ThenBy(o => o.IsDefault ? 1 : 0).First();
+                if (pick.IsCurrent && style != "chaotic") return 0;
+                return Do(day, "era path -> " + pick.DefName + " (" + Flat(pick.Label) + ": " + string.Join("; ", pick.Effects.Select(Flat)) + ")",
+                    () => GodCommands.ChooseEraPath(pick.DefName));
+            }
+
+            private int Research(int day, GodViewSnapshot snap)
+            {
+                ResearchOverview r = snap.Research;
+                List<ResearchProjectOption> open = r.Projects.Where(p => p.CanStartNow && !p.IsFinished && !p.IsCurrent).ToList();
+                if (open.Count == 0) return 0;
+                if (style == "rusher" && (r.AwaitingResearchPick || day % 5 == 0))
+                {
+                    // Cheapest open project that gates the next era first, then the cheapest of all.
+                    HashSet<string> gates = new HashSet<string>(snap.Era.MissingGates.Select(g => g.DefName));
+                    ResearchProjectOption best = open.OrderByDescending(p => gates.Contains(p.DefName)).ThenBy(p => p.Cost).First();
+                    ResearchProjectOption? cur = r.Projects.FirstOrDefault(p => p.IsCurrent);
+                    if (cur != null && gates.Contains(cur.DefName)) return 0;
+                    return Do(day, "research -> " + best.DefName + (gates.Contains(best.DefName) ? " (era gate)" : ""), () => GodCommands.SetResearchProject(best.DefName));
+                }
+                if (style == "chaotic" && day % 3 == 0)
+                {
+                    ResearchProjectOption any = open[rng.Range(0, open.Count)];
+                    return Do(day, "research -> " + any.DefName, () => GodCommands.SetResearchProject(any.DefName));
+                }
+                if (r.AwaitingResearchPick && r.SuggestedProjectDefName != null && style != "chaotic")
+                {
+                    string pick = r.SuggestedProjectDefName;
+                    return Do(day, "research -> " + pick + " (the suggestion)", () => GodCommands.SetResearchProject(pick));
+                }
+                return 0;
+            }
+
+            private static readonly Dictionary<string, string[]> Preferred = new Dictionary<string, string[]>
+            {
+                ["builder"] = new[] { "GreatWorksMandate", "PublicHealthAct", "FactoryActs", "FourDayWeek", "GuildApprenticeship" },
+                ["trader"] = new[] { "GuildApprenticeship", "PublicHealthAct", "FactoryActs", "UniversityCharter" },
+                ["militarist"] = new[] { "IronDiscipline", "IndustrialMobilization", "GreatWorksMandate", "BroadcastPropaganda" },
+                ["rusher"] = new[] { "PatronageOfLearning", "UniversityCharter", "MassHigherEducation", "NeuralTutoring", "GuildApprenticeship" },
+            };
+
+            private int Edicts(int day, GodViewSnapshot snap, int raidCount)
+            {
+                List<EdictOption> available = snap.Edicts.Where(e => e.Availability == EdictAvailability.Available).ToList();
+                if (style == "chaotic")
+                {
+                    if (day % 2 != 0) return 0;
+                    int acted = 0;
+                    List<EdictOption> active = snap.Edicts.Where(e => e.IsActive).ToList();
+                    if (active.Count > 0 && rng.Bool)
+                    {
+                        EdictOption off = active[rng.Range(0, active.Count)];
+                        acted += Do(day, "rescind " + off.DefName, () => GodCommands.RescindEdict(off.DefName));
+                    }
+                    List<EdictOption> any = snap.Edicts.Where(e => !e.IsActive).ToList();
+                    if (any.Count > 0)
+                    {
+                        EdictOption on = any[rng.Range(0, any.Count)];
+                        acted += Do(day, "issue " + on.DefName, () => GodCommands.IssueEdict(on.DefName));
+                    }
+                    return acted;
+                }
+
+                // Bursts the style reaches for when its moment comes.
+                if (style == "militarist" && raidCount > raidsActedOn)
+                {
+                    EdictOption? arms = available.FirstOrDefault(e => e.DefName == "TakeUpArms");
+                    if (arms != null) return Do(day, "issue TakeUpArms (raid)", () => GodCommands.IssueEdict("TakeUpArms"));
+                }
+                if (style == "builder" && day % 15 == 0)
+                {
+                    EdictOption? roofs = available.FirstOrDefault(e => e.DefName == "RaiseTheRoofs");
+                    if (roofs != null) return Do(day, "issue RaiseTheRoofs", () => GodCommands.IssueEdict("RaiseTheRoofs"));
+                }
+                if ((style == "builder" || style == "trader") && day % 60 == 30)
+                {
+                    EdictOption? feast = available.FirstOrDefault(e => e.DefName == "HarvestFeast");
+                    if (feast != null) return Do(day, "issue HarvestFeast", () => GodCommands.IssueEdict("HarvestFeast"));
+                }
+
+                if (day % 5 != 0) return 0;
+                string[] pref = Preferred.TryGetValue(style, out string[]? p) ? p : Array.Empty<string>();
+                EdictOption? standing = available
+                    .Where(e => e.DurationDays <= 0f && e.DefName != "LeanRations" && e.DefName != "TakeUpArms")
+                    .OrderBy(e => Array.IndexOf(pref, e.DefName) < 0 ? 99 : Array.IndexOf(pref, e.DefName))
+                    .ThenBy(e => e.DefName, StringComparer.Ordinal)
+                    .FirstOrDefault();
+                if (standing != null) return Do(day, "issue " + standing.DefName, () => GodCommands.IssueEdict(standing.DefName));
+
+                // Full: swap the least preferred active one for a more preferred one that is waiting on a slot.
+                EdictOption? want = snap.Edicts
+                    .Where(e => e.Availability == EdictAvailability.NoSlotFree && Array.IndexOf(pref, e.DefName) >= 0)
+                    .OrderBy(e => Array.IndexOf(pref, e.DefName)).FirstOrDefault();
+                EdictOption? drop = snap.Edicts.Where(e => e.IsActive && e.DurationDays <= 0f && Array.IndexOf(pref, e.DefName) < 0).FirstOrDefault();
+                if (want != null && drop != null)
+                {
+                    int a = Do(day, "rescind " + drop.DefName + " for " + want.DefName, () => GodCommands.RescindEdict(drop.DefName));
+                    return a + Do(day, "issue " + want.DefName, () => GodCommands.IssueEdict(want.DefName));
+                }
+                return 0;
+            }
+
+            private int Diplomacy(int day, GodViewSnapshot snap)
+            {
+                int acted = 0;
+                IReadOnlyList<FactionRelationView> civs = snap.Civilizations;
+                switch (style)
+                {
+                    case "builder":
+                    case "trader":
+                    case "rusher":
+                        if (day % 10 != 0) return 0;
+                        foreach (FactionRelationView c in civs.Where(c => c.AtWar && !c.Defeated))
+                        {
+                            acted += Do(day, "make peace with " + Flat(c.Name), () => GodCommands.MakePeace(c.CivilizationId));
+                        }
+                        foreach (FactionRelationView c in civs.Where(c => !c.Defeated && !c.AtWar))
+                        {
+                            foreach (TreatyOfferView t in c.TreatyOffers.Where(t => t.CanSign))
+                            {
+                                if (c.Treaties.Any(x => x.Active && x.DefName == t.DefName)) continue;
+                                if (style != "trader" && c.Treaties.Any(x => x.Active)) continue;
+                                acted += Do(day, "sign " + t.DefName + " with " + Flat(c.Name), () => GodCommands.SignTreaty(c.CivilizationId, t.DefName));
+                                break;
+                            }
+                        }
+                        return acted;
+                    case "militarist":
+                        if (day % 30 == 0 && civs.Count(c => c.AtWar && !c.Defeated) < 3)
+                        {
+                            FactionRelationView? target = civs.Where(c => !c.AtWar && !c.Defeated).OrderBy(c => c.Goodwill).ThenBy(c => c.CivilizationId, StringComparer.Ordinal).FirstOrDefault();
+                            if (target != null) acted += Do(day, "declare war on " + Flat(target.Name) + " (goodwill " + target.Goodwill + ")", () => GodCommands.DeclareWar(target.CivilizationId));
+                        }
+                        if (day - lastStrikeDay >= 10)
+                        {
+                            // Only a fight it expects to win: half again their fighters, from no more than two thirds of ours.
+                            StrikeOptionView? camp = snap.StrikeOptions
+                                .Where(o => o.CanStrike && o.AbleFighters * 2 / 3 >= o.FightingMen * 3 / 2 + 1)
+                                .OrderBy(o => o.FightingMen).FirstOrDefault();
+                            if (camp != null)
+                            {
+                                int send = Math.Min(camp.AbleFighters * 2 / 3, camp.FightingMen * 2 + 2);
+                                lastStrikeDay = day;
+                                acted += Do(day, "strike " + Flat(camp.CampName) + " (" + camp.FightingMen + " fighters there) with " + send, () => GodCommands.StrikeCamp(camp.FromTile, camp.CampTile, send));
+                            }
+                            else if (day % 30 == 0)
+                            {
+                                StrikeOptionView? why = snap.StrikeOptions.OrderBy(o => o.FightingMen).FirstOrDefault();
+                                if (why != null) Note(day, "no strike worth making: nearest camp " + Flat(why.CampName) + " has " + why.FightingMen + " fighters, we can field " + why.AbleFighters + (why.CanStrike ? "" : " (" + Flat(why.Reason) + ")"));
+                            }
+                        }
+                        return acted;
+                    case "chaotic":
+                        if (day % 15 != 0 || civs.Count == 0) return 0;
+                        FactionRelationView pickC = civs[rng.Range(0, civs.Count)];
+                        return pickC.AtWar
+                            ? Do(day, "make peace with " + Flat(pickC.Name), () => GodCommands.MakePeace(pickC.CivilizationId))
+                            : Do(day, "declare war on " + Flat(pickC.Name), () => GodCommands.DeclareWar(pickC.CivilizationId));
+                }
+                return 0;
+            }
+
+            private int Trade(int day, GodViewSnapshot snap)
+            {
+                if (style != "trader" && style != "chaotic") return 0;
+                int acted = 0;
+                foreach (VisitingTraderView t in snap.VisitingTraders)
+                {
+                    if (!t.TrustAllowsTrade)
+                    {
+                        if (style == "trader" && t.SettlementSilver >= 30)
+                        {
+                            acted += Do(day, "gift 20 silver to " + Flat(t.TraderKindLabel) + " (" + Flat(t.TrustReason) + ")", () => GodCommands.GiftToTrader(t.SettlementTile, "Silver", 20));
+                        }
+                        continue;
+                    }
+                    if (style == "chaotic")
+                    {
+                        if (t.Goods.Count == 0 || !rng.Bool) continue;
+                        TradeLineView g = t.Goods[rng.Range(0, t.Goods.Count)];
+                        acted += rng.Bool
+                            ? Do(day, "buy 5 " + g.DefName, () => GodCommands.BuyFromTrader(t.SettlementTile, g.DefName, 5))
+                            : Do(day, "sell 5 " + g.DefName, () => GodCommands.SellToTrader(t.SettlementTile, g.DefName, 5));
+                        continue;
+                    }
+                    // Sell the two biggest surpluses (a quarter of each), then buy what a town cannot make for itself.
+                    foreach (TradeLineView g in t.Goods.Where(g => g.DefName != "Silver" && g.CountSettlementHas >= 40 && g.UnitSellPrice > 0f)
+                                 .OrderByDescending(g => g.CountSettlementHas * g.UnitSellPrice).Take(2).ToList())
+                    {
+                        int n = g.CountSettlementHas / 4;
+                        acted += Do(day, "sell " + n + " " + g.DefName + " @" + g.UnitSellPrice.ToString("0.0", CultureInfo.InvariantCulture), () => GodCommands.SellToTrader(t.SettlementTile, g.DefName, n));
+                    }
+                    string[] want = { "Copper", "Tin", "Bronze", "Iron", "Steel", "Ore", "Medicine", "Component", "Coal" };
+                    foreach (TradeLineView g in t.Goods.Where(g => g.CountTraderHas > 0 && g.UnitBuyPrice > 0f && want.Any(w => g.DefName.Contains(w, StringComparison.Ordinal))).ToList())
+                    {
+                        int afford = (int)(t.SettlementSilver * 0.4f / g.UnitBuyPrice);
+                        int n = Math.Min(g.CountTraderHas, afford);
+                        if (n <= 0) continue;
+                        acted += Do(day, "buy " + n + " " + g.DefName + " @" + g.UnitBuyPrice.ToString("0.0", CultureInfo.InvariantCulture), () => GodCommands.BuyFromTrader(t.SettlementTile, g.DefName, n));
+                    }
+                }
+                return acted;
+            }
+
+            private int Hands(int day, GodViewSnapshot snap, SimWorld.World.Settlement seat)
+            {
+                if (style == "rusher" && day % 30 == 1)
+                {
+                    WorkPriorityTable? table = GodViewSnapshot.WorkPrioritiesOf(seat.tile);
+                    if (table == null) return 0;
+                    int acted = 0;
+                    foreach (WorkPriorityRow row in table.Rows.Take(3))
+                    {
+                        acted += Do(day, "work: " + Flat(row.Name) + " researches first", () => GodCommands.SetWorkPriority(row.ThingId, "Research", 1));
+                    }
+                    return acted;
+                }
+                if (style == "chaotic" && day % 3 == 0)
+                {
+                    WorkPriorityTable? table = GodViewSnapshot.WorkPrioritiesOf(seat.tile);
+                    if (table == null || table.Rows.Count == 0 || table.WorkTypes.Count == 0) return 0;
+                    WorkPriorityRow row = table.Rows[rng.Range(0, table.Rows.Count)];
+                    WorkTypeColumn col = table.WorkTypes[rng.Range(0, table.WorkTypes.Count)];
+                    int prio = rng.Range(0, WorkPriorityTable.LowestPriority + 1);
+                    return Do(day, "work: " + Flat(row.Name) + " " + col.DefName + "=" + prio, () => GodCommands.SetWorkPriority(row.ThingId, col.DefName, prio));
+                }
+                return 0;
+            }
+
+            private int Do(int day, string what, Func<GodCommandResult> command)
+            {
+                GodCommandResult r;
+                try
+                {
+                    r = command();
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine("t d" + day + " PLAYER " + what + " => EXCEPTION " + e.GetType().Name + ": " + Flat(e.Message));
+                    Refusals++;
+                    return 1;
+                }
+                Commands++;
+                string key = r.Outcome.ToString();
+                outcomes[key] = outcomes.TryGetValue(key, out int n) ? n + 1 : 1;
+                if (!r.Changed) Refusals++;
+                Console.WriteLine("t d" + day + " PLAYER " + what + " => " + r.Outcome + (string.IsNullOrEmpty(r.Reason) ? "" : " (" + Flat(r.Reason) + ")"));
+                return 1;
+            }
+
+            private static void Note(int day, string what) => Console.WriteLine("t d" + day + " PLAYER " + what);
+
+            public string Summary() =>
+                "player '" + style + "': " + Commands + " commands, " + Refusals + " refused; outcomes "
+                + string.Join(", ", outcomes.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
+        }
+    }
+}
