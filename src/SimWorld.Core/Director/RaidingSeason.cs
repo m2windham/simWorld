@@ -119,6 +119,29 @@ namespace SimWorld.Director
             return 0;
         }
 
+        /// <summary>The ticks from now until the raiding lull next closes the roads for <paramref name="target"/>,
+        /// stepping a quarter-day: 0 when it is closed now, -1 when it does not close within a year (an industrial
+        /// era, or no world to place the seat on).</summary>
+        public static int TicksUntilLull(IIncidentTarget? target)
+        {
+            int step = GenDate.TicksPerDay / 4;
+            for (int ahead = 0; ahead <= GenDate.TicksPerYear; ahead += step)
+            {
+                if (InLull(target, ahead)) return ahead;
+            }
+            return -1;
+        }
+
+        /// <summary>What will close the roads at <paramref name="target"/>'s seat in the next lull, or null with no
+        /// lull ahead or no climate to read.</summary>
+        public static LullKind? NextLullKind(IIncidentTarget? target)
+        {
+            int until = TicksUntilLull(target);
+            MapClimate? climate = ClimateOf(target);
+            if (until < 0 || climate == null) return null;
+            return KindAt(climate, Find.TickManager.TicksAbs + until, GenDate.TicksPerQuadrum);
+        }
+
         /// <summary>The closing letter's label and text for <paramref name="kind"/>, the lull lasting about
         /// <paramref name="days"/> days (0: not known, worded "until the season turns").</summary>
         public static (string Label, string Text) ClosingLetter(LullKind kind, int days)
@@ -155,6 +178,13 @@ namespace SimWorld.Director
             }
         }
 
+        /// <summary>The new player's first lessons (lane L7, onboarding C2 and C3). Carried here because the storyteller
+        /// already ticks this once per interval for the civilization and already saves it, so teaching them needs no
+        /// edit to a shared file; see <see cref="FirstLessons"/>.</summary>
+        private FirstLessons lessons = new FirstLessons();
+
+        public FirstLessons Lessons => lessons;
+
         /// <summary>What closed the roads last, kept so the opening letter names what lifted.</summary>
         private LullKind lastKind = LullKind.Snow;
 
@@ -163,6 +193,7 @@ namespace SimWorld.Director
         /// and "The raiding season opens" on the same first day, the second contradicting the first within hours.</summary>
         public void SeasonTick(IIncidentTarget? target)
         {
+            lessons.Tick(target);
             bool lull = InLull(target);
             if (lull && !announcedOnce && !InLull(target, GenDate.TicksPerDay)) return;
             if (lull == wasLull && announcedOnce) return;
@@ -232,6 +263,9 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref wasLull, "wasLull");
             Scribe_Values.Look(ref announcedOnce, "announcedOnce");
             Scribe_Values.Look(ref lastKind, "lastKind", LullKind.Snow);
+            FirstLessons? taught = lessons;
+            Scribe_Deep.Look(ref taught, "firstLessons");
+            if (Scribe.mode == LoadSaveMode.LoadingVars) lessons = taught ?? FirstLessons.AllTaught();
         }
     }
 }
