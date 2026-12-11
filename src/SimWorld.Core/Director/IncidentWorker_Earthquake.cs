@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 
 using SimWorld.Building;
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Health;
 using SimWorld.Letters;
@@ -184,6 +185,7 @@ namespace SimWorld.Director
         /// </summary>
         private static void ShakeMap(Map.Map map, SimWorld.World.Settlement settlement, float severity, RandomStream rand, Letters.EventLocation location, QuakeToll toll)
         {
+            var fallenWalls = new List<(IntVec3 Cell, float Weight)>();
             IReadOnlyList<ThingDef> defs = KnownStructureDefs();
             for (int d = 0; d < defs.Count; d++)
             {
@@ -225,9 +227,82 @@ namespace SimWorld.Director
                         toll.Fell(built, 1);
                         location.AddAffected(at);
                         PlaceRebuildBlueprint(map, built, builtStuff, at, rot);
+                        float weight = MasonryWeight(built, builtStuff);
+                        if (weight > 0f) fallenWalls.Add((at, weight));
                     }
                 }
             }
+            FallingMasonry(map, settlement, severity, rand, fallenWalls);
+        }
+
+        // ---- falling masonry (lane L4, stories blueprint G) ----
+        //
+        // Until now a quake hurt nobody unless a roof came down on them, so a quake that dropped forty walls
+        // around a busy town read "No one was hurt." In a real earthquake most injuries are from falling masonry:
+        // a wall that comes down falls outward onto whoever is beside it, and heavy unreinforced walls (stone,
+        // mud brick, rammed earth) are the deadly ones; timber frames sway and mostly stand (Bam 2003, where
+        // adobe killed most of the 26,000; the USGS's "unreinforced masonry" hazard class). So whoever stands
+        // next to a wall of their own town that falls may be struck: on the trunk or a limb, never the head
+        // (a sim choice: a blow to the head is a death sentence here and the quake already kills through roofs),
+        // harder for stone and earth than for metal, lightest for wood. The numbers are judged, not sourced; the
+        // tests pin the order (stone > wood, nobody hurt who stood clear), not the values.
+
+        /// <summary>The chance a person beside a falling stone wall is struck, per unit of quake severity.</summary>
+        internal const float MasonryHitChancePerSeverity = 1.0f;
+
+        /// <summary>The blow from a falling stone wall, before the material's weight.</summary>
+        internal static readonly FloatRange MasonryDamageRange = new FloatRange(6f, 14f);
+
+        /// <summary>How heavy a fallen wall is to be under: 1 for stone and earth, 0.7 metal, 0.4 wood, 0 for
+        /// anything that is not a wall.</summary>
+        internal static float MasonryWeight(ThingDef built, ThingDef? stuff)
+        {
+            if (built == null || built.passability != Traversability.Impassable || built.fillPercent < 1f) return 0f;
+            if (built.earthBanked) return 1f;
+            List<StuffCategoryDef>? cats = stuff?.stuffProps?.categories;
+            if (cats != null)
+            {
+                for (int i = 0; i < cats.Count; i++) if (cats[i].defName == "Stony") return 1f;
+                for (int i = 0; i < cats.Count; i++) if (cats[i].defName == "Metallic") return 0.7f;
+                for (int i = 0; i < cats.Count; i++) if (cats[i].defName == "Woody") return 0.4f;
+            }
+            // A stone wall def that is not made from stuff (WallGranite and its kin) is stone by its def.
+            return StoneWallMaterials.IsWall(built) && stuff == null && built.defName != "Wall" ? 1f : 0.7f;
+        }
+
+        private static void FallingMasonry(Map.Map map, SimWorld.World.Settlement settlement, float severity, RandomStream rand, List<(IntVec3 Cell, float Weight)> fallen)
+        {
+            if (fallen.Count == 0) return;
+            IReadOnlyList<Pawn> citizens = settlement.Citizens;
+            for (int i = 0; i < citizens.Count; i++)
+            {
+                Pawn p = citizens[i];
+                if (p.Dead || !p.Spawned || p.Map != map || !p.RaceProps.Humanlike) continue;
+                float weight = 0f;
+                for (int w = 0; w < fallen.Count; w++)
+                {
+                    IntVec3 c = fallen[w].Cell;
+                    if (Math.Abs(c.x - p.Position.x) <= 1 && Math.Abs(c.z - p.Position.z) <= 1) weight = Math.Max(weight, fallen[w].Weight);
+                }
+                if (weight <= 0f) continue;
+                if (!rand.Chance(Math.Min(0.9f, MasonryHitChancePerSeverity * severity * weight))) continue;
+                BodyPartRecord? part = TrunkOrLimb(p, rand);
+                if (part == null) continue;
+                float amount = rand.Range(MasonryDamageRange) * weight;
+                p.TakeDamage(new DamageInfo(RoofCollapseDefOf.Crush, amount, hitPart: part));
+            }
+        }
+
+        private static readonly HashSet<string> TrunkAndLimbs = new HashSet<string> { "Torso", "Shoulder", "Arm", "Leg" };
+
+        private static BodyPartRecord? TrunkOrLimb(Pawn p, RandomStream rand)
+        {
+            var parts = new List<BodyPartRecord>();
+            foreach (BodyPartRecord part in p.health.hediffSet.GetNotMissingParts())
+            {
+                if (part.def != null && TrunkAndLimbs.Contains(part.def.defName)) parts.Add(part);
+            }
+            return parts.Count == 0 ? null : parts[rand.Range(0, parts.Count)];
         }
 
         /// <summary>The settlement's own people on the map, alive, with how many injuries each carries now, so
@@ -263,6 +338,7 @@ namespace SimWorld.Director
         {
             public readonly List<(ThingDef Def, int Count)> Fallen = new List<(ThingDef, int)>();
             public readonly List<string> Killed = new List<string>();
+            public readonly List<string> HurtNames = new List<string>();
             public int Hurt;
             public int Structures;
             public bool PeopleKnown = true;
@@ -288,7 +364,7 @@ namespace SimWorld.Director
                 foreach (KeyValuePair<Pawn, int> kv in before)
                 {
                     if (kv.Key.Dead) Killed.Add(kv.Key.Label);
-                    else if (Injuries(kv.Key) > kv.Value) Hurt++;
+                    else if (Injuries(kv.Key) > kv.Value) { Hurt++; HurtNames.Add(kv.Key.Label); }
                 }
             }
 
@@ -307,13 +383,27 @@ namespace SimWorld.Director
             /// <summary>"Rasmus and Ridgeback were killed, and 3 more were hurt." / "No one was hurt."</summary>
             public string PeopleText()
             {
-                string hurt = Hurt.ToString(CultureInfo.InvariantCulture);
                 if (Killed.Count == 0)
                 {
-                    return Hurt == 0 ? "No one was hurt." : hurt + " of your people " + (Hurt == 1 ? "was" : "were") + " hurt, and no one was killed.";
+                    return Hurt == 0 ? "No one was hurt." : HurtText(capital: true) + ", and no one was killed.";
                 }
                 string dead = JoinAnd(Killed) + (Killed.Count == 1 ? " was" : " were") + " killed";
-                return Hurt == 0 ? dead + "." : dead + ", and " + hurt + " more " + (Hurt == 1 ? "was" : "were") + " hurt.";
+                return Hurt == 0 ? dead + "." : dead + "; " + HurtText(capital: false) + ".";
+            }
+
+            /// <summary>"Ivo, Wren and Tobin were hurt" / "Ivo, Wren, Tobin and 4 more were hurt" (lane L4: the
+            /// hurt are named, as the dead always were).</summary>
+            private string HurtText(bool capital)
+            {
+                if (HurtNames.Count == 0)
+                {
+                    string n = Hurt.ToString(CultureInfo.InvariantCulture);
+                    return n + " " + (capital ? "of your people " : "more ") + (Hurt == 1 ? "was" : "were") + " hurt";
+                }
+                var named = HurtNames.Take(3).ToList();
+                int rest = Hurt - named.Count;
+                if (rest > 0) named.Add(rest.ToString(CultureInfo.InvariantCulture) + " more");
+                return JoinAnd(named) + (Hurt == 1 ? " was" : " were") + " hurt";
             }
 
             private static string JoinAnd(List<string> parts)
