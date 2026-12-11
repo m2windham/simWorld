@@ -82,6 +82,7 @@ namespace SimWorld.Economy
                 Map.Map? map = towns[i].InteriorMap;
                 if (map == null) continue;
                 RunDay(towns[i], map);
+                HarvestReckoning.RunDay(towns[i], map);
             }
         }
 
