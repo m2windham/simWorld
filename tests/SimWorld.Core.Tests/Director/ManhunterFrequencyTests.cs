@@ -18,7 +18,8 @@ namespace SimWorld.Tests.Director
     /// mostly packs: a pack weighed half a raid and could come again the next big-threat roll, and a lone tribe
     /// with no hostile neighbour yet had nothing else in the category, so every big threat was a pack. RimWorld
     /// (rimworldwiki.com "Events", event data table) weighs a raid 9.0 to a pack's 2.0 and waits 15 days before
-    /// a pack may repeat.
+    /// a pack may repeat. That is a colony in wild land; a settlement rising through the eras pushes the wild back,
+    /// so here a pack waits 30 days and stops once the town is industrial (see the content comment).
     /// </summary>
     [Collection("GlobalDefs")]
     public class ManhunterFrequencyTests : ContentTestBase
@@ -31,7 +32,7 @@ namespace SimWorld.Tests.Director
         private static IncidentDef Def(string name) => DefDatabase<IncidentDef>.GetNamed(name);
 
         [Fact]
-        public void A_pack_does_not_come_again_within_fifteen_days_of_the_last()
+        public void A_pack_does_not_come_again_within_thirty_days_of_the_last()
         {
             Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "beasts-refire", subdivisionOverride: 3, soloStart: true, bandSize: 20);
             Settlement settlement = game.CivilizationTarget.Seat!;
@@ -44,11 +45,24 @@ namespace SimWorld.Tests.Director
             Assert.True(pack.Worker.TryExecute(Parms()));
             int fired = Find.TickManager.TicksGame;
 
-            Find.TickManager.DebugSetTicksGame(fired + 14 * GenDate.TicksPerDay);
-            Assert.False(pack.Worker.CanFireNow(Parms()), "fourteen days on, the narrator may not send another pack");
-            Find.TickManager.DebugSetTicksGame(fired + 15 * GenDate.TicksPerDay);
-            Assert.True(pack.Worker.CanFireNow(Parms()), "fifteen days on, it may");
+            Find.TickManager.DebugSetTicksGame(fired + 29 * GenDate.TicksPerDay);
+            Assert.False(pack.Worker.CanFireNow(Parms()), "twenty-nine days on, the narrator may not send another pack");
+            Find.TickManager.DebugSetTicksGame(fired + 30 * GenDate.TicksPerDay);
+            Assert.True(pack.Worker.CanFireNow(Parms()), "thirty days on, it may");
         }
+
+        [Fact]
+        public void A_settled_land_outgrows_maddened_beasts()
+        {
+            IncidentDef pack = Def("ManhunterPack");
+            Assert.NotNull(pack.maxEra);
+            Assert.True(pack.maxEra!.order < EraOrder("Industrial"),
+                "packs belong to the ages before the land is cleared; they stop by the industrial age");
+            Assert.True(pack.maxEra.order >= EraOrder("Bronze"),
+                "a farming people still meets wild beasts for a long while");
+        }
+
+        private static int EraOrder(string name) => DefDatabase<global::SimWorld.Research.EraDef>.GetNamed(name).order;
 
         [Fact]
         public void Among_the_big_threats_a_raid_is_more_than_four_times_as_likely_as_a_pack()

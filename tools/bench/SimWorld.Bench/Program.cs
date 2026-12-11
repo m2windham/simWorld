@@ -96,6 +96,9 @@ namespace SimWorld.Bench
                 case "arc":
                     ArcSuite.Run(opt);
                     break;
+                case "playstyle":
+                    PlaystyleSuite.Run(opt);
+                    break;
                 case "resume":
                     ResumeSuite.Run(opt);
                     break;
@@ -206,6 +209,9 @@ namespace SimWorld.Bench
                         break;
                     case "--solo":
                         opt.Solo = ParseBool(Next(args, ref i), "--solo");
+                        break;
+                    case "--style":
+                        opt.Style = Next(args, ref i);
                         break;
                     case "--band":
                         opt.Band = ParseInt(Next(args, ref i), "--band");

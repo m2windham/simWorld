@@ -48,7 +48,6 @@ content-silent SimWorld.Crafting.RecipeDef.fixedIngredientFilter | As defaultIng
 content-silent SimWorld.Crafting.StuffProperties.statOffsets | The four shipped stuffs carry statFactors only; no material adds a flat stat offset, so the offset half of the stuff maths never runs.
 content-silent SimWorld.Defs.ThingDef.smallVolume | No shipped stuff is small-volume. RimWorld sets it on Silver and Gold, and neither carries stuffProps here, so CostListAdjusted never divides a costStuffCount by anything but 1.
 content-silent SimWorld.Defs.ThingDef.terrainAffordanceNeeded | Content-side gap: GenConstruct enforces terrain affordances, and no shipped building or plant asks for one, so nothing is ever refused a cell for its terrain.
-content-silent SimWorld.Director.IncidentDef.maxEra | No shipped incident is outgrown by a civilization; the ceiling is ported for parity and no content uses it yet.
 content-silent SimWorld.Director.IncidentDef.minPopulation | No shipped incident declares a population floor, so IncidentWorker's population gate never blocks a firing.
 content-silent SimWorld.Director.StorytellerCompProperties_OnOffCycle.acceptFractionByDaysPassedCurve | RimWorld's early-game ramp: no shipped storyteller comp declares the curve, so incident rates are flat from day one.
 content-silent SimWorld.Director.StorytellerCompProperties_OnOffCycle.incident | The "always fire exactly this def" shortcut; every shipped OnOffCycle comp picks by category instead.

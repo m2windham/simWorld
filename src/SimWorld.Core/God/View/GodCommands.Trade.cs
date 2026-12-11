@@ -96,9 +96,11 @@ namespace SimWorld.God.View
             int silver = session.deal.PlayerSilverAvailable();
             if (cost > silver + 0.001f)
             {
+                int affordable = LargestCount(count, k => { line.countToTransfer = k; return session.deal.NetPlayerSilverCost() <= silver + 0.001f; });
                 return GodCommandResult.Refused(
                     settlement.name + " cannot afford that: " + TradeQuantity(count) + " " + def.LabelCap + " costs "
-                    + TradeSilverAmount(cost) + " silver and it holds " + TradeQuantity(silver) + ".");
+                    + TradeSilverAmount(cost) + " silver and it holds " + TradeQuantity(silver) + "."
+                    + CanManageNote(affordable, def, "It can pay for "));
             }
 
             if (!SettlementTradeUtility.TryExecute(session, settlement, null, out bool traded) || !traded)
@@ -169,9 +171,11 @@ namespace SimWorld.God.View
             int purse = session.deal.silverTradeable?.countOffered ?? 0;
             if (owed > purse)
             {
+                int takeable = LargestCount(count, k => { line.countToTransfer = -k; return -(int)Math.Round(session.deal.NetPlayerSilverCost()) <= purse; });
                 return GodCommandResult.Refused(
                     "The caravan at " + settlement.name + " carries only " + TradeQuantity(purse)
-                    + " silver; " + TradeQuantity(count) + " " + def.LabelCap + " is worth " + TradeQuantity(owed) + ".");
+                    + " silver; " + TradeQuantity(count) + " " + def.LabelCap + " is worth " + TradeQuantity(owed) + "."
+                    + CanManageNote(takeable, def, "It can pay for "));
             }
 
             if (!SettlementTradeUtility.TryExecute(session, settlement, null, out bool traded) || !traded)
@@ -190,6 +194,29 @@ namespace SimWorld.God.View
                 settlement.name + " sold " + TradeQuantity(count) + " " + def.LabelCap + " for "
                 + TradeQuantity(owed) + " silver." + TrustGainNote(caravan, trust));
         }
+
+        /// <summary>
+        /// The largest count from 0 to <paramref name="limit"/> for which <paramref name="fits"/> holds, assuming
+        /// it holds for every smaller count too (a price only grows with the quantity). A merchant short of silver
+        /// does not just say no; he says how much he can take, and the refusal carries that number so the player
+        /// can offer it straight back. The probe reuses the same <c>TradeDeal</c> the refusal was computed from,
+        /// so the number is the deal's own arithmetic, rounding included, not a re-derivation of it.
+        /// </summary>
+        internal static int LargestCount(int limit, Func<int, bool> fits)
+        {
+            int lo = 0, hi = limit;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo + 1) / 2;
+                if (fits(mid)) lo = mid; else hi = mid - 1;
+            }
+            return lo;
+        }
+
+        private static string CanManageNote(int count, ThingDef def, string lead)
+            => count > 0
+                ? " " + lead + TradeQuantity(count) + " " + def.LabelCap + "."
+                : " It cannot pay for even one.";
 
         /// <summary>
         /// The three handles both commands need, and every refusal that does not depend on which direction the

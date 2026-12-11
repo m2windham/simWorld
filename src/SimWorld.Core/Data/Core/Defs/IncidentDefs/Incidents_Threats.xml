@@ -37,7 +37,13 @@
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_ManhunterPack</workerClass>
     <baseChance>2.0</baseChance>
-    <minRefireDays>15</minRefireDays>
+    <!-- RimWorld waits 15 days. That is a colony dropped into wild land, which is our first era and no other:
+         a playtest saw the same "pack of 12 woolly oxen" letter every 20 to 30 days for 480 days. A people that
+         farms and herds pushes wild animals back, and a herd that was beaten off once does not return within the
+         month, so packs here wait 30 days, and stop once the land around a town is cleared and settled: the
+         wolves of medieval Europe were real, and by the 1800s they were gone from most of it. -->
+    <minRefireDays>30</minRefireDays>
+    <maxEra>Medieval</maxEra>
     <minThreatPoints>35</minThreatPoints>
     <pointsScaleable>true</pointsScaleable>
   </IncidentDef>

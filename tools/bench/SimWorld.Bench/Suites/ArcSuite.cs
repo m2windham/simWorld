@@ -443,7 +443,7 @@ namespace SimWorld.Bench.Suites
             return "industry: made " + string.Join(", ", parts) + "; grid powered " + Report.Num(record.PoweredDays, 1) + " days";
         }
 
-        private static float StoresNutrition(SimWorld.World.Settlement home)
+        internal static float StoresNutrition(SimWorld.World.Settlement home)
         {
             float total = 0f;
             foreach (KeyValuePair<ThingDef, int> kv in home.Stores)

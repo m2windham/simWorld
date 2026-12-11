@@ -307,7 +307,7 @@ namespace SimWorld.MindState
             // the player reads (RimWorld does the same, from a translated string), and "mood" on its own line
             // under "Maren is in a rage" reads as a debug artefact. causedByMood carries the machine-readable
             // half and is what every other reader consults.
-            bool started = chosen.Worker.TryStart(pawn, "Their mood has been at breaking point for some time.", causedByMood: true);
+            bool started = chosen.Worker.TryStart(pawn, MoodBreakReason.For(pawn), causedByMood: true);
             if (started) BreakTally.MoodBreakStarted();
             return started;
         }
