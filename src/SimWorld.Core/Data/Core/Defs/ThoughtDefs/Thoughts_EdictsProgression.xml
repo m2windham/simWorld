@@ -11,6 +11,7 @@
   <ThoughtDef>
     <defName>UnderRaiseTheRoofs</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>raise the roofs</label>
@@ -23,6 +24,7 @@
   <ThoughtDef>
     <defName>UnderLeanRations</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>lean rations</label>
@@ -35,6 +37,7 @@
   <ThoughtDef>
     <defName>UnderHarvestFeast</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>feast day</label>

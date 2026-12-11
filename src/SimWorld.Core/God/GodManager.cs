@@ -136,6 +136,8 @@ namespace SimWorld.God
             return activeEdicts.Contains(def) && !suspendedEdicts.Contains(def);
         }
 
+        public int IssuedAtTick(EdictDef def) => def != null && issuedAtTick.TryGetValue(def.defName, out int at) ? at : -1; // lane L6: edict wear and the town's grievance read how long an edict has stood
+
         /// <summary>Issued, whether in force or suspended.</summary>
         public bool IsIssued(EdictDef def)
         {
@@ -295,6 +297,7 @@ namespace SimWorld.God
             Find.ResearchManager.IndustryTick();
             Find.ResearchManager.TryAdvanceEra();
             LapseEdictsThatRanTheirCourse(now);
+            EdictReview.GodTick(now); // lane L6: a standing edict whose reason has gone, and the town's grievance letter
             ReconcileSuspensions();
             for (int i = 0; i < inForce.Count; i++)
             {
