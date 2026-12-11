@@ -88,8 +88,9 @@ namespace SimWorld.Economy
         /// <summary>What one day's reading found, for tests and for the reckoning.</summary>
         public readonly struct Reading
         {
-            public Reading(float stock, float burnPerDay, float fallPerDay, float daysToHarvest, bool hasTrend, float stockThen = 0f)
+            public Reading(float stock, float burnPerDay, float fallPerDay, float daysToHarvest, bool hasTrend, float stockThen = 0f, float spoiledInWindow = 0f)
             {
+                SpoiledInWindow = spoiledInWindow;
                 Stock = stock;
                 StockThen = stockThen;
                 BurnPerDay = burnPerDay;
@@ -100,6 +101,9 @@ namespace SimWorld.Economy
 
             /// <summary>Nutrition held on the map and in the ledger.</summary>
             public float Stock { get; }
+
+            /// <summary>Nutrition that spoiled in the stores over the trend window.</summary>
+            public float SpoiledInWindow { get; }
 
             /// <summary>Nutrition held at the start of the trend window.</summary>
             public float StockThen { get; }
@@ -155,13 +159,18 @@ namespace SimWorld.Economy
             float burn = HuntingInitiative.NutritionEatenPerDay(settlement, map);
 
             entry.readings.Add(stock);
+            entry.spoiled.Add(entry.spoiledSinceReading);
+            entry.spoiledSinceReading = 0f;
             while (entry.readings.Count > FoodForecastTuning.TrendDays + 1) entry.readings.RemoveAt(0);
+            while (entry.spoiled.Count > entry.readings.Count) entry.spoiled.RemoveAt(0);
             bool hasTrend = entry.readings.Count > FoodForecastTuning.TrendDays;
             float fall = hasTrend ? Math.Max(0f, (entry.readings[0] - stock) / FoodForecastTuning.TrendDays) : 0f;
 
             ThingDef? crop = FarmingInitiative.CropFor(map);
             float toHarvest = HarvestCalendar.DaysToNextHarvest(map, crop, MapClimate.TryResolve(map));
-            return new Reading(stock, burn, fall, toHarvest, hasTrend, entry.readings[0]);
+            float spoiled = 0f;
+            for (int i = 1; i < entry.spoiled.Count; i++) spoiled += entry.spoiled[i];
+            return new Reading(stock, burn, fall, toHarvest, hasTrend, entry.readings[0], spoiled);
         }
 
         /// <summary>One day for one town: read, and write the letter the reading calls for, if any. Returns the
@@ -244,6 +253,13 @@ namespace SimWorld.Economy
             text.Append(float.IsInfinity(r.DaysToHarvest)
                 ? "and no harvest is in sight."
                 : "and " + HarvestCalendar.CropWord(crop) + " is about " + Days(r.DaysToHarvest) + " off.");
+
+            float fellBy = r.StockThen - r.Stock;
+            if (r.SpoiledInWindow > 0f && fellBy > 0f && r.SpoiledInWindow >= 0.1f * fellBy)
+            {
+                text.Append(" About ").Append(Days(r.SpoiledInWindow / r.BurnPerDay))
+                    .Append(" of what was lost went bad in the stores rather than being eaten: fresh meat and cooked food keep only days unless it freezes, or they are dried into trail cake.");
+            }
 
             List<string> levers = Levers(settlement, map);
             if (levers.Count > 0)

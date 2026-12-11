@@ -69,6 +69,13 @@ namespace SimWorld.Economy
             /// <summary>Nutrition held at each of the last few day-starts, oldest first.</summary>
             public List<float> readings = new List<float>();
 
+            /// <summary>Nutrition that spoiled in the stores between each reading and the one before it, aligned
+            /// with <see cref="readings"/>.</summary>
+            public List<float> spoiled = new List<float>();
+
+            /// <summary>Nutrition spoiled since the last reading (<see cref="StoreShrinkage"/> adds to it).</summary>
+            public float spoiledSinceReading;
+
             /// <summary>Whether the town has been told its stores will not last and not yet that they hold.</summary>
             public bool warned;
 
@@ -96,6 +103,10 @@ namespace SimWorld.Economy
                 List<float>? r = readings;
                 Scribe_Collections.Look(ref r, "readings", LookMode.Value);
                 readings = r ?? new List<float>();
+                List<float>? sp = spoiled;
+                Scribe_Collections.Look(ref sp, "spoiled", LookMode.Value);
+                spoiled = sp ?? new List<float>();
+                Scribe_Values.Look(ref spoiledSinceReading, "spoiledSinceReading");
                 Scribe_Values.Look(ref warned, "warned");
                 Scribe_Values.Look(ref lastWarnTick, "lastWarnTick", -1);
                 Scribe_Values.Look(ref warnedDaysLeft, "warnedDaysLeft");
