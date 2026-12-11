@@ -250,10 +250,10 @@ namespace SimWorld.Economy
                 .Append(" and ").Append(Days(r.DaysOfFood)).Append(" of food if nothing more came in. ");
             text.Append(Int(FoodForecastTuning.TrendDays)).Append(" days ago the stores held ")
                 .Append(Days(r.BurnPerDay > 0f ? r.StockThen / r.BurnPerDay : 0f)).Append(" of food; at the rate they have fallen since,")
-                .Append(" they run dry in about ").Append(Days(r.DaysLeft)).Append(", ");
+                .Append(" they run dry in ").Append(AboutDays(r.DaysLeft)).Append(", ");
             text.Append(float.IsInfinity(r.DaysToHarvest)
                 ? "and no harvest is in sight."
-                : "and " + HarvestCalendar.CropWord(crop) + " is about " + Days(r.DaysToHarvest) + " off.");
+                : "and " + HarvestCalendar.CropWord(crop) + " is " + AboutDays(r.DaysToHarvest) + " off.");
 
             float fellBy = r.StockThen - r.Stock;
             if (r.SpoiledInWindow > 0f && fellBy > 0f && r.SpoiledInWindow >= 0.1f * fellBy)
@@ -281,10 +281,10 @@ namespace SimWorld.Economy
             ThingDef? crop = FarmingInitiative.CropFor(map);
             string holds = r.FallPerDay <= 0f
                 ? "the stores are no longer falling"
-                : "at the rate they are falling they last about " + Days(r.DaysLeft);
+                : "at the rate they are falling they last " + AboutDays(r.DaysLeft);
             string text = "Recovery: the stores at " + settlement.name + " hold to the harvest. They stand at "
                 + Days(r.DaysOfFood) + " of food, " + holds
-                + (float.IsInfinity(r.DaysToHarvest) ? "." : ", and " + HarvestCalendar.CropWord(crop) + " is about " + Days(r.DaysToHarvest) + " off.");
+                + (float.IsInfinity(r.DaysToHarvest) ? "." : ", and " + HarvestCalendar.CropWord(crop) + " is " + AboutDays(r.DaysToHarvest) + " off.");
             Find.LetterStack?.ReceiveLetter("The stores will hold: " + settlement.name, text, LetterDefOf.PositiveEvent);
             Find.Storyteller?.RecordChronicle("Recovery: the stores at " + settlement.name + " hold to the harvest.");
 
@@ -322,7 +322,7 @@ namespace SimWorld.Economy
             }
             if (onSale > 0f)
             {
-                levers.Add("Buy food: the " + caravan!.TraderKind.label + " at the gate has about " + Days(onSale / Math.Max(0.01f, HuntingInitiative.NutritionEatenPerDay(settlement, map)))
+                levers.Add("Buy food: the " + caravan!.TraderKind.label + " at the gate has " + AboutDays(onSale / Math.Max(0.01f, HuntingInitiative.NutritionEatenPerDay(settlement, map)))
                     + " of food for sale, and leaves in " + Days(caravan.TicksUntilDeparture / (float)GenDate.TicksPerDay) + ".");
             }
             else
@@ -363,6 +363,9 @@ namespace SimWorld.Economy
         internal static string Int(int n) => n.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>"1 day", "12 days", "half a day".</summary>
+        /// <summary>"about N days", or "less than a day" (never "about less than a day").</summary>
+        internal static string AboutDays(float days) => days < 1f ? "less than a day" : "about " + Days(days);
+
         internal static string Days(float days)
         {
             if (float.IsInfinity(days) || days > 999f) return "more than a year";

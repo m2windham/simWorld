@@ -106,7 +106,7 @@ namespace SimWorld.Economy
             if (daysOfFood >= need)
             {
                 Find.Storyteller?.RecordChronicle("Harvest home: the barns at " + settlement.name + " hold " + FoodForecast.Days(daysOfFood)
-                    + " of food, and " + cropWord + " comes in again in about " + FoodForecast.Days(winter) + ".");
+                    + " of food, and " + cropWord + " comes in again in " + FoodForecast.AboutDays(winter) + ".");
                 return null;
             }
             // Enough to reach the next crop, but not the lean month over it: news, not a question. A town that
@@ -115,14 +115,14 @@ namespace SimWorld.Economy
             if (daysOfFood >= winter)
             {
                 Find.Storyteller?.RecordChronicle("Harvest home, a thin one: the barns at " + settlement.name + " hold " + FoodForecast.Days(daysOfFood)
-                    + " of food, enough to reach " + cropWord + " in about " + FoodForecast.Days(winter) + " with little over.");
+                    + " of food, enough to reach " + cropWord + " in " + FoodForecast.AboutDays(winter) + " with little over.");
                 return null;
             }
 
             var text = new StringBuilder();
             text.Append("The harvest is in at ").Append(settlement.name).Append(", and it is short. The barns hold ")
                 .Append(FoodForecast.Days(daysOfFood)).Append(" of food. Nothing more will be cut until ").Append(cropWord)
-                .Append(" comes in again, about ").Append(FoodForecast.Days(winter)).Append(" from now: the barns run dry ")
+                .Append(" comes in again, ").Append(FoodForecast.AboutDays(winter)).Append(" from now: the barns run dry ")
                 .Append(FoodForecast.Days(winter - daysOfFood)).Append(" before it, unless the hunters, a caravan or lean rations make up the difference.");
             text.Append("\n\nA caravan that comes through the winter may sell food, if the town has silver for it.");
 
