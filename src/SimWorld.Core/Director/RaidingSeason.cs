@@ -3,6 +3,7 @@ using SimWorld.Defs;
 using SimWorld.Letters;
 using SimWorld.Research;
 using SimWorld.Sim;
+using SimWorld.Weather;
 
 namespace SimWorld.Director
 {
@@ -60,6 +61,103 @@ namespace SimWorld.Director
             return InLull(Find.TickManager.TicksAbs + aheadTicks, (float)latitude, (float)longitude, Find.ResearchManager.CurrentEra);
         }
 
+        /// <summary>What closes the roads at a seat (lane L7, onboarding C4). The lull falls in the hemisphere's
+        /// winter quadrum everywhere, but a playtest told a hot seat "Snow is on the passes" two days before a heat
+        /// wave. Campaigning stopped for whatever made the roads impassable: snow where the ground freezes, the
+        /// monsoon in the tropics (it, not snow, ended campaigning in India and Burma), the winter storms and mud
+        /// of a mild coast (the Mediterranean closed its seas from November to March), the polar night.</summary>
+        public enum LullKind
+        {
+            Snow,
+            Rains,
+            HardMonths,
+            PolarNight,
+        }
+
+        /// <summary>Below this seasonal mean (°C) on some day of the lull the ground freezes: snow.</summary>
+        public const float FreezingC = 0f;
+
+        /// <summary>At or above this seasonal mean (°C) on every day of the lull, the closed season is a hot wet one,
+        /// not a cold one. Unsourced: the warm end of a mild winter (the Mediterranean's is 8 to 14 °C), so a seat
+        /// that never drops below it has no cold season worth the name. Pinned by behaviour in
+        /// <c>RaidLullWordingTests</c>.</summary>
+        public const float WarmSeasonC = 18f;
+
+        /// <summary>Every label the closing letter can carry, one per <see cref="LullKind"/>.</summary>
+        public static readonly string[] LullLetterLabels =
+        {
+            "Winter closes the roads", "The rains close the roads", "The hard months close the roads", "The polar night closes the roads",
+        };
+
+        /// <summary>What closes the roads at a seat with this <paramref name="climate"/>, over the lull from
+        /// <paramref name="lullStartAbs"/> lasting <paramref name="lullTicks"/>: the polar night past the polar
+        /// latitude, the rains where the season never cools (tropics included), snow where any day of it freezes,
+        /// the hard months otherwise.</summary>
+        public static LullKind KindAt(MapClimate climate, long lullStartAbs, int lullTicks)
+        {
+            if (climate == null) throw new ArgumentNullException(nameof(climate));
+            if (Math.Abs(climate.latitude) > SeasonUtility.PolarLatitude) return LullKind.PolarNight;
+            float coldest = float.MaxValue;
+            int span = Math.Max(GenDate.TicksPerDay, lullTicks);
+            for (int t = 0; t <= span; t += GenDate.TicksPerDay / 2)
+            {
+                coldest = Math.Min(coldest, GenTemperature.SeasonalTemperatureAt(climate, lullStartAbs + t));
+            }
+            if (Math.Abs(climate.latitude) < SeasonUtility.TropicalLatitude || coldest >= WarmSeasonC) return LullKind.Rains;
+            return coldest < FreezingC ? LullKind.Snow : LullKind.HardMonths;
+        }
+
+        /// <summary>The ticks from now until the lull lifts for <paramref name="target"/>, stepping a quarter-day, or
+        /// 0 when it is not closed. Bounded by a year.</summary>
+        public static int TicksUntilOpen(IIncidentTarget? target)
+        {
+            int step = GenDate.TicksPerDay / 4;
+            for (int ahead = 0; ahead <= GenDate.TicksPerYear; ahead += step)
+            {
+                if (!InLull(target, ahead)) return ahead;
+            }
+            return 0;
+        }
+
+        /// <summary>The closing letter's label and text for <paramref name="kind"/>, the lull lasting about
+        /// <paramref name="days"/> days (0: not known, worded "until the season turns").</summary>
+        public static (string Label, string Text) ClosingLetter(LullKind kind, int days)
+        {
+            string until = days > 0
+                ? "No raiders will come for about " + days.ToString(System.Globalization.CultureInfo.InvariantCulture) + " days"
+                : "No raiders will come until the season turns";
+            const string Use = ": time to mend the walls, train the watch and lay in what the next season will need.";
+            switch (kind)
+            {
+                case LullKind.Rains:
+                    return (LullLetterLabels[1], "The wet season has come. The rivers are up and the tracks are mud, and nobody "
+                        + "marches through it. " + until + Use);
+                case LullKind.HardMonths:
+                    return (LullLetterLabels[2], "Cold rain and short days have turned the tracks to mud, and nobody marches "
+                        + "through the hard months. " + until + Use);
+                case LullKind.PolarNight:
+                    return (LullLetterLabels[3], "The sun barely clears the horizon and the cold kills anyone caught out in it. "
+                        + "Nobody travels in the polar night. " + until + Use);
+                default:
+                    return (LullLetterLabels[0], "Snow is on the passes and nobody marches in winter. " + until + Use);
+            }
+        }
+
+        /// <summary>The opening letter's text for <paramref name="kind"/>: what has lifted.</summary>
+        public static string OpeningText(LullKind kind)
+        {
+            switch (kind)
+            {
+                case LullKind.Rains: return "The rains have passed and the tracks are firm again, and with them comes the season for raiding. Keep a watch.";
+                case LullKind.HardMonths: return "The days are longer and the tracks have dried, and with them comes the season for raiding. Keep a watch.";
+                case LullKind.PolarNight: return "The sun is back and the ice will bear a sledge, and with it comes the season for raiding. Keep a watch.";
+                default: return "The snow is off the passes and the roads are open again, and with them the season for raiding. Keep a watch.";
+            }
+        }
+
+        /// <summary>What closed the roads last, kept so the opening letter names what lifted.</summary>
+        private LullKind lastKind = LullKind.Snow;
+
         /// <summary>Called once per storyteller interval: tells the player when the season turns. A game that opens
         /// on winter's last day says nothing of winter: a playtest opened with "No raiders will come until spring"
         /// and "The raiding season opens" on the same first day, the second contradicting the first within hours.</summary>
@@ -67,11 +165,32 @@ namespace SimWorld.Director
         {
             bool lull = InLull(target);
             if (lull && !announcedOnce && !InLull(target, GenDate.TicksPerDay)) return;
-            SeasonTick(lull);
+            if (lull == wasLull && announcedOnce) return;
+            LullKind kind = lastKind;
+            int days = 0;
+            if (lull)
+            {
+                int ticks = TicksUntilOpen(target);
+                days = (int)Math.Round((float)ticks / GenDate.TicksPerDay);
+                MapClimate? climate = ClimateOf(target);
+                if (climate != null) kind = KindAt(climate, Find.TickManager.TicksAbs, ticks);
+            }
+            SeasonTick(lull, kind, days);
         }
 
-        /// <summary>The season-turn bookkeeping, given whether the lull holds now.</summary>
-        public void SeasonTick(bool lull)
+        private static MapClimate? ClimateOf(IIncidentTarget? target)
+        {
+            if (!(target is CivilizationTarget civ)) return null;
+            World.World? world = Find.World;
+            return world == null ? null : MapClimate.ForTile(world, civ.Tile);
+        }
+
+        /// <summary>The season-turn bookkeeping, given whether the lull holds now: worded for snow, length unknown.</summary>
+        public void SeasonTick(bool lull) => SeasonTick(lull, LullKind.Snow, 0);
+
+        /// <summary>The season-turn bookkeeping, given whether the lull holds now, what closes the roads and for
+        /// about how many days (0: unknown).</summary>
+        public void SeasonTick(bool lull, LullKind kind, int days)
         {
             if (lull == wasLull && announcedOnce) return;
             bool first = !announcedOnce;
@@ -80,23 +199,39 @@ namespace SimWorld.Director
             if (first && !lull) return;
             if (lull)
             {
-                Find.Storyteller?.RecordChronicle("Winter: the raiding season is over.");
-                Find.LetterStack?.ReceiveLetter("Winter closes the roads",
-                    "Snow is on the passes and nobody marches in winter. No raiders will come until spring: time to "
-                    + "mend the walls, train the watch and lay in what the next season will need.", LetterDefOf.NeutralEvent);
+                lastKind = kind;
+                (string label, string text) = ClosingLetter(kind, days);
+                Find.Storyteller?.RecordChronicle(ChronicleClosing(kind));
+                Find.LetterStack?.ReceiveLetter(label, text, LetterDefOf.NeutralEvent);
             }
             else
             {
-                Find.Storyteller?.RecordChronicle("Spring: the raiding season opens.");
-                Find.LetterStack?.ReceiveLetter("The raiding season opens",
-                    "The roads are open again, and with them the season for raiding. Keep a watch.", LetterDefOf.NeutralEvent);
+                Find.Storyteller?.RecordChronicle(ChronicleOpening(lastKind));
+                Find.LetterStack?.ReceiveLetter("The raiding season opens", OpeningText(lastKind), LetterDefOf.NeutralEvent);
             }
         }
+
+        private static string ChronicleClosing(LullKind kind) => kind switch
+        {
+            LullKind.Rains => "The rains: the raiding season is over.",
+            LullKind.HardMonths => "The hard months: the raiding season is over.",
+            LullKind.PolarNight => "The polar night: the raiding season is over.",
+            _ => "Winter: the raiding season is over.",
+        };
+
+        private static string ChronicleOpening(LullKind kind) => kind switch
+        {
+            LullKind.Rains => "The rains pass: the raiding season opens.",
+            LullKind.HardMonths => "The tracks dry: the raiding season opens.",
+            LullKind.PolarNight => "The sun returns: the raiding season opens.",
+            _ => "Spring: the raiding season opens.",
+        };
 
         public void ExposeData()
         {
             Scribe_Values.Look(ref wasLull, "wasLull");
             Scribe_Values.Look(ref announcedOnce, "announcedOnce");
+            Scribe_Values.Look(ref lastKind, "lastKind", LullKind.Snow);
         }
     }
 }
