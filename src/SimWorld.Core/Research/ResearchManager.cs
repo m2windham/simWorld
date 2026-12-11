@@ -28,6 +28,10 @@ namespace SimWorld.Research
         /// before any project's cost factor: the town's research pace, which says how long the next project will
         /// take (<see cref="DaysToResearch"/>). Lane L7.</summary>
         private float pointsSinceFinish;
+
+        /// <summary>The pace the last finished span was earned at, raw points a tick: what a fresh span is judged by
+        /// until it has earned something of its own. Lane L7.</summary>
+        private float lastPacePerTick;
         private Dictionary<ResearchProjectDef, float> progress = new Dictionary<ResearchProjectDef, float>();
         private TechLevel researcherTechLevel = TechLevel.Neolithic;
 
@@ -199,6 +203,8 @@ namespace SimWorld.Research
                 pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
             }
             // The pace the next project is judged by starts over from this finish.
+            float pace = SpanPacePerTick();
+            if (pace > 0f) lastPacePerTick = pace;
             lastFinishTick = Find.TickManager.TicksGame;
             pointsSinceFinish = 0f;
             _ = doCompletionDialog; // UI concern only; SimWorld has no completion dialog yet.
@@ -225,11 +231,18 @@ namespace SimWorld.Research
 
         /// <summary>The town's research pace: raw points a tick (at the difficulty's rate) since the last finish,
         /// or 0 when there is none to judge by.</summary>
-        private float PointsPerTick()
+        private float SpanPacePerTick()
         {
             int elapsed = Find.TickManager.TicksGame - lastFinishTick;
             if (lastFinishTick < 0 || elapsed <= 0 || pointsSinceFinish <= 0f) return 0f;
             return pointsSinceFinish / elapsed;
+        }
+
+        /// <summary>The pace since the last finish, or the last span's while this one has earned nothing yet.</summary>
+        private float PointsPerTick()
+        {
+            float span = SpanPacePerTick();
+            return span > 0f ? span : lastPacePerTick;
         }
 
         /// <summary>
@@ -470,6 +483,7 @@ namespace SimWorld.Research
             // Absent from a save made before the pace was kept: no pace, so the next pick is asked.
             Scribe_Values.Look(ref lastFinishTick, "lastFinishTick", -1);
             Scribe_Values.Look(ref pointsSinceFinish, "pointsSinceFinish", 0f);
+            Scribe_Values.Look(ref lastPacePerTick, "lastPacePerTick", 0f);
 
             Dictionary<string, float>? progressByName = Scribe.mode == LoadSaveMode.Saving ? ToNameKeyed(progress) : null;
             Scribe_Collections.Look(ref progressByName, "progress", LookMode.Value, LookMode.Value);

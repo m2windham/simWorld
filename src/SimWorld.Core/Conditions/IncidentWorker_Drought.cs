@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 using SimWorld.Director;
@@ -99,13 +100,26 @@ namespace SimWorld.Conditions
         private static void SendLetter(float severity, float durationDays) =>
             Find.LetterStack?.ReceiveLetter("Drought", LetterText(severity, durationDays, NoFieldSown()), LetterDefOf.NegativeEvent);
 
-        /// <summary>Whether the civilization has sown nothing yet: it has not learned to plant
-        /// (<see cref="Research.ResearchProjectDefOf.Agriculture"/>). False with no research manager to ask.</summary>
+        /// <summary>Whether the civilization has sown nothing yet: no growing zone on any settlement's interior map
+        /// (the god's settlements, as <see cref="Research.EraConditionContext"/> counts them). Keyed on the field, not on
+        /// <see cref="Research.ResearchProjectDefOf.Agriculture"/>: a band sows wild seed from its first day, before it
+        /// has learned to farm, and a drought takes that crop as surely as a farmer's (lane L7). False with no world.</summary>
         public static bool NoFieldSown()
         {
-            Research.ResearchManager? research = Find.ResearchManager;
-            Research.ResearchProjectDef? agriculture = Research.ResearchProjectDefOf.Agriculture;
-            return research != null && agriculture != null && !research.IsFinished(agriculture);
+            World.World? world = Find.World;
+            if (world == null) return false;
+            bool anyMap = false;
+            foreach (World.WorldObject obj in world.worldObjects)
+            {
+                if (!(obj is World.Settlement settlement) || settlement.InteriorMap == null) continue;
+                anyMap = true;
+                IReadOnlyList<Building.Zone> zones = settlement.InteriorMap.zoneManager.AllZones;
+                for (int i = 0; i < zones.Count; i++)
+                {
+                    if (zones[i] is Building.Zone_Growing) return false;
+                }
+            }
+            return anyMap;
         }
 
         /// <summary>
