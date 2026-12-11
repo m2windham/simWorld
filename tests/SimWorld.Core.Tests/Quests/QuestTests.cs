@@ -31,8 +31,9 @@ namespace SimWorld.Tests.Quests
         {
             Assert.Empty(Content.Result.Errors);
             // 9 since research.endless added EndlessAgeOpened (LetterDefs/Letters_Endless.xml); 10 with
-            // ResearchFinished (LetterDefs/Letters_Research.xml).
-            Assert.Equal(10, DefDatabase<LetterDef>.DefCount);
+            // ResearchFinished (LetterDefs/Letters_Research.xml); 13 with SeasonDispatch, YearReckoning
+            // and CaravanArrival (LetterDefs/Letters_Calendar.xml).
+            Assert.Equal(13, DefDatabase<LetterDef>.DefCount);
             Assert.Equal(3, DefDatabase<QuestScriptDef>.DefCount);
 
             Assert.NotNull(LetterDefOf.NeutralEvent);

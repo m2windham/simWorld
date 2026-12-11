@@ -228,6 +228,9 @@ namespace SimWorld.Tests.Research
                 ResearchPrerequisites = new List<ResearchProjectDef> { fire },
             };
             DefDatabase.Global.Add(unlockable);
+            // The cache is shared through the global defs: any earlier test that finished Fire
+            // (the research letter reads UnlockedDefs) has already filled it without this def.
+            fire.ClearCachedData();
             try
             {
                 Assert.Contains(unlockable, fire.UnlockedDefs);
