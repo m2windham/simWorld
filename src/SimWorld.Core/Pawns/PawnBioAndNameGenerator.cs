@@ -36,6 +36,7 @@ namespace SimWorld.Pawns
         {
             usedFullNames.Clear();
             usedNicks.Clear();
+            TownNames.Clear();
         }
 
         /// <summary>
@@ -84,17 +85,19 @@ namespace SimWorld.Pawns
         private const int MaxTries = 50;
 
         /// <summary>
-        /// A first + last name from the loaded banks, retried until it has not been used yet this run (falling
-        /// back to a numbered surname if every combination in the banks collides), and the name the pawn goes
-        /// by, which is what every readout shows (<see cref="NameTriple.ToStringShort"/>).
+        /// A first + last name from the loaded banks, retried until its full name has not been given yet this
+        /// run, and the name the pawn goes by, which is what every readout shows
+        /// (<see cref="NameTriple.ToStringShort"/>).
         /// <para/>
-        /// <b>The nick is RimWorld's, retried against the nicks already in use</b>
-        /// (<c>PawnBioAndNameGenerator.GeneratePawnName_Shuffled</c>, recalled from the decompiled source, which
-        /// is not reachable from here to quote): up to 50 times, 15% a nickname from the nick bank (gendered one
-        /// time in five), otherwise the first name or the last name evenly. It used to be the first name always,
-        /// with only the full name kept unique, so a band of 20 drawn from 40 first names per gender went by
-        /// three Oonas and two Ivos (the host's default game). There is no nick bank in content yet; that branch
-        /// falls back to the first name. Pinned by behaviour in <c>PawnNameTests</c>, not by the constants.
+        /// <b>The nick is RimWorld's</b> (<c>PawnBioAndNameGenerator.GeneratePawnName_Shuffled</c>, recalled from
+        /// the decompiled source): 15% a nickname from the nick bank, otherwise the first or the last name
+        /// evenly. <b>It is kept unique among the living of the pawn's own people</b> (<see cref="TownNames"/>),
+        /// not among every name the process ever handed out: raiders and traders draw from their own people's
+        /// pool and no longer use up the town's, and a name frees again when its bearer dies. A drawn name whose
+        /// first and last are both answered to is drawn again rather than kept (RimWorld kept its fiftieth try,
+        /// which is how a town came to hold two Quinleys); when every draw is taken the pawn gets a byname
+        /// (<see cref="TownNames.Byname"/>). A pawn of no people is checked against the process-wide set, as
+        /// before. Pinned by behaviour in <c>PawnNameTests</c> and <c>TownNamesTests</c>, not by the constants.
         /// </para>
         /// </summary>
         public static NameTriple GeneratePawnName(Pawn pawn)
@@ -102,8 +105,17 @@ namespace SimWorld.Pawns
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             Gender gender = pawn.gender == Gender.None ? Gender.Male : pawn.gender;
 
+            // The names already answered to (TownNames): among the living of the pawn's own people when it has
+            // one, so a raid party draws from its own pool and leaves the town's alone; the process-wide set
+            // for a pawn of no people, as before.
+            Factions.Faction? faction = pawn.Faction;
+            HashSet<string>? living = faction != null ? TownNames.LivingNicks(faction, pawn) : null;
+            bool Taken(string nick) => living != null ? living.Contains(nick) : NameUseChecker.NickIsUsed(nick);
+
             string first = RandomNameFromBank(gender, NameSlot.First) ?? "Ash";
             string last = RandomNameFromBank(Gender.None, NameSlot.Last) ?? "Colony";
+            string? fallbackFirst = null;
+            string fallbackLast = last;
             for (int tries = 0; tries < MaxTries; tries++)
             {
                 if (tries > 0)
@@ -111,12 +123,32 @@ namespace SimWorld.Pawns
                     first = RandomNameFromBank(gender, NameSlot.First) ?? first;
                     last = RandomNameFromBank(Gender.None, NameSlot.Last) ?? last;
                 }
-                var candidate = new NameTriple(first, NickFor(gender, first, last), last);
-                if (!NameUseChecker.NameWordIsUsed(candidate.ToStringFull))
+                string? nick = FreeNick(gender, first, last, Taken);
+                if (nick == null)
                 {
-                    NameUseChecker.AddName(candidate);
-                    return candidate;
+                    if (fallbackFirst == null)
+                    {
+                        fallbackFirst = first;
+                        fallbackLast = last;
+                    }
+                    continue;
                 }
+                var candidate = new NameTriple(first, nick, last);
+                if (!NameUseChecker.NameWordIsUsed(candidate.ToStringFull)) return Issue(pawn, candidate);
+            }
+
+            // Every draw left a living neighbour with the same name, or a full name already given: a byname, as
+            // a village tells two of the same name apart (TownNames.Byname).
+            if (fallbackFirst != null)
+            {
+                float age = pawn.ageTracker?.AgeBiologicalYearsFloat ?? 0f;
+                var taken = living ?? new HashSet<string>(StringComparer.Ordinal);
+                string by = TownNames.Byname(fallbackFirst, fallbackLast, age, taken,
+                    f => faction != null ? TownNames.EldestBearerAge(faction, f) : null);
+                var bynamed = new NameTriple(fallbackFirst, by, fallbackLast);
+                if (!NameUseChecker.NameWordIsUsed(bynamed.ToStringFull)) return Issue(pawn, bynamed);
+                first = fallbackFirst;
+                last = fallbackLast;
             }
 
             // Every drawn combination collided (an exhausted or tiny name bank): number the surname so
@@ -124,23 +156,28 @@ namespace SimWorld.Pawns
             for (int suffix = 2; ; suffix++)
             {
                 var candidate = new NameTriple(first, first, last + suffix.ToString(CultureInfo.InvariantCulture));
-                if (!NameUseChecker.NameWordIsUsed(candidate.ToStringFull))
-                {
-                    NameUseChecker.AddName(candidate);
-                    return candidate;
-                }
+                if (!NameUseChecker.NameWordIsUsed(candidate.ToStringFull)) return Issue(pawn, candidate);
             }
         }
 
-        /// <summary>RimWorld's nick loop (see <see cref="GeneratePawnName"/>): gives up after 50 tries and keeps
-        /// the last draw, as RimWorld does.</summary>
-        private static string NickFor(Gender gender, string first, string last)
+        private static NameTriple Issue(Pawn pawn, NameTriple name)
         {
-            string nick;
-            int tries = 0;
-            do
+            NameUseChecker.AddName(name);
+            pawn.Name = name;
+            TownNames.NoteNamed(pawn);
+            return name;
+        }
+
+        /// <summary>RimWorld's nick choice (see <see cref="GeneratePawnName"/>): 15% a nickname from the bank,
+        /// otherwise the first or the last name evenly, retried against the names already answered to; then the
+        /// first name, then the last, plainly. Null when all of them are taken, so the caller can draw another
+        /// name rather than keep a taken one, which is what RimWorld did after its fiftieth try and what put two
+        /// Quinleys in one town.</summary>
+        private static string? FreeNick(Gender gender, string first, string last, Func<string, bool> taken)
+        {
+            for (int tries = 0; tries < NickTries; tries++)
             {
-                tries++;
+                string nick;
                 if (Rand.Value < 0.15f)
                 {
                     Gender nickGender = Rand.Value < 0.8f ? Gender.None : gender;
@@ -150,10 +187,17 @@ namespace SimWorld.Pawns
                 {
                     nick = Rand.Value < 0.5f ? first : last;
                 }
+                if (!taken(nick)) return nick;
             }
-            while (tries < 50 && NameUseChecker.NickIsUsed(nick));
-            return nick;
+            if (!taken(first)) return first;
+            if (!taken(last)) return last;
+            return null;
         }
+
+        /// <summary>Random tries at a nick for one drawn name before falling back to the first and then the last
+        /// name plainly. Few, because a taken name is better answered by drawing another than by retrying the
+        /// same two words: this port's own number.</summary>
+        private const int NickTries = 4;
 
         /// <summary>Non-humanlike pawns get one name from a name bank sharing the race's gender-less first-name
         /// pool if one is loaded, numbered to stay unique; else none, and they go by their kind ("muffalo"), as
