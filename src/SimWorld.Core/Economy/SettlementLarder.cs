@@ -120,6 +120,9 @@ namespace SimWorld.Economy
             if (world == null) return;
             if (Find.TickManager.TicksGame % SettlementLarderTuning.IntervalTicks != 0) return;
             foreach (Settlement settlement in world.Settlements) Run(settlement);
+            // The hungry gap, seen coming: once a day, the player's towns read how fast their stores fall
+            // against the next harvest (FoodForecast, self-gated to the day's first pass).
+            FoodForecast.Tick();
         }
 
         /// <summary>One settlement, self-gated on the same cadence — for a caller that has a settlement in

@@ -501,6 +501,7 @@ namespace SimWorld.God
             EraPaths? paths = eraPaths;
             Scribe_Deep.Look(ref paths, "eraPaths");
             eraPaths = paths ?? new EraPaths();
+            SimWorld.Economy.FoodWatch.ExposeData(this); // lane L5: the food forecast's memory (Economy/FoodWatch.cs)
 
             // Re-establish the EraReached subscription against whatever ResearchManager is live on this
             // thread once loading has settled — see EnsureSubscribedToEraTransitions's own doc. A loaded
