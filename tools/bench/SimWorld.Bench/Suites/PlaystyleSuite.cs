@@ -5,6 +5,7 @@ using System.Linq;
 
 using SimWorld.Defs;
 using SimWorld.God.View;
+using SimWorld.Pawns;
 using SimWorld.Research;
 using SimWorld.Scenario;
 using SimWorld.Sim;
@@ -125,6 +126,22 @@ namespace SimWorld.Bench.Suites
                 }
                 quietStreak = eventsToday == 0 ? quietStreak + 1 : 0;
                 quietLongest = Math.Max(quietLongest, quietStreak);
+
+                // A citizen going hungry with food in the stores is a story the player would want explained, and the
+                // run log is the only place a headless run can show it. One line a day per starving citizen.
+                if (current.InteriorMap is Map.Map interior)
+                {
+                    foreach (Pawn p in interior.mapPawns.AllPawnsSpawned)
+                    {
+                        if (p.Faction != current.faction || p.needs?.food == null || !p.needs.food.Starving) continue;
+                        Console.WriteLine("x d" + day + " starving: " + p.Label
+                            + (p.Downed ? " downed" : " on foot")
+                            + " job " + (p.jobs?.curJob?.def.defName ?? "-")
+                            + " at " + p.Position
+                            + " hediffs " + string.Join(",", p.health.hediffSet.hediffs.Select(h => h.def.defName).Distinct())
+                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture));
+                    }
+                }
 
                 if (day % every == 0 || day == opt.Days || pop == 0)
                 {

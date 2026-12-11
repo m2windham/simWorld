@@ -152,6 +152,50 @@ namespace SimWorld.Director
         /// <see cref="DamageDef.deathMessage"/> first, then the hediff that finished them, then a bare
         /// statement of the fact.
         /// </summary>
+        /// <summary>
+        /// What a death letter adds when the dead were a child: their age, as any notice of a child's death gives
+        /// it, because "Eastwick has been beaten to death" reads the same for a raider-hardened elder and a
+        /// four-year-old and the two are not the same news. A baby who starved with nobody left on their feet to
+        /// feed them says so: a baby cannot feed itself, and without that sentence a town's last infants dying
+        /// beside a full granary reads as the simulation losing the food rather than as the tragedy it is.
+        /// Adults get nothing added, so every adult letter reads exactly as before.
+        /// </summary>
+        internal static string ChildNote(Pawn pawn, Hediff? culprit)
+        {
+            if (pawn.ageTracker == null || !pawn.RaceProps.Humanlike) return "";
+            int years = pawn.ageTracker.AgeBiologicalYears;
+            if (years >= ChildUntilYears) return "";
+
+            bool baby = pawn.health?.LifeStageForcesDowned ?? false;
+            string note = baby
+                ? " " + pawn.Label + " was a baby."
+                : " " + pawn.Label + " was " + years + (years == 1 ? " year old." : " years old.");
+            if (baby && culprit?.def == HediffDefOf.Malnutrition && !AnyoneToFeed(pawn))
+            {
+                note += " No one was left on their feet to feed them.";
+            }
+            return note;
+        }
+
+        /// <summary>The age below which a death letter gives the age: thirteen, the threshold most places have
+        /// long used between a child and a young person.</summary>
+        private const int ChildUntilYears = 13;
+
+        private static bool AnyoneToFeed(Pawn baby)
+        {
+            Map.Map? map = baby.Map;
+            if (map == null) return false;
+            IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                if (ReferenceEquals(p, baby) || p.Dead || p.Downed || !p.RaceProps.Humanlike) continue;
+                if (p.Faction != baby.Faction) continue;
+                return true;
+            }
+            return false;
+        }
+
         private static void SendDeathLetter(Pawn pawn, DamageInfo? dinfo, Hediff? culprit)
         {
             if (!PawnUtility.ShouldSendNotificationAbout(pawn)) return;
@@ -180,6 +224,7 @@ namespace SimWorld.Director
             {
                 text = pawn.Label + " has died.";
             }
+            text += ChildNote(pawn, culprit);
 
             Letters.Letter letter = Find.LetterStack.ReceiveLetter(
                 "Death: " + pawn.Label,
