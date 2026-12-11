@@ -123,6 +123,42 @@ namespace SimWorld.Tests.Research
         }
 
         [Fact]
+        public void Housing_waits_on_the_first_house_plan_and_once_one_is_known_names_only_the_lever()
+        {
+            using var era = new FirstEraAsking(new EraCondition_Housed { share = 0.5f });
+            // The fixture has finished the first era's research, windbreak huts with it; put every plan behind
+            // electricity instead, as a band that has not yet learned to raise a windbreak stands.
+            var houses = DefDatabase<global::SimWorld.Building.DwellingDef>.AllDefs.ToList();
+            var shipped = houses.Select(h => h.researchPrerequisites).ToList();
+            try
+            {
+                foreach (var h in houses) h.researchPrerequisites = new List<ResearchProjectDef> { Project("Electricity") };
+
+                EraConditionLine housed = GodViewSnapshot.Capture().Era.Conditions.Single();
+                Assert.StartsWith("no house can be raised yet: the first plan waits on " + Project("Electricity").LabelCap + " research", housed.Blocker);
+                Assert.Contains(housed.Blocker!, housed.Text);
+            }
+            finally
+            {
+                for (int i = 0; i < houses.Count; i++) houses[i].researchPrerequisites = shipped[i];
+            }
+
+            Assert.Null(GodViewSnapshot.Capture().Era.Conditions.Single().Blocker);
+        }
+
+        [Fact]
+        public void Beats_for_roofs_food_and_people_read_as_news_not_as_a_quoted_label()
+        {
+            EraDef first = Era("SticksAndStones");
+            string roofs = EraGoalWatch.BeatLine(new EraCondition_Housed { share = 0.5f }, 1, 0.06f, "Bramblemarsh", first);
+            Assert.StartsWith("The first households move under their own roofs at Bramblemarsh: 6% of the people, of the 50% ", roofs);
+            Assert.DoesNotContain("\"", roofs);
+            Assert.Contains("days of food in store", EraGoalWatch.BeatLine(new EraCondition_FoodStores { days = 10f }, 4, 12f, "Bramblemarsh", first));
+            Assert.StartsWith("Bramblemarsh has grown to 10 people, half the 20 ",
+                EraGoalWatch.BeatLine(new EraCondition_Population { count = 20 }, 2, 10f, "Bramblemarsh", first));
+        }
+
+        [Fact]
         public void A_met_condition_carries_no_blocker_and_reads_as_before()
         {
             using var era = new FirstEraAsking(Steel(20));

@@ -191,6 +191,8 @@ namespace SimWorld.Research
             EraCondition_Building b when beat == BeatMet => Cap(BuildingName(b)) + " stands at " + town,
             EraCondition_Made m when beat == BeatFirst => "The first " + Thing(m) + " is " + m.verb + " at " + town,
             EraCondition_PoweredDays when beat == BeatFirst => "The lamps are lit at " + town,
+            EraCondition_Housed when beat == BeatFirst => "Households under their own roofs at " + town,
+            EraCondition_FoodStores when beat == BeatFirst => "Food put by at " + town,
             _ when beat == BeatMet => "An ask of the age is met at " + town,
             _ when beat == BeatHalf => "Halfway, at " + town,
             _ => "A start, at " + town,
@@ -222,6 +224,35 @@ namespace SimWorld.Research
                     return Cap(BuildingName(b)) + " stands at " + town + ": the " + age + "'s ask is met.";
                 case EraCondition_Building b:
                     return n + " of the " + b.count + " " + (b.label ?? "buildings") + " the " + age + " asks for stand at " + town + ".";
+                case EraCondition_Housed h:
+                {
+                    int pct = (int)Math.Round(reading * 100f);
+                    int want = (int)Math.Round(h.share * 100f);
+                    return beat switch
+                    {
+                        BeatFirst => "The first households move under their own roofs at " + town + ": " + pct + "% of the people, of the " + want + "% the " + age + " asks for.",
+                        BeatHalf => "Half the way to roofs for " + want + "% of the people at " + town + ": " + pct + "% sleep under their own now.",
+                        _ => (h.share >= 1f ? "Everyone at " + town + " now sleeps" : want + "% of the people at " + town + " now sleep")
+                            + " under their own roof: the " + age + "'s ask is met.",
+                    };
+                }
+                case EraCondition_FoodStores f:
+                {
+                    int want = (int)Math.Round(f.Target);
+                    return beat switch
+                    {
+                        BeatFirst => "Food is put by at " + town + ": " + n + " days' worth of the " + want + " the " + age + " asks for.",
+                        BeatHalf => "Halfway to " + want + " days of food in store at " + town + ": " + n + " days' worth held.",
+                        _ => town + " has " + want + " days of food in store: the " + age + "'s ask is met.",
+                    };
+                }
+                case EraCondition_Population pop when beat != BeatFirst:
+                {
+                    int want = (int)Math.Round(pop.Target);
+                    return beat == BeatHalf
+                        ? town + " has grown to " + n + " people, half the " + want + " the " + age + " asks for."
+                        : town + " has grown to " + want + " people: the " + age + "'s ask is met.";
+                }
                 default:
                     string state = God.View.EraConditionLine.StateFor(reading, beat == BeatMet, c.Unit);
                     return beat switch

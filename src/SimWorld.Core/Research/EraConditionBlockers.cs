@@ -47,7 +47,7 @@ namespace SimWorld.Research
                 EraCondition_Building b => ForBuilding(b, context),
                 EraCondition_Made m => ForMade(m, context),
                 EraCondition_PoweredDays => ForPower(context),
-                EraCondition_Housed => EdictLever("RaiseTheRoofs", "puts building first"),
+                EraCondition_Housed => ForHoused(),
                 EraCondition_FoodStores => FoodLever(),
                 _ => EraConditionBlocker.None,
             };
@@ -328,6 +328,25 @@ namespace SimWorld.Research
 
         /// <summary>The edict named <paramref name="defName"/> as a lever, when the god may issue it now or has it
         /// in force; none otherwise.</summary>
+        /// <summary>Houses: no house plan is known until the research of the lowest rung is done (a band that has
+        /// not learned to raise a windbreak sleeps in the open however many hands are idle). Once one is known, the
+        /// cause is labour, which has no single name, so only the lever is given: the edict that puts building
+        /// first. Real-life analogue: a housing board reports "no approved design" or "builders on other work", and
+        /// only the first is a blocker it can name.</summary>
+        private static EraConditionBlocker ForHoused()
+        {
+            EraConditionBlocker lever = EdictLever("RaiseTheRoofs", "puts building first");
+            var routes = new List<List<ResearchProjectDef>>();
+            foreach (DwellingDef house in DefDatabase<DwellingDef>.AllDefs)
+            {
+                if (house.IsResearchFinished) return lever;
+                routes.Add(Route(house.researchPrerequisites));
+            }
+            ResearchWait? wait = Cheapest(routes);
+            if (wait == null) return lever;
+            return new EraConditionBlocker("no house can be raised yet: the first plan " + wait.Text(), null, "research:" + wait.Target.defName);
+        }
+
         private static EraConditionBlocker EdictLever(string defName, string does)
         {
             EdictDef? edict = DefDatabase<EdictDef>.GetNamedSilentFail(defName);
