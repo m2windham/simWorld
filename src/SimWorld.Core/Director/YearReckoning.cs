@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using SimWorld.Defs;
+using SimWorld.Letters;
+using SimWorld.Research;
+using SimWorld.Sim;
+
+namespace SimWorld.Director
+{
+    /// <summary>
+    /// The winter count: one letter at the end of each year that names the year after the thing it will be
+    /// remembered for, then gives its tally against the year before: people, born, died, newcomers, raids,
+    /// what the scholars learned, food in store, and where the age stands (simWorld's own).
+    ///
+    /// <para/><b>Real-life analogue:</b> the Lakota winter counts, which named each year by one image of its
+    /// most memorable event ("the winter the stars fell"), and the Anglo-Saxon Chronicle's one annal a year.
+    /// A year closes after winter, the way the count was kept, so it ends at the seat's own winter's end and a
+    /// southern seat's year turns half a year from a northern one's.
+    ///
+    /// <para/><b>Which moment names the year.</b> The year's own <see cref="MomentCurator"/> moments, ranked by
+    /// what a people would remember first (<see cref="Score"/>): a day of many deaths, then a new age, war,
+    /// the heaviest blow, a named death, and lastly the first of some ordinary thing. A year with no moment is
+    /// named by its losses or its raids, or called a quiet year. The ranking is judgement, pinned by tests on
+    /// order rather than on the numbers.
+    ///
+    /// <para/>Fed by <see cref="SeasonDispatch"/> (one tally per season) and by
+    /// <see cref="ResearchFinishedLetter"/> (each discovery); reads population, food and the age itself at the
+    /// close. A first year shorter than half a year (a game opened in late winter) is carried into the next.
+    /// </summary>
+    public sealed class YearReckoning : IExposable
+    {
+        /// <summary>A year must have run this long to be reckoned alone; a shorter one joins the next.</summary>
+        public const int MinYearTicks = GenDate.TicksPerYear / 2;
+
+        private bool begun;
+        private int yearNumber = 1;
+        private int yearStartTick;
+
+        private int births;
+        private int deaths;
+        private int newcomers;
+        private int raids;
+        private int discoveryCount;
+        private List<string> notableDiscoveries = new List<string>();
+
+        /// <summary>Population and days of food when the year began; -1 when unknown.</summary>
+        private int peopleAtStart = -1;
+        private float foodDaysAtStart = -1f;
+        private string eraAtStart = "";
+
+        /// <summary>Which year of the settlement is running, counted from 1.</summary>
+        public int YearNumber => yearNumber;
+
+        public int YearStartTick => yearStartTick;
+
+        /// <summary>Takes the founding readings. Called once, by the dispatch's first tick.</summary>
+        public void Begin(int now)
+        {
+            if (begun) return;
+            begun = true;
+            yearStartTick = now;
+            TakeReadings();
+        }
+
+        /// <summary>One research project finished; <paramref name="notable"/> when it opened something.</summary>
+        public void NoteDiscovery(string label, bool notable)
+        {
+            discoveryCount++;
+            if (notable && !string.IsNullOrEmpty(label)) notableDiscoveries.Add(label);
+        }
+
+        /// <summary>A season's tally; closes the year when <paramref name="winterEnded"/>.</summary>
+        public void AddSeason(SeasonTally tally, bool winterEnded, int now)
+        {
+            if (!begun) Begin(now);
+            births += tally.Births;
+            deaths += tally.Deaths;
+            newcomers += tally.Newcomers;
+            raids += tally.Raids;
+            if (!winterEnded) return;
+            if (now - yearStartTick < MinYearTicks) return;
+            Close(now);
+        }
+
+        private void Close(int now)
+        {
+            Readings end = Readings.Now();
+            string name = NameOfYear(Find.Storyteller.Moments, yearStartTick, now, deaths, raids);
+            string label = "Year " + N(yearNumber) + ": " + name;
+            string text = Text(end);
+            // No chronicle line of its own: the curator would mark the first as a moment, and a quiet next
+            // year would be named after the reckoning that closed this one.
+            Find.LetterStack?.ReceiveLetter(label, text, CalendarLetterDefOf.YearReckoning);
+
+            yearNumber++;
+            yearStartTick = now;
+            births = deaths = newcomers = raids = discoveryCount = 0;
+            notableDiscoveries.Clear();
+            peopleAtStart = end.People;
+            foodDaysAtStart = end.FoodDays;
+            eraAtStart = end.Era;
+        }
+
+        private void TakeReadings()
+        {
+            Readings r = Readings.Now();
+            peopleAtStart = r.People;
+            foodDaysAtStart = r.FoodDays;
+            eraAtStart = r.Era;
+        }
+
+        private string Text(Readings end)
+        {
+            var parts = new List<string>();
+
+            string people = "Year " + N(yearNumber) + " ends with " + N(end.People) + (end.People == 1 ? " person" : " people");
+            if (peopleAtStart >= 0 && peopleAtStart != end.People)
+            {
+                people += (end.People > peopleAtStart ? ", up from " : ", down from ") + N(peopleAtStart);
+            }
+            var counts = new SeasonTally(births, deaths, newcomers, 0).Sentence();
+            people += counts != null ? " (" + counts.TrimEnd('.').ToLowerInvariant() + ")." : ".";
+            parts.Add(people);
+
+            parts.Add(raids == 0 ? "No raiders came." : N(raids) + (raids == 1 ? " raid came." : " raids came."));
+
+            if (discoveryCount > 0)
+            {
+                string learned = "The scholars learned " + N(discoveryCount) + (discoveryCount == 1 ? " thing" : " things");
+                if (notableDiscoveries.Count > 0) learned += ", among them " + SeasonDispatch.ListOf(notableDiscoveries, 3);
+                parts.Add(learned + ".");
+            }
+
+            if (end.FoodDays >= 0f)
+            {
+                string food = "Food in store: " + Days(end.FoodDays);
+                if (foodDaysAtStart >= 0f) food += ", against " + Days(foodDaysAtStart) + " a year ago";
+                parts.Add(food + ".");
+            }
+
+            if (end.Era.Length > 0)
+            {
+                string age = end.Era != eraAtStart && eraAtStart.Length > 0
+                    ? "The " + AgeName(end.Era) + " began this year"
+                    : "Still in the " + AgeName(end.Era);
+                age += ", " + N((int)Math.Round(end.EraProgress * 100f)) + "% of its learning done.";
+                parts.Add(age);
+            }
+            return string.Join(" ", parts);
+        }
+
+        private static string Days(float days) =>
+            days.ToString("0", CultureInfo.InvariantCulture) + (Math.Round(days) == 1 ? " day" : " days");
+
+        private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>The year's name: "the year 4 died in one day", "the year the Bronze age began", or, with no
+        /// moment, by its losses, its raids, or "a quiet year".</summary>
+        public static string NameOfYear(IReadOnlyList<ChronicleEntry> moments, int fromTick, int toTick, int deaths, int raids)
+        {
+            ChronicleEntry? best = null;
+            int bestScore = int.MinValue;
+            for (int i = 0; i < moments.Count; i++)
+            {
+                ChronicleEntry m = moments[i];
+                if (m.tick < fromTick || m.tick >= toTick) continue;
+                int score = Score(m);
+                if (score > bestScore)
+                {
+                    best = m;
+                    bestScore = score;
+                }
+            }
+            if (best != null) return Phrase(best);
+            if (deaths >= 2) return "the year we lost " + N(deaths);
+            if (raids >= 2) return "the year of " + N(raids) + " raids";
+            return "a quiet year";
+        }
+
+        /// <summary>How strongly a moment would be remembered: a day of many deaths first, then a new age, war,
+        /// the heaviest blow, a named death, then any other first. Judgement; tests pin the order.</summary>
+        public static int Score(ChronicleEntry m)
+        {
+            if (m.deathCause != null) return 600;
+            string category = MomentCurator.CategoryForFreeform(m.incidentDefName);
+            switch (category)
+            {
+                case MomentCurator.WorstDayCategory: return 1000 + (int)m.points;
+                case "Era reached": return 900;
+                case "War declared": return 800;
+                case MomentCurator.HeaviestBlowCategory: return 700;
+            }
+            IncidentDef? incident = IncidentFor(m.incidentDefName);
+            if (incident != null) return incident.category?.defName == "ThreatBig" ? 500 : 300;
+            return 200;
+        }
+
+        /// <summary>A moment as the end of "the year …".</summary>
+        public static string Phrase(ChronicleEntry m)
+        {
+            string text = m.incidentDefName ?? "";
+            if (m.deathCause != null)
+            {
+                string who = m.targetLabel ?? "";
+                int paren = who.IndexOf(" (", StringComparison.Ordinal);
+                if (paren > 0) who = who.Substring(0, paren);
+                return "the year " + (who.Length > 0 ? who : "one of us") + " died";
+            }
+            string category = MomentCurator.CategoryForFreeform(text);
+            string rest = AfterColon(text);
+            switch (category)
+            {
+                case MomentCurator.WorstDayCategory:
+                    return "the year " + N((int)m.points) + " died in one day";
+                case "Era reached":
+                    {
+                        int comma = rest.IndexOf(',');
+                        string era = comma >= 0 ? rest.Substring(0, comma) : rest;
+                        return "the year the " + AgeName(era) + " began";
+                    }
+                case "War declared":
+                    return "the year of war between " + rest.Replace(" vs ", " and ");
+                case MomentCurator.HeaviestBlowCategory:
+                    return "the year " + rest;
+            }
+            IncidentDef? incident = IncidentFor(text);
+            if (incident != null)
+            {
+                string label = string.IsNullOrEmpty(incident.label) ? incident.defName : incident.label!;
+                return "the year of the first " + label.ToLowerInvariant();
+            }
+            return "the year of the first " + FirstOf(category);
+        }
+
+        /// <summary>"Bronze age" stays itself; "Agrarian" reads "Agrarian age".</summary>
+        public static string AgeName(string era)
+        {
+            string e = era.Trim();
+            return e.EndsWith(" age", StringComparison.OrdinalIgnoreCase) ? e : e + " age";
+        }
+
+        private static string FirstOf(string category)
+        {
+            string c = category.ToLowerInvariant();
+            foreach (string verb in new[] { " issued", " signed", " declared", " offered", " reached" })
+            {
+                if (c.EndsWith(verb, StringComparison.Ordinal)) return c.Substring(0, c.Length - verb.Length);
+            }
+            return c;
+        }
+
+        private static string AfterColon(string text)
+        {
+            int colon = text.IndexOf(':');
+            string rest = colon >= 0 ? text.Substring(colon + 1) : text;
+            return rest.Trim().TrimEnd('.');
+        }
+
+        private static IncidentDef? IncidentFor(string defName)
+        {
+            if (string.IsNullOrEmpty(defName) || defName.IndexOf(' ') >= 0 || defName.IndexOf(':') >= 0) return null;
+            return DefDatabase<IncidentDef>.GetNamedSilentFail(defName);
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref begun, "begun");
+            Scribe_Values.Look(ref yearNumber, "yearNumber", 1);
+            Scribe_Values.Look(ref yearStartTick, "yearStartTick");
+            Scribe_Values.Look(ref births, "births");
+            Scribe_Values.Look(ref deaths, "deaths");
+            Scribe_Values.Look(ref newcomers, "newcomers");
+            Scribe_Values.Look(ref raids, "raids");
+            Scribe_Values.Look(ref discoveryCount, "discoveryCount");
+            List<string>? notable = notableDiscoveries;
+            Scribe_Collections.Look(ref notable, "notableDiscoveries", LookMode.Value);
+            notableDiscoveries = notable ?? new List<string>();
+            Scribe_Values.Look(ref peopleAtStart, "peopleAtStart", -1);
+            Scribe_Values.Look(ref foodDaysAtStart, "foodDaysAtStart", -1f);
+            Scribe_Values.Look(ref eraAtStart, "eraAtStart", "");
+            eraAtStart ??= "";
+        }
+
+        /// <summary>The readings a year opens and closes on.</summary>
+        private readonly struct Readings
+        {
+            private Readings(int people, float foodDays, string era, float eraProgress)
+            {
+                People = people;
+                FoodDays = foodDays;
+                Era = era;
+                EraProgress = eraProgress;
+            }
+
+            public int People { get; }
+            public float FoodDays { get; }
+            public string Era { get; }
+            public float EraProgress { get; }
+
+            public static Readings Now()
+            {
+                int people = StorytellerPawnEvents.LivingMemberCount();
+                float foodDays = -1f;
+                EraConditionContext context = EraConditionContext.Now();
+                if (context.Measurable)
+                {
+                    people = context.Citizens;
+                    if (context.Citizens > 0)
+                    {
+                        foodDays = context.StoredNutrition
+                            / (context.Citizens * Needs.Need_Food.BaseFoodFallPerTick * GenDate.TicksPerDay);
+                    }
+                }
+                EraDef? era = Find.ResearchManager?.CurrentEra;
+                string eraName = era == null ? "" : era.label != null ? era.LabelCap : era.defName;
+                return new Readings(people, foodDays, eraName, era?.Progress ?? 0f);
+            }
+        }
+    }
+}
