@@ -63,7 +63,15 @@
     Exotic were re-derived: at the old factors those arcs reached Medieval 31, Industrial 66 and Information 93
     days earlier. A learned class works its desk better than the whole town in turns, and the frontier is
     priced for the people who actually do the work.
-      SticksAndStones  1.0, the starting kit, at RimWorld's price
+      SticksAndStones  1.7 (lane L7, 2026-12-11). At RimWorld's price the band was through its first age by day 9
+                       or 10 on most playtest seeds, before its first raid or its first season had taught it
+                       anything, against the 15 days intended. The band now starts knowing fire, foraging,
+                       language and stone tools (Scenarios.xml), and the rest of the age costs 1.7 times as
+                       much, so its research runs about the intended fortnight. The first roof waits on that
+                       research too, and Raise the roofs, open from the first day, is the lever that hurries it.
+                       Analogue: Plymouth's first winter, 1620-21, was spent on shelter and the first scares,
+                       not on the next age. Not sourced beyond that; the era length is pinned by behaviour in
+                       EraPacingTests, not by this literal.
       Agrarian         7.48   Bronze 2.57   Classical 7.77   Medieval 6.71
       Industrial       3.90   Information 4.55   Exotic 3.01
     The factors are uneven because the spines are, and so is RimWorld's tech factor: Agrarian's spine is a third
@@ -99,7 +107,7 @@
     <description>Fire, stone tools, and the first words spoken around a hearth. The band learns to cook, to build a roof, and to hunt together.</description>
     <order>0</order>
     <techLevel>Neolithic</techLevel>
-    <researchCostFactor>1.0</researchCostFactor>
+    <researchCostFactor>1.7</researchCostFactor>
     <citizensPerScholar>25</citizensPerScholar>
     <intendedYears>0.25</intendedYears>
     <conditions>
