@@ -90,24 +90,25 @@ namespace SimWorld.Research
             int thingsShown = System.Math.Min(things.Count, MaxNamed);
             int worksShown = System.Math.Min(works.Count, MaxNamed - thingsShown);
             int hidden = total - thingsShown - worksShown;
-            string more = hidden > 0 ? " and " + hidden.ToString(CultureInfo.InvariantCulture) + " more" : "";
+            string? more = hidden > 0 ? hidden.ToString(CultureInfo.InvariantCulture) + " more" : null;
 
             string text = "";
             if (thingsShown > 0)
             {
-                text += " Now within reach: " + Join(things, thingsShown) + (worksShown == 0 ? more : "") + ".";
+                text += " Now within reach: " + Join(things, thingsShown, worksShown == 0 ? more : null) + ".";
             }
             if (worksShown > 0)
             {
-                text += " Our people can now " + Join(works, worksShown) + more + ".";
+                text += " Our people can now " + Join(works, worksShown, more) + ".";
             }
             return text;
         }
 
-        private static string Join(List<string> items, int count)
+        private static string Join(List<string> items, int count, string? more)
         {
             var shown = items.GetRange(0, count);
-            return SeasonDispatch.ListOf(shown, count);
+            if (more != null) shown.Add(more);
+            return SeasonDispatch.ListOf(shown, shown.Count);
         }
 
         /// <summary>The age whose learning <paramref name="project"/> just completed, or null. A project

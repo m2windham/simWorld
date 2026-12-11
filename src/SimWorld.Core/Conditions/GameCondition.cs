@@ -101,7 +101,8 @@ namespace SimWorld.Conditions
         {
             if (def?.endMessage == null) return;
             float days = TicksPassed / (float)GenDate.TicksPerDay;
-            string? cost = CostSentence(NutritionDeniedSinceStart);
+            float denied = NutritionDeniedSinceStart;
+            string? cost = denied > 0f ? CostSentence(denied, PeopleToFeed()) : null;
             if (cost != null && def.letterDef != null)
             {
                 string text = def.endMessage + " It lasted " + DaysText(days) + ". " + cost;
@@ -113,16 +114,20 @@ namespace SimWorld.Conditions
 
         /// <summary>"It kept about 4 days of food for our 42 people off the harvest.", or null when the cost
         /// is under <see cref="LetterWorthyFoodDays"/> or there is nobody to feed.</summary>
-        public static string? CostSentence(float nutritionDenied)
+        public static string? CostSentence(float nutritionDenied, int people)
         {
-            if (nutritionDenied <= 0f) return null;
-            int people = Research.EraConditionContext.Now().Citizens;
-            if (people <= 0) people = Director.StorytellerPawnEvents.LivingMemberCount();
-            if (people <= 0) return null;
+            if (nutritionDenied <= 0f || people <= 0) return null;
             float foodDays = nutritionDenied / (people * Needs.Need_Food.BaseFoodFallPerTick * GenDate.TicksPerDay);
             if (foodDays < LetterWorthyFoodDays) return null;
             return "It kept about " + DaysText(foodDays) + " of food for our " + people.ToString(CultureInfo.InvariantCulture)
                 + (people == 1 ? " person" : " people") + " off the harvest.";
+        }
+
+        /// <summary>The civilization's living people: the measured settlements' citizens, else the storyteller's count.</summary>
+        private static int PeopleToFeed()
+        {
+            int people = Research.EraConditionContext.Now().Citizens;
+            return people > 0 ? people : Director.StorytellerPawnEvents.LivingMemberCount();
         }
 
         /// <summary>"a heat wave of 3 days", or "a dry thunderstorm" for a spell shorter than a day.</summary>
