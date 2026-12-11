@@ -26,6 +26,8 @@
     <tradeAccessPriceGain>0.1</tradeAccessPriceGain>
     <durationDays>120</durationDays>
     <signingGoodwill>10</signingGoodwill>
+    <!-- They must at least not dislike us: nobody grants a better price to a people they resent. -->
+    <minGoodwill>0</minGoodwill>
   </TreatyDef>
 
   <TreatyDef>
@@ -38,6 +40,9 @@
     <!-- Permanent: a real alliance is not on a countdown the way the lesser two pacts are. -->
     <durationDays>0</durationDays>
     <signingGoodwill>30</signingGoodwill>
+    <!-- "Two civilizations that trust each other": above where goodwill settles on its own (Factions.xml's
+         naturalColonyGoodwill), so an alliance is earned by trade, gifts and kept pacts, not had for the asking. -->
+    <minGoodwill>50</minGoodwill>
   </TreatyDef>
 
 </Defs>

@@ -89,7 +89,7 @@ namespace SimWorld.Tests.God
         /// <summary>
         /// The view never offers a treaty the command refuses, nor withholds one it would sign: for every other
         /// civilization (a permanent enemy among them) and every treaty in the catalogue, the snapshot's
-        /// <see cref="FactionRelationView.CanSignTreaty"/> is exactly whether <see cref="GodCommands.SignTreaty"/>
+        /// per-treaty <see cref="TreatyOfferView.CanSign"/> is exactly whether <see cref="GodCommands.SignTreaty"/>
         /// then signs, and a refusal carries the very sentence the view showed. Re-captured before each signing,
         /// because signing changes the relation (a pact ends a war).
         /// </summary>
@@ -116,11 +116,15 @@ namespace SimWorld.Tests.God
                     FactionRelationView view = GodViewSnapshot.Capture().Civilizations
                         .Single(c => c.CivilizationId == other.loadID);
                     Assert.False(string.IsNullOrEmpty(view.TreatyReason));
+                    // Per treaty: each wants its own goodwill from the other side, so the per-civilization answer
+                    // (only a permanent enemy refuses every treaty) is a floor, not the whole answer.
+                    TreatyOfferView offer = view.TreatyOffers.Single(o => o.DefName == treaty.DefName);
+                    if (!view.CanSignTreaty) Assert.False(offer.CanSign);
 
                     GodCommandResult result = GodCommands.SignTreaty(other.loadID, treaty.DefName);
 
-                    Assert.Equal(view.CanSignTreaty, result.Outcome == GodCommandOutcome.Done);
-                    if (view.CanSignTreaty)
+                    Assert.Equal(offer.CanSign, result.Outcome == GodCommandOutcome.Done);
+                    if (offer.CanSign)
                     {
                         sawSigning = true;
                     }
@@ -128,7 +132,7 @@ namespace SimWorld.Tests.God
                     {
                         sawRefusal = true;
                         Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
-                        Assert.Equal(view.TreatyReason, result.Reason);
+                        Assert.Equal(offer.Reason, result.Reason);
                     }
                 }
             }

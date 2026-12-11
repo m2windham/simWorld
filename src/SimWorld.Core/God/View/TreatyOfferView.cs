@@ -7,9 +7,10 @@ namespace SimWorld.God.View
 {
     /// <summary>
     /// One treaty as offered to one civilization: whether <see cref="GodCommands.SignTreaty"/> would sign it
-    /// with them right now, and the sentence that says why not. Per treaty because one rule is: while at war
-    /// only a pact of non-aggression can be signed (<see cref="Faction.SignTreaty"/>), so a trade agreement is
-    /// refused where a non-aggression pact is not.
+    /// with them right now, and the sentence that says why not. Per treaty because the answer is: while at war
+    /// only a pact of non-aggression can be signed (<see cref="Faction.SignTreaty"/>), each treaty wants its own
+    /// goodwill from the other side (<see cref="DiplomaticConsent"/>), and an alliance already in force is not
+    /// signed twice.
     /// </summary>
     public sealed class TreatyOfferView
     {
@@ -26,8 +27,8 @@ namespace SimWorld.God.View
 
         public bool CanSign { get; }
 
-        /// <summary>The refusal <see cref="GodCommands.SignTreaty"/> would give, word for word, or
-        /// "Ready to sign." — always populated.</summary>
+        /// <summary>The refusal (or, for an alliance already in force, the no-op) <see cref="GodCommands.SignTreaty"/>
+        /// would give, word for word, or "Ready to sign." — always populated.</summary>
         public string Reason { get; }
 
         internal static List<TreatyOfferView> AllFor(Faction player, Faction other)
@@ -38,7 +39,7 @@ namespace SimWorld.God.View
             var offers = new List<TreatyOfferView>(all.Count);
             for (int i = 0; i < all.Count; i++)
             {
-                string? refusal = GodCommands.TreatyRefusal(player, other, all[i]);
+                string? refusal = GodCommands.TreatyAnswer(player, other, all[i]);
                 offers.Add(new TreatyOfferView(all[i].defName, refusal == null, refusal ?? "Ready to sign."));
             }
             return offers;

@@ -43,6 +43,15 @@ namespace SimWorld.Factions
         /// <summary>One-off goodwill change applied to both signatories the moment the treaty is signed (see <see cref="Faction.SignTreaty"/>). This port's own number.</summary>
         public int signingGoodwill;
 
+        /// <summary>
+        /// The least goodwill the other civilization must already feel toward the one proposing this treaty before
+        /// it will sign — see <see cref="DiplomaticConsent.TreatyRefusal"/>. A treaty is an agreement, and nobody
+        /// signs one with a people they distrust: a formal trade pact wants at least indifference, an alliance
+        /// wants real trust. The floor of the goodwill scale (-100, the default) never refuses. This port's own
+        /// numbers, set in content.
+        /// </summary>
+        public int minGoodwill = -100;
+
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;

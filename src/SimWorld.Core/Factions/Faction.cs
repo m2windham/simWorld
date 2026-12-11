@@ -357,6 +357,8 @@ namespace SimWorld.Factions
         /// permanent-enemy pair, which can never hold any treaty, and for a treaty without
         /// <see cref="TreatyDef.nonAggression"/> while the two are at war: such a treaty cannot end the war, and
         /// recording it would leave a trade agreement in force between two civilizations still fighting.
+        /// Signing one of the same kind that still holds renews it without granting its goodwill again. Whether the
+        /// other side agrees at all is <see cref="DiplomaticConsent"/>'s, asked before this act.
         /// </summary>
         public bool SignTreaty(Faction other, TreatyDef def, string? reason = null)
         {
@@ -371,11 +373,15 @@ namespace SimWorld.Factions
                 MakePeace(other, reason ?? ("Treaty: " + def.LabelCap));
             }
 
+            // Renewing a treaty that still holds keeps it going but is no new gesture: the goodwill came with the
+            // first signing. Without this, re-signing an alliance every few days pumped goodwill without limit.
+            bool renewal = HasActiveTreaty(other, d => ReferenceEquals(d, def));
+
             int now = Find.TickManager.TicksGame;
             GetOrAddRelation(other).treaties.Add(new Treaty(def, now));
             other.GetOrAddRelation(this).treaties.Add(new Treaty(def, now));
 
-            if (def.signingGoodwill != 0)
+            if (def.signingGoodwill != 0 && !renewal)
             {
                 TryAffectGoodwillWith(other, def.signingGoodwill, reason: reason ?? ("Treaty: " + def.LabelCap));
             }

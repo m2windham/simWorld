@@ -62,7 +62,52 @@ namespace SimWorld.Tests.Director
             Assert.True(aftermath.InRespite(now + Season - 1));
             Assert.False(aftermath.InRespite(now + Season));
             Assert.Equal(1, aftermath.RespitesGranted);
+            // The letter waits for the dying to stop, then comes.
+            Assert.DoesNotContain(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith("Lull:", System.StringComparison.Ordinal));
+            aftermath.AftermathTick(now + RaidAftermath.AnnounceAfterQuietTicks, ledger, () => 16);
             Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith("Lull:", System.StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// The wounded of a raid bleed out over the hours after it. The playtest's lull letter was written at the
+        /// seventh death of twenty-one ("the raids have cost 7 of 26 people") on a day the chronicle also said twenty
+        /// died. The letter now waits until a day passes with no new raid death, and counts them all.
+        /// </summary>
+        [Fact]
+        public void The_lull_letter_counts_the_wounded_who_die_after_it_opens()
+        {
+            var aftermath = new RaidAftermath();
+            var ledger = new DeathLedger();
+            aftermath.AftermathTick(0, ledger, () => 26);
+
+            RaidKills(ledger, 7);
+            int now = 5 * GenDate.TicksPerDay;
+            Assert.True(aftermath.AftermathTick(now, ledger, () => 19));
+            Assert.True(aftermath.InRespite(now), "no raid slips in while the count settles");
+
+            RaidKills(ledger, 14);
+            aftermath.AftermathTick(now + 2000, ledger, () => 5);
+            aftermath.AftermathTick(now + 2000 + RaidAftermath.AnnounceAfterQuietTicks - 1, ledger, () => 5);
+            Assert.DoesNotContain(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith("Lull:", System.StringComparison.Ordinal));
+
+            aftermath.AftermathTick(now + 2000 + RaidAftermath.AnnounceAfterQuietTicks, ledger, () => 5);
+            Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName == "Lull: the raiders move on after 21 deaths.");
+            Assert.Equal(1, aftermath.RespitesGranted);
+            Assert.Equal(0, aftermath.RecentRaidDeaths);
+        }
+
+        [Fact]
+        public void A_letter_still_waiting_survives_a_save()
+        {
+            var aftermath = new RaidAftermath();
+            var ledger = new DeathLedger();
+            aftermath.AftermathTick(0, ledger, () => 20);
+            RaidKills(ledger, 5);
+            Assert.True(aftermath.AftermathTick(1000, ledger, () => 15));
+
+            RaidAftermath read = Scribe.Load<RaidAftermath>(Scribe.SaveToString(aftermath, "aftermath"), "aftermath");
+            read.AftermathTick(1000 + RaidAftermath.AnnounceAfterQuietTicks, ledger, () => 15);
+            Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName == "Lull: the raiders move on after 5 deaths.");
         }
 
         [Fact]
