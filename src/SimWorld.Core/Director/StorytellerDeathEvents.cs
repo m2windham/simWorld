@@ -93,6 +93,11 @@ namespace SimWorld.Director
                 // read: once this returns, nothing keeps them (DeathReason).
                 ChronicleEntry? entry = DeathEntryFor(pawn.thingIDNumber);
                 if (entry != null && entry.reason == null) entry.reason = DeathReason.Describe(pawn, dinfo, culprit);
+
+                // Lane L4: the dead are remembered by name for the children named after them, and the death of
+                // somebody the town is built around is a moment of its own.
+                Find.FamilyManager.RememberDead(pawn);
+                NoteNotableDeath(pawn, entry);
             }
 
             if (!ours) return false;
@@ -158,28 +163,15 @@ namespace SimWorld.Director
         /// four-year-old and the two are not the same news. A baby who starved with nobody left on their feet to
         /// feed them says so: a baby cannot feed itself, and without that sentence a town's last infants dying
         /// beside a full granary reads as the simulation losing the food rather than as the tragedy it is.
-        /// Adults get nothing added, so every adult letter reads exactly as before.
+        /// Adults get their own sentence from <see cref="Eulogy.Of"/> in <see cref="DeathLetterText"/>.
         /// </summary>
         internal static string ChildNote(Pawn pawn, Hediff? culprit)
         {
             if (pawn.ageTracker == null || !pawn.RaceProps.Humanlike) return "";
-            int years = pawn.ageTracker.AgeBiologicalYears;
-            if (years >= ChildUntilYears) return "";
-
-            bool baby = pawn.health?.LifeStageForcesDowned ?? false;
-            string note = baby
-                ? " " + pawn.Label + " was a baby."
-                : " " + pawn.Label + " was " + years + (years == 1 ? " year old." : " years old.");
-            if (baby && culprit?.def == HediffDefOf.Malnutrition && !AnyoneToFeed(pawn))
-            {
-                note += " No one was left on their feet to feed them.";
-            }
-            return note;
+            if (pawn.ageTracker.AgeBiologicalYears >= Eulogy.ChildUntilYears) return "";
+            // Lane L4: the child's sentence is the eulogy's ("Pip was 6 years old, the child of Ines and Holt.").
+            return " " + Eulogy.Of(pawn) + StarvedBabyNote(pawn, culprit);
         }
-
-        /// <summary>The age below which a death letter gives the age: thirteen, the threshold most places have
-        /// long used between a child and a young person.</summary>
-        private const int ChildUntilYears = 13;
 
         private static bool AnyoneToFeed(Pawn baby)
         {
@@ -206,6 +198,30 @@ namespace SimWorld.Director
             // Pawn_HealthTracker.NotifyPlayerOfKilled.
             if (!pawn.RaceProps.Humanlike) return;
 
+            string text = DeathLetterText(pawn, dinfo, culprit);
+
+            // Three or more dead of one occasion in a day are one casualty list, not twenty letters
+            // (DeathCasualtyList). The first two still come as letters of their own, the moment they happen.
+            string? source = SourceOf(dinfo, culprit);
+            if (source != null && DeathCasualtyList.TakeIntoList(pawn, source, Eulogy.OccasionPhrase(source, pawn, dinfo?.Instigator as Pawn)))
+                return;
+
+            Letters.Letter letter = Find.LetterStack.ReceiveLetter(
+                "Death: " + pawn.Label,
+                text,
+                DeathLetterDefOf.Death,
+                new List<string> { pawn.GetUniqueLoadID() });
+            // Read before the corpse is made: Kill notifies the narrator while the body is still where it fell.
+            letter.location = Letters.EventLocation.Of(pawn);
+        }
+
+        /// <summary>
+        /// The whole death letter: what killed them, the occasion behind it, and who they were (lane L4). The
+        /// first sentence is the one this letter always had, less the severity tag a hediff's own label carries
+        /// ("blood loss (extreme)" is a reading on a gauge, not a cause of death).
+        /// </summary>
+        internal static string DeathLetterText(Pawn pawn, DamageInfo? dinfo, Hediff? culprit)
+        {
             string text;
             if (dinfo != null && dinfo.Def == RoofCollapseDefOf.Crush && RoofCollapseCause.Describe() is string why)
             {
@@ -218,21 +234,48 @@ namespace SimWorld.Director
             }
             else if (culprit != null)
             {
-                text = pawn.Label + " has died of " + culprit.Label + ".";
+                text = pawn.Label + " has died of " + (culprit.def?.label ?? culprit.Label) + ".";
             }
             else
             {
                 text = pawn.Label + " has died.";
             }
-            text += ChildNote(pawn, culprit);
 
-            Letters.Letter letter = Find.LetterStack.ReceiveLetter(
-                "Death: " + pawn.Label,
-                text,
-                DeathLetterDefOf.Death,
-                new List<string> { pawn.GetUniqueLoadID() });
-            // Read before the corpse is made: Kill notifies the narrator while the body is still where it fell.
-            letter.location = Letters.EventLocation.Of(pawn);
+            string provenance = Eulogy.ProvenanceSentence(pawn, dinfo, culprit);
+            if (provenance.Length > 0) text += " " + provenance;
+            string child = ChildNote(pawn, culprit);
+            text += child.Length > 0 ? child : " " + Eulogy.Of(pawn);
+            return text;
+        }
+
+        /// <summary>A baby who starved with nobody left on their feet to feed them says so: a baby cannot feed
+        /// itself, and without the sentence a town's last infants dying beside a full granary reads as the
+        /// simulation losing the food rather than as the tragedy it is.</summary>
+        private static string StarvedBabyNote(Pawn pawn, Hediff? culprit)
+        {
+            bool baby = pawn.health?.LifeStageForcesDowned ?? false;
+            return baby && culprit?.def == HediffDefOf.Malnutrition && !AnyoneToFeed(pawn)
+                ? " No one was left on their feet to feed them."
+                : "";
+        }
+
+        /// <summary>
+        /// A death the town is built around (lane L4, stories blueprint E, "notable death"): an office holder's
+        /// death is a moment, and when the last of the band that founded the town dies, the chronicle says so
+        /// once. Both are bounded: one person holds a seat at a time, and there is one last founder.
+        /// </summary>
+        private static void NoteNotableDeath(Pawn pawn, ChronicleEntry? entry)
+        {
+            if (entry != null && Offices.OfficeManager.OfficeOf(pawn) != null) Find.Storyteller.moments.MarkNotable(entry);
+
+            ArcWatch arc = Find.Storyteller.moments.Arc;
+            if (!arc.IsFounder(pawn.thingIDNumber)) return;
+            Dictionary<int, Pawn> living = Eulogy.LivingKin(pawn);
+            if (arc.FoundersLiving(id => living.ContainsKey(id)) > 0) return;
+            int years = pawn.ageTracker?.AgeBiologicalYears ?? 0;
+            Find.Storyteller.RecordChronicle(MomentCurator.LastFounderCategory + ": " + pawn.Label + ", " +
+                years.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                ", the last of the band who walked here on day 1, is gone.");
         }
     }
 }
