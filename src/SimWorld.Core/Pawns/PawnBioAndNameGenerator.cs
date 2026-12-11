@@ -103,6 +103,22 @@ namespace SimWorld.Pawns
         public static NameTriple GeneratePawnName(Pawn pawn)
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            // Naming draws from its own stream, seeded by exactly one draw from the caller's, so how many names
+            // a crowded town has to try never shifts anything rolled after it (a pawn's lifespan, traits, gear):
+            // the same seed makes the same people whatever names were already taken.
+            Rand.PushState(Rand.Int);
+            try
+            {
+                return GeneratePawnNameInner(pawn);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+        }
+
+        private static NameTriple GeneratePawnNameInner(Pawn pawn)
+        {
             Gender gender = pawn.gender == Gender.None ? Gender.Male : pawn.gender;
 
             // The names already answered to (TownNames): among the living of the pawn's own people when it has
