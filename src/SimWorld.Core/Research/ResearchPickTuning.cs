@@ -23,5 +23,11 @@ namespace SimWorld.Research
         /// that an ignored question goes quiet on its own, the same span a short choice letter waits.
         /// <c>ResearchPickTests</c> pins the behaviour (open inside the window, closed after it).</summary>
         public const int WindowTicks = GenDate.TicksPerDay;
+
+        /// <summary>The shortest project, in days at the town's pace, worth asking the player to pick
+        /// (<c>ResearchManager.PickWorthAsking</c>; an era turn is always asked). Unsourced: two days is the span the
+        /// onboarding review named, the point where a pick stops being a daily chore and starts setting the direction
+        /// of a stretch of the town's work. Pinned by behaviour in <c>ResearchPickTests</c>. Lane L7.</summary>
+        public const float MinDaysWorthAPick = 2f;
     }
 }

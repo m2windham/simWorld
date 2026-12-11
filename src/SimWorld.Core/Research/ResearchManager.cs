@@ -19,6 +19,15 @@ namespace SimWorld.Research
         private ResearchProjectDef? currentProj;
         private bool currentChosenByPlayer;
         private int pickOpenUntilTick = -1;
+
+        /// <summary>The tick the last project finished (a scenario's grant included), or -1 before any has: the
+        /// start of the span <see cref="pointsSinceFinish"/> was earned over. Lane L7.</summary>
+        private int lastFinishTick = -1;
+
+        /// <summary>Raw research points earned since <see cref="lastFinishTick"/>, at the difficulty's rate and
+        /// before any project's cost factor: the town's research pace, which says how long the next project will
+        /// take (<see cref="DaysToResearch"/>). Lane L7.</summary>
+        private float pointsSinceFinish;
         private Dictionary<ResearchProjectDef, float> progress = new Dictionary<ResearchProjectDef, float>();
         private TechLevel researcherTechLevel = TechLevel.Neolithic;
 
@@ -142,6 +151,7 @@ namespace SimWorld.Research
         public void ResearchPerformed(float amount, Pawn? researcher)
         {
             if (currentProj == null) return;
+            pointsSinceFinish += amount * Director.DifficultyUtility.ResearchSpeedFactor;
             float factor = currentProj.CostFactor(researcherTechLevel);
             float applied = factor > 0f ? amount / factor : amount;
             applied *= Director.DifficultyUtility.ResearchSpeedFactor;
@@ -169,23 +179,73 @@ namespace SimWorld.Research
             // Read before the progress write, so a new game's first read derives the era from the research it
             // had, not from this project. Loading a save can never re-fire history: the era is kept, and only
             // TryAdvanceEra moves it.
-            _ = CurrentEra;
+            EraDef? eraBefore = CurrentEra;
 
             progress[def] = def.baseCost;
-            if (currentProj == def)
+            bool wasCurrent = currentProj == def;
+            if (wasCurrent)
             {
                 currentProj = null;
                 currentChosenByPlayer = false;
-                pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
             }
             Notify_ResearchProjectFinished(def);
             ProjectFinished?.Invoke(def);
-            TryAdvanceEra();
+            bool eraTurned = TryAdvanceEra() || CurrentEra != eraBefore;
             // After the era check, so a crossing is announced against the authored ladder before anything is
             // minted past its end (research.endless).
             EnsureSomethingToResearch();
+            if (wasCurrent && PickWorthAsking(eraTurned))
+            {
+                pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
+            }
+            // The pace the next project is judged by starts over from this finish.
+            lastFinishTick = Find.TickManager.TicksGame;
+            pointsSinceFinish = 0f;
             _ = doCompletionDialog; // UI concern only; SimWorld has no completion dialog yet.
             _ = researcher; // kept for parity with RimWorld's call sites and future credit/letter text.
+        }
+
+        /// <summary>
+        /// Whether the pick after a finish is worth putting to the player (lane L7, onboarding C1): on an era turn,
+        /// when the whole direction changes, or when the scholars' next project would take
+        /// <see cref="ResearchPickTuning.MinDaysWorthAPick"/> days or more at the town's pace. A playtest answered
+        /// the pick fourteen times in its first thirty days for projects that took half a day each: a council sets
+        /// the direction of a season's study, not each skill an elder passes on. The scholars carry on with their own
+        /// pick either way, and the player can name a project at any time; only the question is held back. With no
+        /// pace to judge by yet (nothing earned since the last finish) the question is asked.
+        /// </summary>
+        private bool PickWorthAsking(bool eraTurned)
+        {
+            if (eraTurned) return true;
+            ResearchProjectDef? next = ResearchAgenda.NextProject();
+            if (next == null) return false;
+            float days = DaysToResearch(next);
+            return float.IsNaN(days) || days >= ResearchPickTuning.MinDaysWorthAPick;
+        }
+
+        /// <summary>The town's research pace: raw points a tick (at the difficulty's rate) since the last finish,
+        /// or 0 when there is none to judge by.</summary>
+        private float PointsPerTick()
+        {
+            int elapsed = Find.TickManager.TicksGame - lastFinishTick;
+            if (lastFinishTick < 0 || elapsed <= 0 || pointsSinceFinish <= 0f) return 0f;
+            return pointsSinceFinish / elapsed;
+        }
+
+        /// <summary>
+        /// Days the rest of <paramref name="def"/> would take at the pace the town kept since its last finished
+        /// project, at this civilization's price for it (<see cref="ResearchProjectDef.CostFactor"/>), or NaN with
+        /// no pace to judge by yet. 0 for a finished project. A council asks how long a study will take before it
+        /// commits to it.
+        /// </summary>
+        public float DaysToResearch(ResearchProjectDef def)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            float left = def.baseCost - GetProgress(def);
+            if (left <= 0f) return 0f;
+            float rate = PointsPerTick();
+            if (rate <= 0f) return float.NaN;
+            return left * def.CostFactor(researcherTechLevel) / rate / GenDate.TicksPerDay;
         }
 
         /// <summary>Hook for subclasses or later systems to react to a finished project without subscribing to the event.</summary>
@@ -407,6 +467,9 @@ namespace SimWorld.Research
             // Absent from a save made before the pick was tracked: nobody's pick, no window open.
             Scribe_Values.Look(ref currentChosenByPlayer, "currentChosenByPlayer", false);
             Scribe_Values.Look(ref pickOpenUntilTick, "pickOpenUntilTick", -1);
+            // Absent from a save made before the pace was kept: no pace, so the next pick is asked.
+            Scribe_Values.Look(ref lastFinishTick, "lastFinishTick", -1);
+            Scribe_Values.Look(ref pointsSinceFinish, "pointsSinceFinish", 0f);
 
             Dictionary<string, float>? progressByName = Scribe.mode == LoadSaveMode.Saving ? ToNameKeyed(progress) : null;
             Scribe_Collections.Look(ref progressByName, "progress", LookMode.Value, LookMode.Value);
