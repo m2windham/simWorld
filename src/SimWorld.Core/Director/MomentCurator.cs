@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SimWorld.Sim;
 
 namespace SimWorld.Director
@@ -44,7 +45,57 @@ namespace SimWorld.Director
         private static readonly HashSet<string> AlwaysMomentCategories = new HashSet<string>(StringComparer.Ordinal)
         {
             "Era reached",
+            // Arc rules (lane L4): each is bounded by its own construction (ArcWatch needs a fall of a third
+            // and a full recovery; CloseCalls writes only a new record), so every one of them is a moment.
+            ComebackCategory,
+            CloseCalls.Category,
         };
+
+        /// <summary>Category of a comeback line (<see cref="ArcWatch"/>).</summary>
+        public const string ComebackCategory = "Comeback";
+
+        /// <summary>Category of the line written when the last of the founding band dies.</summary>
+        public const string LastFounderCategory = "Last founder";
+
+        /// <summary>
+        /// Kinds whose first is not a turning point: they happen in every run, early, by the dozen, and their
+        /// first says nothing about this run (lane L4; stories blueprint E). With them marked, <c>moments=</c>
+        /// read 41 to 46 for every 200-day run whatever happened in it. Annals record turning points, not the
+        /// first tax roll. A fired incident is categorised by its defName, a free-form line by its prefix, so
+        /// both forms are listed.
+        /// </summary>
+        public static readonly IReadOnlyCollection<string> RoutineCategories = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Research finished",
+            "Edict issued",
+            "Edict rescinded",
+            "Prospecting",
+            "Quest offered",
+            "Quest offer",
+            "GiveQuest_Random",
+            "Visitors arrive",
+            "VisitorGroup",
+            "Eclipse",
+            "Winter",
+            "Spring",
+            "Raiders fleeing",
+            "Raiders leaving",
+        };
+
+        private ArcWatch arc = new ArcWatch();
+        private CloseCallLedger closeCalls = new CloseCallLedger();
+
+        /// <summary>The run's shape: founders and comebacks (<see cref="ArcWatch"/>).</summary>
+        public ArcWatch Arc => arc;
+
+        /// <summary>The closest call of each kind so far (<see cref="Director.CloseCalls"/>).</summary>
+        public CloseCallLedger CloseCallRecords => closeCalls;
+
+        /// <summary>The living count the arc rule reads at each chronicle line. Settable for a test that has no
+        /// civilization registered.</summary>
+        internal Func<int>? livingCount;
+
+        private bool observing;
 
         private readonly HashSet<string> seenCategories = new HashSet<string>();
 
@@ -78,11 +129,51 @@ namespace SimWorld.Director
         public void Consider(ChronicleEntry entry, string category)
         {
             if (entry == null) throw new ArgumentNullException(nameof(entry));
-            bool isMoment = AlwaysMomentCategories.Contains(category) || seenCategories.Add(category);
-            if (!isMoment) return;
+            bool isMoment = AlwaysMomentCategories.Contains(category)
+                || (!RoutineCategories.Contains(category) && seenCategories.Add(category));
+            if (isMoment && !entry.isMoment)
+            {
+                entry.isMoment = true;
+                moments.Add(entry);
+            }
 
+            ObserveArc(entry.tick);
+        }
+
+        /// <summary>
+        /// Marks <paramref name="entry"/> a moment for who it is about rather than what kind it is: the death of
+        /// an office holder (lane L4, "notable death"). Bounded by the offices: a seat is held by one person at
+        /// a time. Returns whether it was newly marked.
+        /// </summary>
+        public bool MarkNotable(ChronicleEntry entry)
+        {
+            if (entry == null) throw new ArgumentNullException(nameof(entry));
+            if (entry.isMoment) return false;
             entry.isMoment = true;
             moments.Add(entry);
+            return true;
+        }
+
+        /// <summary>
+        /// One reading of the population for the arc rules, taken whenever the chronicle moves: every death,
+        /// birth, arrival and raid writes a line, so the count is read exactly when it can have changed. The
+        /// first reading with anybody alive keeps them as the founders.
+        /// </summary>
+        private void ObserveArc(int tick)
+        {
+            if (observing) return;
+            observing = true;
+            try
+            {
+                if (!arc.Founders.Any()) arc.RecordFounders(LivingMemberIds());
+                int living = livingCount != null ? livingCount() : StorytellerPawnEvents.LivingMemberCount();
+                string? line = arc.Observe(tick, living);
+                if (line != null) Find.Storyteller?.RecordChronicle(line);
+            }
+            finally
+            {
+                observing = false;
+            }
         }
 
         /// <summary>
@@ -244,6 +335,24 @@ namespace SimWorld.Director
             return (colon >= 0 ? text.Substring(0, colon) : text).Trim();
         }
 
+        /// <summary>The ids of the civilization's living people, read off the same roster as
+        /// <see cref="StorytellerPawnEvents.LivingMemberCount"/>.</summary>
+        private static List<int> LivingMemberIds()
+        {
+            var ids = new List<int>();
+            Storyteller? st = Find.Storyteller;
+            if (st == null) return ids;
+            IReadOnlyList<IIncidentTarget> targets = st.AllIncidentTargets;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                foreach (Pawns.Pawn member in targets[i].PlayerPawnsForStoryteller)
+                {
+                    if (!member.Dead && member.RaceProps.Humanlike) ids.Add(member.thingIDNumber);
+                }
+            }
+            return ids;
+        }
+
         public void ExposeData()
         {
             List<string>? categoryList = new List<string>(seenCategories);
@@ -256,6 +365,12 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref deathsOnTollDay, "deathsOnTollDay");
             Scribe_Values.Look(ref worstDayDeaths, "worstDayDeaths");
             Scribe_Values.Look(ref heaviestBlowStructures, "heaviestBlowStructures");
+            ArcWatch? arcSaved = arc;
+            Scribe_Deep.Look(ref arcSaved, "arc");
+            arc = arcSaved ?? new ArcWatch();
+            CloseCallLedger? callsSaved = closeCalls;
+            Scribe_Deep.Look(ref callsSaved, "closeCalls");
+            closeCalls = callsSaved ?? new CloseCallLedger();
 
             List<ChronicleEntry>? momentList = new List<ChronicleEntry>(moments);
             Scribe_Collections.Look(ref momentList, "moments", LookMode.Deep);
