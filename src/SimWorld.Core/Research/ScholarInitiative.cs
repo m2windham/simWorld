@@ -37,6 +37,33 @@ namespace SimWorld.Research
         /// <summary>The benches a town wants while study is decreed, from the <paramref name="ordinary"/> count.</summary>
         public static int DecreedBenches(int ordinary) =>
             ordinary <= 0 ? ordinary : ordinary + (int)Math.Ceiling(ordinary * DecreedBenchShare);
+
+        /// <summary>
+        /// Benches a player's research focus adds (pacing P4, backlog 87): one. While the player has named the
+        /// project (<see cref="ResearchManager.CurrentChosenByPlayer"/>), the town seats one more bench's worth of
+        /// scholars at once and wants one more bench built, so the push shows within days and costs real hands:
+        /// the extra scholars come out of the fields and the building crews, and the bench costs its materials
+        /// and a builder's time. Concentrated patronage that took people from other work: Henry the Navigator's
+        /// pilots and chart-makers at Sagres, the Manhattan Project. One, not a share, because a focus is one
+        /// project pushed, not a whole people sent to study (that is the decree, <see cref="DecreedBenchShare"/>).
+        /// Unsourced as a literal; pinned by <c>ResearchFocusTests</c> as "more scholars, out of the workforce".
+        /// </summary>
+        public const int FocusBenches = 1;
+
+        /// <summary>Whether the player's own pick is being pushed now.</summary>
+        public static bool FocusPushed() => Find.ResearchManager.CurrentChosenByPlayer;
+
+        /// <summary>
+        /// The benches a town wants from its <paramref name="ordinary"/> count: more while study is decreed
+        /// (<see cref="DecreedBenches"/>), and <see cref="FocusBenches"/> more while the player pushes a project.
+        /// A town with no ordinary bench wants none either way.
+        /// </summary>
+        public static int BenchesWanted(int ordinary)
+        {
+            if (ordinary <= 0) return ordinary;
+            int wanted = ScholarInitiative.StudyDecreed() ? DecreedBenches(ordinary) : ordinary;
+            return FocusPushed() ? wanted + FocusBenches : wanted;
+        }
     }
 
     /// <summary>
@@ -73,7 +100,7 @@ namespace SimWorld.Research
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
             if (map == null) throw new ArgumentNullException(nameof(map));
             RoleDef role = ScholarRole;
-            int seats = Benches(map) * ScholarTuning.ScholarsPerBench;
+            int seats = Seats(Benches(map), ScholarTuning.FocusPushed());
 
             var candidates = new List<Pawn>();
             int seated = 0;
@@ -152,6 +179,20 @@ namespace SimWorld.Research
                 if (active[i].prioritizedWork.Contains(WorkTypeDefOf.Research) && active[i].Worker.AppliesTo(pawn)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Scholar seats for <paramref name="benches"/> built benches: <see cref="ScholarTuning.ScholarsPerBench"/>
+        /// each, and one bench's worth more while the player pushes a project (<paramref name="focused"/>), seated
+        /// at once, before the focus's bench is raised, so the cost in hands is paid from the first day. A town
+        /// with no bench keeps no scholars, focus or not. A bench raised for a focus stays standing and staffed
+        /// once the focus ends, as a school founded under a patron outlived the patronage.
+        /// </summary>
+        public static int Seats(int benches, bool focused)
+        {
+            if (benches <= 0) return 0;
+            int seats = benches * ScholarTuning.ScholarsPerBench;
+            return focused ? seats + ScholarTuning.FocusBenches * ScholarTuning.ScholarsPerBench : seats;
         }
 
         private static int Benches(Map.Map map)

@@ -61,7 +61,7 @@ namespace SimWorld.Building
         public static int ResearchBenchesWanted(Settlement settlement)
         {
             int ordinary = ResearchBenchesWanted(settlement.Citizens.Count, Find.ResearchManager.CurrentEra);
-            return SimWorld.Research.ScholarInitiative.StudyDecreed() ? SimWorld.Research.ScholarTuning.DecreedBenches(ordinary) : ordinary;
+            return SimWorld.Research.ScholarTuning.BenchesWanted(ordinary); // lane L6: the decree's share, and one more while the player pushes a project (pacing P4)
         }
 
         /// <summary>Citizens per bench with no era loaded: the same as the first era's in content.</summary>
