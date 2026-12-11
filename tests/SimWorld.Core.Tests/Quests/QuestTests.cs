@@ -33,7 +33,7 @@ namespace SimWorld.Tests.Quests
             // 9 since research.endless added EndlessAgeOpened (LetterDefs/Letters_Endless.xml); 10 with
             // ResearchFinished (LetterDefs/Letters_Research.xml).
             Assert.Equal(10, DefDatabase<LetterDef>.DefCount);
-            Assert.Equal(3, DefDatabase<QuestScriptDef>.DefCount);
+            Assert.Equal(4, DefDatabase<QuestScriptDef>.DefCount); // 4 with Quest_Refugees (Quests_Refugees.xml)
 
             Assert.NotNull(LetterDefOf.NeutralEvent);
             Assert.NotNull(LetterDefOf.PositiveEvent);

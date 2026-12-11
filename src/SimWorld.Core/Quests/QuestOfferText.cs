@@ -24,10 +24,12 @@ namespace SimWorld.Quests
             string sender = QuestOfferTerms.SenderText(quest);
             if (sender.Length > 0) lines.Add("From: " + sender + ".");
             lines.Add(asked);
-            lines.Add("Asks: " + QuestOfferTerms.AsksText(quest) + ".");
+            // Refugees at the gate name their own terms off the town's stores (lane L6, RefugeeTerms).
+            QuestPart_Refugees? refugees = RefugeeTerms.Of(quest);
+            lines.Add("Asks: " + (refugees != null ? RefugeeTerms.AsksText(refugees) : QuestOfferTerms.AsksText(quest)) + ".");
             lines.Add("Reward: " + RewardLine(quest) + ".");
-            lines.Add("Risk: " + QuestOfferTerms.RiskText(quest) + ".");
-            lines.Add("If you refuse: " + QuestOfferTerms.IfRefusedText(quest) + ".");
+            lines.Add("Risk: " + (refugees != null ? RefugeeTerms.RiskText(refugees) : QuestOfferTerms.RiskText(quest)) + ".");
+            lines.Add("If you refuse: " + (refugees != null ? RefugeeTerms.IfRefusedText(refugees) : QuestOfferTerms.IfRefusedText(quest)) + ".");
             if (quest.ticksUntilAcceptanceExpiry > 0)
             {
                 lines.Add("The offer stands for " + GenDate.ToStringTicksToPeriod(quest.ticksUntilAcceptanceExpiry) + ".");
@@ -46,6 +48,8 @@ namespace SimWorld.Quests
             // A tribute pays in a truce, not in reward parts; say what it buys (lane L6, TributeOfferTerms).
             string truce = TributeOfferTerms.RewardText(quest);
             if (truce.Length > 0) return truce;
+            QuestPart_Refugees? refugees = RefugeeTerms.Of(quest);
+            if (refugees != null) return RefugeeTerms.RewardText(refugees);
             string reward = RewardText(quest.PromisedRewards);
             if (reward == "nothing") return reward;
             int after = QuestOfferTerms.RewardTicksAfterAcceptance(quest);
