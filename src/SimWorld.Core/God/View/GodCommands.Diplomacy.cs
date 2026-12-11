@@ -59,9 +59,10 @@ namespace SimWorld.God.View
         }
 
         /// <summary>
-        /// Makes peace with the civilization named by <paramref name="civilizationId"/>. Refuses only for an
-        /// unknown civilization or a permanent enemy (which can never leave war); a no-op if not currently at
-        /// war with them.
+        /// Makes peace with the civilization named by <paramref name="civilizationId"/>. Refuses for an unknown
+        /// civilization, a permanent enemy (which can never leave war), or an enemy that will not agree yet
+        /// (<see cref="DiplomaticConsent.PeaceRefusal"/>: the side with the upper hand, early in the war); a no-op
+        /// if not currently at war with them.
         /// </summary>
         public static GodCommandResult MakePeace(string civilizationId)
         {
@@ -71,6 +72,13 @@ namespace SimWorld.God.View
             Faction? target = ResolveCivilization(civilizationId);
             if (target == null) return GodCommandResult.Refused("No civilization named '" + civilizationId + "'.");
             if (ReferenceEquals(target, player)) return GodCommandResult.Refused("A civilization cannot make peace with itself.");
+
+            // The other side must agree; a refusal is theirs, in their words (see DiplomaticConsent).
+            if (player.WarWith(target) && !target.IsPermanentEnemy && !player.IsPermanentEnemy)
+            {
+                string? theirs = DiplomaticConsent.PeaceRefusal(player, target);
+                if (theirs != null) return GodCommandResult.Refused(theirs);
+            }
 
             if (DiplomacyActions.MakePeace(player, target, "Negotiated by the player"))
             {
@@ -85,11 +93,11 @@ namespace SimWorld.God.View
         /// <summary>
         /// Signs the treaty named by <paramref name="treatyDefName"/> (a <see cref="TreatyView.DefName"/> off
         /// the snapshot, or any loaded <see cref="TreatyDef"/>) with the civilization named by
-        /// <paramref name="civilizationId"/>. Refuses only for an unknown civilization, an unknown treaty, or a
-        /// permanent enemy — <see cref="Faction.SignTreaty"/>'s one and only refusal condition. Signing a
-        /// non-aggression treaty while at war ends that war outright, exactly as <see cref="Faction.SignTreaty"/>
-        /// itself already does; signing one already held simply adds another instance (renewing it), which is
-        /// <see cref="Faction.SignTreaty"/>'s own behaviour and is never second-guessed here.
+        /// <paramref name="civilizationId"/>. Refuses for an unknown civilization or treaty, for what
+        /// <see cref="Faction.SignTreaty"/> itself forbids, and when the other side will not agree
+        /// (<see cref="DiplomaticConsent.TreatyRefusal"/>). Signing a non-aggression treaty while at war ends that
+        /// war outright, exactly as <see cref="Faction.SignTreaty"/> itself already does; signing one that lapses
+        /// and still holds renews it, without its goodwill again; an alliance already in force is a no-op.
         /// </summary>
         public static GodCommandResult SignTreaty(string civilizationId, string treatyDefName)
         {
@@ -102,7 +110,8 @@ namespace SimWorld.God.View
             TreatyDef? def = ResolveTreaty(treatyDefName);
             if (def == null) return GodCommandResult.Refused("No treaty named '" + treatyDefName + "'.");
 
-            string? refusal = TreatyRefusal(player, target, def);
+            if (AlreadyInForce(player, target, def)) return GodCommandResult.NoChange(InForceSentence(target, def));
+            string? refusal = TreatyAnswer(player, target, def);
             if (refusal != null) return GodCommandResult.Refused(refusal);
 
             if (DiplomacyActions.SignTreaty(player, target, def, "Signed by the player"))
@@ -150,6 +159,26 @@ namespace SimWorld.God.View
             }
             return null;
         }
+
+        /// <summary>
+        /// Everything that decides whether <see cref="SignTreaty"/> signs <paramref name="treaty"/> with
+        /// <paramref name="target"/> now, as the one sentence to show, or null when it would: an alliance already in
+        /// force (a no-op, never a refusal), what the relation forbids (<see cref="TreatyRefusal(Faction, Faction, TreatyDef)"/>),
+        /// then whether the other side agrees (<see cref="DiplomaticConsent.TreatyRefusal"/>). What
+        /// <see cref="TreatyOfferView"/> shows per treaty, so the screen never offers a treaty the command refuses.
+        /// </summary>
+        internal static string? TreatyAnswer(Faction player, Faction target, TreatyDef treaty)
+        {
+            if (AlreadyInForce(player, target, treaty)) return InForceSentence(target, treaty);
+            return TreatyRefusal(player, target, treaty) ?? DiplomaticConsent.TreatyRefusal(player, target, treaty);
+        }
+
+        /// <summary>A treaty that never lapses and already holds: signing it again would change nothing.</summary>
+        private static bool AlreadyInForce(Faction player, Faction target, TreatyDef treaty) =>
+            treaty.durationDays <= 0 && player.HasActiveTreaty(target, d => ReferenceEquals(d, treaty));
+
+        private static string InForceSentence(Faction target, TreatyDef treaty) =>
+            "The " + treaty.label + " with " + target.name + " is already in force.";
 
         private static Faction? ResolveCivilization(string civilizationId)
         {
