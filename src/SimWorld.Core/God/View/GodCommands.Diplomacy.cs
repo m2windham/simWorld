@@ -87,7 +87,9 @@ namespace SimWorld.God.View
 
             // Faction.MakePeace's only two refusal conditions, read back the same way DeclareWar's are above.
             if (!player.WarWith(target)) return GodCommandResult.NoChange("Not at war with " + target.name + ".");
-            return GodCommandResult.Refused(target.name + " is a permanent enemy — no peace is possible.");
+            // A raiding band is not talked to peace; it is paid off or burned out. Say so, with the numbers (lane L6).
+            if (target.IsPermanentEnemy) return GodCommandResult.Refused(RaiderBandTerms.Refusal(target, "talk peace"));
+            return GodCommandResult.Refused(player.name + " is a permanent enemy of every civilization — no peace is possible.");
         }
 
         /// <summary>
@@ -135,7 +137,7 @@ namespace SimWorld.God.View
         internal static string? TreatyRefusal(Faction player, Faction target)
         {
             if (ReferenceEquals(target, player)) return "A civilization cannot sign a treaty with itself.";
-            if (target.IsPermanentEnemy) return target.name + " is a permanent enemy — no treaty is possible.";
+            if (target.IsPermanentEnemy) return RaiderBandTerms.Refusal(target, "sign any treaty");
             if (player.IsPermanentEnemy) return player.name + " is a permanent enemy of every civilization — no treaty is possible.";
             return null;
         }

@@ -44,7 +44,7 @@ namespace SimWorld.God.View
             }
             if (theirs.IsPermanentEnemy)
             {
-                return GodCommandResult.Refused(theirs.name + " is a permanent enemy — no gift will move them.");
+                return GodCommandResult.Refused(RaiderBandTerms.Refusal(theirs, "be moved by gifts"));
             }
 
             int held = settlement.StoreCountOf(def);

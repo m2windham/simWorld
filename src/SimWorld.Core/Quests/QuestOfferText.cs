@@ -43,6 +43,9 @@ namespace SimWorld.Quests
         /// accept", or "nothing".</summary>
         public static string RewardLine(Quest quest)
         {
+            // A tribute pays in a truce, not in reward parts; say what it buys (lane L6, TributeOfferTerms).
+            string truce = TributeOfferTerms.RewardText(quest);
+            if (truce.Length > 0) return truce;
             string reward = RewardText(quest.PromisedRewards);
             if (reward == "nothing") return reward;
             int after = QuestOfferTerms.RewardTicksAfterAcceptance(quest);
