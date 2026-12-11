@@ -314,7 +314,7 @@ namespace SimWorld.Director
             EdictDef? roofs = DefDatabase<EdictDef>.GetNamedSilentFail("RaiseTheRoofs");
             if (roofs != null && Find.God.CanActivate(roofs))
             {
-                sb.Append(" The edict ").Append(roofs.label).Append(" puts building before every other job for ")
+                sb.Append(" An edict to ").Append(roofs.label).Append(" puts building before every other job for ")
                     .Append(Num((int)Math.Round(roofs.durationDays))).Append(" days and sets the band to learn the pit house; ");
                 sb.Append("the fields and the hunt wait while it holds.");
             }

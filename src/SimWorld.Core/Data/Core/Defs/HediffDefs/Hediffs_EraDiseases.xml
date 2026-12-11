@@ -23,7 +23,7 @@
   <HediffDef>
     <defName>Smallpox</defName>
     <label>smallpox</label>
-    <description>A fever and then the pox. Nursing eases it a little and no more; most who catch it live, and those who live never catch it again. It passes between people who share a roof or work side by side, so the sick are best kept to a room of their own.</description>
+    <description>A fever and then the pox. Nursing eases it a little and no more; most who catch it live, and those who live never catch it again. It passes between people who share a roof or work side by side.</description>
     <hediffClass>SimWorld.Health.Hediff</hediffClass>
     <tendable>true</tendable>
     <makesSickThought>true</makesSickThought>
