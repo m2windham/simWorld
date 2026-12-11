@@ -48,6 +48,12 @@ namespace SimWorld.God.View
     public sealed class EraConditionLine
     {
         internal EraConditionLine(string label, float current, float target, bool met, EraConditionUnit unit)
+            : this(label, current, target, met, unit, EraConditionBlocker.None, 0)
+        {
+        }
+
+        internal EraConditionLine(string label, float current, float target, bool met, EraConditionUnit unit,
+            EraConditionBlocker blocker, int daysUnchanged)
         {
             Unit = unit;
             Label = label;
@@ -55,8 +61,25 @@ namespace SimWorld.God.View
             Current = target > 0f && current > target ? target : current;
             Target = target;
             IsMet = met;
-            Text = TextFor(label, current, target, met, unit);
+            Blocker = met ? null : blocker.Blocker;
+            Lever = met ? null : blocker.Lever;
+            DaysUnchanged = met ? 0 : daysUnchanged;
+            Text = TextFor(label, current, target, met, unit, Blocker, Lever, DaysUnchanged);
         }
+
+        /// <summary>What is in the way of an unmet condition, in the sim's own words ("waits on Electricity research
+        /// (not the research focus)", "nothing calls for bronze: ..."); null when met, when the work is under way, or
+        /// when nothing can be named (<see cref="EraConditionBlockers"/>). A fact, never advice: show it verbatim.</summary>
+        public string? Blocker { get; }
+
+        /// <summary>The control the player holds that starts an unmet condition ("a smithy can be ordered built at
+        /// any time", "the Break the sod edict puts every hand in the fields"); null when none can honestly be
+        /// named.</summary>
+        public string? Lever { get; }
+
+        /// <summary>Whole days the reading has not moved, counted from the day the town entered the era; 0 for a met
+        /// condition. Never a countdown: it says how long the town has stood still, not how long is left.</summary>
+        public int DaysUnchanged { get; }
 
         /// <summary>What is asked, in the player's words.</summary>
         public string Label { get; }
@@ -71,7 +94,9 @@ namespace SimWorld.God.View
         public float Reading { get; }
 
         /// <summary>The whole line in words, composed here so every host says the same thing: "Food in store for
-        /// 10 days: 95 days' worth held", "20 people: 14 so far", "Everyone housed: 80% are".</summary>
+        /// 10 days: 95 days' worth held", "20 people: 14 so far", "Everyone housed: 80% are". An unmet line carries
+        /// its <see cref="Blocker"/> and <see cref="Lever"/> after the reading: "50 bronze cast: none yet; waits on
+        /// Bronze research (not the research focus)".</summary>
         public string Text { get; }
 
         public float Target { get; }
@@ -82,12 +107,32 @@ namespace SimWorld.God.View
 
         public bool IsMet { get; }
 
-        private static string TextFor(string label, float reading, float target, bool met, EraConditionUnit unit)
+        private static string TextFor(string label, float reading, float target, bool met, EraConditionUnit unit,
+            string? blocker, string? lever, int daysUnchanged)
         {
+            string text = label + ": " + StateFor(reading, met, unit);
+            if (met) return text;
+            // Lane L2: the cause and the lever after the reading. A stall's age is named once it has lasted a
+            // season (15 days), since a slow week is not a stall.
+            if (daysUnchanged >= 15 && reading > 0f) text += ", unchanged for " + daysUnchanged + " days";
+            if (blocker != null) text += "; " + blocker;
+            if (lever != null) text += "; " + lever;
+            return text;
+        }
+
+        /// <summary>The reading in words: "30 made so far", "none yet", "95 days' worth held".</summary>
+        internal static string StateFor(float reading, bool met, EraConditionUnit unit)
+        {
+            // "0 stand so far" read as a count of nothing for months; "none yet" says the same thing plainly.
+            if (!met && reading <= 0f && unit is EraConditionUnit.Made or EraConditionUnit.PoweredDays
+                or EraConditionUnit.Buildings or EraConditionUnit.People)
+            {
+                return "none yet";
+            }
             string n = reading >= 10f || reading == (float)System.Math.Round(reading)
                 ? reading.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
                 : reading.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-            string state = unit switch
+            return unit switch
             {
                 EraConditionUnit.Share => (reading * 100f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "% now",
                 EraConditionUnit.Days => n + (n == "1" ? " day's" : " days'") + " worth held",
@@ -96,7 +141,6 @@ namespace SimWorld.God.View
                 EraConditionUnit.PoweredDays => n + (n == "1" ? " day" : " days") + (met ? "" : " so far"),
                 _ => n + (n == "1" ? " stands" : " stand") + (met ? "" : " so far"),
             };
-            return label + ": " + state;
         }
     }
 
@@ -126,8 +170,9 @@ namespace SimWorld.God.View
             int eraProjectsFinished, int eraProjectsTotal,
             IReadOnlyList<EraGateLine> missingGates,
             IReadOnlyList<EraConditionLine> conditions,
-            EraDef? rivalEra, EraDef? rivalArmsEra)
+            EraDef? rivalEra, EraDef? rivalArmsEra, float researchProgress = 1f)
         {
+            ResearchProgress = researchProgress;
             CurrentEraDefName = current?.defName;
             CurrentEraLabel = current?.LabelCap;
             NextEraDefName = next?.defName;
@@ -225,21 +270,39 @@ namespace SimWorld.God.View
             }
         }
 
-        /// <summary>0-1: gates finished and conditions met over gates and conditions in all; 1 with nothing
-        /// asked. Reaches 1 when the way into the next era is open, which is the bar a player should be shown.</summary>
+        /// <summary>
+        /// 0-1: how far the way into the next era is open, which is the bar a player should be shown. The way has
+        /// one part for the era's research and one for each condition, all of equal weight: the research part is
+        /// <see cref="ResearchProgress"/>, and each condition counts its own share done (<c>Current / Target</c>,
+        /// at most 1), so a condition at nothing counts nothing. 1 with nothing asked.
+        ///
+        /// <para/><b>Changed meaning (lane L2, goals C3).</b> Until Dec 2026 each gate and each met condition counted
+        /// one whole unit, so a Bronze era with its research done and both its asks at zero read 89%, and the
+        /// Industrial bar sat at 95% for 60 days while its grid had not run a day. Real-life analogue: earned-value
+        /// accounting, where a task 0% done earns 0 however many other tasks are finished.
+        /// </summary>
         public float Progress
         {
             get
             {
-                int total = GatesTotal + Conditions.Count;
-                if (total == 0) return 1f;
-                int done = GatesFinished;
-                for (int i = 0; i < Conditions.Count; i++)
-                {
-                    if (Conditions[i].IsMet) done++;
-                }
-                return (float)done / total;
+                int parts = (GatesTotal > 0 ? 1 : 0) + Conditions.Count;
+                if (parts == 0) return 1f;
+                float done = GatesTotal > 0 ? ResearchProgress : 0f;
+                for (int i = 0; i < Conditions.Count; i++) done += ConditionShare(Conditions[i]);
+                return done / parts;
             }
+        }
+
+        /// <summary>0-1: the share of the gating research done, by research points (each gate priced as the town
+        /// pays for it, <see cref="EraPacing.CostFactorFor"/>, with the work already put into an unfinished one), so
+        /// one long project left reads as the long road it is. 1 with no gates.</summary>
+        public float ResearchProgress { get; }
+
+        private static float ConditionShare(EraConditionLine line)
+        {
+            if (line.IsMet) return 1f;
+            if (line.Target <= 0f) return 0f;
+            return System.Math.Clamp(line.Current / line.Target, 0f, 1f);
         }
 
         /// <summary>Every project of the current era finished, gating or not — the context line ("15 of 22
@@ -333,15 +396,20 @@ namespace SimWorld.God.View
 
             ResearchProjectDef? researching = manager.CurrentProj;
             int finished = 0;
+            float pointsTotal = 0f, pointsDone = 0f;
             var missing = new List<EraGateLine>();
             for (int i = 0; i < gates.Count; i++)
             {
                 ResearchProjectDef p = gates[i];
+                float points = System.Math.Max(p.baseCost, 0f) * EraPacing.CostFactorFor(p);
+                pointsTotal += points;
                 if (p.IsFinished)
                 {
+                    pointsDone += points;
                     finished++;
                     continue;
                 }
+                pointsDone += points * p.ProgressPercent;
                 ResearchProjectOption option = ResearchProjectOption.For(p, p == researching);
                 missing.Add(new EraGateLine(
                     p.defName, p.LabelCap, option.IsCurrent, option.CanStartNow, option.ProgressPercent,
@@ -360,15 +428,21 @@ namespace SimWorld.God.View
             if (next != null && current.conditions.Count > 0)
             {
                 EraConditionContext context = EraConditionContext.Now();
+                EraGoalWatch goals = Find.God.EraGoals;
                 for (int i = 0; i < current.conditions.Count; i++)
                 {
                     EraCondition c = current.conditions[i];
-                    conditions.Add(new EraConditionLine(c.Label, c.Current(context), c.Target, c.IsMet(context), c.Unit));
+                    bool met = c.IsMet(context);
+                    conditions.Add(new EraConditionLine(c.Label, c.Current(context), c.Target, met, c.Unit,
+                        met ? EraConditionBlocker.None : EraConditionBlockers.Explain(c, context),
+                        goals.DaysUnchanged(current, i)));
                 }
             }
 
+            float researchProgress = gates.Count == 0 ? 1f
+                : pointsTotal > 0f ? pointsDone / pointsTotal : (float)finished / gates.Count;
             return new EraOutlook(current, next, mastered, finished, gates.Count, whole, eraFinished, all.Count,
-                missing, conditions, rival, rivalArms);
+                missing, conditions, rival, rivalArms, researchProgress);
         }
     }
 

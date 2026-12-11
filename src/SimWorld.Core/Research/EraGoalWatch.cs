@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+
+using SimWorld.Defs;
+using SimWorld.God;
+using SimWorld.Letters;
+using SimWorld.Sim;
+
+namespace SimWorld.Research
+{
+    /// <summary>
+    /// Marks the town's way through its era's asks (<see cref="EraDef.conditions"/>) with news: a milestone when a
+    /// condition first moves off nothing, when it is half done and when it is met, and one letter when it has stood
+    /// still for <see cref="StallDays"/> days, naming its cause (engagement blueprint lane L2: goals C2, feedback A,
+    /// pacing P1). Also carries the rival-race notices (<see cref="Factions.RivalEraNotice"/>, goals C4).
+    ///
+    /// <para/><b>The problem.</b> In a 600-day hands-off run the player got 383 letters, 164 of them "research
+    /// finished", and not one for an era condition met or stalled. Between two era letters the goal went silent for
+    /// months while the line under it read "0 so far".
+    ///
+    /// <para/><b>Real-life analogue.</b> First pours and openings were public events: the casting of a town's bell,
+    /// the opening of the Liverpool and Manchester line (1830), Pearl Street station's lights on the front pages
+    /// (1882). A works that stood idle went into the council minutes with its cause, not into silence. So a beat is
+    /// news about this town, with its name and its numbers, and a stall letter names what it waits on.
+    ///
+    /// <para/><b>Bounded.</b> At most three milestone beats per condition per era, folded into one letter when they
+    /// fall on the same day; one stall letter per condition per cause, resent only when the cause changes (a change
+    /// of research focus is not a new cause). Conditions already true when the era began make no beat: they are not
+    /// news. Nothing here changes what the town does; it only tells.
+    ///
+    /// <para/>Checked once a day from <see cref="GodManager.GodTick"/>, before the era is allowed to turn, and saved
+    /// with the god (<see cref="GodManager.ExposeData"/>).
+    /// </summary>
+    public sealed class EraGoalWatch : IExposable
+    {
+        /// <summary>Days a condition's reading may stand still before its stall is news. Half a year (a year is 60
+        /// days): long enough that a slow month is not called a stall, short enough that the Industrial grid's
+        /// 138-day wait for Electricity is told in its first season. Unsourced; pinned by a test that a 29-day pause
+        /// sends nothing and a 30-day one sends one letter.</summary>
+        public const int StallDays = 30;
+
+        private const int BeatFirst = 1, BeatHalf = 2, BeatMet = 4;
+
+        private string? eraDefName;
+        private List<ConditionTrack> tracks = new List<ConditionTrack>();
+        private int lastDay = -1;
+        private Factions.RivalEraNotice rivals = new Factions.RivalEraNotice();
+
+        /// <summary>Lane L2's one hook line in <see cref="GodManager.ExposeData"/>: saves <paramref name="watch"/>,
+        /// and gives a save made before it an empty one.</summary>
+        public static void Look(ref EraGoalWatch watch)
+        {
+            EraGoalWatch? w = watch;
+            Scribe_Deep.Look(ref w, "eraGoals");
+            watch = w ?? new EraGoalWatch();
+        }
+
+        /// <summary>Whole days the reading of condition <paramref name="index"/> of <paramref name="era"/> has stood
+        /// still, from the day the town entered the era; 0 when this watch has not seen that era yet.</summary>
+        public int DaysUnchanged(EraDef era, int index)
+        {
+            if (era == null || era.defName != eraDefName || index < 0 || index >= tracks.Count) return 0;
+            int now = Find.TickManager.TicksGame;
+            return Math.Max(0, (now - tracks[index].changedAtTick) / GenDate.TicksPerDay);
+        }
+
+        /// <summary>Once a game day: notes each condition's reading, sends what is news. Called every god tick and
+        /// a no-op on all but the first of each day.</summary>
+        public void Tick(int now)
+        {
+            int day = now / GenDate.TicksPerDay;
+            if (day == lastDay) return;
+            lastDay = day;
+            Check(now);
+            rivals.Check();
+        }
+
+        /// <summary>The day's pass, ungated: public so a test can drive it.</summary>
+        public void Check(int now)
+        {
+            ResearchManager research = Find.ResearchManager;
+            EraDef? era = research.CurrentEra;
+            if (era == null) return;
+            EraConditionContext? context = null;
+
+            if (era.defName != eraDefName)
+            {
+                context = EraConditionContext.Now();
+                CloseEra(era, context);
+                OpenEra(era, context, now);
+                return;
+            }
+            if (research.NextEra == null || era.conditions.Count == 0) return;
+            context ??= EraConditionContext.Now();
+            if (!context.Measurable) return;
+
+            string town = TownName(context);
+            var beats = new List<string>();
+            string? headline = null;
+            for (int i = 0; i < era.conditions.Count && i < tracks.Count; i++)
+            {
+                EraCondition c = era.conditions[i];
+                ConditionTrack track = tracks[i];
+                float reading = c.Current(context);
+                if (Math.Abs(reading - track.reading) > 1e-4f)
+                {
+                    track.reading = reading;
+                    track.changedAtTick = now;
+                }
+
+                bool met = c.IsMet(context);
+                int beat = 0;
+                if (met && (track.announced & BeatMet) == 0) beat = BeatMet;
+                else if (!met && reading >= c.Target * 0.5f && (track.announced & BeatHalf) == 0) beat = BeatHalf;
+                else if (!met && reading > 0f && (track.announced & BeatFirst) == 0) beat = BeatFirst;
+                if (beat != 0)
+                {
+                    // A later beat covers the earlier ones it passed on the way.
+                    track.announced |= beat | (beat == BeatMet ? BeatHalf | BeatFirst : beat == BeatHalf ? BeatFirst : 0);
+                    string line = BeatLine(c, beat, reading, town, era);
+                    if (beat == BeatMet) line += " " + StillAsked(era, i, context);
+                    beats.Add(line);
+                    headline ??= BeatHeadline(c, beat, town);
+                    Find.Storyteller.RecordChronicle("Milestone: " + line);
+                }
+
+                if (!met && now - track.changedAtTick >= StallDays * GenDate.TicksPerDay)
+                {
+                    EraConditionBlocker why = EraConditionBlockers.Explain(c, context);
+                    if (why.Blocker != null && why.Key != track.stallCause)
+                    {
+                        track.stallCause = why.Key;
+                        SendStall(c, era, town, reading, (now - track.changedAtTick) / GenDate.TicksPerDay, why);
+                    }
+                }
+            }
+
+            if (beats.Count > 0)
+            {
+                string label = beats.Count == 1 ? headline! : "Milestones at " + town;
+                Find.LetterStack.ReceiveLetter(label, string.Join("\n\n", beats), EraGoalLetterDefOf.EraMilestone);
+            }
+        }
+
+        /// <summary>The era the watch was tracking is over: a condition met on the day of the turn, before this
+        /// watch's daily look, still gets its milestone line in the chronicle. No letter: the era letter is the
+        /// day's news.</summary>
+        private void CloseEra(EraDef now, EraConditionContext context)
+        {
+            if (eraDefName == null) return;
+            EraDef? old = DefDatabase<EraDef>.GetNamedSilentFail(eraDefName);
+            if (old == null || old.order >= now.order || !context.Measurable) return;
+            string town = TownName(context);
+            for (int i = 0; i < old.conditions.Count && i < tracks.Count; i++)
+            {
+                if ((tracks[i].announced & BeatMet) != 0) continue;
+                EraCondition c = old.conditions[i];
+                Find.Storyteller.RecordChronicle("Milestone: " + BeatLine(c, BeatMet, c.Current(context), town, old)
+                    + " It was the last thing the " + GodManager.AgeName(old) + " asked.");
+            }
+        }
+
+        /// <summary>Starts watching <paramref name="era"/>: what is already true makes no beat.</summary>
+        private void OpenEra(EraDef era, EraConditionContext context, int now)
+        {
+            eraDefName = era.defName;
+            tracks = new List<ConditionTrack>();
+            for (int i = 0; i < era.conditions.Count; i++)
+            {
+                EraCondition c = era.conditions[i];
+                var track = new ConditionTrack { changedAtTick = now };
+                if (context.Measurable)
+                {
+                    float reading = c.Current(context);
+                    track.reading = reading;
+                    if (reading > 0f) track.announced |= BeatFirst;
+                    if (reading >= c.Target * 0.5f) track.announced |= BeatHalf;
+                    if (c.IsMet(context)) track.announced |= BeatMet;
+                }
+                tracks.Add(track);
+            }
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Words.
+        // ------------------------------------------------------------------------------------------------
+
+        private static string BeatHeadline(EraCondition c, int beat, string town) => c switch
+        {
+            EraCondition_Building b when beat == BeatMet => Cap(BuildingName(b)) + " stands at " + town,
+            EraCondition_Made m when beat == BeatFirst => "The first " + Thing(m) + " is " + m.verb + " at " + town,
+            EraCondition_PoweredDays when beat == BeatFirst => "The lamps are lit at " + town,
+            _ when beat == BeatMet => "An ask of the age is met at " + town,
+            _ when beat == BeatHalf => "Halfway, at " + town,
+            _ => "A start, at " + town,
+        };
+
+        /// <summary>One beat in plain words, with the town, the numbers and the age: "The first bronze is cast at
+        /// Bramblemarsh: 10 of the 50 the Bronze age asks for."</summary>
+        internal static string BeatLine(EraCondition c, int beat, float reading, string town, EraDef era)
+        {
+            string age = GodManager.AgeName(era);
+            int n = (int)Math.Floor(reading);
+            switch (c)
+            {
+                case EraCondition_Made m:
+                    return beat switch
+                    {
+                        BeatFirst => "The first " + Thing(m) + " is " + m.verb + " at " + town + ": " + n + " of the " + m.count + " the " + age + " asks for.",
+                        BeatHalf => "Half the " + Thing(m) + " the " + age + " asks for is " + m.verb + " at " + town + ": " + n + " of " + m.count + ".",
+                        _ => m.count + " " + Thing(m) + " " + m.verb + " at " + town + ": the " + age + "'s ask is met.",
+                    };
+                case EraCondition_PoweredDays p:
+                    return beat switch
+                    {
+                        BeatFirst => "The lamps are lit at " + town + ": the grid has served its first day of the " + p.days + " the " + age + " asks for.",
+                        BeatHalf => "The grid at " + town + " has served " + n + " of the " + p.days + " days the " + age + " asks for.",
+                        _ => "The grid at " + town + " has served " + p.days + " days: the " + age + "'s ask is met.",
+                    };
+                case EraCondition_Building b when beat == BeatMet:
+                    return Cap(BuildingName(b)) + " stands at " + town + ": the " + age + "'s ask is met.";
+                case EraCondition_Building b:
+                    return n + " of the " + b.count + " " + (b.label ?? "buildings") + " the " + age + " asks for stand at " + town + ".";
+                default:
+                    string state = God.View.EraConditionLine.StateFor(reading, beat == BeatMet, c.Unit);
+                    return beat switch
+                    {
+                        BeatMet => c.Label + " at " + town + ": " + state + ". The " + age + "'s ask is met.",
+                        BeatHalf => "Halfway to \"" + c.Label + "\" at " + town + ": " + state + ".",
+                        _ => "A start on \"" + c.Label + "\" at " + town + ": " + state + ".",
+                    };
+            }
+        }
+
+        /// <summary>After a met beat, what the age still asks: the other unmet conditions by name, or the research
+        /// left.</summary>
+        private static string StillAsked(EraDef era, int except, EraConditionContext context)
+        {
+            var unmet = new List<string>();
+            for (int i = 0; i < era.conditions.Count; i++)
+            {
+                if (i != except && !era.conditions[i].IsMet(context)) unmet.Add("\"" + era.conditions[i].Label + "\"");
+            }
+            if (unmet.Count > 0) return "Still asked: " + string.Join(", ", unmet) + ".";
+            IReadOnlyList<ResearchProjectDef> gates = era.SpineProjects.Count == 0 ? era.Projects : era.SpineProjects;
+            int left = 0;
+            for (int i = 0; i < gates.Count; i++)
+            {
+                if (!gates[i].IsFinished) left++;
+            }
+            return left == 0
+                ? "Every ask of the " + GodManager.AgeName(era) + " is met."
+                : "Every other ask of the " + GodManager.AgeName(era) + " is met; " + left + " of its research project" + (left == 1 ? "" : "s") + " remain" + (left == 1 ? "s" : "") + ".";
+        }
+
+        private static void SendStall(EraCondition c, EraDef era, string town, float reading, int days, EraConditionBlocker why)
+        {
+            string state = God.View.EraConditionLine.StateFor(reading, false, c.Unit);
+            string text = "\"" + c.Label + "\" has stood at " + state + " for " + days + " days at " + town + ". "
+                + Cap(why.Blocker!) + "."
+                + (why.Lever != null ? " " + Cap(why.Lever) + "." : "");
+            string label = "The " + GodManager.AgeName(era) + " waits on " + Noun(c);
+            Find.LetterStack.ReceiveLetter(label, text, EraGoalLetterDefOf.EraStall);
+            Find.Storyteller.RecordChronicle("Stalled: \"" + c.Label + "\" at " + state + " for " + days + " days; " + why.Blocker + ".");
+        }
+
+        /// <summary>What the age waits on, as a noun for the stall letter's headline.</summary>
+        private static string Noun(EraCondition c) => c switch
+        {
+            EraCondition_Made m => Thing(m),
+            EraCondition_PoweredDays => "its grid",
+            EraCondition_Building b => BuildingName(b),
+            EraCondition_Housed => "its roofs",
+            EraCondition_FoodStores => "its stores",
+            EraCondition_Population => "its people",
+            _ => "the town",
+        };
+
+        private static string Thing(EraCondition_Made m) =>
+            m.things.Count > 0 ? m.things[0].label ?? m.things[0].defName : "goods";
+
+        private static string BuildingName(EraCondition_Building b)
+        {
+            if (b.label != null) return b.label;
+            string label = b.things.Count > 0 ? b.things[0].label ?? b.things[0].defName : "building";
+            return ("aeiou".IndexOf(char.ToLowerInvariant(label[0])) >= 0 ? "an " : "a ") + label;
+        }
+
+        private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+        /// <summary>The town the news is about: the first measured settlement's name.</summary>
+        internal static string TownName(EraConditionContext context) => TownName(context.Settlements);
+
+        /// <summary>The first of <paramref name="settlements"/> with a name.</summary>
+        internal static string TownName(IReadOnlyList<World.Settlement> settlements)
+        {
+            for (int i = 0; i < settlements.Count; i++)
+            {
+                string name = settlements[i].name;
+                if (!string.IsNullOrEmpty(name)) return name;
+            }
+            return "the town";
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref eraDefName, "era");
+            List<ConditionTrack>? list = tracks;
+            Scribe_Collections.Look(ref list, "conditions", LookMode.Deep);
+            tracks = list ?? new List<ConditionTrack>();
+            Scribe_Values.Look(ref lastDay, "lastDay", -1);
+            Factions.RivalEraNotice? r = rivals;
+            Scribe_Deep.Look(ref r, "rivals");
+            rivals = r ?? new Factions.RivalEraNotice();
+        }
+
+        /// <summary>One condition's last reading, when it last moved, which beats are told and the cause its last
+        /// stall letter named.</summary>
+        private sealed class ConditionTrack : IExposable
+        {
+            public float reading;
+            public int changedAtTick;
+            public int announced;
+            public string? stallCause;
+
+            public void ExposeData()
+            {
+                Scribe_Values.Look(ref reading, "reading");
+                Scribe_Values.Look(ref changedAtTick, "changedAtTick");
+                Scribe_Values.Look(ref announced, "announced");
+                Scribe_Values.Look(ref stallCause, "stallCause");
+            }
+        }
+    }
+
+    [DefOf]
+    public static class EraGoalLetterDefOf
+    {
+        /// <summary>An era condition first moved, reached half, or was met (<see cref="EraGoalWatch"/>).</summary>
+        public static LetterDef EraMilestone = null!;
+
+        /// <summary>An era condition has stood still for a season, and here is why (<see cref="EraGoalWatch"/>).</summary>
+        public static LetterDef EraStall = null!;
+
+        /// <summary>The world has moved into an age the town has not reached (<see cref="Factions.RivalEraNotice"/>).</summary>
+        public static LetterDef RivalEraNews = null!;
+    }
+}
