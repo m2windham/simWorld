@@ -358,6 +358,7 @@ namespace SimWorld.Director
                     return "They held the field for " + hours + (hours == 1 ? " hour" : " hours") + ", lost "
                         + (a.raidersFell == 1 ? "one" : a.raidersFell.ToString(CultureInfo.InvariantCulture)) + ", and gave up and went home.";
                 default:
+                    if (a.raidersFell <= 0) return a.bandGone ? "None of them fell before they left." : "They are still about.";
                     return a.bandGone ? Capital(fell) + " before they left." : Capital(fell) + " and the rest are still about.";
             }
         }

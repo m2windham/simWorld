@@ -11,7 +11,40 @@ namespace SimWorld.Factions
         /// <summary>How many of the owed dead are named; the rest are counted.</summary>
         public const int NamesKept = 3;
 
-        public Faction? faction;
+        // The people is kept by its load id, not as a save reference: the ledger lives in the storyteller, which is
+        // saved and loaded on its own as well as inside a game, and a debt must not make that load fail for want of
+        // the faction list beside it. Looked up when first asked for (the faction manager is loaded by then).
+        private string factionId = "";
+        private Faction? factionCache;
+
+        /// <summary>The people this debt is kept with.</summary>
+        public Faction? faction
+        {
+            get
+            {
+                if (factionCache == null && factionId.Length > 0) factionCache = Lookup(factionId);
+                return factionCache;
+            }
+            set
+            {
+                factionCache = value;
+                factionId = value?.GetUniqueLoadID() ?? "";
+            }
+        }
+
+        /// <summary>The load id of <see cref="faction"/>, kept even while the faction itself is not yet loaded.</summary>
+        public string FactionId => factionId;
+
+        private static Faction? Lookup(string id)
+        {
+            IReadOnlyList<Faction>? all = Find.FactionManager?.AllFactionsListForReading;
+            if (all == null) return null;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].GetUniqueLoadID() == id) return all[i];
+            }
+            return null;
+        }
 
         /// <summary>Our people they have killed, ever.</summary>
         public int ourDeadEver;
@@ -84,7 +117,8 @@ namespace SimWorld.Factions
 
         public void ExposeData()
         {
-            Scribe_References.Look(ref faction, "faction");
+            Scribe_Values.Look(ref factionId, "faction", "");
+            if (Scribe.mode == LoadSaveMode.LoadingVars) factionCache = null;
             Scribe_Values.Look(ref ourDeadEver, "ourDeadEver");
             Scribe_Values.Look(ref theirDeadEver, "theirDeadEver");
             Scribe_Values.Look(ref owed, "owed");
@@ -135,7 +169,7 @@ namespace SimWorld.Factions
             if (faction == null) return null;
             for (int i = 0; i < debts.Count; i++)
             {
-                if (ReferenceEquals(debts[i].faction, faction)) return debts[i];
+                if (debts[i].FactionId == faction.GetUniqueLoadID()) return debts[i];
             }
             return null;
         }
@@ -224,7 +258,7 @@ namespace SimWorld.Factions
             List<BloodDebt>? list = debts;
             Scribe_Collections.Look(ref list, "debts", LookMode.Deep);
             debts = list ?? new List<BloodDebt>();
-            if (Scribe.mode == LoadSaveMode.PostLoadInit) debts.RemoveAll(d => d == null || d.faction == null);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) debts.RemoveAll(d => d == null || d.FactionId.Length == 0);
         }
     }
 }
