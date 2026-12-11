@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using SimWorld.Sim;
 
 namespace SimWorld.Conditions
@@ -58,19 +59,84 @@ namespace SimWorld.Conditions
         /// again on load (RimWorld: <c>GameCondition.Init</c>).</summary>
         public virtual void Init()
         {
+            MarkImpactBaseline();
         }
+
+        /// <summary>Nutrition already laid at this condition's def's door when it began, so its end can say
+        /// what this one spell cost; -1 when never taken (a subclass whose <see cref="Init"/> skips the base, or
+        /// a save from before this field), read as nothing denied.</summary>
+        public float nutritionDeniedAtStart = -1f;
+
+        /// <summary>Takes the baseline <see cref="nutritionDeniedAtStart"/> from the storyteller's ledger.</summary>
+        public void MarkImpactBaseline()
+        {
+            string? source = def?.defName;
+            nutritionDeniedAtStart = Find.Storyteller.resourceImpact.NutritionDeniedBy(source);
+        }
+
+        /// <summary>Nutrition this spell has kept off the harvest so far (<see cref="Director.ResourceImpactLedger"/>).</summary>
+        public float NutritionDeniedSinceStart =>
+            nutritionDeniedAtStart < 0f ? 0f
+                : System.Math.Max(0f, Find.Storyteller.resourceImpact.NutritionDeniedBy(def?.defName) - nutritionDeniedAtStart);
+
+        /// <summary>A spell that cost less than this many days of the town's food ends without a letter.</summary>
+        public const float LetterWorthyFoodDays = 0.5f;
 
         /// <summary>
         /// Called once, as the condition is removed — by expiry or by hand (RimWorld:
-        /// <c>GameCondition.End</c>). The base sends <see cref="GameConditionDef.endMessage"/>, so a player
-        /// told a heat wave started is also told it stopped; RimWorld sends that as a transient message and
-        /// this port has no message channel, only <see cref="Letters.LetterStack"/>, so it arrives as a
-        /// letter of the same <see cref="GameConditionDef.letterDef"/> the start used.
+        /// <c>GameCondition.End</c>, which sends <see cref="GameConditionDef.endMessage"/> as a transient
+        /// message). This port has no message channel, and a letter that says only "the heat wave has passed"
+        /// tells the player nothing they can use: the Dec 11 playtest had 18 of them in a run, none saying what
+        /// the weather cost. So the end is told one of two ways:
+        /// <list type="bullet">
+        /// <item>When the spell kept a real amount off the harvest (half a day of the town's food or more), a
+        /// letter of the start's own <see cref="GameConditionDef.letterDef"/> says how long it lasted and what
+        /// it cost, in days of food for the people there are.</item>
+        /// <item>Otherwise it is one line in the season's dispatch (<see cref="Letters.SeasonDispatch"/>).</item>
+        /// </list>
+        /// Real-life analogue: nobody announced that a heat wave was over; the chroniclers of 1315 and 1846
+        /// wrote down what the harvest came to.
         /// </summary>
         public virtual void End()
         {
-            if (def?.endMessage == null || def.letterDef == null) return;
-            Find.LetterStack.ReceiveLetter(def.LabelCap, def.endMessage, def.letterDef);
+            if (def?.endMessage == null) return;
+            float days = TicksPassed / (float)GenDate.TicksPerDay;
+            string? cost = CostSentence(NutritionDeniedSinceStart);
+            if (cost != null && def.letterDef != null)
+            {
+                string text = def.endMessage + " It lasted " + DaysText(days) + ". " + cost;
+                Find.LetterStack.ReceiveLetter(def.LabelCap + " over", text, def.letterDef);
+                return;
+            }
+            Find.Storyteller.seasonDispatch.NoteWeather(DispatchLine(days));
+        }
+
+        /// <summary>"It kept about 4 days of food for our 42 people off the harvest.", or null when the cost
+        /// is under <see cref="LetterWorthyFoodDays"/> or there is nobody to feed.</summary>
+        public static string? CostSentence(float nutritionDenied)
+        {
+            if (nutritionDenied <= 0f) return null;
+            int people = Research.EraConditionContext.Now().Citizens;
+            if (people <= 0) people = Director.StorytellerPawnEvents.LivingMemberCount();
+            if (people <= 0) return null;
+            float foodDays = nutritionDenied / (people * Needs.Need_Food.BaseFoodFallPerTick * GenDate.TicksPerDay);
+            if (foodDays < LetterWorthyFoodDays) return null;
+            return "It kept about " + DaysText(foodDays) + " of food for our " + people.ToString(CultureInfo.InvariantCulture)
+                + (people == 1 ? " person" : " people") + " off the harvest.";
+        }
+
+        /// <summary>"a heat wave of 3 days", or "a dry thunderstorm" for a spell shorter than a day.</summary>
+        public string DispatchLine(float days)
+        {
+            string label = def?.label ?? def?.defName ?? GetType().Name;
+            string article = label.Length > 0 && "aeiouAEIOU".IndexOf(label[0]) >= 0 ? "an " : "a ";
+            return days >= 1f ? article + label + " of " + DaysText(days) : article + label;
+        }
+
+        private static string DaysText(float days)
+        {
+            string n = days.ToString(days < 10f ? "0.#" : "0", CultureInfo.InvariantCulture);
+            return n == "1" ? "1 day" : n + " days";
         }
 
         /// <summary>Once per game tick, from the manager that owns this condition. See the class doc.</summary>
@@ -109,6 +175,7 @@ namespace SimWorld.Conditions
             def = d!;
             Scribe_Values.Look(ref startTick, "startTick");
             Scribe_Values.Look(ref duration, "duration", PermanentDuration);
+            Scribe_Values.Look(ref nutritionDeniedAtStart, "nutritionDeniedAtStart", -1f);
         }
     }
 
