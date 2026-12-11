@@ -141,10 +141,12 @@ namespace SimWorld.Economy
             if (!anyLever)
             {
                 Find.LetterStack?.ReceiveLetter(letter.label, letter.text, LetterDefOf.NegativeEvent);
+                FoodWatch.Current.For(settlement.tile).shortReckoningTick = Find.TickManager.TicksGame;
                 return null;
             }
             letter.SetTimeout((int)(AnswerDays * GenDate.TicksPerDay), null);
             Find.LetterStack?.ReceiveLetter(letter);
+            FoodWatch.Current.For(settlement.tile).shortReckoningTick = Find.TickManager.TicksGame;
             return letter;
         }
     }

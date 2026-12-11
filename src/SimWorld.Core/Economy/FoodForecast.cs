@@ -81,8 +81,9 @@ namespace SimWorld.Economy
             {
                 Map.Map? map = towns[i].InteriorMap;
                 if (map == null) continue;
-                RunDay(towns[i], map);
+                // The reckoning first: a short harvest found today keeps the day's recovery out of the letters.
                 HarvestReckoning.RunDay(towns[i], map);
+                RunDay(towns[i], map);
             }
         }
 
@@ -285,7 +286,10 @@ namespace SimWorld.Economy
             string text = "Recovery: the stores at " + settlement.name + " hold to the harvest. They stand at "
                 + Days(r.DaysOfFood) + " of food, " + holds
                 + (float.IsInfinity(r.DaysToHarvest) ? "." : ", and " + HarvestCalendar.CropWord(crop) + " is " + AboutDays(r.DaysToHarvest) + " off.");
-            Find.LetterStack?.ReceiveLetter("The stores will hold: " + settlement.name, text, LetterDefOf.PositiveEvent);
+            // The near harvest is safe, but if the reckoning has just said the winter is not, a cheerful letter
+            // beside it would read as a contradiction: the chronicle keeps the recovery instead.
+            bool shortToday = entry.shortReckoningTick >= 0 && Find.TickManager.TicksGame - entry.shortReckoningTick < GenDate.TicksPerDay;
+            if (!shortToday) Find.LetterStack?.ReceiveLetter("The stores will hold: " + settlement.name, text, LetterDefOf.PositiveEvent);
             Find.Storyteller?.RecordChronicle("Recovery: the stores at " + settlement.name + " hold to the harvest.");
 
             if (entry.lowestTick >= 0 && entry.lowestDaysOfFood <= FoodForecastTuning.CloseCallDays)

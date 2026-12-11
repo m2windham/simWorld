@@ -173,5 +173,25 @@ namespace SimWorld.Tests.Economy
             }
             Assert.Equal(2, held);
         }
+
+        [Fact]
+        public void A_recovery_on_the_day_of_a_short_harvest_goes_to_the_chronicle_not_the_letters()
+        {
+            (Settlement town, CoreMap map) = Town();
+            var watch = global::SimWorld.Economy.FoodWatch.Current.For(town.tile);
+            // Warned earlier; the stores have since held for days, so today would bring the recovery letter.
+            watch.warned = true;
+            watch.safeDays = global::SimWorld.Economy.FoodForecastTuning.RecoveryDays;
+            Stock(town, map, Winter(map) / 3f);
+            for (int d = 0; d <= global::SimWorld.Economy.FoodForecastTuning.TrendDays; d++) watch.readings.Add(town.StoreCountOf(Meal) * Meal.ingestible!.nutrition);
+
+            Assert.NotNull(HarvestReckoning.Reckon(town, map, null));
+            global::SimWorld.Economy.FoodForecast.RunDay(town, map);
+
+            Assert.Single(Short());
+            Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.label.StartsWith("The stores will hold", System.StringComparison.Ordinal));
+            Assert.True(Chronicled("Recovery: the stores at Barleycombe"));
+            Assert.False(watch.warned);
+        }
     }
 }

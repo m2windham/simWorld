@@ -97,6 +97,10 @@ namespace SimWorld.Economy
             /// <summary>The year whose harvest was last reckoned, <see cref="int.MinValue"/> for none.</summary>
             public int reckonedYear = int.MinValue;
 
+            /// <summary>Tick of the last short-harvest letter, -1 for none: a recovery the same day goes to the
+            /// chronicle only, since the town has just been told the winter is the danger.</summary>
+            public int shortReckoningTick = -1;
+
             public void ExposeData()
             {
                 Scribe_Values.Look(ref tile, "tile", -1);
@@ -114,6 +118,7 @@ namespace SimWorld.Economy
                 Scribe_Values.Look(ref lowestDaysOfFood, "lowestDaysOfFood", float.MaxValue);
                 Scribe_Values.Look(ref lowestTick, "lowestTick", -1);
                 Scribe_Values.Look(ref reckonedYear, "reckonedYear", int.MinValue);
+                Scribe_Values.Look(ref shortReckoningTick, "shortReckoningTick", -1);
             }
         }
     }
