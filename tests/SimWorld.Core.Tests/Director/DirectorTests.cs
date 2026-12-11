@@ -549,9 +549,11 @@ namespace SimWorld.Tests.Director
             var storyteller = new global::SimWorld.Director.Storyteller();
             Find.Storyteller = storyteller;
 
-            storyteller.RecordChronicle("Birth: Ada joins family 1.");
+            storyteller.RecordChronicle("Birth: Ada Westerly, daughter of Ines and Holt.");
+            storyteller.RecordChronicle("Wedding: Ines and Holt wed.");
+            storyteller.RecordChronicle("Accession: Holt takes the stewardship of Bramblemarsh.");
+            // Lane L4: the first of a routine kind (an edict, a finished project) is no longer a moment.
             storyteller.RecordChronicle("Edict issued: Hunter's Mandate.");
-            storyteller.RecordChronicle("Edict rescinded: Hunter's Mandate.");
 
             Assert.Equal(3, storyteller.Moments.Count);
         }
