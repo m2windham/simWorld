@@ -80,6 +80,7 @@ namespace SimWorld.Director
             if (LastArrival != null)
             {
                 LastTrader = LastArrival;
+                SendArrivalLetter(LastArrival, faction, kind);
             }
             else
             {
@@ -88,6 +89,52 @@ namespace SimWorld.Director
                 LastTrader = trader;
             }
             return true;
+        }
+
+        /// <summary>How many kinds of goods the arrival letter names.</summary>
+        public const int GoodsNamed = 3;
+
+        /// <summary>
+        /// Tells the player a caravan has come: who, to which settlement, what it mainly carries (its three
+        /// largest holdings by value), how much silver it has to buy with, and how long it stays. Trade is a
+        /// lever with a deadline, so the letter goes out at once: the Dec 11 playtest had 139 caravans arrive
+        /// in silence. Real-life analogue: fairs and market days were proclaimed, with what was for sale.
+        /// </summary>
+        private static void SendArrivalLetter(TraderCaravan caravan, Faction faction, TraderKindDef kind)
+        {
+            Settlement? host = Find.World?.worldObjects.OfType<Settlement>().FirstOrDefault(s => s.tile == caravan.tile);
+            Find.LetterStack?.ReceiveLetter(
+                "Caravan: " + (string.IsNullOrEmpty(faction.name) ? kind.LabelCap : faction.name),
+                ArrivalText(caravan, faction, kind, host?.name),
+                Letters.CalendarLetterDefOf.CaravanArrival);
+        }
+
+        /// <summary>The arrival letter's text; see <see cref="SendArrivalLetter"/>.</summary>
+        public static string ArrivalText(TraderCaravan caravan, Faction faction, TraderKindDef kind, string? hostName)
+        {
+            string who = kind.label ?? kind.defName;
+            string article = who.Length > 0 && "aeiouAEIOU".IndexOf(who[0]) >= 0 ? "An " : "A ";
+            string from = string.IsNullOrEmpty(faction.name) ? "" : " from " + faction.name;
+            string where = string.IsNullOrEmpty(hostName) ? "" : " to " + hostName;
+            float days = caravan.TicksUntilDeparture / (float)GenDate.TicksPerDay;
+            string stay = days.ToString(days < 10f ? "0.#" : "0", System.Globalization.CultureInfo.InvariantCulture);
+
+            int silver = 0;
+            var goods = new List<(string label, float value)>();
+            foreach ((ThingDef def, int count) in caravan.Goods)
+            {
+                if (def == EconomyThingDefOf.Silver) { silver += count; continue; }
+                goods.Add((def.label ?? def.defName, TradeUtility.BaseMarketValue(def) * count));
+            }
+            List<string> top = goods.OrderByDescending(g => g.value).ThenBy(g => g.label, System.StringComparer.Ordinal)
+                .Select(g => g.label).Distinct().Take(GoodsNamed).ToList();
+
+            string text = article + who + from + " has come" + where + " and will stay about " + stay + (stay == "1" ? " day." : " days.");
+            text += top.Count > 0 ? " It carries mostly " + Letters.SeasonDispatch.ListOf(top, GoodsNamed) + "," : " It carries little to sell,";
+            text += silver > 0
+                ? " and has " + silver.ToString(System.Globalization.CultureInfo.InvariantCulture) + " silver to buy from us."
+                : " and no silver to buy anything from us.";
+            return text;
         }
 
         /// <summary>Puts the caravan on the settlement the director picks, or returns null when this firing
