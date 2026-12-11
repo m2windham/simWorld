@@ -18,8 +18,14 @@
     <category>Misc</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_Earthquake</workerClass>
-    <baseChance>0.4</baseChance>
-    <minRefireDays>20</minRefireDays>
+    <!-- How often, from real life rather than RimWorld (which has no earthquake): a quake that brings down a
+         sixth to nearly half of what a settlement has built is a major local disaster, the kind even the most
+         seismic places see once in decades. At 0.4 and a 20-day gap it struck a settlement every 30 to 60 days
+         in a play-style playtest, 16 quakes in four runs of 150 days: no longer a disaster anyone remembers,
+         just weather that knocks walls down. At most once in four years (a game year is 60 days) and rarer
+         among the other misc events, a run sees one or two, and each is a story. This port's own numbers. -->
+    <baseChance>0.1</baseChance>
+    <minRefireDays>240</minRefireDays>
   </IncidentDef>
 
 </Defs>
