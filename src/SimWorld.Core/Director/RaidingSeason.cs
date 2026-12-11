@@ -47,17 +47,28 @@ namespace SimWorld.Director
 
         /// <summary>Whether the raiding season is closed now for <paramref name="target"/>. False with no world to
         /// place it on (a test pose without a planet).</summary>
-        public static bool InLull(IIncidentTarget? target)
+        public static bool InLull(IIncidentTarget? target) => InLull(target, 0);
+
+        /// <summary>Whether the raiding season is closed for <paramref name="target"/> <paramref name="aheadTicks"/>
+        /// from now, in today's era.</summary>
+        public static bool InLull(IIncidentTarget? target, int aheadTicks)
         {
             if (!(target is CivilizationTarget civ)) return false;
             World.World? world = Find.World;
             if (world?.grid == null || civ.Tile < 0 || civ.Tile >= world.grid.TilesCount) return false;
             (double latitude, double longitude) = world.grid.LongLatOf(civ.Tile);
-            return InLull(Find.TickManager.TicksAbs, (float)latitude, (float)longitude, Find.ResearchManager.CurrentEra);
+            return InLull(Find.TickManager.TicksAbs + aheadTicks, (float)latitude, (float)longitude, Find.ResearchManager.CurrentEra);
         }
 
-        /// <summary>Called once per storyteller interval: tells the player when the season turns.</summary>
-        public void SeasonTick(IIncidentTarget? target) => SeasonTick(InLull(target));
+        /// <summary>Called once per storyteller interval: tells the player when the season turns. A game that opens
+        /// on winter's last day says nothing of winter: a playtest opened with "No raiders will come until spring"
+        /// and "The raiding season opens" on the same first day, the second contradicting the first within hours.</summary>
+        public void SeasonTick(IIncidentTarget? target)
+        {
+            bool lull = InLull(target);
+            if (lull && !announcedOnce && !InLull(target, GenDate.TicksPerDay)) return;
+            SeasonTick(lull);
+        }
 
         /// <summary>The season-turn bookkeeping, given whether the lull holds now.</summary>
         public void SeasonTick(bool lull)

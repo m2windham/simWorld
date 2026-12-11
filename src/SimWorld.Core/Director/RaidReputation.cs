@@ -90,9 +90,9 @@ namespace SimWorld.Director
         {
             string band = string.IsNullOrEmpty(from) ? "The band" : "The band from " + from;
             string days = QuietDays(remembered).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
-            string text = band + " went home beaten, the " + Ordinal(remembered) + " this year, and they will tell everyone "
+            string text = band + " went home beaten, the " + Ordinal(remembered) + " in the past year, and they will tell everyone "
                 + "why. Raiders look for easier taking: for about " + days + " days nobody will try us.";
-            Find.Storyteller?.RecordChronicle("Renown: " + remembered + " raids beaten off this year; raiders keep away.");
+            Find.Storyteller?.RecordChronicle("Renown: " + remembered + " raids beaten off in the past year; raiders keep away.");
             Find.LetterStack?.ReceiveLetter("Word of the defence spreads", text, LetterDefOf.PositiveEvent);
         }
 
