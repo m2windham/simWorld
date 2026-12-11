@@ -86,7 +86,48 @@ namespace SimWorld.AI.Group
         {
             this.assaulterFaction = assaulterFaction;
             this.canTimeoutOrFlee = canTimeoutOrFlee;
+            raidDeathsAtStart = RaidDeathsSoFar();
         }
+
+        /// <summary>Raid deaths in the ledger when this raid began, so its own toll can be told apart.</summary>
+        private int raidDeathsAtStart = -1;
+
+        private static int RaidDeathsSoFar() =>
+            Find.Storyteller?.deaths.AttributedTo(Director.IncidentDefOf.RaidEnemy?.defName) ?? 0;
+
+        /// <summary>
+        /// The defenders this raid put down: the people it has killed so far, and those of the map's own people still
+        /// lying wounded (not babies, who are always down). Read as the band leaves.
+        /// </summary>
+        internal int DefendersFallen(Lord lord)
+        {
+            int dead = raidDeathsAtStart >= 0 ? System.Math.Max(0, RaidDeathsSoFar() - raidDeathsAtStart) : 0;
+            int wounded = 0;
+            var map = lord.Map;
+            if (map != null)
+            {
+                Factions.Faction? home = Find.FactionManager?.OfPlayer;
+                System.Collections.Generic.IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawnsSpawned;
+                for (int i = 0; i < pawns.Count; i++)
+                {
+                    Pawn p = pawns[i];
+                    if (p.Dead || !p.RaceProps.Humanlike || home == null || p.Faction != home) continue;
+                    if (p.health.DownedOtherThanByAge) wounded++;
+                }
+            }
+            return dead + wounded;
+        }
+
+        /// <summary>
+        /// Whether word of this raid spreads as a defeat for the raiders. They broke or were wiped out
+        /// (<see cref="WasRepulsed"/>), and they did not leave more of the town's people dead or on the ground than
+        /// they lost themselves. A band that ran with three men down after cutting down twenty of twenty-six
+        /// defenders did not "go home beaten": every neighbour hears that the place is there for the taking. A
+        /// playtest's town lost 21 of 26 to one raid and the same day was told "3 raids beaten off this year;
+        /// raiders keep away".
+        /// </summary>
+        internal bool BeatenOff(Lord lord) =>
+            WasRepulsed(lord) && DefendersFallen(lord) <= lord.numPawnsLostViolently;
 
         public Faction? AssaulterFaction => assaulterFaction;
 
@@ -122,7 +163,7 @@ namespace SimWorld.AI.Group
         public override void Notify_PawnExitedMap(Lord lord, Pawn pawn)
         {
             if (!(lord.CurLordToil is LordToil_ExitMap)) return;
-            Map.Map? map = lord.Map;
+            var map = lord.Map;
             if (map == null || assaulterFaction == null) return;
             int herd = Director.RaidSpoils.HerdWithinReach(map, null, assaulterFaction).Count;
             int allowed = (int)((herd + livestockTaken) * Director.RaidSpoils.MaxShareOfHerdTaken) - livestockTaken;
@@ -143,7 +184,7 @@ namespace SimWorld.AI.Group
         /// <summary>The town is told what the raid drove off, once, as the last raider goes.</summary>
         public override void Notify_LordDissolving(Lord lord)
         {
-            if (assaulterFaction != null && assaulterFaction.def.humanlikeFaction && WasRepulsed(lord))
+            if (assaulterFaction != null && assaulterFaction.def.humanlikeFaction && BeatenOff(lord))
                 Find.Storyteller?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction.name);
             if (livestockTaken <= 0 || assaulterFaction == null) return;
             string who = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
@@ -158,6 +199,7 @@ namespace SimWorld.AI.Group
             Scribe_References.Look(ref assaulterFaction, "assaulterFaction");
             Scribe_Values.Look(ref canTimeoutOrFlee, "canTimeoutOrFlee", true);
             Scribe_Values.Look(ref livestockTaken, "livestockTaken");
+            Scribe_Values.Look(ref raidDeathsAtStart, "raidDeathsAtStart", -1);
         }
     }
 }

@@ -83,8 +83,23 @@ namespace SimWorld.Director
             int remembered = repulseTicks.Count;
             int until = now + (int)(QuietDays(remembered) * GenDate.TicksPerDay);
             if (until > deterredUntilTick) deterredUntilTick = until;
-            if (remembered >= RenownedAt) Announce(remembered, from);
+            if (remembered >= RenownedAt && (remembered > lastAnnounced || lastAnnouncedTick < 0 || now - lastAnnouncedTick > MemoryTicks))
+            {
+                Announce(remembered, from);
+                lastAnnounced = remembered;
+                lastAnnouncedTick = now;
+            }
         }
+
+        /// <summary>
+        /// The count the last word of the defence gave, and when. The tally rolls with the year, so an old victory
+        /// can drop off the back as a new one comes in and the count stands still; a playtest town was told it
+        /// had beaten off "the third in the past year" on day 394 and again on day 407. Word spreads when the
+        /// tally climbs, or when a year has passed since the last time it was told; in between the quiet is still
+        /// bought, without a second letter saying the same thing.
+        /// </summary>
+        private int lastAnnounced;
+        private int lastAnnouncedTick = -1;
 
         private static void Announce(int remembered, string? from)
         {
@@ -116,6 +131,8 @@ namespace SimWorld.Director
             repulseTicks = ticks ?? new List<int>();
             Scribe_Values.Look(ref deterredUntilTick, "deterredUntilTick", -1);
             Scribe_Values.Look(ref repulsesEver, "repulsesEver");
+            Scribe_Values.Look(ref lastAnnounced, "lastAnnounced");
+            Scribe_Values.Look(ref lastAnnouncedTick, "lastAnnouncedTick", -1);
         }
     }
 }

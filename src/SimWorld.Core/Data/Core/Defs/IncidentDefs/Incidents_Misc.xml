@@ -59,6 +59,12 @@
     nothing before the industrial era can produce it. minEra/maxEra exist for exactly this — the rest of
     these incidents (weather, disease, visitors) happen to a civilization in any age, and are deliberately
     left ungated rather than given invented eras.
+
+    baseChance 0 until something carries it out. Fallout has no worker yet (no toxic buildup, nobody kept
+    indoors, no letter), so it "fired" 22 times across a playtest's industrial years and each time the chronicle
+    said "Toxic fallout" over a day on which nothing happened. A disaster nobody felt reads as a bug, and a
+    real one would send people indoors and sicken the ones who stayed out. The def stays, era gate and all, for
+    the worker that gives it teeth to raise this again.
   -->
   <IncidentDef>
     <defName>ToxicFallout</defName>
@@ -67,7 +73,7 @@
     <category>Misc</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_Placeholder</workerClass>
-    <baseChance>0.3</baseChance>
+    <baseChance>0</baseChance>
     <minEra>Industrial</minEra>
   </IncidentDef>
 

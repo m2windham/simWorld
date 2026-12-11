@@ -48,6 +48,18 @@ namespace SimWorld.Director
         private int seenRaidDeaths = -1;
         private int respiteUntilTick = -1;
         private int respitesGranted;
+        private bool announcePending;
+        private int pendingLost;
+        private int pendingBefore;
+        private int lastPendingLossTick = -1;
+
+        /// <summary>
+        /// How long the dying has to stop before the lull is announced. The lull itself opens the moment the losses
+        /// make a catastrophe, so no raid slips in; the letter waits until the count is settled. A raid's wounded
+        /// bleed out over the following hours, and a letter written at the seventh death of twenty-one ("the raids
+        /// have cost 7 of 26") was the playtest's own example of the game contradicting itself.
+        /// </summary>
+        public const int AnnounceAfterQuietTicks = GenDate.TicksPerDay;
 
         /// <summary>The tick the current lull ends, or -1 if there has never been one.</summary>
         public int RespiteUntilTick => respiteUntilTick;
@@ -76,8 +88,27 @@ namespace SimWorld.Director
             if (living == null) throw new ArgumentNullException(nameof(living));
             int raidDeaths = deaths.AttributedTo(IncidentDefOf.RaidEnemy?.defName);
             if (seenRaidDeaths < 0 || raidDeaths < seenRaidDeaths) seenRaidDeaths = raidDeaths;
-            for (; seenRaidDeaths < raidDeaths; seenRaidDeaths++) lossTicks.Add(now);
+            for (; seenRaidDeaths < raidDeaths; seenRaidDeaths++)
+            {
+                // A death while the catastrophe's letter is still waiting belongs to that catastrophe: the wounded
+                // of the same raid, bleeding out. It is counted there, not toward the next lull.
+                if (announcePending)
+                {
+                    pendingLost++;
+                    lastPendingLossTick = now;
+                }
+                else
+                {
+                    lossTicks.Add(now);
+                }
+            }
             lossTicks.RemoveAll(t => now - t > WindowTicks);
+
+            if (announcePending && now - lastPendingLossTick >= AnnounceAfterQuietTicks)
+            {
+                announcePending = false;
+                Announce(pendingLost, pendingBefore);
+            }
 
             if (InRespite(now) || lossTicks.Count == 0) return false;
             int before = Math.Max(0, living()) + lossTicks.Count;
@@ -85,10 +116,13 @@ namespace SimWorld.Director
 
             respiteUntilTick = now + RespiteTicks;
             respitesGranted++;
-            int lost = lossTicks.Count;
-            // These losses have bought their lull; the next one needs a fresh catastrophe.
+            // These losses have bought their lull; the next one needs a fresh catastrophe. The letter waits for
+            // the dying to stop (AnnounceAfterQuietTicks), so it gives the whole count.
+            pendingLost = lossTicks.Count;
+            pendingBefore = before;
+            lastPendingLossTick = now;
+            announcePending = true;
             lossTicks.Clear();
-            Announce(lost, before);
             return true;
         }
 
@@ -110,6 +144,10 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref seenRaidDeaths, "seenRaidDeaths", -1);
             Scribe_Values.Look(ref respiteUntilTick, "respiteUntilTick", -1);
             Scribe_Values.Look(ref respitesGranted, "respitesGranted");
+            Scribe_Values.Look(ref announcePending, "announcePending");
+            Scribe_Values.Look(ref pendingLost, "pendingLost");
+            Scribe_Values.Look(ref pendingBefore, "pendingBefore");
+            Scribe_Values.Look(ref lastPendingLossTick, "lastPendingLossTick", -1);
         }
     }
 }

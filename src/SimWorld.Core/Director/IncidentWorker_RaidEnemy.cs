@@ -194,7 +194,11 @@ namespace SimWorld.Director
                 // The raiders who fell were the band's own men (WarBand). On a watched map the death funnel charges
                 // each one as he falls; here the fight was one engagement, so it is charged once.
                 WarBand.ChargeLosses(faction, LastRaidSettlement.tile, LastRaidOutcome.Value.RaidersKilled);
-                if (LastRaidOutcome.Value.Repelled) Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
+                // Held, and at a price the neighbours would call a defence: a town that kept the band out but buried
+                // more of its own than it killed is not one raiders learn to leave alone (LordJob_AssaultColony.BeatenOff).
+                SettlementRaidOutcome held = LastRaidOutcome.Value;
+                if (held.Repelled && held.TotalLivesLost <= held.RaidersKilled)
+                    Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
                 parms.location = new Letters.EventLocation(LastRaidSettlement.tile);
                 SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
             }
