@@ -83,7 +83,8 @@ namespace SimWorld.Research
             if (era == null) return;
             EraConditionContext? context = null;
 
-            if (era.defName != eraDefName)
+            // A save whose era's asks changed since it was made (new content) starts the watch afresh for them.
+            if (era.defName != eraDefName || tracks.Count != era.conditions.Count)
             {
                 context = EraConditionContext.Now();
                 CloseEra(era, context);

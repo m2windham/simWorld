@@ -184,10 +184,12 @@ namespace SimWorld.Tests.Research
                 EraConditionLine made = outlook.Conditions.Single(c => c.Unit == EraConditionUnit.Made);
                 Assert.False(made.IsMet);
                 Assert.Equal(30f, made.Reading);
-                Assert.Equal("50 steel smelted: 30 made so far", made.Text);
+                // Lane L2: an unmet line names what it waits on after the reading.
+                Assert.StartsWith("50 steel smelted: 30 made so far; ", made.Text);
+                Assert.NotNull(made.Blocker);
                 EraConditionLine grid = outlook.Conditions.Single(c => c.Unit == EraConditionUnit.PoweredDays);
                 Assert.False(grid.IsMet);
-                Assert.Equal("A grid in service for 5 days: 0 days so far", grid.Text);
+                Assert.StartsWith("A grid in service for 5 days: none yet; waits on ", grid.Text);
 
                 Find.ResearchManager.Industry.Notify_Made(Def("Steel"), 20);
                 for (int i = 0; i <= GodTuning.GodTickIntervalTicks; i++) Find.TickManager.DoSingleTick();

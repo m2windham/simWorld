@@ -178,7 +178,10 @@ namespace SimWorld.Tests.God
             Assert.False(era.GatesAreWholeEra);
             // The era's conditions count toward the bar beside its gates (with no settlement to read, they hold).
             Assert.Equal(first.conditions.Count, era.Conditions.Count);
-            Assert.Equal((1f + era.Conditions.Count(c => c.IsMet)) / (spine.Count + era.Conditions.Count), era.Progress, 4);
+            // Lane L2 (honest bar): the research is one part, weighed by its points, and each condition is one part.
+            float points(ResearchProjectDef p) => p.baseCost * EraPacing.CostFactorFor(p);
+            Assert.Equal(points(spine[0]) / spine.Sum(points), era.ResearchProgress, 4);
+            Assert.Equal((era.ResearchProgress + era.Conditions.Count(c => c.IsMet)) / (1 + era.Conditions.Count), era.Progress, 4);
             Assert.Equal(leaves.Count + 1, era.EraProjectsFinished);
             // The old bar ran ahead of what turns the era; this one does not.
             Assert.True(snapshot.Civilization.EraProgress > era.Progress);
