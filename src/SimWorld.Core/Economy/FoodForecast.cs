@@ -312,7 +312,7 @@ namespace SimWorld.Economy
             if (entry.lowestTick >= 0 && entry.lowestDaysOfFood <= FoodForecastTuning.CloseCallDays)
             {
                 int day = entry.lowestTick / GenDate.TicksPerDay;
-                Find.Storyteller?.RecordChronicle("Close call: " + settlement.name + " was down to " + Days(entry.lowestDaysOfFood)
+                SimWorld.Director.CloseCalls.Note("FewestDaysOfFood", -entry.lowestDaysOfFood, settlement.name + " was down to " + Days(entry.lowestDaysOfFood)
                     + " of food on day " + Int(day) + ", and came through without going hungry.");
             }
         }

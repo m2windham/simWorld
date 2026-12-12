@@ -318,7 +318,11 @@ namespace SimWorld.Director
             if (a.beatenOff && owedBefore > 0 && a.raidersFell > a.deadCount)
                 avenged = blood.Avenge(faction, "beating off their raid on " + Where(a) + ", where " + a.raidersFell + " of them fell,", now);
 
-            string text = Compose(a, Wounded(a), blood, avenged);
+            int wounded = Wounded(a);
+            string text = Compose(a, wounded, blood, avenged);
+            // A raid held at a cost of one life or none is a close call worth remembering (CloseCalls decides
+            // whether it beats every one before it). Citizens alive when it landed stood against it.
+            CloseCalls.NoteRaidHeld(Name(faction), a.came, a.watched.Count + a.deadCount, wounded + a.deadCount, a.deadCount, now);
             Written++;
             lastFaction = faction;
             lastClosedTick = now;

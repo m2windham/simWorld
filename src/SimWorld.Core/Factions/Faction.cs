@@ -458,6 +458,11 @@ namespace SimWorld.Factions
             float target = def.naturalColonyGoodwill.Average;
             int current = GoodwillWith(player);
             float diff = target - current;
+            // A people at war with the town does not drift back toward friendship while the war stands: real
+            // wars end by a peace, a defeat or exhaustion, not by tempers cooling on their own. Without this a
+            // declared foe slid past hostile within about 50 days and dropped out of the raid draws, so a war
+            // the player declared brought no war parties (Dec 11 playtest, 14 declarations, no raids).
+            if (diff > 0f && WarWith(player)) return;
             if (diff > -0.5f && diff < 0.5f)
             {
                 goodwillDriftAccumulator = 0f;
