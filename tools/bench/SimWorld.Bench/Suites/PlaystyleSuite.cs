@@ -5,6 +5,7 @@ using System.Linq;
 
 using SimWorld.Defs;
 using SimWorld.God.View;
+using SimWorld.Health;
 using SimWorld.Pawns;
 using SimWorld.Research;
 using SimWorld.Scenario;
@@ -151,6 +152,25 @@ namespace SimWorld.Bench.Suites
                             + " hediffs " + string.Join(",", p.health.hediffSet.hediffs.Select(h => h.def.defName).Distinct())
                             + " stores " + food.ToString("0", CultureInfo.InvariantCulture)
                             + " " + StarvingDetail(p, interior));
+                    }
+                    // Heat and cold that have started to hurt (backlog 107 and 94): who, how far along, the air they
+                    // stand in against the outdoors, whether there is a roof over them and what they are doing.
+                    foreach (Pawn p in interior.mapPawns.AllPawnsSpawned)
+                    {
+                        if (p.Faction != current.faction || p.Dead) continue;
+                        foreach (Hediff h in p.health.hediffSet.hediffs)
+                        {
+                            if (h.def != Health.TemperatureDefOf.Heatstroke && h.def != Health.TemperatureDefOf.Hypothermia) continue;
+                            if (h.CurStageIndex < (int)Health.TemperatureInjuryStage.Minor) continue;
+                            Console.WriteLine("x d" + day + " " + h.def.defName.ToLowerInvariant() + ": " + p.Label
+                                + " age " + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture)
+                                + " sev " + h.Severity.ToString("0.00", CultureInfo.InvariantCulture)
+                                + " air " + Health.TemperatureInjuryUtility.AmbientTemperature(p).ToString("0", CultureInfo.InvariantCulture)
+                                + " outdoor " + interior.outdoorTemperature.ToString("0", CultureInfo.InvariantCulture)
+                                + (interior.roofGrid.Roofed(p.Position) ? " roofed" : " open")
+                                + (p.Downed ? " downed" : "")
+                                + " job " + (p.jobs?.curJob?.def.defName ?? "-"));
+                        }
                     }
                 }
 
