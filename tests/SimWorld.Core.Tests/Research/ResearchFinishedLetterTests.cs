@@ -67,6 +67,20 @@ namespace SimWorld.Tests.Research
         }
 
         [Fact]
+        public void The_letter_title_is_the_prefix_and_the_project_name_and_nothing_more()
+        {
+            // The host's research notice strips LabelPrefix to show "Research done: <name>"; any other
+            // prefix leaks onto the screen (Dec 12: "Research done: Discovery: Fire").
+            (ResearchProjectDef project, _) = Opener();
+            FinishByWork(project);
+
+            Letter letter = Assert.Single(ResearchLetters());
+            Assert.Equal("Research finished: " + project.LabelCap, letter.label);
+            Assert.Equal(ResearchFinishedLetter.LabelPrefix + project.LabelCap, letter.label);
+            Assert.DoesNotContain("Discovery", letter.label);
+        }
+
+        [Fact]
         public void A_project_that_opens_nothing_goes_to_the_season_dispatch_instead()
         {
             ResearchProjectDef project = Quiet();

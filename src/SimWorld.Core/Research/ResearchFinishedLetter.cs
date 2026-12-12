@@ -29,6 +29,11 @@ namespace SimWorld.Research
         /// <summary>How many things a letter names before saying "and N more".</summary>
         public const int MaxNamed = 3;
 
+        /// <summary>The start of every research letter's title. The host's research notice cuts it off to read
+        /// "Research done: Fire", so the title must be exactly this and the project's name, nothing else: a
+        /// second prefix here shows up on screen as "Research done: Discovery: Fire".</summary>
+        public const string LabelPrefix = "Research finished: ";
+
         /// <summary>Sends the letter for <paramref name="project"/>, finished by research work, or puts it in
         /// the season's dispatch when it opens nothing.</summary>
         public static void Send(ResearchProjectDef project, Pawn? researcher)
@@ -55,7 +60,7 @@ namespace SimWorld.Research
             {
                 text += " " + EraLine(finishedEra);
             }
-            Find.LetterStack.ReceiveLetter("Discovery: " + name, text, ResearchLetterDefOf.ResearchFinished);
+            Find.LetterStack.ReceiveLetter(LabelPrefix + name, text, ResearchLetterDefOf.ResearchFinished);
         }
 
         /// <summary>What <paramref name="project"/> put in reach just now: every def naming it whose research is
