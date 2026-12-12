@@ -155,6 +155,52 @@ namespace SimWorld.Tests.Farming
             Assert.True(Trees.Worker.CellsWanted(map, town) > 0, "Walled off from most of the forest, the town should plant trees.");
         }
 
+        /// <summary>A map on the forest tile whose ground is sand but for a strip of soil <paramref name="soilRows"/>
+        /// rows deep along its north edge: the tile says forest, the ground says otherwise.</summary>
+        private static CoreMap ForestTileMap(int soilRows)
+        {
+            var world = new global::SimWorld.World.World(
+                new WorldInfo { name = "Test", seedString = "tree-farm", seed = 11, subdivisionLevel = 2 },
+                WorldGrid.Generate(2));
+            Find.World = world;
+            Tile tile = world.grid.Tiles[5];
+            tile.biome = DefDatabase<BiomeDef>.GetNamed("TemperateForest");
+            tile.deposits.Add(new TileDeposit(DepositDefOf.Timber, 0.4f));
+
+            var map = new CoreMap(Size, Size, TerrainDefOf.Soil) { tile = 5 };
+            TerrainDef sand = DefDatabase<TerrainDef>.GetNamed("Sand");
+            for (int x = 0; x < Size; x++)
+                for (int z = 0; z < Size - soilRows; z++) map.terrainGrid.SetTerrain(new IntVec3(x, 0, z), sand);
+            return map;
+        }
+
+        // Seed 99, builder play style: about 400 cells fertile enough for a tree, none placed by generation and never
+        // more than four standing, while the wild was credited with 3.2 trees a day, so no farm was sown and the pit
+        // houses waited a hundred days on wooden beds. A strip of soil regrows a strip's worth of forest.
+        [Fact]
+        public void A_forest_tile_whose_ground_is_mostly_sand_is_credited_only_the_trees_its_soil_can_root_and_plants_a_farm()
+        {
+            CoreMap forest = ForestTileMap(soilRows: Size);
+            Settlement forestTown = TownOf(forest, 4);
+            Hearths(forest, 3);
+            float wildOnSoil = WildPlantSpawner.TreesRegrownPerDayNear(forest, forestTown.Citizens[0].Position);
+            Assert.Equal(0, Trees.Worker.CellsWanted(forest, forestTown));
+
+            CoreMap sandy = ForestTileMap(soilRows: 2);
+            Settlement sandyTown = TownOf(sandy, 4);
+            Hearths(sandy, 3);
+            float wildOnSand = WildPlantSpawner.TreesRegrownPerDayNear(sandy, sandyTown.Citizens[0].Position);
+            Assert.True(wildOnSand > 0f, "A strip of soil still regrows some trees.");
+            Assert.True(wildOnSand < wildOnSoil / 4f,
+                $"Sand roots no tree: {wildOnSand:0.00} trees a day credited against {wildOnSoil:0.00} on all soil.");
+
+            Assert.True(Trees.Worker.CellsWanted(sandy, sandyTown) > 0, "A town whose wild cannot keep its fires should plant trees.");
+            CropDemandFields.Run(sandy, sandyTown);
+            Zone_Growing farm = Farm(sandy)!;
+            Assert.NotNull(farm);
+            Assert.All(farm.Cells, c => Assert.True(sandy.terrainGrid.TerrainAt(c).fertility >= global::SimWorld.MapGen.TreeTuning.MinFertility));
+        }
+
         [Fact]
         public void Nobody_with_Plants_6_means_no_farm()
         {

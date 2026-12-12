@@ -252,9 +252,22 @@ namespace SimWorld.Building
         /// <summary>
         /// Trees a day regrowth can bring back to the ground a walker at <paramref name="cell"/> can reach, while that
         /// ground is short of its share: the map's daily spawn rate for trees (<see cref="SpawnChancePerTick"/>) times
-        /// the share of the map's cells that ground covers, since a regrowth try lands on a random cell. An estimate (a
-        /// try that misses rolls again, up to <see cref="MaxCellTriesPerSpawn"/> times), read by the settlement deciding
+        /// the chance that a spawn lands there. A spawn tries up to <see cref="MaxCellTriesPerSpawn"/> random cells and
+        /// roots on the first that is ground a tree can take (<see cref="IsGroundFor"/>), so that chance is the
+        /// reachable tree ground's share of the map, <c>g</c>, summed over the tries a spawn gets before it roots:
+        /// <c>g (1 - (1 - G)^tries) / G</c>, with <c>G</c> the whole map's tree ground. Read by the settlement deciding
         /// whether the wild keeps its fires and sites in wood. 0 on a map with no world tile, where nothing regrows.
+        ///
+        /// <para/><b>The defect this closes.</b> The estimate used to count every reachable cell as ground a tree
+        /// could root on, rock, sand and thin soil alike. On seed 99 (builder play style) only about 400 cells were
+        /// fertile enough for a tree, generation placed none, and the map never held more than four; the estimate
+        /// still credited the wild with 3.2 trees a day, some 87 logs, against a town wanting 4 to 5. So no tree farm
+        /// was ever sown, the town held no wood for 600 days, and its pit houses stood for a hundred days with their
+        /// earth walls up and their wooden beds unbuilt, nobody moving in. A real band whose ground grows no timber
+        /// plants or fetches it; it does not wait on a forest that is not there.
+        ///
+        /// <para/>Still an upper bound: ground under a field, a stockpile or a standing tree takes no new one, and the
+        /// share is counted against the ground, not against what is free on it today.
         /// </summary>
         public static float TreesRegrownPerDayNear(Map.Map map, IntVec3 cell)
         {
@@ -265,8 +278,13 @@ namespace SimWorld.Building
             int desired = DesiredTreeCount(map, tile);
             int component = map.reachability.ComponentAt(cell);
             if (desired <= 0 || component < 0) return 0f;
-            NeighbourhoodsOf(map).cells.TryGetValue(component, out int cells);
-            return desired / biome.wildPlantRegrowDays * cells / map.cellIndices.NumGridCells;
+            Neighbourhoods n = NeighbourhoodsOf(map);
+            n.treeGround.TryGetValue(component, out int ground);
+            if (ground <= 0 || n.treeMapGround <= 0) return 0f;
+            float cells = map.cellIndices.NumGridCells;
+            float mapShare = n.treeMapGround / cells;
+            float landsHere = ground / cells * (1f - (float)System.Math.Pow(1f - mapShare, MaxCellTriesPerSpawn)) / mapShare;
+            return desired / biome.wildPlantRegrowDays * landsHere;
         }
 
         /// <summary>
