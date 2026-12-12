@@ -143,7 +143,8 @@ namespace SimWorld.AI.Group
             {
                 var giveUp = new Transition(assault, exit);
                 giveUp.AddTrigger(new Trigger_TicksPassed(Rand.Range(AssaultTimeBeforeGiveUp)));
-                giveUp.AddPreAction(new TransitionAction_Message(
+                // Chronicle only: the raid's account letter says they gave up (lane L3, RaidAccounts).
+                giveUp.AddPreAction(new TransitionAction_Chronicle(
                     "Raiders leaving",
                     TransitionAction_Message.PawnsPluralCap(assaulterFaction) + " from " + assaulterFaction.name
                     + " have given up and are leaving."));
@@ -181,17 +182,45 @@ namespace SimWorld.AI.Group
             lord.CurLordToil is LordToil_PanicFlee
             || (lord.numPawnsEverGained > 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained);
 
-        /// <summary>The town is told what the raid drove off, once, as the last raider goes.</summary>
+        /// <summary>
+        /// As the last raider goes: the raid's account is handed how it ended (lane L3, <see cref="Director.RaidAccounts"/>),
+        /// which tells the town once, with the renown and the livestock in it. A raid with no account (posed on a map with
+        /// no settlement) tells the town as before, in letters of their own.
+        /// </summary>
         public override void Notify_LordDissolving(Lord lord)
         {
-            if (assaulterFaction != null && assaulterFaction.def.humanlikeFaction && BeatenOff(lord))
-                Find.Storyteller?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction.name);
+            Director.Storyteller? st = Find.Storyteller;
+            Director.RaidAccounts? accounts = st?.raidAftermath.Accounts;
+            bool accounted = accounts?.For(lord) != null;
+            bool beatenOff = assaulterFaction != null && assaulterFaction.def.humanlikeFaction && BeatenOff(lord);
+            string? renown = beatenOff
+                ? st?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction!.name, sendLetter: !accounted)
+                : null;
+            if (accounted)
+            {
+                accounts!.Notify_BandGone(lord, EndingOf(lord), lord.numPawnsLostViolently, livestockTaken, beatenOff, renown);
+                if (livestockTaken > 0 && assaulterFaction != null)
+                {
+                    string drove = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
+                    st!.RecordChronicle("Raid: " + drove + " drove off " + (livestockTaken == 1 ? "one head" : livestockTaken + " head") + " of livestock.");
+                }
+                return;
+            }
             if (livestockTaken <= 0 || assaulterFaction == null) return;
             string who = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
             string heads = livestockTaken == 1 ? "one head" : livestockTaken + " head";
             Find.LetterStack?.ReceiveLetter("Livestock driven off",
                 who + " drove off " + heads + " of livestock as they left.", Letters.LetterDefOf.NegativeEvent);
             Find.Storyteller?.RecordChronicle("Raid: " + who + " drove off " + heads + " of livestock.");
+        }
+
+        /// <summary>How the band's raid ended, read as the last of them goes.</summary>
+        internal static Director.RaidEnding EndingOf(Lord lord)
+        {
+            if (lord.numPawnsEverGained > 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained) return Director.RaidEnding.AllFell;
+            if (lord.CurLordToil is LordToil_PanicFlee) return Director.RaidEnding.Broke;
+            if (lord.CurLordToil is LordToil_ExitMap) return Director.RaidEnding.GaveUp;
+            return Director.RaidEnding.Unknown;
         }
 
         public override void ExposeData()
