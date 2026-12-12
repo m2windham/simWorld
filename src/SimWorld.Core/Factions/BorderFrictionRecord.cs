@@ -12,7 +12,8 @@ namespace SimWorld.Factions
         public float carry;
 
         /// <summary>How far the player has been warned on the present slide: 0 not at all, 1 the first warning,
-        /// 2 the last one (<see cref="BorderFriction.WarnGoodwill"/>, <see cref="BorderFriction.LastWarnGoodwill"/>).
+        /// 2 the last one (<see cref="BorderFriction.WarnGoodwill"/>, <see cref="BorderFriction.LastWarnGoodwill"/>),
+        /// 3 (<see cref="BorderFriction.EnmityNoted"/>) once it reached open enmity.
         /// Falls back once relations recover past a warning by <see cref="BorderFriction.RewarnMargin"/>, so a later
         /// slide is warned again but a relation hovering on a line is not.</summary>
         public int warned;

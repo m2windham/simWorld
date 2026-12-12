@@ -365,8 +365,9 @@ namespace SimWorld.Tests.Quests
             Find.FactionManager.Add(new Faction(DefDatabase<FactionDef>.GetNamed("PlayerCivilization"), "Us", "F_Us"));
             foreach (QuestScriptDef script in DefDatabase<QuestScriptDef>.AllDefsListForReading)
             {
-                // A tribute needs a rival to demand it, a search party a people to have lost a caravan, a ransom a captive.
-                bool needsAnotherPeople = script.defName is "Quest_Tribute" or "Quest_SearchParty" or "Quest_Ransom";
+                // A tribute needs a rival to demand it, a search party a people to have lost a caravan, a ransom a captive,
+                // and paying for the harm a neighbour to pay.
+                bool needsAnotherPeople = script.defName is "Quest_Tribute" or "Quest_SearchParty" or "Quest_Ransom" or "Quest_BorderCompensation";
                 Assert.Equal(!needsAnotherPeople, script.CanRun(140f));
             }
         }

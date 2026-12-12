@@ -80,8 +80,8 @@ namespace SimWorld.Factions
         /// own upward drift of half a point a day (<c>Factions.xml</c> <c>goodwillDailyGain</c>), it leaves an untended
         /// neighbour souring by about a point a day, so one met at the usual starting goodwill (-30 to 30) turns hostile
         /// some 60 to 150 days after it settles: within the first age or two, with the warnings weeks ahead. A
-        /// neighbour whose way of life overlaps ours little is held by the drift and never sours. SimWorld's own
-        /// number; the tests pin the band of days, not this literal.
+        /// neighbour whose way of life overlaps ours little barely outruns the drift and sours over years, not
+        /// months, unless both peoples grow. SimWorld's own number; the tests pin the band of days, not this literal.
         /// </summary>
         public const float BaseDailyFriction = 1.5f;
 
@@ -143,6 +143,10 @@ namespace SimWorld.Factions
 
         /// <summary>The most it asks: what buys back 25 goodwill as a gift (<see cref="TradeTrustTuning.GiftValuePerGoodwill"/>).</summary>
         public const int MaxCompensation = (int)(25 * TradeTrustTuning.GiftValuePerGoodwill);
+
+        /// <summary><see cref="BorderFrictionRecord.warned"/> once the slide has reached open enmity and the chronicle
+        /// has said so.</summary>
+        public const int EnmityNoted = 3;
 
         /// <summary>At most one offer to pay for the harm per neighbour in this many days.</summary>
         public const int CompensationCooldownDays = 30;
@@ -318,17 +322,19 @@ namespace SimWorld.Factions
             if (step > 0)
             {
                 rec.carry -= step;
-                bool wasHostile = them.HostileTo(player);
                 player.TryAffectGoodwillWith(them, -step, canSendMessage: false, canSendHostilityLetter: false, reason: Reason);
-                if (!wasHostile && them.HostileTo(player))
-                {
-                    Find.Storyteller?.RecordChronicle("Feud: the quarrels with " + them.name
-                        + " over the land between us have turned to open enmity.");
-                }
             }
 
             int goodwill = player.GoodwillWith(them);
             Recover(rec, goodwill);
+            if (rec.warned < EnmityNoted && them.HostileTo(player))
+            {
+                // Once per slide: a relation sitting on the line flickers across it as the day's friction and the
+                // drift take turns, and the chronicle should say it once.
+                rec.warned = EnmityNoted;
+                Find.Storyteller?.RecordChronicle("Feud: the quarrels with " + them.name
+                    + " over the land between us have turned to open enmity.");
+            }
             if (reading.NetFall <= 0f || goodwill <= HostileGoodwill) return;
             if (rec.warned < 2 && goodwill <= LastWarnGoodwill)
             {
@@ -346,6 +352,7 @@ namespace SimWorld.Factions
         /// <see cref="RewarnMargin"/>.</summary>
         private static void Recover(BorderFrictionRecord rec, int goodwill)
         {
+            if (rec.warned >= EnmityNoted && goodwill > HostileGoodwill + RewarnMargin) rec.warned = 2;
             if (rec.warned >= 2 && goodwill > LastWarnGoodwill + RewarnMargin) rec.warned = 1;
             if (rec.warned >= 1 && goodwill > WarnGoodwill + RewarnMargin) rec.warned = 0;
         }
@@ -412,7 +419,7 @@ namespace SimWorld.Factions
                 : "At this rate they will count us enemies in about " + DaysWord(days) + ", and a people that counts you"
                   + " enemies raids: cattle, fields and people";
             return Quarrel(them, reading.TravelDays) + ". With " + Num(ours) + " of ours and " + Num(theirs) + " of theirs on"
-                + " the land, the meetings only grow more frequent. " + them.name + " hold us at " + Num(goodwill)
+                + " the land, they meet more often every season. " + them.name + " hold us at " + Num(goodwill)
                 + " goodwill now, falling by about " + reading.NetFall.ToString("0.0", CultureInfo.InvariantCulture)
                 + " a day. " + when + ".";
         }
