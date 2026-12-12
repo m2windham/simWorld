@@ -321,7 +321,7 @@ namespace SimWorld.Director
             string where = string.IsNullOrEmpty(settlement?.name) ? "a settlement" : settlement!.name;
             string text = watched
                 ? $"A pack of {count} {kind.LabelFor(count)} has been driven mad at {where}."
-                : $"Word reaches you late: a pack of {count} {kind.LabelFor(count)} was driven mad at {where} while your attention was elsewhere.";
+                : $"Word reaches you late: a pack of {count} {kind.LabelFor(count)} was driven mad at {where}.";
             if (first) text += FirstLesson(settlement, where, watched);
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Maddened beasts: " + where, text, LetterDefOf.ThreatBig,
