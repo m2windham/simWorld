@@ -240,7 +240,22 @@ namespace SimWorld.Bench.Suites
             var bedStuff = map.listerThings.ThingsOfDef(bed).GroupBy(b => b.Stuff?.defName ?? "-").Select(g => g.Key + "x" + g.Count());
             int farm = map.zoneManager.AllZones.OfType<SimWorld.Building.Zone_Growing>()
                 .Where(z => z.plantDefToGrow?.plant?.IsTree == true).Sum(z => z.CellCount);
-            return "bed stuffs held [" + string.Join(", ", stuffs) + "], beds by stuff [" + string.Join(" ", bedStuff) + "], tree farm " + farm
+            SimWorld.Farming.CropDemandDef? treeDemand = DefDatabase<SimWorld.Farming.CropDemandDef>.GetNamedSilentFail("TreesForWood");
+            string farmWhy = "";
+            if (treeDemand != null)
+            {
+                ThingDef crop = treeDemand.crop;
+                int bestPlants = map.mapPawns.AllPawnsSpawned.Where(p => p.RaceProps.Humanlike && p.Faction == town.faction)
+                    .Select(p => p.skills?.GetSkill(SimWorld.Work.SkillDefOf.Plants)?.Level ?? 0).DefaultIfEmpty(0).Max();
+                int sowable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop));
+                Map.IntVec3? band = SimWorld.Building.SettlementReach.BandCell(map);
+                float regrown = band == null ? 0f : SimWorld.Building.WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value);
+                farmWhy = " (wanted " + treeDemand.Worker.CellsWanted(map, town) + ", wood/day "
+                    + SimWorld.Farming.CropDemandWorker_Wood.WoodWantedPerDay(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
+                    + ", regrown trees/day " + regrown.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", best Plants " + bestPlants + " of " + crop.plant!.sowMinSkill + ", sowable cells " + sowable + ")";
+            }
+            return "bed stuffs held [" + string.Join(", ", stuffs) + "], beds by stuff [" + string.Join(" ", bedStuff) + "], tree farm " + farm + farmWhy
                 + "; wood map " + onMap + " ledger " + town.StoreCountOf(wood)
                 + " target " + SimWorld.Building.WoodStock.Target(map, wood)
                 + " (sites " + SimWorld.Building.WoodStock.SitesLack(map, wood)
