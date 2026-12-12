@@ -42,6 +42,21 @@ namespace SimWorld.Tests.Letters
         }
 
         [Fact]
+        public void A_rule_can_match_by_title_prefix_or_by_letter_kind()
+        {
+            // The shipped rule matches mental breaks; these are the general forms for the next burst kind.
+            var byPrefix = new LetterFoldDef { defName = "TestByPrefix", labelPrefixes = new List<string> { "wanderer joins" } };
+            var byKind = new LetterFoldDef { defName = "TestByKind", letterDefs = new List<LetterDef> { LetterDefOf.PositiveEvent } };
+            Letter wanderer = Stack.ReceiveLetter("Wanderer joins: Mara", "Mara joined.", LetterDefOf.NeutralEvent);
+            Letter good = Stack.ReceiveLetter("Good harvest", "The barns are full.", LetterDefOf.PositiveEvent);
+
+            Assert.True(byPrefix.Matches(wanderer));
+            Assert.False(byPrefix.Matches(good));
+            Assert.True(byKind.Matches(good));
+            Assert.False(byKind.Matches(wanderer));
+        }
+
+        [Fact]
         public void The_first_of_a_burst_goes_out_at_once_and_the_rest_come_as_one_list()
         {
             Break("Hiding away", "Mara");
