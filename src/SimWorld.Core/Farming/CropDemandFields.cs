@@ -87,6 +87,51 @@ namespace SimWorld.Farming
                 if (!def.Worker.AllowsCell(map, candidate)) continue;
                 if (map.zoneManager.AddCell(field, candidate)) added++;
             }
+
+            if (added < budget) GrowBeyondRadialReach(map, field, def, seed, band, budget - added);
+        }
+
+        /// <summary>
+        /// The rest of a field the radial spiral could not find room for: the nearest cells anywhere on the map that
+        /// pass the same tests, by distance from where the field starts, as the food field already does
+        /// (<c>FarmingInitiative.GrowFieldBeyondRadialReach</c>).
+        ///
+        /// <para/><b>Why.</b> <see cref="GenRadial.RadialPattern"/> stops at <see cref="GenRadial.MaxRadius"/>, and a
+        /// field that starts at the food field's first cell found nothing inside that circle once the food field
+        /// filled it. On seed 99 (builder play style) the town wanted two or three trees for wood, about forty cells
+        /// on the map would have taken them, the food field covered a thousand cells round the spiral's start, and
+        /// the tree farm stayed at none for the whole run while the pit houses waited on wooden beds. A player zones a
+        /// woodlot wherever the soil will take trees; this does the same. One scan of the map, and only on a pass
+        /// where the circle has already run dry.
+        /// </summary>
+        private static void GrowBeyondRadialReach(
+            Map.Map map, Zone_Growing field, CropDemandDef def, IntVec3 seed, IntVec3? band, int budget)
+        {
+            ThingDef crop = def.crop;
+            SettlementCompound? compound = map.settlementCompound;
+            var candidates = new List<(int distSq, IntVec3 cell)>();
+            for (int x = 0; x < map.Size.x; x++)
+            {
+                for (int z = 0; z < map.Size.z; z++)
+                {
+                    var cell = new IntVec3(x, 0, z);
+                    if (!FarmingInitiative.CanSowIn(map, cell, crop)) continue;
+                    if (compound != null && compound.Reserves(CellRect.SingleCell(cell))) continue;
+                    candidates.Add(((cell - seed).LengthHorizontalSquared, cell));
+                }
+            }
+            // Nearest first; ties by position, so the field is a pure function of the map (no Rand draw).
+            candidates.Sort((a, b) => a.distSq != b.distSq ? a.distSq.CompareTo(b.distSq)
+                : a.cell.x != b.cell.x ? a.cell.x.CompareTo(b.cell.x) : a.cell.z.CompareTo(b.cell.z));
+
+            int added = 0;
+            for (int i = 0; i < candidates.Count && added < budget; i++)
+            {
+                IntVec3 cell = candidates[i].cell;
+                if (!SettlementReach.CanReach(map, band, cell)) continue;
+                if (!def.Worker.AllowsCell(map, cell)) continue;
+                if (map.zoneManager.AddCell(field, cell)) added++;
+            }
         }
 
         private static IntVec3 SeedCell(Map.Map map, Zone_Growing field, ThingDef crop)

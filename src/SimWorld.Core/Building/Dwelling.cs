@@ -695,7 +695,7 @@ namespace SimWorld.Building
                 case DwellingPartKind.Door:
                     return (CompoundThingDefOf.Door, GenStuff.AffordableStuffFor(map, CompoundThingDefOf.Door));
                 case DwellingPartKind.Bed:
-                    return (ConstructionThingDefOf.Bed, GenStuff.AffordableStuffFor(map, ConstructionThingDefOf.Bed));
+                    return (ConstructionThingDefOf.Bed, HideBedding.BedStuffFor(map, dwelling));
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "only walls, doors and beds are built from the plan");
             }

@@ -2,9 +2,12 @@
 <Defs>
 
   <!--
-    Everyday incidents. Some still use IncidentWorker_Placeholder: they validate and record that they fired,
-    but their real effect (spawning a wanderer pawn, darkening the sky) belongs to systems that don't
-    exist yet (see IncidentWorker_Placeholder's doc comment). HeatWave, ColdSnap and Flashstorm no longer do
+    Everyday incidents. Only ToxicFallout still uses IncidentWorker_Placeholder, and at baseChance 0 (see its own
+    comment below). VisitorGroup and Eclipse no longer do (backlog 93): a visit raises goodwill with a people not
+    hostile to us and, when they know what our scholars are studying, moves that study on
+    (Director/IncidentWorker_VisitorGroup); an eclipse frightens a town that cannot foretell it and makes one that
+    can proud (Director/IncidentWorker_Eclipse). VisitorGroup keeps its half share of the FactionArrival slot with
+    trade caravans: dropping it would have raised caravan arrivals by half as a side effect. HeatWave, ColdSnap and Flashstorm no longer do
     - they make real GameConditions (see Conditions/IncidentWorker_MakeGameCondition and the matching
     GameConditionDefs, which is where their duration lives). TraderCaravanArrival picks a real,
     non-hostile faction that can trade and generates it a real, priced stock (see
@@ -39,7 +42,7 @@
     <description>A group of visitors arrives.</description>
     <category>FactionArrival</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
-    <workerClass>SimWorld.Director.IncidentWorker_Placeholder</workerClass>
+    <workerClass>SimWorld.Director.IncidentWorker_VisitorGroup</workerClass>
     <baseChance>0.5</baseChance>
   </IncidentDef>
 
@@ -49,7 +52,7 @@
     <description>An eclipse darkens the sky.</description>
     <category>Misc</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
-    <workerClass>SimWorld.Director.IncidentWorker_Placeholder</workerClass>
+    <workerClass>SimWorld.Director.IncidentWorker_Eclipse</workerClass>
     <baseChance>0.3</baseChance>
     <earliestDay>15</earliestDay>
   </IncidentDef>

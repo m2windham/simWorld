@@ -113,11 +113,15 @@
          RimWorld's colonies do not, and at 45 a 20-bed dormitory cost a wood-poor map (storyteller seed 2024,
          about 420 wood all game) every home it could have built. 8 is what the bed cost before it was made
          from stuff. MaxHitPoints above stays this port's own 80 and is scaled by the stuff's MaxHitPoints
-         factor like any other stuff-built thing. -->
+         factor like any other stuff-built thing.
+         Leathery: hide-and-fur bedding, what a pit house's people actually lay on its earthen sleeping bench (and
+         what steppe peoples with no timber slept on). Wood stays the default everywhere; only a bed in an
+         earth-banked house takes hides first, when the town holds them (Building.HideBedding). -->
     <stuffCategories>
       <li>Metallic</li>
       <li>Woody</li>
       <li>Stony</li>
+      <li>Leathery</li>
     </stuffCategories>
     <costStuffCount>8</costStuffCount>
   </ThingDef>
