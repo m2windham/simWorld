@@ -1,0 +1,497 @@
+using System;
+using System.Collections.Generic;
+
+using SimWorld.Building;
+using SimWorld.Crafting;
+using SimWorld.Defs;
+using SimWorld.God;
+using SimWorld.Sim;
+using SimWorld.Things;
+
+namespace SimWorld.Research
+{
+    /// <summary>
+    /// What stands between an unmet <see cref="EraCondition"/> and its first step, and which lever the player holds
+    /// that starts it (engagement blueprint lane L2: goals C1, feedback A).
+    ///
+    /// <para/><b>The problem.</b> In every Dec 11 play-style run the era line read "0 so far" for 60 to 138 days with
+    /// no cause given. The Industrial grid waited on Electricity, learned 138 days after the era began; the iron of the
+    /// Classical age waited on Iron research; the Bronze smithy waited on nobody needing a tool. The sim knew each
+    /// cause, and the line said none of them.
+    ///
+    /// <para/><b>Real-life analogue.</b> A Board of Trade inspector refused a new railway in writing and listed each
+    /// defect to put right before it opened; a TPS andon board names the station and the cause, not just "line
+    /// stopped". So the sentence here names the research, the building, the material or the edict, and stops there.
+    ///
+    /// <para/><b>Facts, not advice.</b> A blocker says "waits on Electricity research", never "research
+    /// Electricity": the player decides. A lever is a fact about a control that exists and carries through the sim's
+    /// own machinery (an edict the god may issue now, a building the player may order built, the research focus). A
+    /// lever this cannot honestly name is left out rather than guessed.
+    ///
+    /// <para/>Read-only: nothing here changes what the town does. The town does not chase its era's asks by itself
+    /// (blueprint design call; pacing P2 is parked), so a named lever is a real decision.
+    /// </summary>
+    public static class EraConditionBlockers
+    {
+        /// <summary>The cause of an unmet condition and the lever that starts it, for
+        /// <paramref name="condition"/> read against <paramref name="context"/>. <see cref="EraConditionBlocker.None"/>
+        /// for a met condition, an unmeasurable context, or one whose work is under way.</summary>
+        public static EraConditionBlocker Explain(EraCondition condition, EraConditionContext context)
+        {
+            if (condition == null) throw new ArgumentNullException(nameof(condition));
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (!context.Measurable || condition.IsMet(context)) return EraConditionBlocker.None;
+
+            return condition switch
+            {
+                EraCondition_Building b => ForBuilding(b, context),
+                EraCondition_Made m => ForMade(m, context),
+                EraCondition_PoweredDays => ForPower(context),
+                EraCondition_Housed => ForHoused(),
+                EraCondition_FoodStores => FoodLever(),
+                _ => EraConditionBlocker.None,
+            };
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Buildings: research first, then whether one is planned, then who raises it.
+        // ------------------------------------------------------------------------------------------------
+
+        private static EraConditionBlocker ForBuilding(EraCondition_Building condition, EraConditionContext context)
+        {
+            var routes = new List<List<ResearchProjectDef>>();
+            for (int i = 0; i < condition.things.Count; i++) routes.Add(Route(condition.things[i].researchPrerequisites));
+            ResearchWait? wait = Cheapest(routes);
+            if (wait != null) return new EraConditionBlocker(wait.Text(), null, "research:" + wait.Target.defName);
+
+            ThingDef thing = condition.things[0];
+            string name = condition.label ?? Article(thing);
+            int built = (int)condition.Current(context);
+            int planned = 0;
+            for (int s = 0; s < context.Settlements.Count; s++)
+            {
+                Map.Map map = context.Settlements[s].InteriorMap!;
+                for (int t = 0; t < condition.things.Count; t++) planned += SettlementWorksInitiative.CountBuiltOrPlanned(map, condition.things[t]);
+            }
+            if (planned > built) return new EraConditionBlocker(name + " is going up", null, "building:planned");
+
+            string lever = name + " can be ordered built at any time";
+            if (thing.defName == SettlementWorkshops.SmithyDefName)
+            {
+                // SettlementWorkshops raises the smithy only once a citizen lacks what one of its recipes makes.
+                return new EraConditionBlocker(
+                    "none is planned: the town raises a smithy only once someone lacks the arms or tools it makes",
+                    lever, "building:unwanted");
+            }
+            return new EraConditionBlocker("none is planned", lever, "building:unplanned");
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Made: research, then whether the furnaces are at work, then ore, then demand.
+        // ------------------------------------------------------------------------------------------------
+
+        private static EraConditionBlocker ForMade(EraCondition_Made condition, EraConditionContext context)
+        {
+            var makers = new List<RecipeDef>();
+            IReadOnlyList<RecipeDef> recipes = DefDatabase<RecipeDef>.AllDefsListForReading;
+            for (int r = 0; r < recipes.Count; r++)
+            {
+                if (Makes(recipes[r], condition.things)) makers.Add(recipes[r]);
+            }
+
+            var routes = new List<List<ResearchProjectDef>>();
+            for (int r = 0; r < makers.Count; r++) routes.Add(RecipeRoute(makers[r]));
+            ResearchWait? wait = Cheapest(routes);
+            if (wait != null) return new EraConditionBlocker(wait.Text(), null, "research:" + wait.Target.defName);
+
+            ThingDef thing = condition.things[0];
+            string label = thing.label ?? thing.defName;
+            for (int s = 0; s < context.Settlements.Count; s++)
+            {
+                Map.Map map = context.Settlements[s].InteriorMap!;
+                foreach (RecipeDef step in SmeltingInitiative.Plan(map).Keys)
+                {
+                    // The furnaces have a standing order for it: the work is under way.
+                    if (Makes(step, condition.things)) return EraConditionBlocker.None;
+                }
+            }
+
+            List<ThingDef> ores = RawInputs(makers);
+            if (ores.Count > 0 && !AnyReachable(ores, context))
+            {
+                return new EraConditionBlocker(
+                    "no " + Join(ores, " or ") + " lies within the town's reach to make it from", null, "ore");
+            }
+
+            return new EraConditionBlocker(
+                "nothing calls for " + label + ": it is " + condition.verb + " only when arms, armour or a building need it, and none does now",
+                UseLever(thing), "demand");
+        }
+
+        private static bool Makes(RecipeDef recipe, List<ThingDef> things)
+        {
+            if (recipe.products == null) return false;
+            for (int p = 0; p < recipe.products.Count; p++)
+            {
+                if (things.Contains(recipe.products[p].thingDef)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A recipe's research and the research of the cheapest bench it can be worked at.</summary>
+        private static List<ResearchProjectDef> RecipeRoute(RecipeDef recipe)
+        {
+            List<ResearchProjectDef> own = Route(recipe.researchPrerequisites);
+            List<ResearchProjectDef>? bestBench = null;
+            float bestCost = float.MaxValue;
+            foreach (ThingDef bench in recipe.AllRecipeUsers)
+            {
+                List<ResearchProjectDef> route = Route(bench.researchPrerequisites);
+                float cost = CostOf(route);
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    bestBench = route;
+                }
+            }
+            if (bestBench != null)
+            {
+                for (int i = 0; i < bestBench.Count; i++)
+                {
+                    if (!own.Contains(bestBench[i])) own.Add(bestBench[i]);
+                }
+            }
+            return own;
+        }
+
+        /// <summary>The mined inputs at the bottom of the researched recipes that make the thing: copper ore for
+        /// bronze, iron ore for iron and steel.</summary>
+        private static List<ThingDef> RawInputs(List<RecipeDef> makers)
+        {
+            var raw = new List<ThingDef>();
+            var seen = new HashSet<RecipeDef>();
+            var open = new Queue<RecipeDef>();
+            for (int i = 0; i < makers.Count; i++)
+            {
+                if (makers[i].AvailableNow && seen.Add(makers[i])) open.Enqueue(makers[i]);
+            }
+            IReadOnlyList<RecipeDef> all = DefDatabase<RecipeDef>.AllDefsListForReading;
+            while (open.Count > 0)
+            {
+                RecipeDef recipe = open.Dequeue();
+                if (recipe.ingredients == null) continue;
+                for (int g = 0; g < recipe.ingredients.Count; g++)
+                {
+                    ThingDef? input = Guild.FixedDefOf(recipe.ingredients[g]);
+                    if (input == null) continue;
+                    bool smelted = false;
+                    for (int r = 0; r < all.Count; r++)
+                    {
+                        if (!all[r].AvailableNow || !MaterialLadder.IsMetallurgy(all[r]) || MaterialLadder.ProductCount(all[r], input) <= 0) continue;
+                        smelted = true;
+                        if (seen.Add(all[r])) open.Enqueue(all[r]);
+                    }
+                    if (!smelted && !raw.Contains(input)) raw.Add(input);
+                }
+            }
+            return raw;
+        }
+
+        private static bool AnyReachable(List<ThingDef> ores, EraConditionContext context)
+        {
+            for (int s = 0; s < context.Settlements.Count; s++)
+            {
+                Map.Map map = context.Settlements[s].InteriorMap!;
+                for (int i = 0; i < ores.Count; i++)
+                {
+                    if (MaterialLadder.HasReachableVein(map, ores[i]) || MaterialLadder.OnMap(map, ores[i]) > 0
+                        || context.Settlements[s].StoreCountOf(ores[i]) > 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// What would give the town a use for <paramref name="thing"/>: the cheapest research that opens arms or
+        /// armour made of it, or else a researched building whose cost asks for it. The town makes metal only for
+        /// what needs it (<see cref="MaterialLadder.MetalWanted"/>), so a new use is the lever that starts the
+        /// furnace, and the player holds both: the research focus, and an order to build.
+        /// </summary>
+        private static string? UseLever(ThingDef thing)
+        {
+            ResearchWait? best = null;
+            IReadOnlyList<RecipeDef> recipes = DefDatabase<RecipeDef>.AllDefsListForReading;
+            for (int r = 0; r < recipes.Count; r++)
+            {
+                RecipeDef recipe = recipes[r];
+                if (recipe.AvailableNow || !OutfittingInitiative.IsOutfitting(recipe) || !TakesIngredient(recipe, thing)) continue;
+                ResearchWait? wait = Cheapest(new List<List<ResearchProjectDef>> { RecipeRoute(recipe) });
+                if (wait != null && (best == null || wait.Cost < best.Cost)) best = wait;
+            }
+            if (best != null) return best.Target.LabelCap + " research opens arms made of it";
+
+            IReadOnlyList<ThingDef> things = DefDatabase<ThingDef>.AllDefsListForReading;
+            for (int i = 0; i < things.Count; i++)
+            {
+                ThingDef def = things[i];
+                if (def.category != ThingCategory.Building || def.costList == null || !def.IsResearchFinished) continue;
+                if (GenConstruct.BlueprintDefFor(def) == null) continue;
+                for (int c = 0; c < def.costList.Count; c++)
+                {
+                    if (def.costList[c].thingDef == thing) return Article(def) + " ordered built calls for it";
+                }
+            }
+            return null;
+        }
+
+        private static bool TakesIngredient(RecipeDef recipe, ThingDef thing)
+        {
+            if (recipe.ingredients == null) return false;
+            for (int g = 0; g < recipe.ingredients.Count; g++)
+            {
+                if (recipe.ingredients[g].filter.Allows(thing)) return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Power: research, then a plant, then its fuel, then a load wired to it.
+        // ------------------------------------------------------------------------------------------------
+
+        private static EraConditionBlocker ForPower(EraConditionContext context)
+        {
+            var plants = new List<ThingDef>();
+            IReadOnlyList<ThingDef> things = DefDatabase<ThingDef>.AllDefsListForReading;
+            for (int i = 0; i < things.Count; i++)
+            {
+                if (things[i].GetCompProperties<CompProperties_PowerTrader>() is CompProperties_PowerTrader p && p.basePowerConsumption < 0f)
+                {
+                    plants.Add(things[i]);
+                }
+            }
+            if (plants.Count == 0) return EraConditionBlocker.None;
+
+            var routes = new List<List<ResearchProjectDef>>();
+            for (int i = 0; i < plants.Count; i++) routes.Add(Route(plants[i].researchPrerequisites));
+            ResearchWait? wait = Cheapest(routes);
+            if (wait != null) return new EraConditionBlocker(wait.Text(), null, "research:" + wait.Target.defName);
+
+            ThingDef? cheapest = null;
+            bool built = false, planned = false, fuelled = false;
+            for (int i = 0; i < plants.Count; i++)
+            {
+                ThingDef plant = plants[i];
+                if (!plant.IsResearchFinished) continue;
+                cheapest ??= plant;
+                for (int s = 0; s < context.Settlements.Count; s++)
+                {
+                    Map.Map map = context.Settlements[s].InteriorMap!;
+                    IReadOnlyList<Thing> standing = map.listerThings.ThingsOfDef(plant);
+                    if (SettlementWorksInitiative.CountBuiltOrPlanned(map, plant) > standing.Count) planned = true;
+                    for (int t = 0; t < standing.Count; t++)
+                    {
+                        built = true;
+                        CompRefuelable? fuel = (standing[t] as ThingWithComps)?.GetComp<CompRefuelable>();
+                        if (fuel == null || fuel.HasFuel) fuelled = true;
+                    }
+                }
+            }
+            string plantName = cheapest?.label ?? "generator";
+            if (!built)
+            {
+                return planned
+                    ? new EraConditionBlocker("a " + plantName + " is going up", null, "power:planned")
+                    : new EraConditionBlocker("no " + plantName + " stands", "a " + plantName + " can be ordered built at any time", "power:none");
+            }
+            if (!fuelled) return new EraConditionBlocker("the " + plantName + " has no fuel", null, "power:fuel");
+            for (int s = 0; s < context.Settlements.Count; s++)
+            {
+                if (IndustryRecord.GridWorking(context.Settlements[s].InteriorMap!)) return EraConditionBlocker.None;
+            }
+            return new EraConditionBlocker("nothing that draws power is wired to the " + plantName, null, "power:load");
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // People: the edicts that move them.
+        // ------------------------------------------------------------------------------------------------
+
+        private static EraConditionBlocker FoodLever()
+        {
+            EraConditionBlocker sod = EdictLever("BreakTheSod", "puts every hand in the fields");
+            EraConditionBlocker lean = EdictLever("LeanRations", "makes the stores last longer, at a cost to everyone's hunger");
+            if (sod.Lever != null && lean.Lever != null) return new EraConditionBlocker(null, sod.Lever + "; " + lean.Lever, null);
+            return sod.Lever != null ? sod : lean;
+        }
+
+        /// <summary>The edict named <paramref name="defName"/> as a lever, when the god may issue it now or has it
+        /// in force; none otherwise.</summary>
+        /// <summary>Houses: no house plan is known until the research of the lowest rung is done (a band that has
+        /// not learned to raise a windbreak sleeps in the open however many hands are idle). Once one is known, the
+        /// cause is labour, which has no single name, so only the lever is given: the edict that puts building
+        /// first. Real-life analogue: a housing board reports "no approved design" or "builders on other work", and
+        /// only the first is a blocker it can name.</summary>
+        private static EraConditionBlocker ForHoused()
+        {
+            EraConditionBlocker lever = EdictLever("RaiseTheRoofs", "puts building first");
+            var routes = new List<List<ResearchProjectDef>>();
+            foreach (DwellingDef house in DefDatabase<DwellingDef>.AllDefs)
+            {
+                if (house.IsResearchFinished) return lever;
+                routes.Add(Route(house.researchPrerequisites));
+            }
+            ResearchWait? wait = Cheapest(routes);
+            if (wait == null) return lever;
+            return new EraConditionBlocker("no house can be raised yet: the first plan " + wait.Text(), null, "research:" + wait.Target.defName);
+        }
+
+        private static EraConditionBlocker EdictLever(string defName, string does)
+        {
+            EdictDef? edict = DefDatabase<EdictDef>.GetNamedSilentFail(defName);
+            if (edict == null) return EraConditionBlocker.None;
+            GodManager god = Find.God;
+            if (god.IsActive(edict)) return new EraConditionBlocker(null, edict.LabelCap + " is in force", null);
+            if (god.CanActivate(edict)) return new EraConditionBlocker(null, "the " + edict.LabelCap + " edict " + does, null);
+            return EraConditionBlocker.None;
+        }
+
+        // ------------------------------------------------------------------------------------------------
+        // Research routes.
+        // ------------------------------------------------------------------------------------------------
+
+        /// <summary>The unfinished research <paramref name="direct"/> stands on: the direct prerequisites first, in
+        /// content order, then everything behind them.</summary>
+        private static List<ResearchProjectDef> Route(List<ResearchProjectDef>? direct)
+        {
+            var route = new List<ResearchProjectDef>();
+            if (direct == null) return route;
+            var open = new Queue<ResearchProjectDef>();
+            for (int i = 0; i < direct.Count; i++)
+            {
+                if (!direct[i].IsFinished && !route.Contains(direct[i]))
+                {
+                    route.Add(direct[i]);
+                    open.Enqueue(direct[i]);
+                }
+            }
+            while (open.Count > 0)
+            {
+                ResearchProjectDef p = open.Dequeue();
+                if (p.prerequisites == null) continue;
+                for (int i = 0; i < p.prerequisites.Count; i++)
+                {
+                    ResearchProjectDef q = p.prerequisites[i];
+                    if (q.IsFinished || route.Contains(q)) continue;
+                    route.Add(q);
+                    open.Enqueue(q);
+                }
+            }
+            return route;
+        }
+
+        private static float CostOf(List<ResearchProjectDef> route)
+        {
+            float cost = 0f;
+            for (int i = 0; i < route.Count; i++) cost += route[i].baseCost * EraPacing.CostFactorFor(route[i]);
+            return cost;
+        }
+
+        /// <summary>The cheapest of <paramref name="routes"/>, or null when one of them is already clear.</summary>
+        private static ResearchWait? Cheapest(List<List<ResearchProjectDef>> routes)
+        {
+            if (routes.Count == 0) return null;
+            List<ResearchProjectDef>? best = null;
+            float bestCost = float.MaxValue;
+            for (int i = 0; i < routes.Count; i++)
+            {
+                if (routes[i].Count == 0) return null;
+                float cost = CostOf(routes[i]);
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = routes[i];
+                }
+            }
+            return best == null ? null : new ResearchWait(best, bestCost);
+        }
+
+        private sealed class ResearchWait
+        {
+            public ResearchWait(List<ResearchProjectDef> route, float cost)
+            {
+                Route = route;
+                Cost = cost;
+                Target = route[0];
+            }
+
+            public List<ResearchProjectDef> Route { get; }
+
+            public float Cost { get; }
+
+            /// <summary>The project the thing asks for by name: the first direct prerequisite still unfinished.</summary>
+            public ResearchProjectDef Target { get; }
+
+            /// <summary>"waits on Electricity research, which comes after Thermodynamics (not the research focus)".</summary>
+            public string Text()
+            {
+                string text = "waits on " + Target.LabelCap + " research";
+                var first = new List<string>();
+                if (!Target.CanStartNow)
+                {
+                    for (int i = 1; i < Route.Count && first.Count < 2; i++)
+                    {
+                        if (Route[i].CanStartNow) first.Add(Route[i].LabelCap);
+                    }
+                    if (first.Count > 0) text += ", which comes after " + string.Join(" and ", first);
+                }
+                ResearchProjectDef? focus = Find.ResearchManager.CurrentProj;
+                return text + (focus != null && Route.Contains(focus) ? " (" + focus.LabelCap + " is being studied now)" : " (not the research focus)");
+            }
+        }
+
+        // ------------------------------------------------------------------------------------------------
+
+        private static string Article(ThingDef def)
+        {
+            string label = def.label ?? def.defName;
+            return ("aeiou".IndexOf(char.ToLowerInvariant(label[0])) >= 0 ? "an " : "a ") + label;
+        }
+
+        private static string Join(List<ThingDef> defs, string last)
+        {
+            var labels = new List<string>(defs.Count);
+            for (int i = 0; i < defs.Count; i++) labels.Add(defs[i].label ?? defs[i].defName);
+            if (labels.Count <= 1) return labels.Count == 0 ? "" : labels[0];
+            return string.Join(", ", labels.GetRange(0, labels.Count - 1)) + last + labels[labels.Count - 1];
+        }
+    }
+
+    /// <summary>
+    /// The cause of an unmet era condition and the lever that starts it, in plain words a status line can carry
+    /// after the reading: <see cref="Blocker"/> reads "waits on Electricity research (not the research focus)",
+    /// <see cref="Lever"/> reads "a smithy can be ordered built at any time". Either may be null.
+    /// </summary>
+    public readonly struct EraConditionBlocker
+    {
+        public EraConditionBlocker(string? blocker, string? lever, string? key)
+        {
+            Blocker = blocker;
+            Lever = lever;
+            Key = key;
+        }
+
+        public static EraConditionBlocker None => default;
+
+        /// <summary>What is in the way, lower-case first, no full stop.</summary>
+        public string? Blocker { get; }
+
+        /// <summary>The control that starts it, lower-case first, no full stop.</summary>
+        public string? Lever { get; }
+
+        /// <summary>The cause as a stable key ("research:Electricity", "demand"): what a stall letter is resent on
+        /// a change of, so a change of research focus alone does not resend it.</summary>
+        public string? Key { get; }
+    }
+}

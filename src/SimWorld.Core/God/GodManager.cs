@@ -43,6 +43,7 @@ namespace SimWorld.God
         private Dictionary<string, int> availableAgainTick = new Dictionary<string, int>();
         private AttentionManager attention = new AttentionManager();
         private EraPaths eraPaths = new EraPaths();
+        private Research.EraGoalWatch eraGoals = new Research.EraGoalWatch(); // Lane L2: era milestones, stalls, rival news.
 
         /// <summary>The tick the civilization last entered a new era, or -1 if it has not in this game. Saved.</summary>
         private int lastEraTurnTick = -1;
@@ -71,6 +72,9 @@ namespace SimWorld.God
         /// <summary>The civic path the civilization follows in this era and whether it is still the player's to
         /// choose (<see cref="EraPathDef"/>, host ux-plan 2.5).</summary>
         public EraPaths EraPaths => eraPaths;
+
+        /// <summary>What the town has been told of its era's asks: milestones, stalls, rival news (lane L2).</summary>
+        public Research.EraGoalWatch EraGoals => eraGoals;
 
         /// <summary>Issued edicts waiting on a vacant seat.</summary>
         public IReadOnlyList<EdictDef> SuspendedEdicts => suspendedEdicts;
@@ -293,6 +297,7 @@ namespace SimWorld.God
             // (ResearchManager.TryAdvanceEra); a project finishing turns it too, without waiting for this. The
             // grid is sampled first, so the industry gates read the power it has just made.
             Find.ResearchManager.IndustryTick();
+            eraGoals.Tick(now); // Lane L2: milestone beats and stall letters, read before the era may turn.
             Find.ResearchManager.TryAdvanceEra();
             LapseEdictsThatRanTheirCourse(now);
             ReconcileSuspensions();
@@ -501,6 +506,7 @@ namespace SimWorld.God
             EraPaths? paths = eraPaths;
             Scribe_Deep.Look(ref paths, "eraPaths");
             eraPaths = paths ?? new EraPaths();
+            Research.EraGoalWatch.Look(ref eraGoals); // Lane L2: absent from older saves, which start it empty.
 
             // Re-establish the EraReached subscription against whatever ResearchManager is live on this
             // thread once loading has settled — see EnsureSubscribedToEraTransitions's own doc. A loaded

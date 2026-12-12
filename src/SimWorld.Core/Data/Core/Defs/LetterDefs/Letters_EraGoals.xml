@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Lane L2 (era goals), its own file (CLAUDE.md, "add a file rather than edit a shared one"). The town's way
+    through its era's asks told as news: a milestone when a condition first moves, is half done and is met
+    (Research.EraGoalWatch); one letter when a condition stands still for half a year, naming what it waits on;
+    and word that the world has moved into an age the town has not reached (Factions.RivalEraNotice). Their own
+    defs so a host can draw milestones apart from the research-finished stream, or fold them, without guessing
+    from a label.
+  -->
+
+  <LetterDef>
+    <defName>EraMilestone</defName>
+    <label>milestone</label>
+    <description>The town has moved toward the next age: a first, a half or an ask met.</description>
+  </LetterDef>
+
+  <LetterDef>
+    <defName>EraStall</defName>
+    <label>the age waits</label>
+    <description>One of the age's asks has stood still for half a year, and this is what it waits on.</description>
+  </LetterDef>
+
+  <LetterDef>
+    <defName>RivalEraNews</defName>
+    <label>news from beyond</label>
+    <description>The peoples beyond the town have entered an age it has not reached.</description>
+  </LetterDef>
+
+</Defs>
