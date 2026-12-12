@@ -65,13 +65,11 @@
             <factionRef>demander</factionRef>
             <goodwillOnPayment>0</goodwillOnPayment>
             <goodwillOnRefusal>-15</goodwillOnRefusal>
+            <!-- The paid letter is QuestPart_Tribute's own receipt (TributeOfferTerms.PaidText): what left the
+                 stores, when the truce ends and how far a band is from settling, which this script cannot know when
+                 it is generated. -->
             <paidNode Class="SimWorld.Quests.QuestNode_Sequence">
               <nodes>
-                <li Class="SimWorld.Quests.QuestNode_Letter">
-                  <letterDef>NeutralEvent</letterDef>
-                  <label>Tribute paid</label>
-                  <text>The tribute was handed over. The threat passes.</text>
-                </li>
                 <li Class="SimWorld.Quests.QuestNode_End">
                   <outcome>Success</outcome>
                 </li>

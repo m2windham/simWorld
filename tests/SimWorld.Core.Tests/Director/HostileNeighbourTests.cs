@@ -350,15 +350,19 @@ namespace SimWorld.Tests.Director
         // ---- paid off long enough, a band settles down ----
 
         [Fact]
-        public void A_raiding_band_paid_twice_settles_down_as_a_wary_neighbour()
+        public void A_raiding_band_paid_often_enough_settles_down_as_a_wary_neighbour()
         {
             Pose pose = NewWorld("1");
             (Faction band, _) = Band(pose, 40);
             Assert.True(band.IsPermanentEnemy);
 
-            Assert.False(band.TrySettleDown(pose.Player));
-            Assert.True(band.IsPermanentEnemy);
-            Assert.True(band.HostileTo(pose.Player));
+            Assert.True(Faction.TributesToSettle > 2, "two payments no longer settle a band (lane L6, the Danegeld rule)");
+            for (int i = 1; i < Faction.TributesToSettle; i++)
+            {
+                Assert.False(band.TrySettleDown(pose.Player));
+                Assert.True(band.IsPermanentEnemy);
+                Assert.True(band.HostileTo(pose.Player));
+            }
 
             Assert.True(band.TrySettleDown(pose.Player));
             Assert.Equal(Faction.TributesToSettle, band.tributesTaken);
@@ -399,8 +403,7 @@ namespace SimWorld.Tests.Director
             player.SetRelationDirect(band, FactionRelationKind.Hostile, -100);
             player.SetRelationDirect(raw, FactionRelationKind.Hostile, -100);
             band.GrantTruce(player, GenDate.TicksPerDay * 15);
-            band.TrySettleDown(player);
-            band.TrySettleDown(player);
+            for (int i = 0; i < Faction.TributesToSettle; i++) band.TrySettleDown(player);
             raw.TrySettleDown(player);
 
             var manager = new FactionManager();
@@ -416,7 +419,7 @@ namespace SimWorld.Tests.Director
             Faction r = loaded.AllFactionsListForReading.Single(f => f.name == "Raw");
             Assert.True(b.settledDown);
             Assert.False(b.IsPermanentEnemy);
-            Assert.Equal(2, b.tributesTaken);
+            Assert.Equal(Faction.TributesToSettle, b.tributesTaken);
             Assert.Equal(band.TruceUntilWith(player), b.TruceUntilWith(us));
             Assert.Equal(band.TruceUntilWith(player), us.TruceUntilWith(b));
             Assert.True(r.IsPermanentEnemy);

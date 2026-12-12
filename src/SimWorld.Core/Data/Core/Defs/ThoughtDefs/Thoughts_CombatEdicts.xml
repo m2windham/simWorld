@@ -16,6 +16,7 @@
   <ThoughtDef>
     <defName>UnderTakeUpArms</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>called to arms</label>

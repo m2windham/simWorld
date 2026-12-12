@@ -74,7 +74,8 @@ namespace SimWorld.Quests
             slate.Set(storeAs, picked.Faction.loadID);
             slate.Set(storeAs + "_name", picked.Faction.name);
             slate.Set(storeAs + "_reason", TributeDemanders.ReasonText(picked));
-            slate.Set(demandStoreAs, TributeBurden.Demand(points, picked.Factor, payable));
+            // Each payment this demander has taken raises its next demand (TributeBurden.Escalation, the Danegeld rule).
+            slate.Set(demandStoreAs, TributeBurden.Demand(points, picked.Factor, payable, picked.Faction.tributesTaken));
             slate.Set(demandStoreAs + "_reprisal", points * picked.Factor);
         }
 

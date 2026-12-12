@@ -34,7 +34,7 @@ namespace SimWorld.Tests.Quests
             // ResearchFinished (LetterDefs/Letters_Research.xml); 13 with SeasonDispatch, YearReckoning
             // and CaravanArrival (LetterDefs/Letters_Calendar.xml).
             Assert.Equal(13, DefDatabase<LetterDef>.DefCount);
-            Assert.Equal(3, DefDatabase<QuestScriptDef>.DefCount);
+            Assert.Equal(4, DefDatabase<QuestScriptDef>.DefCount); // 4 with Quest_Refugees (Quests_Refugees.xml)
 
             Assert.NotNull(LetterDefOf.NeutralEvent);
             Assert.NotNull(LetterDefOf.PositiveEvent);

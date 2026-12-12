@@ -7,6 +7,7 @@
   <ThoughtDef>
     <defName>UnderGuildApprenticeship</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>bound apprentices</label>
@@ -19,6 +20,7 @@
   <ThoughtDef>
     <defName>UnderUniversityCharter</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>town and gown</label>
@@ -31,6 +33,7 @@
   <ThoughtDef>
     <defName>UnderPublicHealthAct</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>health inspectors</label>
@@ -43,6 +46,7 @@
   <ThoughtDef>
     <defName>UnderFactoryActs</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>ten-hour day</label>
@@ -55,6 +59,7 @@
   <ThoughtDef>
     <defName>UnderBroadcastPropaganda</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>good news on every channel</label>
@@ -67,6 +72,7 @@
   <ThoughtDef>
     <defName>UnderUniversalHealthcare</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>health levy</label>
@@ -79,6 +85,7 @@
   <ThoughtDef>
     <defName>UnderFourDayWeek</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>four-day week</label>
@@ -91,6 +98,7 @@
   <ThoughtDef>
     <defName>UnderNeuralTutoring</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>tutor in my ear</label>

@@ -120,23 +120,25 @@ namespace SimWorld.Tests.Quests
         }
 
         [Fact]
-        public void A_reaver_band_paid_twice_settles_down_and_says_so()
+        public void A_reaver_band_paid_often_enough_settles_down_and_says_so()
         {
             (Faction player, Faction band) = PlayerAndBand();
-            Holding(100_000);
+            Holding(1_000_000);
 
-            Assert.True(Pay(Generate()).Paid);
-            Assert.True(band.IsPermanentEnemy);
-            Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.label == "Raiders settle down");
-
-            Find.TickManager.DebugSetTicksGame(band.TruceUntilWith(player));
+            for (int i = 1; i < Faction.TributesToSettle; i++)
+            {
+                Assert.True(Pay(Generate()).Paid);
+                Assert.True(band.IsPermanentEnemy, "payment " + i + " of " + Faction.TributesToSettle + " does not settle the band");
+                Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.label == "Raiders settle down");
+                Find.TickManager.DebugSetTicksGame(band.TruceUntilWith(player));
+            }
             Assert.True(Pay(Generate()).Paid);
 
             Assert.True(band.settledDown);
             Assert.False(band.IsPermanentEnemy);
             Assert.False(band.HostileTo(player));
-            Assert.True(band.InTruceWith(player), "the second payment still bought its year");
-            Assert.Contains(Find.LetterStack.LettersListForReading, l => l.label == "Raiders settle down" && l.text.StartsWith(BandName, StringComparison.Ordinal));
+            Assert.True(band.InTruceWith(player), "the last payment still bought its year");
+            Assert.Contains(Find.LetterStack.LettersListForReading, l => l.label == "Raiders settle down" && l.text.Contains(BandName, StringComparison.Ordinal));
             Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith("Raiders settled:", StringComparison.Ordinal));
         }
 

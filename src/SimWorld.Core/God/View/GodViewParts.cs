@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 using SimWorld.Defs;
 using SimWorld.Director;
@@ -260,7 +261,22 @@ namespace SimWorld.God.View
             DaysRemaining = daysRemaining;
             CooldownDaysLeft = cooldownDaysLeft;
             Effects = effects;
+
+            // Lane L6 (feedback D, decisions C4): an edict in force says how long it has stood and what it costs now,
+            // which grows with time in force (EdictWear). Read off the def by name so no call site changes.
+            EdictDef? def = DefDatabase<EdictDef>.GetNamedSilentFail(defName);
+            int days = def != null ? EdictWear.DaysInForce(def) : -1;
+            InForceDays = days >= 0 ? days : (int?)null;
+            float mood = def != null ? MoodOf(def.moodThought) : 0f;
+            MoodCostNow = def != null && isActive && mood < 0f ? mood * EdictWear.Factor(def) : mood;
         }
+
+        /// <summary>Whole days an issued edict has stood since it was issued; null when it is not issued.</summary>
+        public int? InForceDays { get; }
+
+        /// <summary>The mood it lays on each person it applies to now: its cost grown by how long it has stood
+        /// (<see cref="EdictWear"/>) while in force, its base cost otherwise; 0 for an edict with no mood.</summary>
+        public float MoodCostNow { get; }
 
         /// <summary>The handle to pass back to <see cref="GodCommands"/>. Not a Def — see
         /// <see cref="GodViewSnapshot"/> on why the seam is a string.</summary>
@@ -349,6 +365,12 @@ namespace SimWorld.God.View
             if (def.researchFocus != null) lines.Add("Research turns to " + def.researchFocus.LabelCap + ".");
             float moodWhile = MoodOf(def.moodThought);
             if (moodWhile != 0f) lines.Add("Mood " + Signed(moodWhile) + " while in force.");
+            if (moodWhile < 0f && EdictWear.Wears(def))
+            {
+                lines.Add("The cost grows the longer it stands: x" + EdictWear.FirstWearFactor.ToString("0.#", CultureInfo.InvariantCulture)
+                    + " after " + Days(EdictWear.FirstWearDays) + ", x" + EdictWear.SecondWearFactor.ToString("0.#", CultureInfo.InvariantCulture)
+                    + " after " + Days(EdictWear.SecondWearDays) + ".");
+            }
             if (def.completedThought != null)
             {
                 lines.Add("When it runs its course: mood " + Signed(MoodOf(def.completedThought)) + " for " +
