@@ -25,8 +25,9 @@ namespace SimWorld.Economy
         /// floor <see cref="CoalSupply.LocalCoalFloor"/> sets for coal.</summary>
         public const float SupplierOreFloor = CoalSupply.LocalCoalFloor;
 
-        /// <summary>Days of eating the town keeps back when it pays in food. Not sourced: a season's worth, so a
-        /// caravan is never paid with the town's winter.</summary>
+        /// <summary>Days of eating a town with no map keeps back when it pays in food. Not sourced: a season's worth,
+        /// so a caravan is never paid with the town's winter. A town with a map keeps back what its own fields are
+        /// sown to hold instead (<see cref="MetalImport.FoodReserve(Settlement, Map.Map)"/>).</summary>
         public const float FoodReserveDays = 30f;
 
         /// <summary>Nutrition a citizen eats in a day. Recalled from RimWorld (a human's food need falls about 1.6
@@ -93,7 +94,7 @@ namespace SimWorld.Economy
                 if (supplier == null) continue;
                 // The era's path can cheapen the haul (EraPathDef.importCostFactor: canals).
                 float unitCost = route.UnitCostFor(ore) * Find.God.EraPaths.ImportCostFactor;
-                int bought = Buy(settlement, supplier, ore, shortBy, unitCost);
+                int bought = Buy(settlement, supplier, ore, shortBy, unitCost, map);
                 if (bought > 0) return (ore, bought);
             }
             return null;
@@ -138,13 +139,13 @@ namespace SimWorld.Economy
         /// The payment goes into <paramref name="supplier"/>'s ledger; the ore comes out of it as far as it holds
         /// any and out of its ground for the rest. Returns the units bought.
         /// </summary>
-        public static int Buy(Settlement buyer, Settlement supplier, ThingDef ore, int wanted, float unitCost)
+        public static int Buy(Settlement buyer, Settlement supplier, ThingDef ore, int wanted, float unitCost, Map.Map? map = null)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
             if (supplier == null) throw new ArgumentNullException(nameof(supplier));
             if (wanted <= 0 || unitCost <= 0f) return 0;
 
-            float purse = buyer.StoreCountOf(EconomyThingDefOf.Silver) + SurplusFoodValue(buyer);
+            float purse = buyer.StoreCountOf(EconomyThingDefOf.Silver) + SurplusFoodValue(buyer, map);
             int units = wanted * unitCost <= purse ? wanted : Math.Min(wanted, (int)Math.Floor(purse / unitCost));
             if (units <= 0) return 0;
 
@@ -156,7 +157,7 @@ namespace SimWorld.Economy
                 supplier.AddStore(EconomyThingDefOf.Silver, silver);
                 owed -= silver;
             }
-            if (owed > 0f) PayInFood(buyer, supplier, owed);
+            if (owed > 0f) PayInFood(buyer, supplier, owed, map);
 
             int fromStores = Math.Min(units, supplier.StoreCountOf(ore));
             if (fromStores > 0) supplier.AddStore(ore, -fromStores);
@@ -164,15 +165,40 @@ namespace SimWorld.Economy
             return units;
         }
 
-        /// <summary>Nutrition the town keeps back: <see cref="MetalImportTuning.FoodReserveDays"/> of eating for
-        /// every citizen.</summary>
+        /// <summary>Nutrition a town with no map keeps back: <see cref="MetalImportTuning.FoodReserveDays"/> of
+        /// eating for every citizen.</summary>
         public static float FoodReserve(Settlement settlement) =>
             settlement.TotalPopulation * MetalImportTuning.NutritionPerCitizenPerDay * MetalImportTuning.FoodReserveDays;
 
-        /// <summary>What the town's food above its reserve would fetch.</summary>
-        public static float SurplusFoodValue(Settlement settlement)
+        /// <summary>
+        /// Nutrition the town keeps back when it pays in food: with a map, what its fields are sown to hold today
+        /// (<see cref="Building.FarmingInitiative.StoreTarget"/>: the harvest after the next lean season, and a lean
+        /// month over); without one, <see cref="FoodReserve(Settlement)"/>.
+        /// <para/>
+        /// Why one figure. The flat thirty days was set when the fields were sown to hold a year, so it sat at half
+        /// the store. Once the sowing stop became the season (the store shrinkage pass), the town held fifteen to
+        /// twenty days and thirty stood above it all year: a Classical town with no ore underfoot had no food to
+        /// spare for 435 days and smelted no iron, for want of a load that cost less than a day's eating (arc, seed
+        /// 101). A real town sold the grain its winter did not need, and kept the rest.
+        /// </summary>
+        public static float FoodReserve(Settlement settlement, Map.Map? map) =>
+            map == null ? FoodReserve(settlement) : Building.FarmingInitiative.StoreTarget(settlement, map);
+
+        /// <summary>Nutrition the town could sell without eating into its reserve: what it holds on its map and in
+        /// its ledger over <see cref="FoodReserve(Settlement, Map.Map)"/> (its ledger alone without a map), and no more
+        /// than its ledger holds, since a load is paid out of the ledger.</summary>
+        public static float SpareNutrition(Settlement settlement, Map.Map? map)
         {
-            float spare = SettlementLarder.StoredNutrition(settlement) - FoodReserve(settlement);
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            float ledger = SettlementLarder.StoredNutrition(settlement);
+            if (map == null) return ledger - FoodReserve(settlement);
+            return Math.Min(ledger, HuntingInitiative.NutritionAvailable(settlement, map) - FoodReserve(settlement, map));
+        }
+
+        /// <summary>What the town's food above its reserve would fetch.</summary>
+        public static float SurplusFoodValue(Settlement settlement, Map.Map? map = null)
+        {
+            float spare = SpareNutrition(settlement, map);
             if (spare <= 0f) return 0f;
             float value = 0f;
             foreach ((ThingDef food, int count) in FoodsByDefName(settlement))
@@ -187,9 +213,9 @@ namespace SimWorld.Economy
             return value;
         }
 
-        private static void PayInFood(Settlement buyer, Settlement supplier, float owed)
+        private static void PayInFood(Settlement buyer, Settlement supplier, float owed, Map.Map? map)
         {
-            float spare = SettlementLarder.StoredNutrition(buyer) - FoodReserve(buyer);
+            float spare = SpareNutrition(buyer, map);
             foreach ((ThingDef food, int count) in FoodsByDefName(buyer))
             {
                 if (owed <= 0f || spare <= 0f) break;
