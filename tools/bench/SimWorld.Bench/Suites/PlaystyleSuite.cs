@@ -69,10 +69,20 @@ namespace SimWorld.Bench.Suites
             int lettersAll = 0, lettersChoice = 0, raidsSeen = 0;
             var monthly = new List<string>();
 
+            ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             Console.WriteLine("t d0 start: " + home.name + ", band " + founded + ", era " + lastEra);
             for (day = 1; day <= opt.Days; day++)
             {
-                for (int i = 0; i < GenDate.TicksPerDay; i++) game.TickManager.DoSingleTick();
+                for (int i = 0; i < GenDate.TicksPerDay; i++)
+                {
+                    game.TickManager.DoSingleTick();
+                    if (watch == null) continue;
+                    // Read-only, as on the arc: a run with --death-detail is the same run without it.
+                    SimWorld.World.Settlement watched = game.CivilizationTarget.Seat ?? home;
+                    int now = Find.TickManager.TicksGame;
+                    if (now % ExposureWatch.Every == 0) watch.Sample(watched, now);
+                    if (now % 2500 == 0) watch.SampleBabies(watched);
+                }
                 raids.DayTick();
 
                 GodViewSnapshot snap = GodViewSnapshot.Capture(200);
@@ -157,6 +167,7 @@ namespace SimWorld.Bench.Suites
                         + " war " + snap.Civilizations.Count(c => c.AtWar) + "/" + snap.Civilizations.Count
                         + " silver " + (snap.VisitingTraders.FirstOrDefault()?.SettlementSilver.ToString(CultureInfo.InvariantCulture) ?? "?");
                     Console.WriteLine(line);
+                    if (watch != null) Console.WriteLine(watch.CensusLine());
                     monthly.Add(line);
                 }
                 if (pop == 0)
