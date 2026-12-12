@@ -97,5 +97,45 @@ namespace SimWorld.Tests.Director
             Kill(guest);
             Assert.Equal(1, Find.Storyteller.deaths.Total);
         }
+        [Fact]
+        public void A_rival_camps_dead_from_our_own_strike_are_not_our_worst_day()
+        {
+            // The playtest: our strike burned Red Kin's camp, "0 of ours dead, 6 of theirs", and the chronicle wrote
+            // "Worst day: 6 people died in a single day" because the strike kills through FamilyManager.HandleDeath,
+            // which recorded every death it dealt. Their camp is not on our roster.
+            (Faction us, Faction them) = Peoples(FactionRelationKind.Hostile);
+            var target = new CivilizationTarget(Find.Storyteller);
+            Pawn ours = NewHuman("Iris");
+            ours.SetFaction(us);
+            target.pawns.Add(ours);
+
+            var byId = new System.Collections.Generic.Dictionary<int, Pawn>();
+            for (int i = 0; i < 3; i++)
+            {
+                Pawn theirs = NewHuman("Camp" + i);
+                theirs.SetFaction(them);
+                Find.FamilyManager.HandleDeath(theirs, DeathCause.Injury, byId);
+                Assert.True(theirs.Dead);
+            }
+
+            Assert.Equal(0, Find.Storyteller.deaths.Total);
+            Assert.DoesNotContain(Find.Storyteller.Chronicle, e => e.incidentDefName == "Death");
+            Assert.DoesNotContain(Find.Storyteller.Chronicle,
+                e => MomentCurator.CategoryForFreeform(e.incidentDefName) == MomentCurator.WorstDayCategory);
+
+            // And one of ours killed the same way is still mourned and recorded.
+            Find.FamilyManager.HandleDeath(ours, DeathCause.Injury, byId);
+            Assert.Equal(1, Find.Storyteller.deaths.Total);
+            Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName == "Death" && e.targetLabel.StartsWith("Iris", System.StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void A_death_with_no_faction_is_still_recorded_through_the_family_path()
+        {
+            // The guard asks only when it can: a pawn with no faction (hand-built rosters, old saves) keeps the old rule.
+            Pawn nobody = NewHuman("Nobody");
+            Find.FamilyManager.HandleDeath(nobody, DeathCause.Age, new System.Collections.Generic.Dictionary<int, Pawn>());
+            Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName == "Death");
+        }
     }
 }
