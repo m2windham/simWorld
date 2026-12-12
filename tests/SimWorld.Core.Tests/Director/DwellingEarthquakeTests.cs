@@ -1,3 +1,5 @@
+using System.Linq;
+
 using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.Director;
@@ -17,9 +19,11 @@ using CoreMap = SimWorld.Map.Map;
 namespace SimWorld.Tests.Director
 {
     /// <summary>
-    /// A household's house is walls and beds an earthquake brings down like any other. Whoever sleeps in it is
-    /// hurt only if its roof falls on them (<see cref="EarthquakeRoofTests"/>): a pit house is six cells across,
-    /// so the banks the quake leaves standing are well inside RimWorld's support distance and hold the roof.
+    /// A household's house is walls and beds an earthquake brings down like any other. A pit house is six cells
+    /// across, so the banks the quake leaves standing are well inside RimWorld's support distance and hold the
+    /// roof (<see cref="EarthquakeRoofTests"/>). Whoever sleeps in it can still be struck by a bank that falls
+    /// beside them (<see cref="EarthquakeFallingMasonryTests"/>, backlog 90), but by nothing else: a bed breaking
+    /// under a standing roof hurts nobody.
     /// </summary>
     [Collection("GlobalDefs")]
     public class DwellingEarthquakeTests : ContentTestBase
@@ -35,7 +39,7 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
-        public void A_house_the_quake_breaks_under_a_standing_roof_hurts_nobody_in_it()
+        public void A_house_the_quake_breaks_under_a_standing_roof_hurts_nobody_but_beside_a_fallen_bank()
         {
             CoreMap map = new CoreMap(24, 24, TerrainDefOf.Soil);
             var settlement = new Settlement(WorldObjectDefOf.Settlement, 0, null, "Quaketown", 0);
@@ -43,7 +47,8 @@ namespace SimWorld.Tests.Director
             SimWorld.Tests.Building.ShelterKit.Roof(map, house);
             var beds = house.Beds(map);
             Assert.Equal(3, beds.Count);
-            int earthBefore = map.listerThings.ThingsOfDef(ShelterThingDefOf.WallEarth).Count;
+            var banksBefore = map.listerThings.ThingsOfDef(ShelterThingDefOf.WallEarth).Select(t => t.Position).ToList();
+            int earthBefore = banksBefore.Count;
 
             var sleepers = new System.Collections.Generic.List<Pawn>();
             foreach (Thing bed in beds)
@@ -65,10 +70,12 @@ namespace SimWorld.Tests.Director
             Assert.True(house.Beds(map).Count < 3, "a bed of the house must come down");
             Assert.True(map.listerThings.ThingsOfDef(ShelterThingDefOf.WallEarth).Count < earthBefore, "the dug bank is a structure the quake knows");
             Assert.False(house.IsComplete(map));
+            var fallenBanks = banksBefore.Where(c => !map.thingGrid.ThingsListAt(c).Any(t => t.def == ShelterThingDefOf.WallEarth)).ToList();
             foreach (Pawn p in sleepers)
             {
                 Assert.True(map.roofGrid.Roofed(p.Position), "the standing banks hold the roof over every bed");
-                Assert.Empty(p.health.hediffSet.hediffs);
+                bool besideAFallenBank = fallenBanks.Any(c => System.Math.Abs(c.x - p.Position.x) <= 1 && System.Math.Abs(c.z - p.Position.z) <= 1);
+                if (!besideAFallenBank) Assert.Empty(p.health.hediffSet.hediffs);
             }
         }
     }
