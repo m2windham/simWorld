@@ -84,7 +84,7 @@ namespace SimWorld.Tests.Building
 
             ThingDef meal = Def("MealSimple");
             float burnedPerDay = HuntingInitiative.NutritionWanted(null, map) / HuntingTuning.DaysOfFoodWanted;
-            int units = (int)System.Math.Ceiling(burnedPerDay * FarmingTuning.DaysOfFoodStored / meal.ingestible!.nutrition);
+            int units = (int)System.Math.Ceiling(burnedPerDay * FarmingInitiative.DaysOfFoodWantedNow(map) / meal.ingestible!.nutrition);
             var stacks = new List<Thing>();
             for (int x = 0; units > 0; x++)
             {
@@ -96,11 +96,11 @@ namespace SimWorld.Tests.Building
             }
 
             FarmingInitiative.Run(map);
-            Assert.False(field.allowSow, "a settlement holding a year's food went on sowing");
+            Assert.False(field.allowSow, "a settlement holding the food it wants went on sowing");
 
             stacks[0].Destroy();
             FarmingInitiative.Run(map);
-            Assert.True(field.allowSow, "a settlement short of a year's food left its field fallow");
+            Assert.True(field.allowSow, "a settlement short of the food it wants left its field fallow");
         }
 
         [Fact]
