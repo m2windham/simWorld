@@ -159,5 +159,45 @@ namespace SimWorld.Tests.Health
 
             Assert.True(JobGiver_SeekShade.TooHotToWork(p));
         }
+
+        [Fact]
+        public void In_a_heat_wave_a_tired_pawn_lies_down_in_the_shade_not_out_in_the_sun()
+        {
+            CoreMap map = HotMap();
+            Roof(map, new IntVec3(15, 0, 10), 2);
+            Pawn p = Spawn(map, new IntVec3(5, 0, 10));
+
+            Job? job = new JobGiver_GetRest().TryIssueJobPackage(p).Job;
+
+            Assert.Equal(JobDefOf.LayDown, job?.def);
+            Assert.True(map.roofGrid.Roofed(job!.GetTarget(TargetIndex.A).Cell), "lay down at " + job.GetTarget(TargetIndex.A).Cell);
+        }
+
+        [Fact]
+        public void On_a_warm_night_a_tired_pawn_lies_down_where_it_would_anyway()
+        {
+            CoreMap map = HotMap(28f);
+            Roof(map, new IntVec3(15, 0, 10), 2);
+            Pawn p = Spawn(map, new IntVec3(5, 0, 10));
+
+            Job? job = new JobGiver_GetRest().TryIssueJobPackage(p).Job;
+
+            Assert.Equal(JobDefOf.LayDown, job?.def);
+            Assert.Equal(new IntVec3(5, 0, 10), job!.GetTarget(TargetIndex.A).Cell);
+        }
+
+        [Fact]
+        public void A_sleeper_out_in_a_heat_wave_gets_up_for_the_shade_and_one_in_it_stays()
+        {
+            CoreMap map = HotMap();
+            Roof(map, new IntVec3(15, 0, 10), 2);
+            Pawn sun = Spawn(map, new IntVec3(5, 0, 10));
+            Pawn shade = Spawn(map, new IntVec3(15, 0, 10));
+
+            Job? moved = JobDriver_LayDown.WakingHeat(sun);
+            Assert.Equal(JobDefOf.LayDown, moved?.def);
+            Assert.True(map.roofGrid.Roofed(moved!.GetTarget(TargetIndex.A).Cell));
+            Assert.Null(JobDriver_LayDown.WakingHeat(shade));
+        }
     }
 }

@@ -70,6 +70,8 @@ namespace SimWorld.AI
             // The household's own dwelling first, as RimWorld tries a pawn's owned bed first, while it is out of the
             // cold; then a bed that is (exposure4 lane, RestUtility.FindRestBedFor); then home anyway, then any bed.
             Thing? bed = RestUtility.FindRestBedFor(pawn, pawn);
+            // In a heat wave, the floor of a cool room or a patch of shade over a bed in the heat (backlog 107).
+            if (JobGiver_SeekShade.TryFindCoolerPlaceToSleep(pawn, bed, out IntVec3 cool)) return new Job(JobDefOf.LayDown, cool);
             return bed != null ? new Job(JobDefOf.LayDown, bed) : new Job(JobDefOf.LayDown, pawn.Position);
         }
     }

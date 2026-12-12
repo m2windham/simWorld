@@ -48,7 +48,7 @@ namespace SimWorld.AI
 
             Map.Map map = pawn.Map!;
             float here = Felt(map, pawn.Position, TemperatureInjuryUtility.AmbientTemperature(pawn));
-            if (TryFindCoolerPlace(pawn, map, here, out IntVec3 cell))
+            if (TryFindCoolerPlace(pawn, map, pawn.Position, here, out IntVec3 cell))
             {
                 return new Job(SafeTemperatureJobDefOf.GotoSafeTemperature, cell);
             }
@@ -70,11 +70,31 @@ namespace SimWorld.AI
         private static float Felt(Map.Map map, IntVec3 cell, float air) =>
             map.roofGrid.Roofed(cell) ? air - HeatRelief.ShadeDegrees : air;
 
-        private static bool TryFindCoolerPlace(Pawn pawn, Map.Map map, float here, out IntVec3 cell)
+        /// <summary>
+        /// Where a pawn too hot to work should lie down instead of <paramref name="bed"/> (null: the ground where it
+        /// stands): a cooler room or the nearest roof, on the floor, when the bed is in the heat. In a heat wave
+        /// people sleep on the floor of the coolest room, in a cellar or under the eaves, not in a bed out in the sun;
+        /// the Dec 12 militarist-99 run had its whole town asleep in the open at 51 degrees. False when the bed is
+        /// not too hot for a working body and heatstroke has not begun, or nowhere is worth the walk.
+        /// </summary>
+        public static bool TryFindCoolerPlaceToSleep(Pawn pawn, Things.Thing? bed, out IntVec3 cell)
+        {
+            cell = IntVec3.Invalid;
+            if (!pawn.Spawned || pawn.Map == null || TemperatureDefOf.Heatstroke == null) return false;
+            Map.Map map = pawn.Map;
+            IntVec3 from = bed != null && bed.Spawned ? bed.Position : pawn.Position;
+            float here = Felt(map, from, Things.RotUtility.AmbientTemperatureAt(map, from));
+            Hediff? heatstroke = pawn.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Heatstroke);
+            bool struck = heatstroke != null && heatstroke.CurStageIndex >= (int)TemperatureInjuryStage.Minor;
+            if (!struck && here <= TemperatureInjuryUtility.SafeTemperatureRange(pawn).max) return false;
+            return TryFindCoolerPlace(pawn, map, from, here, out cell);
+        }
+
+        private static bool TryFindCoolerPlace(Pawn pawn, Map.Map map, IntVec3 from, float here, out IntVec3 cell)
         {
             cell = IntVec3.Invalid;
             float bestScore = here - WorthMovingDegrees;
-            Room? hereRoom = map.roomTracker.RoomAt(pawn.Position);
+            Room? hereRoom = map.roomTracker.RoomAt(from);
 
             // Closed rooms hold their own air: a house that kept the night's cool, a cellar under earth.
             IReadOnlyList<Room> rooms = map.roomTracker.Rooms;
@@ -83,7 +103,7 @@ namespace SimWorld.AI
             {
                 Room room = rooms[i];
                 if (room == hereRoom || room.Cells.Count == 0 || room.Group.UsesOutdoorTemperature) continue;
-                float score = room.Temperature - HeatRelief.ShadeDegrees + NearestDist(room, pawn.Position) * DegreesPerCell;
+                float score = room.Temperature - HeatRelief.ShadeDegrees + NearestDist(room, from) * DegreesPerCell;
                 if (score >= bestScore) continue;
                 bestScore = score;
                 bestRoom = room;
@@ -91,11 +111,11 @@ namespace SimWorld.AI
             if (bestRoom != null && TryFindCellIn(pawn, map, bestRoom, out cell)) return true;
 
             // Otherwise the nearest roof over open air, if standing out in the sun.
-            if (map.roofGrid.Roofed(pawn.Position)) return false;
+            if (map.roofGrid.Roofed(from)) return false;
             float shade = map.outdoorTemperature - HeatRelief.ShadeDegrees;
             foreach (IntVec3 offset in GenRadial.RadialPatternInRadius(RoofSearchRadius))
             {
-                IntVec3 c = pawn.Position + offset;
+                IntVec3 c = from + offset;
                 if (!GenGrid.InBounds(c, map) || !map.roofGrid.Roofed(c) || !GenGrid.Standable(c, map)) continue;
                 float score = shade + offset.LengthHorizontal * DegreesPerCell;
                 if (score >= here - WorthMovingDegrees) return false;

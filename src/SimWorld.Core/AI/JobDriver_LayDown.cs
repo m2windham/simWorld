@@ -85,6 +85,9 @@ namespace SimWorld.AI
                     // stores that held food. A parent wakes for their own baby crying with hunger, and anyone
                     // wakes for one of their own people starving where they lie, as parents and neighbours do.
                     other ??= WakingHunger(pawn);
+                    // A sleeper in a bed out in a heat wave gets up and lies down again in the coolest shade
+                    // within reach (backlog 107), as people move their bedding indoors or under the eaves.
+                    if (!job.restUntilHealed) other ??= WakingHeat(pawn);
                     if (other != null)
                     {
                         pawn.jobs.StartJob(other, JobCondition.InterruptOptional);
@@ -117,6 +120,16 @@ namespace SimWorld.AI
         /// where they lie. Null when none of those is true, which is almost always, and cheap when so: the
         /// starving test is one field read, and the feeding scan returns at its first filter for every pawn who
         /// is not down.</summary>
+        /// <summary>Lie down somewhere cooler (backlog 107; <see cref="JobGiver_SeekShade.TryFindCoolerPlaceToSleep"/>),
+        /// or null when where the sleeper lies is no worse than anywhere in reach.</summary>
+        internal static Job? WakingHeat(Pawn pawn)
+        {
+            if (pawn.Downed) return null;
+            return JobGiver_SeekShade.TryFindCoolerPlaceToSleep(pawn, pawn.CurrentBed(), out SimWorld.Map.IntVec3 cool)
+                ? new Job(JobDefOf.LayDown, cool)
+                : null;
+        }
+
         internal static Job? WakingHunger(Pawn pawn)
         {
             if (pawn.Downed) return null;

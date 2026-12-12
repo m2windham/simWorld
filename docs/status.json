@@ -1183,7 +1183,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/AI",
       "status": "verified",
-      "tests": 270,
+      "tests": 273,
       "items": [
         {
           "id": "ai.thinktree",
@@ -1377,7 +1377,7 @@
         },
         {
           "id": "ai.seekshade",
-          "label": "In heat past the safe band, or with heatstroke under way, a person stops work for the coolest place in reach: an enclosed room, else the nearest roof within 30 cells, else rests where they are (backlog 107; JobGiver_SeekShade; HeatReliefTests).",
+          "label": "In heat past the safe band, or with heatstroke under way, a person stops work for the coolest place in reach: an enclosed room, else the nearest roof within 30 cells, else rests where they are; a tired person lies down there rather than in a bed out in the heat, and a sleeper out in it gets up and moves (backlog 107; JobGiver_SeekShade, JobGiver_GetRest, JobDriver_LayDown.WakingHeat; HeatReliefTests).",
           "done": true
         }
       ],
