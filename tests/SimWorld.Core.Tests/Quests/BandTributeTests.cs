@@ -131,6 +131,24 @@ namespace SimWorld.Tests.Quests
             Assert.False(BandTribute.AwaitingAnswer(band), "a refused demand still held the band's raids back");
         }
 
+        /// <summary>
+        /// Handsoff-99 day 553: the band was refused, its reprisal was queued for two days on, and the storyteller drew
+        /// the same band for a raid of its own the next day, so two war parties of one people fell on the town together.
+        /// A people answering an insult sends the one war party; the storyteller's raids wait until it has landed.
+        /// </summary>
+        [Fact]
+        public void While_a_refused_bands_reprisal_is_on_its_way_no_other_raid_is_sent()
+        {
+            (_, Faction band, CivilizationTarget civ) = Pose();
+            Assert.True(BandTribute.TryDemand(band, 140f, out Quest? quest));
+            quest!.Reject();
+            Assert.True(Find.Storyteller.incidentQueue.AnyRaidQueued());
+
+            Assert.False(Fire(civ), "a second raid was mustered while the reprisal was on its way");
+            Assert.Same(band, Worker.LastKeptHome);
+            Assert.Null(Worker.LastWarned);
+        }
+
         [Fact]
         public void The_bands_demand_is_priced_as_any_demand_from_it()
         {
