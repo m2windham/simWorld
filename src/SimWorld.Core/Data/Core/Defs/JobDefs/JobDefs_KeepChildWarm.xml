@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A clothed teenager or adult keeping a small child warm against them in harmful cold (SimWorld's own:
+       RimWorld dresses its babies and carries them to a safe crib instead). Its own file, per CLAUDE.md; bound by
+       SimWorld.AI.KeptCloseDefOf and given by SimWorld.AI.WorkGiver_KeepChildWarm. Not casually interruptible,
+       like LayDown: the keeper may be asleep beside the child. -->
+
+  <JobDef>
+    <defName>KeepChildWarm</defName>
+    <label>keep a child warm</label>
+    <driverClass>SimWorld.AI.JobDriver_KeepChildWarm</driverClass>
+    <reportString>keeping TargetA warm.</reportString>
+    <casualInterruptible>false</casualInterruptible>
+  </JobDef>
+
+</Defs>

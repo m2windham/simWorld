@@ -126,7 +126,9 @@ namespace SimWorld.Health
             if (!pawn.Spawned || TemperatureDefOf.Hypothermia == null) return;
             float ambient = AmbientTemperature(pawn);
             FloatRange comfy = ComfortableTemperatureRange(pawn);
-            ColdInterval(pawn, ambient, comfy);
+            // A small child kept close against a clothed adult feels the cold through that adult's clothes
+            // (AI.KeptCloseUtility). Cold only: being held makes nobody cooler.
+            ColdInterval(pawn, ambient + AI.KeptCloseUtility.WarmthFromKeeper(pawn), comfy);
             if (pawn.Dead) return;
             HeatInterval(pawn, ambient, comfy);
         }
