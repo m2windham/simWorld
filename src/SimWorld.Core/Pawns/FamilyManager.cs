@@ -313,7 +313,8 @@ namespace SimWorld.Pawns
                 _ => "",
             };
             string house = string.IsNullOrEmpty(household.surname) ? "a new household" : "the " + household.surname + " household";
-            Find.Storyteller?.RecordChronicle("Wedding: " + a.Label + " and " + b.Label + " wed" + how + "; " + house + " is founded.");
+            if (!AnotherPeoplesAffair(a, b))
+                Find.Storyteller?.RecordChronicle("Wedding: " + a.Label + " and " + b.Label + " wed" + how + "; " + house + " is founded.");
         }
 
         private static string DaysText(int days) =>
@@ -478,7 +479,8 @@ namespace SimWorld.Pawns
             if (!parentA.Dead) GrieveStillbirth(parentA);
             if (!parentB.Dead) GrieveStillbirth(parentB);
             string household = string.IsNullOrEmpty(family.surname) ? "a household" : "the " + family.surname + " household";
-            Find.Storyteller.RecordChronicle("Stillborn: a child of " + household + " was born dead.");
+            if (!AnotherPeoplesAffair(parentA, parentB))
+                Find.Storyteller.RecordChronicle("Stillborn: a child of " + household + " was born dead.");
         }
 
         private static void GrieveStillbirth(Pawn parent)
@@ -568,7 +570,8 @@ namespace SimWorld.Pawns
             family.livingCount++;
             if (stamp) family.lastBirthTick = Find.TickManager.TicksGame;
 
-            Find.Storyteller.RecordChronicle(BirthLine(newborn, parentA, parentB, namesake));
+            if (!AnotherPeoplesAffair(parentA, parentB))
+                Find.Storyteller.RecordChronicle(BirthLine(newborn, parentA, parentB, namesake));
 
             return newborn;
         }
@@ -733,7 +736,29 @@ namespace SimWorld.Pawns
             // Find.Storyteller is Layer 5 (Director); reached only through the Find service locator, the same
             // sanctioned cross-layer path Find.cs itself uses — this file never references SimWorld.Director.
             string detail = cause == DeathCause.Age ? pawn.ageTracker.DescribeLifespanForChronicle() : "";
-            Find.Storyteller.RecordDeath(pawn, cause, detail);
+            if (!AnotherPeoplesAffair(pawn)) Find.Storyteller.RecordDeath(pawn, cause, detail);
+        }
+
+        /// <summary>
+        /// Whether every one of <paramref name="pawns"/> belongs to a people other than the player's
+        /// civilization (backlog 100 and 104). Every settlement in the world runs this same demography, the
+        /// other peoples' towns included, and every wedding, birth and old-age death it made was written into
+        /// the one chronicle the player reads as their own history: "Wedding: Leon and Edda wed" told of the
+        /// Stone Folk's elder as if he had married into the town, and the season and year tallies, which count
+        /// "Birth:" lines, counted the neighbours' children as ours, so the year's sum never matched its
+        /// head count. A parish register records its own parish. A pawn of no people, or with no player
+        /// civilization in the game (most tests), is treated as ours, as before.
+        /// </summary>
+        private static bool AnotherPeoplesAffair(params Pawn[] pawns)
+        {
+            Factions.Faction? player = Find.FactionManager?.OfPlayer;
+            if (player == null) return false;
+            for (int i = 0; i < pawns.Length; i++)
+            {
+                Factions.Faction? f = pawns[i].Faction;
+                if (f == null || ReferenceEquals(f, player)) return false;
+            }
+            return true;
         }
 
         /// <summary>

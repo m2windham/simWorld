@@ -69,6 +69,8 @@ namespace SimWorld.Bench.Suites
             int quietStreak = 0, quietLongest = 0;
             int lettersAll = 0, lettersChoice = 0, raidsSeen = 0;
             var monthly = new List<string>();
+            var rosterYesterday = new Dictionary<int, Pawn>();
+            int statisticalYesterday = -1;
 
             ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             Console.WriteLine("t d0 start: " + home.name + ", band " + founded + ", era " + lastEra);
@@ -89,6 +91,33 @@ namespace SimWorld.Bench.Suites
                 GodViewSnapshot snap = GodViewSnapshot.Capture(200);
                 SimWorld.World.Settlement current = game.CivilizationTarget.Seat ?? home;
                 int eventsToday = 0;
+
+                // Who joined or left the roster today, and how (backlog 104: year summaries short of the count).
+                var rosterToday = new Dictionary<int, Pawn>();
+                foreach (Pawn p in current.Citizens) rosterToday[p.thingIDNumber] = p;
+                if (statisticalYesterday >= 0)
+                {
+                    foreach (KeyValuePair<int, Pawn> kv in rosterYesterday)
+                    {
+                        if (rosterToday.ContainsKey(kv.Key)) continue;
+                        Pawn p = kv.Value;
+                        Console.WriteLine("x d" + day + " roster left: " + p.Label + (p.Dead ? " dead " + p.health.CauseOfDeath.ToString() : " alive")
+                            + " faction " + (p.Faction?.name ?? "none") + (p.Spawned ? " on map" : " off map"));
+                    }
+                    foreach (KeyValuePair<int, Pawn> kv in rosterToday)
+                    {
+                        if (rosterYesterday.ContainsKey(kv.Key)) continue;
+                        Pawn p = kv.Value;
+                        Console.WriteLine("x d" + day + " roster joined: " + p.Label + " age "
+                            + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture));
+                    }
+                    if (current.StatisticalPopulation != statisticalYesterday)
+                    {
+                        Console.WriteLine("x d" + day + " roster statistical: " + statisticalYesterday + " -> " + current.StatisticalPopulation);
+                    }
+                }
+                rosterYesterday = rosterToday;
+                statisticalYesterday = current.StatisticalPopulation;
 
                 foreach (ChronicleLine line in snap.RecentHistory.Where(l => l.Tick > lastTick).OrderBy(l => l.Tick))
                 {
