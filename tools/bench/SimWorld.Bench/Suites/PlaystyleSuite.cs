@@ -248,12 +248,16 @@ namespace SimWorld.Bench.Suites
                 int bestPlants = map.mapPawns.AllPawnsSpawned.Where(p => p.RaceProps.Humanlike && p.Faction == town.faction)
                     .Select(p => p.skills?.GetSkill(SimWorld.Work.SkillDefOf.Plants)?.Level ?? 0).DefaultIfEmpty(0).Max();
                 int sowable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop));
+                int farmable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop)
+                    && treeDemand.Worker.AllowsCell(map, c)
+                    && (map.settlementCompound == null || !map.settlementCompound.Reserves(Map.CellRect.SingleCell(c))));
+                int foodField = SimWorld.Building.FarmingInitiative.FieldOf(map)?.CellCount ?? 0;
                 Map.IntVec3? band = SimWorld.Building.SettlementReach.BandCell(map);
                 float regrown = band == null ? 0f : SimWorld.Building.WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value);
                 farmWhy = " (wanted " + treeDemand.Worker.CellsWanted(map, town) + ", wood/day "
                     + SimWorld.Farming.CropDemandWorker_Wood.WoodWantedPerDay(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
                     + ", regrown trees/day " + regrown.ToString("0.00", CultureInfo.InvariantCulture)
-                    + ", best Plants " + bestPlants + " of " + crop.plant!.sowMinSkill + ", sowable cells " + sowable + ")";
+                    + ", best Plants " + bestPlants + " of " + crop.plant!.sowMinSkill + ", sowable cells " + sowable + ", farm may take " + farmable + ", food field " + foodField + ")";
             }
             return "bed stuffs held [" + string.Join(", ", stuffs) + "], beds by stuff [" + string.Join(" ", bedStuff) + "], tree farm " + farm + farmWhy
                 + "; wood map " + onMap + " ledger " + town.StoreCountOf(wood)

@@ -226,6 +226,28 @@ namespace SimWorld.Tests.Farming
             Assert.True(Trees.Worker.CellsWanted(scrub, scrubTown) > 0, "A town whose wild cannot keep its fires should plant trees.");
         }
 
+        // Seed 99 (builder): the town wanted trees and some forty cells would take them, all beyond the radial
+        // spiral's 60 cells from where the farm starts, so the farm stayed at none for the whole run.
+        [Fact]
+        public void A_tree_farm_is_zoned_on_the_only_soil_on_the_map_however_far_it_lies_from_the_town()
+        {
+            const int big = 150;
+            var map = new CoreMap(big, big, DefDatabase<TerrainDef>.GetNamed("Sand"));
+            for (int x = 120; x < 140; x++)
+                for (int z = 120; z < 140; z++) map.terrainGrid.SetTerrain(new IntVec3(x, 0, z), TerrainDefOf.Soil);
+            Settlement town = TownOf(map, 4, x0: 10);
+            Hearths(map, 3);
+
+            Assert.True(Trees.Worker.CellsWanted(map, town) > 0);
+            CropDemandFields.Run(map, town);
+            Zone_Growing farm = Farm(map)!;
+            Assert.NotNull(farm);
+            Assert.True(farm.CellCount > 0, "The soil a hundred cells off is still the town's to plant.");
+            Assert.All(farm.Cells, c => Assert.True(c.x >= 120 && c.z >= 120, "a farm tree on sand at " + c));
+            Pawn grower = town.Citizens[0];
+            Assert.Contains(farm.Cells, c => new WorkGiver_GrowerSow().HasJobOnCell(grower, c));
+        }
+
         [Fact]
         public void Nobody_with_Plants_6_means_no_farm()
         {
