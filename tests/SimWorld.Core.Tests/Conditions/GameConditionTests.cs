@@ -674,10 +674,11 @@ namespace SimWorld.Tests.Conditions
 
         // ---- letters ----
 
-        /// <summary>A condition that starts and ends says so, so the player is not left inferring a heat wave
-        /// from their crops.</summary>
+        /// <summary>A condition's start is a letter, so the player is not left inferring a cold snap from
+        /// their crops; an end that cost nothing is a line in the season's dispatch rather than a second letter
+        /// saying only that it passed (lane L1, Boredom C2).</summary>
         [Fact]
-        public void Starting_and_ending_a_condition_both_reach_the_letter_stack()
+        public void A_condition_starts_with_a_letter_and_a_costless_end_goes_to_the_dispatch()
         {
             NewWorld();
             var seen = new List<string>();
@@ -687,7 +688,9 @@ namespace SimWorld.Tests.Conditions
             Assert.Single(seen);
 
             RunGameTicks(Find.World!.gameConditionManager.ActiveConditions[0].TicksLeft);
-            Assert.Equal(2, seen.Count);
+            Assert.Single(seen);
+            string line = Assert.Single(Find.Storyteller.seasonDispatch.Weather);
+            Assert.StartsWith("a cold snap", line);
         }
 
         // ---- gating ----

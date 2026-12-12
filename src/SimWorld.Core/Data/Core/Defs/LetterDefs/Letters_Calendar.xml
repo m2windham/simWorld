@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Letters that report on a span of time rather than on one event, each in its own def so a host can draw
+    them apart from the events they summarise (CLAUDE.md, "add a file rather than edit a shared one").
+  -->
+
+  <LetterDef>
+    <defName>SeasonDispatch</defName>
+    <label>season dispatch</label>
+    <description>What a season brought: routine discoveries, weather that passed, and the season's tally.</description>
+  </LetterDef>
+
+  <LetterDef>
+    <defName>YearReckoning</defName>
+    <label>year's reckoning</label>
+    <description>The year named after what it will be remembered for, with its tally against the year before.</description>
+  </LetterDef>
+
+  <LetterDef>
+    <defName>CaravanArrival</defName>
+    <label>caravan arrival</label>
+    <description>A trade caravan has come to one of our settlements.</description>
+  </LetterDef>
+
+</Defs>
