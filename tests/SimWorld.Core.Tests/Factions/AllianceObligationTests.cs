@@ -216,7 +216,7 @@ namespace SimWorld.Tests.Factions
             Assert.True(issued.Count >= 2, "fewer than two calls in three years");
             for (int i = 1; i < issued.Count; i++)
             {
-                Assert.True(issued[i] - issued[i - 1] >= AllianceObligation.PerAllyIntervalTicks, "an ally called twice within a year");
+                Assert.True(issued[i] - issued[i - 1] >= GenDate.TicksPerYear, "an ally called twice within a year");
             }
         }
 
