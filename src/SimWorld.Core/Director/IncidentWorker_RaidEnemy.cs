@@ -146,8 +146,9 @@ namespace SimWorld.Director
                 }
             }
             bool campaign = !unforced && arriving == null && WarCampaign.IsFiring(faction);
-            // One war party on the road at a time: while one is coming, an ordinary raid waits behind it.
-            if (unforced && aftermath.Forewarning.AnyOnTheRoad(now))
+            // One war party on the road at a time: while one is coming, or a raid already aimed at the town (a
+            // reprisal) waits to land, an ordinary raid waits behind it.
+            if (unforced && (aftermath.Forewarning.AnyOnTheRoad(now) || Find.Storyteller.incidentQueue.AnyRaidQueued()))
             {
                 LastKeptHome = faction;
                 return false;
