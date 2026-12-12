@@ -265,7 +265,18 @@ namespace SimWorld.Bench.Suites
                     int accept = letter.Choices.ToList().FindIndex(c => IsAccept(c.Label));
                     int decline = letter.Choices.ToList().FindIndex(c => !IsAccept(c.Label));
                     int pick;
-                    switch (style)
+                    if (style != "chaotic" && letter.Label.StartsWith("Call to arms:", StringComparison.Ordinal))
+                    {
+                        // An ally's call (AllianceObligation): the militarist and the builder send fighters, the trader
+                        // and the rusher pay in their place; anyone who can do neither refuses.
+                        var labels = letter.Choices.Select(x => x.Label).ToList();
+                        int send = labels.FindIndex(l => l.StartsWith("Send", StringComparison.Ordinal));
+                        int pay = labels.FindIndex(l => l.StartsWith("Pay", StringComparison.Ordinal));
+                        bool fights = style == "militarist" || style == "builder";
+                        pick = fights ? (send >= 0 ? send : pay) : (pay >= 0 ? pay : send);
+                        if (pick < 0) pick = labels.Count - 1;
+                    }
+                    else switch (style)
                     {
                         case "chaotic":
                             pick = rng.Range(0, letter.Choices.Count);
