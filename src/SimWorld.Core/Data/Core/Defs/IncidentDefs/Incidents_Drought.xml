@@ -19,6 +19,11 @@
     <workerClass>SimWorld.Conditions.IncidentWorker_Drought</workerClass>
     <baseChance>0.4</baseChance>
     <minRefireDays>20</minRefireDays>
+    <!-- Not in the first fortnight (lane L7, onboarding C5): a playtest brought one on day 7 or 8, before the
+         band had a roof. A drought is a season's failure, read over weeks, and a new camp has no season behind it
+         yet to fail. The letter says what a drought does to a band that has sown nothing
+         (IncidentWorker_Drought.LetterText). -->
+    <earliestDay>15</earliestDay>
   </IncidentDef>
 
 </Defs>

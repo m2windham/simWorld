@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Diseases of the ages (lane L7, boredom C4). The same three-way race as every disease here (severity against
+    immunity, tending slowing the climb), shaped to what each one actually did. Their own file, so the infectious
+    file another lane may be editing is not touched. Fired by Incidents_EraDiseases.xml.
+
+    Smallpox: the Antonine plague (165-180), carried home by the legions, killed perhaps a quarter of the
+    people it struck and left the survivors immune for life. A slow race nursing barely changes, so who dies
+    is who had the weaker constitution and the worse bed; it passes between people who share a room
+    (HediffComp_Contagious). Immunity hardly decays: a survivor does not catch it again.
+
+    Cholera: London, 1854. It came from the water (Snow's Broad Street pump), not from the sick, so it carries no
+    contagion; the incident strikes several who drink from the same place at once. It kills by draining the body
+    in a day or two, and steady care (fluids, a sickbed) is what saves people, so tending works hard and a tend
+    wears off fast. Untended it is usually fatal here, harsher than the 25-50% of 1854; tended it rarely is.
+
+    The rates are this port's, not sourced; tests pin the shape (untended smallpox is a close race, cholera
+    kills untended and not tended, survivors keep their immunity) rather than these numbers.
+  -->
+
+  <HediffDef>
+    <defName>Smallpox</defName>
+    <label>smallpox</label>
+    <description>A fever and then the pox. Nursing eases it a little and no more; most who catch it live, and those who live never catch it again. It passes between people who share a roof or work side by side.</description>
+    <hediffClass>SimWorld.Health.Hediff</hediffClass>
+    <tendable>true</tendable>
+    <makesSickThought>true</makesSickThought>
+    <lethalSeverity>1</lethalSeverity>
+    <initialSeverity>0.1</initialSeverity>
+    <comps>
+      <li Class="SimWorld.Health.HediffCompProperties_TendDuration">
+        <baseTendDurationHours>24</baseTendDurationHours>
+        <severityPerDayTended>-0.12</severityPerDayTended>
+      </li>
+      <li Class="SimWorld.Health.HediffCompProperties_Immunizable">
+        <immunityPerDaySick>0.36</immunityPerDaySick>
+        <severityPerDayNotImmune>0.33</severityPerDayNotImmune>
+        <immunityPerDayNotSick>-0.005</immunityPerDayNotSick>
+        <severityPerDayImmune>-0.4</severityPerDayImmune>
+      </li>
+      <li Class="SimWorld.Health.HediffCompProperties_Contagious">
+        <chancePerHour>0.004</chancePerHour>
+        <range>5</range>
+        <minSeverity>0.25</minSeverity>
+      </li>
+    </comps>
+    <stages>
+      <li>
+        <label>fever</label>
+        <painOffset>0.05</painOffset>
+      </li>
+      <li>
+        <minSeverity>0.4</minSeverity>
+        <label>pox</label>
+        <painOffset>0.15</painOffset>
+        <restFallFactor>1.2</restFallFactor>
+        <capMods>
+          <li>
+            <capacity>Consciousness</capacity>
+            <offset>-0.1</offset>
+          </li>
+          <li>
+            <capacity>Moving</capacity>
+            <offset>-0.15</offset>
+          </li>
+        </capMods>
+      </li>
+      <li>
+        <minSeverity>0.8</minSeverity>
+        <label>confluent</label>
+        <lifeThreatening>true</lifeThreatening>
+        <painOffset>0.3</painOffset>
+        <restFallFactor>1.3</restFallFactor>
+        <capMods>
+          <li>
+            <capacity>Consciousness</capacity>
+            <offset>-0.3</offset>
+          </li>
+          <li>
+            <capacity>Moving</capacity>
+            <offset>-0.4</offset>
+          </li>
+        </capMods>
+      </li>
+    </stages>
+  </HediffDef>
+
+  <HediffDef>
+    <defName>Cholera</defName>
+    <label>cholera</label>
+    <description>A sickness from bad water that drains the body in a day or two. Steady care in a sickbed brings most people through it; left alone it usually kills. It does not pass between people: those who drank the same water fall ill together.</description>
+    <hediffClass>SimWorld.Health.Hediff</hediffClass>
+    <tendable>true</tendable>
+    <makesSickThought>true</makesSickThought>
+    <lethalSeverity>1</lethalSeverity>
+    <initialSeverity>0.15</initialSeverity>
+    <comps>
+      <li Class="SimWorld.Health.HediffCompProperties_TendDuration">
+        <baseTendDurationHours>8</baseTendDurationHours>
+        <severityPerDayTended>-1.1</severityPerDayTended>
+      </li>
+      <li Class="SimWorld.Health.HediffCompProperties_Immunizable">
+        <immunityPerDaySick>0.6</immunityPerDaySick>
+        <severityPerDayNotImmune>0.9</severityPerDayNotImmune>
+        <immunityPerDayNotSick>-0.2</immunityPerDayNotSick>
+        <severityPerDayImmune>-1.0</severityPerDayImmune>
+      </li>
+    </comps>
+    <stages>
+      <li>
+        <label>early</label>
+        <painOffset>0.05</painOffset>
+        <hungerRateFactor>1.2</hungerRateFactor>
+      </li>
+      <li>
+        <minSeverity>0.4</minSeverity>
+        <label>severe</label>
+        <painOffset>0.15</painOffset>
+        <restFallFactor>1.3</restFallFactor>
+        <capMods>
+          <li>
+            <capacity>Consciousness</capacity>
+            <offset>-0.15</offset>
+          </li>
+          <li>
+            <capacity>Moving</capacity>
+            <offset>-0.25</offset>
+          </li>
+        </capMods>
+      </li>
+      <li>
+        <minSeverity>0.75</minSeverity>
+        <label>collapse</label>
+        <lifeThreatening>true</lifeThreatening>
+        <painOffset>0.2</painOffset>
+        <capMods>
+          <li>
+            <capacity>Consciousness</capacity>
+            <offset>-0.4</offset>
+          </li>
+          <li>
+            <capacity>Moving</capacity>
+            <offset>-0.5</offset>
+          </li>
+        </capMods>
+      </li>
+    </stages>
+  </HediffDef>
+
+</Defs>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 using SimWorld.Defs;
 using SimWorld.Letters;
@@ -85,7 +86,7 @@ namespace SimWorld.Director
 
             // Composed before anything is asked about where it lands, so the watched and unwatched arms of the
             // same seed draw the same pack and differ only in what happens to it.
-            PawnKindDef? kind = ChooseKind();
+            PawnKindDef? kind = ChooseKind(parms.points, rand);
             if (kind == null) return false;
 
             int count = PackSize(parms.points, kind, rand);
@@ -160,28 +161,32 @@ namespace SimWorld.Director
         // ---- composing the pack ----
 
         /// <summary>
-        /// The heaviest credible animal in content, chosen deterministically rather than at random: with three
-        /// shipped kinds a weighted roll is theatre, and a pack should be the same animal throughout because
-        /// that is what a pack is. Returns null when content ships nothing that could threaten anyone, which
-        /// is a real answer — the incident declines rather than inventing a menace out of chickens.
+        /// One credible animal kind for the whole pack, drawn from this incident's own stream among the kinds whose
+        /// smallest pack the threat budget affords (lane L7, boredom C4). It used to be the heaviest credible
+        /// animal every time, so every maddened pack in every run was woolly oxen; a feral dog pack and a
+        /// stampeding herd are different fights (many small biters against a few heavy bodies) and both are what
+        /// actually turns on a settlement. When no kind's smallest pack is affordable, the lightest credible kind,
+        /// so a poor civilization still meets the smaller animal. A pack stays one animal throughout, because that
+        /// is what a pack is. Returns null when content ships nothing that could threaten anyone, which is a real
+        /// answer: the incident declines rather than inventing a menace out of chickens.
         /// </summary>
-        private static PawnKindDef? ChooseKind()
+        private static PawnKindDef? ChooseKind(float points, RandomStream rand)
         {
-            PawnKindDef? best = null;
+            var credible = new List<PawnKindDef>();
             IReadOnlyList<PawnKindDef> all = DefDatabase<PawnKindDef>.AllDefsListForReading;
             for (int i = 0; i < all.Count; i++)
             {
                 PawnKindDef k = all[i];
                 if (k.race?.race == null || k.race.race.Humanlike) continue;
                 if (k.combatPower < MinCredibleCombatPower) continue;
-                if (best == null
-                    || k.combatPower > best.combatPower
-                    || (k.combatPower == best.combatPower && string.CompareOrdinal(k.defName, best.defName) < 0))
-                {
-                    best = k;
-                }
+                credible.Add(k);
             }
-            return best;
+            if (credible.Count == 0) return null;
+            // defName order, so the draw does not depend on def load order: determinism is a feature.
+            credible.Sort((a, b) => string.CompareOrdinal(a.defName, b.defName));
+            List<PawnKindDef> affordable = credible.Where(k => k.combatPower * MinPack <= points * PointsPerPower).ToList();
+            if (affordable.Count == 0) return credible.OrderBy(k => k.combatPower).First();
+            return affordable[rand.Range(0, affordable.Count)];
         }
 
         /// <summary>What the threat budget buys, clamped so a rich civilization does not get an unsurvivable

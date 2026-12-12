@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 using SimWorld.Director;
@@ -96,16 +97,56 @@ namespace SimWorld.Conditions
 
         /// <summary>The player is told either way — civilization scope means there is no "watched" and
         /// "unwatched" version of this letter the way a settlement-aimed threat has two.</summary>
-        private static void SendLetter(float severity, float durationDays)
+        private static void SendLetter(float severity, float durationDays) =>
+            Find.LetterStack?.ReceiveLetter("Drought", LetterText(severity, durationDays, NoFieldSown()), LetterDefOf.NegativeEvent);
+
+        /// <summary>Whether the civilization has sown nothing yet: no growing zone on any settlement's interior map
+        /// (the god's settlements, as <see cref="Research.EraConditionContext"/> counts them). Keyed on the field, not on
+        /// <see cref="Research.ResearchProjectDefOf.Agriculture"/>: a band sows wild seed from its first day, before it
+        /// has learned to farm, and a drought takes that crop as surely as a farmer's (lane L7). False with no world.</summary>
+        public static bool NoFieldSown()
         {
-            string text = string.Format(
+            World.World? world = Find.World;
+            if (world == null) return false;
+            bool anyMap = false;
+            foreach (World.WorldObject obj in world.worldObjects)
+            {
+                if (!(obj is World.Settlement settlement) || settlement.InteriorMap == null) continue;
+                anyMap = true;
+                IReadOnlyList<Building.Zone> zones = settlement.InteriorMap.zoneManager.AllZones;
+                for (int i = 0; i < zones.Count; i++)
+                {
+                    if (zones[i] is Building.Zone_Growing) return false;
+                }
+            }
+            return anyMap;
+        }
+
+        /// <summary>
+        /// The drought letter, worded for what the people have to lose. A farming town loses its harvest; a band
+        /// that has sown nothing loses what it gathers, because the same cut slows every plant on the land, wild
+        /// ones too (<see cref="Building.Plant"/> reads the same growth factor). A playtest told a foraging band on
+        /// day 7 that "crops grow and harvests come in at 32%" when it had no crop and no harvest (lane L7,
+        /// onboarding C5). Hunter-gatherers felt drought as thinner gathering, and moved or tightened their belts.
+        /// </summary>
+        public static string LetterText(float severity, float durationDays, bool noFieldSown)
+        {
+            if (noFieldSown)
+            {
+                return string.Format(
+                    CultureInfo.InvariantCulture,
+                    "The rains have failed. Wild plants grow at about {0:0}% of their usual pace, so berries, greens "
+                        + "and roots will be thin on the ground for around {1:0.#} days. What is gathered now, and what "
+                        + "the hunters bring in, is what the band eats.",
+                    severity * 100f,
+                    durationDays);
+            }
+            return string.Format(
                 CultureInfo.InvariantCulture,
                 "A drought settles over the land. Crops grow and harvests come in at about {0:0}% of "
                     + "normal in every settlement, and it looks set to last around {1:0.#} days.",
                 severity * 100f,
                 durationDays);
-
-            Find.LetterStack?.ReceiveLetter("Drought", text, LetterDefOf.NegativeEvent);
         }
     }
 }

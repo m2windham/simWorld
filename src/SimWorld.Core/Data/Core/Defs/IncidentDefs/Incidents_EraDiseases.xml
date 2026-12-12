@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Diseases of the ages (lane L7, boredom C4): an age brings its own sickness. A band of forty has flu and the
+    odd plague from its first day to its last, and nothing about the illnesses changes as the town grows into a
+    city. These two are gated to the ages that met them (see Hediffs_EraDiseases.xml for each one's history).
+
+    Smallpox, Classical to Medieval: crowds and armies on the move are what carried it (the Antonine plague came
+    home with the legions in 165); vaccination (1796) ends it, so the Industrial age does not see it.
+    Cholera, Industrial only: it spread with the industrial city's crowding and its water, and sanitation (the
+    sewers London built after 1858) ended it, so the Information age does not.
+    baseChance and minRefireDays are this port's, set at or under plague's so an age's disease is an event, not
+    the weather.
+  -->
+
+  <IncidentDef>
+    <defName>Disease_Smallpox</defName>
+    <label>smallpox</label>
+    <description>Someone has caught smallpox.</description>
+    <category>DiseaseHuman</category>
+    <targetTags><li>Map_PlayerHome</li></targetTags>
+    <workerClass>SimWorld.Director.IncidentWorker_Disease</workerClass>
+    <diseaseIncident>Smallpox</diseaseIncident>
+    <baseChance>0.8</baseChance>
+    <minRefireDays>40</minRefireDays>
+    <minEra>Classical</minEra>
+    <maxEra>Medieval</maxEra>
+  </IncidentDef>
+
+  <IncidentDef>
+    <defName>Disease_Cholera</defName>
+    <label>cholera outbreak</label>
+    <description>Several people fall ill with cholera at once.</description>
+    <category>DiseaseHuman</category>
+    <targetTags><li>Map_PlayerHome</li></targetTags>
+    <workerClass>SimWorld.Director.IncidentWorker_DiseaseOutbreak</workerClass>
+    <diseaseIncident>Cholera</diseaseIncident>
+    <baseChance>0.8</baseChance>
+    <minRefireDays>40</minRefireDays>
+    <minEra>Industrial</minEra>
+    <maxEra>Industrial</maxEra>
+  </IncidentDef>
+
+</Defs>
