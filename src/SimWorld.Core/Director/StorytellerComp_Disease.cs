@@ -135,10 +135,20 @@ namespace SimWorld.Director
             {
                 IncidentDef d = all[i];
                 if (d.category != category || d.diseaseIncident == null || d.baseChance <= 0f) continue;
+                if (!InEra(d)) continue; // lane L7: an age's own disease (Incidents_EraDiseases.xml) weighs only in its age
                 weight += d.baseChance;
                 through += d.baseChance * Health.MedicalPractice.OutbreakChanceFactor(d.diseaseIncident);
             }
             return weight <= 0f ? 1f : through / weight;
+        }
+
+        /// <summary>Whether <paramref name="d"/>'s era window holds now, as <c>IncidentWorker.EraAllows</c> reads it: a
+        /// disease the age cannot catch must not dilute the share of what the age's knowledge keeps out (lane L7).</summary>
+        private static bool InEra(IncidentDef d)
+        {
+            Research.EraDef? era = Find.ResearchManager?.CurrentEra;
+            if (era == null) return true;
+            return (d.minEra == null || era.order >= d.minEra.order) && (d.maxEra == null || era.order <= d.maxEra.order);
         }
 
         /// <summary>The biome of the world tile a settlement stands on, or null when no world is current or

@@ -42,6 +42,17 @@ namespace SimWorld.Building
         public const int DaysOfFoodStored = GenDate.DaysPerYear;
 
         /// <summary>
+        /// The lean month a town keeps in hand over what carries it to its next harvest: a twelfth
+        /// (<see cref="GenDate.DaysPerTwelfth"/>), the hungry gap of late spring that a real farming household
+        /// stored against (the old grain gone, the new not yet in). The sowing stop reads the store as full at
+        /// <see cref="FarmingInitiative.DaysOfFoodWantedNow"/>: the days to the first harvest after the next
+        /// season nothing grows in, plus this, never more than <see cref="DaysOfFoodStored"/>. Unsourced as a
+        /// figure; pinned by <c>FarmingStoreTargetTests</c> as "more before a winter than in a land with none,
+        /// never more than a year".
+        /// </summary>
+        public const int LeanMonthDays = GenDate.DaysPerTwelfth;
+
+        /// <summary>
         /// Margin on the field size, over the arithmetic that says exactly how many cells feed the mouths.
         /// <see cref="Plant.TickLong"/> grows a crop at fertility × light × temperature, and every one of
         /// those is below 1 for most of a real day on real ground, so a field sized at exactly the
@@ -163,7 +174,8 @@ namespace SimWorld.Building
             float edictFactor = EdictFieldSizeFactor();
             wanted = (int)Math.Ceiling(wanted * edictFactor);
 
-            // A store already holding a year's food sows nothing more: what stands is harvested and the
+            // A store already holding what carries it to the harvest after next winter, and a lean month over
+            // (DaysOfFoodWantedNow, at most a year), sows nothing more: what stands is harvested and the
             // field lies fallow until the store is drawn down. Without this the field (sized at
             // FieldSizeMargin times what the mouths burn) out-produced them every year, banked food never
             // spoils, and the ledger and the storage huts sized from it grew for as long as the game ran.
@@ -359,14 +371,38 @@ namespace SimWorld.Building
         /// <summary>
         /// Whether the food the settlement holds — on its map and in its ledger
         /// (<see cref="HuntingInitiative.NutritionAvailable"/>; a null settlement reads the map alone) — covers
-        /// <see cref="FarmingTuning.DaysOfFoodStored"/> days of what its mouths burn.
+        /// <see cref="DaysOfFoodWantedNow"/> days of what its mouths burn.
         /// </summary>
         public static bool StoreIsFull(Settlement? settlement, Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             float burnedPerDay = HuntingInitiative.NutritionWanted(settlement, map) / HuntingTuning.DaysOfFoodWanted;
             if (burnedPerDay <= 0f) return false;
-            return HuntingInitiative.NutritionAvailable(settlement, map) >= burnedPerDay * FarmingTuning.DaysOfFoodStored;
+            return HuntingInitiative.NutritionAvailable(settlement, map) >= burnedPerDay * DaysOfFoodWantedNow(map);
+        }
+
+        /// <summary>
+        /// Days of food a town wants in hand today before it stops sowing: enough to reach the first harvest
+        /// after the next stretch of the year nothing grows in (<see cref="HarvestCalendar.DaysToHarvestAfterNextGap"/>),
+        /// plus <see cref="FarmingTuning.LeanMonthDays"/>; never more than <see cref="FarmingTuning.DaysOfFoodStored"/>.
+        /// <para/>
+        /// It was a flat year. A year's store, with nothing spoiling, meant a town that filled its barns once was
+        /// never short again and the winter was never a question. A real farming household put by what got it to
+        /// the next harvest and a little over, because grain kept badly past that and land sown for a surplus
+        /// nobody ate was work for nothing; a town on a frozen steppe needs more than one where something grows
+        /// all year, and this asks that question of the climate it stands in. A town with no crop, or where
+        /// nothing ever grows, keeps the full year.
+        /// </summary>
+        public static float DaysOfFoodWantedNow(Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            ThingDef? crop = CropFor(map);
+            if (crop == null) return FarmingTuning.DaysOfFoodStored;
+            Weather.MapClimate? climate = Weather.MapClimate.TryResolve(map);
+            float toHarvest = HarvestCalendar.DaysToHarvestAfterNextGap(
+                climate, crop, HarvestCalendar.FieldFertility(map, crop), Find.TickManager.TicksAbs);
+            if (float.IsNaN(toHarvest) || float.IsInfinity(toHarvest)) return FarmingTuning.DaysOfFoodStored;
+            return Math.Min(FarmingTuning.DaysOfFoodStored, toHarvest + FarmingTuning.LeanMonthDays);
         }
 
         /// <summary>Nutrition one sown cell of <paramref name="crop"/> returns per day once it is cycling —

@@ -27,9 +27,10 @@
       importCostFactor           what a caravan pays for ore (MetalImport.TryImport).
 
     The figures are SimWorld's own judgement, not RimWorld's (which has no eras), except where a comment names a
-    source. They are sized so a path is felt and none is free, and the defaults are kept off research speed so an
-    unwatched run's era pace is the same as before paths existed. EraPathTests pins their directions, not their
-    literals.
+    source. They are sized so a path is felt and none is free. The defaults are what a town nobody watches lives
+    under, so each gets one edge and one cost aimed at its era's problem, never a free bonus (lane L6, decisions C3):
+    doing nothing must not be the best answer. They stay off research speed, and only Law prices study (5 in 100),
+    so an unwatched run's era pace moves by little. EraPathTests pins their directions, not their literals.
   -->
 
   <!-- ===================== Agrarian: how the village feeds itself ===================== -->
@@ -69,11 +70,12 @@
   <EraPathDef>
     <defName>EraPath_PalaceEconomy</defName>
     <label>palace economy</label>
-    <description>A palace gathers tribute into its stores and its scribes keep the accounts. The fields are wider and the decrees more, and everyone owes the palace their labour.</description>
+    <description>A palace gathers tribute into its stores and its scribes keep the accounts. More decrees stand at once, and everyone owes the palace their labour.</description>
     <era>Bronze</era>
     <isDefault>true</isDefault>
+    <!-- Lane L6, no free default: one edge (a decree more) and one cost (the corvee). The wider fields it also gave
+         were a second gain on top, so taking the default by doing nothing was the best answer. -->
     <edictSlotOffset>1</edictSlotOffset>
-    <fieldSizeFactor>1.1</fieldSizeFactor>
     <moodThought>EraPathPalaceCorvee</moodThought>
   </EraPathDef>
 
@@ -100,10 +102,13 @@
   <EraPathDef>
     <defName>EraPath_Law</defName>
     <label>law</label>
-    <description>Written law and magistrates. The state runs more decrees at once and quarrels go to the courts, under a heavy official hand.</description>
+    <description>Written law and magistrates. The state runs more decrees at once and quarrels go to the courts, under a heavy official hand; the lettered serve the courts, not the schools.</description>
     <era>Classical</era>
     <isDefault>true</isDefault>
     <edictSlotOffset>1</edictSlotOffset>
+    <!-- Lane L6, no free default: a state of magistrates draws its lettered men into office, as Han and later
+         Chinese examinations drew scholars into the bureaucracy, so study costs a little more (5 in 100). -->
+    <researchCostFactor>1.05</researchCostFactor>
     <statOffsets>
       <MentalBreakThreshold>-0.02</MentalBreakThreshold>
     </statOffsets>
@@ -146,9 +151,12 @@
   <EraPathDef>
     <defName>EraPath_Guilds</defName>
     <label>guilds</label>
-    <description>The craft guilds keep the town. Masters teach and the miners' guild works the pits hard; everyone pays their dues.</description>
+    <description>The craft guilds keep the town. Masters teach and the miners' guild works the pits hard; everyone pays their dues, and the guilds keep outsiders' goods dear.</description>
     <era>Medieval</era>
     <isDefault>true</isDefault>
+    <!-- Lane L6, no free default: guilds were closed shops that kept out foreign goods and craftsmen (the Hanse's
+         and the craft guilds' staple and market rights), so ore bought from caravans costs a tenth more. -->
+    <importCostFactor>1.1</importCostFactor>
     <statFactors>
       <GlobalLearningFactor>1.15</GlobalLearningFactor>
       <MiningSpeed>1.1</MiningSpeed>
@@ -209,10 +217,14 @@
   <EraPathDef>
     <defName>EraPath_PlannedState</defName>
     <label>the planned state</label>
-    <description>Ministries plan everything. More decrees stand at once and the health service tends everyone well; the queues and quotas wear on people.</description>
+    <description>Ministries plan everything. More decrees stand at once and the health service tends everyone well; the queues and quotas wear on people, and the plan buys little from outside.</description>
     <era>Information</era>
     <isDefault>true</isDefault>
     <edictSlotOffset>1</edictSlotOffset>
+    <!-- Lane L6, no free default: three gains for a mood cost was the best answer for doing nothing. Planned
+         economies leaned on their own output and bought abroad dear (Comecon's autarky, hard-currency shortages), so
+         ore from caravans costs a fifth more. -->
+    <importCostFactor>1.2</importCostFactor>
     <statFactors>
       <MedicalTendQuality>1.15</MedicalTendQuality>
       <ImmunityGainSpeed>1.1</ImmunityGainSpeed>

@@ -48,16 +48,16 @@ namespace SimWorld.Tests.God
         {
             ["EraPath_Tillage"] = "-+",              // immunity -10%; fields larger
             ["EraPath_Herding"] = "+-+",             // pain shock threshold up; fields smaller; raiders stay away longer
-            ["EraPath_PalaceEconomy"] = "++-",       // one more edict; fields larger; corvee mood
+            ["EraPath_PalaceEconomy"] = "+-",        // one more edict; corvee mood
             ["EraPath_WarriorAristocracy"] = "-++",  // research speed down; pain shock threshold up; raid quiet longer
-            ["EraPath_Law"] = "++-",                 // breakdown threshold down; one more edict; magistrates mood
+            ["EraPath_Law"] = "++--",                // breakdown threshold down; one more edict; research dearer; magistrates mood
             ["EraPath_Letters"] = "+-+",             // learning up; raid quiet shorter; research cheaper
             ["EraPath_Legions"] = "-++-",            // research speed down; pain shock up; raid quiet longer; levy mood
-            ["EraPath_Guilds"] = "++-",              // learning up; mining speed up; dues mood
+            ["EraPath_Guilds"] = "++--",             // learning up; mining speed up; ore dearer; dues mood
             ["EraPath_Church"] = "+--+",             // tend quality up; research speed down; learning down; parish mood
             ["EraPath_CoalAndSteam"] = "++-",        // mining speed up; mining yield up; immunity down
             ["EraPath_CanalsAndTrade"] = "--++",     // mining speed down; mining yield down; ore cheaper; full shops mood
-            ["EraPath_PlannedState"] = "+++-",       // tend quality up; immunity up; one more edict; queues mood
+            ["EraPath_PlannedState"] = "+++--",      // tend quality up; immunity up; one more edict; ore dearer; queues mood
             ["EraPath_OpenNetworks"] = "++-",        // research speed up; learning up; breakdown threshold up
             ["EraPath_Garden"] = "+-+",              // immunity up; research speed down; garden mood
             ["EraPath_Frontier"] = "++-",            // research speed up; research cheaper; restless mood

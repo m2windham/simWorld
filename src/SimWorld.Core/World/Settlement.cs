@@ -357,6 +357,7 @@ namespace SimWorld.World
         public override void Tick(World world)
         {
             base.Tick(world);
+            Find.FamilyManager.DeliverDueBirths(citizens); // lane L4: births on their own day of the year (backlog 88)
             GrowthTick();
             if (Find.TickManager.TicksGame % SettlementTuning.CitizenMapSyncIntervalTicks == 0)
             {

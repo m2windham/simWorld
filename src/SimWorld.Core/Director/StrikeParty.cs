@@ -76,6 +76,12 @@ namespace SimWorld.Director
         private int theirDead;
         private int wounded;
         private bool campBroken;
+
+        /// <summary>The "Avenged" sentence the strike earned, told in its letter home; empty when it settled nothing.</summary>
+        private string avengedLine = "";
+
+        /// <summary>Who of ours fell in the fight, for the blood ledger. Not saved: it is read in the same tick.</summary>
+        private readonly List<string> ourDeadNames = new List<string>();
         private bool homeLost;
 
         /// <summary>For Scribe's deep-load construction.</summary>
@@ -214,6 +220,18 @@ namespace SimWorld.Director
             wounded = WoundSurvivors(survivors, Math.Min(survivors.Count, ourDead * PunitiveStrike.WoundedPerDeath), rand);
 
             Find.Storyteller?.RecordChronicle(ChronicleLine(theirs));
+
+            // The blood between us (BloodLedger, lane L3): their dead and ours, and a burned camp pays back what they owe.
+            Factions.BloodLedger? blood = Find.Storyteller?.raidAftermath.Blood;
+            if (blood != null)
+            {
+                int now = Find.TickManager.TicksGame;
+                bool owed = blood.Owed(theirs) > 0;
+                blood.CreditTheirDead(theirs, theirDead);
+                blood.CreditOurDead(theirs, ourDead, ourDeadNames, now);
+                if (won && owed)
+                    avengedLine = blood.Avenge(theirs, "the burning of their camp at " + campName, now) ?? "";
+            }
         }
 
         private int KillOurs(CoreWorld world, List<Pawn> living, int count, RandomStream rand)
@@ -241,6 +259,7 @@ namespace SimWorld.Director
                     candidates.RemoveAt(index);
                     if (victim.Dead) continue;
                     victim.Suspended = false;
+                    ourDeadNames.Add(victim.Label);
                     Find.FamilyManager.HandleDeath(victim, DeathCause.Injury, byId);
                     killed++;
                 }
@@ -404,7 +423,7 @@ namespace SimWorld.Director
                     letters.ReceiveLetter("Camp burned: " + campName,
                         "The war party of " + Count(sent) + " from " + home + " fell on " + BandName + "'s camp at " + campName
                         + " and burned it. The band has scattered, and no more raids will come from there. "
-                        + Losses() + " " + back,
+                        + Losses() + " " + back + (avengedLine.Length > 0 ? " " + avengedLine : ""),
                         LetterDefOf.PositiveEvent);
                     break;
                 case StrikeResult.BeatenOff:
@@ -474,6 +493,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref wounded, "wounded", 0);
             Scribe_Values.Look(ref campBroken, "campBroken", false);
             Scribe_Values.Look(ref homeLost, "homeLost", false);
+            Scribe_Values.Look(ref avengedLine, "avengedLine", "");
         }
     }
 }

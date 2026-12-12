@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    How each food keeps in a town's stores (Economy.StoreShrinkage). spoilPerDayWarm is the share that goes off in
+    a day at 10°C: none frozen, doubling with every ten degrees warmer (spoilage roughly doubles per 10°C, the Q10
+    rule of thumb for microbial growth). lossPerSeason* is the share lost to damp, mould and vermin in a fifteen-day
+    season, heaped in the open or inside a store building.
+
+    This port's figures, sourced in spirit: raw meat keeps a few days in the cool and a day or two in summer heat
+    unless it is frozen, dried or smoked; cooked food a little longer; berries about a week; grain in traditional
+    storage loses some 5 to 15 percent a year (FAO post-harvest loss estimates), more in the open; roots keep in a
+    cellar; and a dried ration of pounded meat, fat and plant food ("keeps almost forever") keeps. A year here is
+    four seasons, so lossPerSeason is about a quarter of a year's loss. Pinned by StoreShrinkageTests as behaviour
+    (meat rots within days, frozen meat keeps, grain keeps better inside a store), never as these literals.
+  -->
+
+  <FoodKeepingDef>
+    <defName>Keeping_FreshMeat</defName>
+    <label>fresh meat and milk</label>
+    <things>
+      <li>Meat_Generic</li>
+      <li>Milk</li>
+    </things>
+    <spoilPerDayWarm>0.2</spoilPerDayWarm>
+  </FoodKeepingDef>
+
+  <FoodKeepingDef>
+    <defName>Keeping_CookedFood</defName>
+    <label>cooked food</label>
+    <things>
+      <li>MealSimple</li>
+      <li>MealFine</li>
+      <li>MealLavish</li>
+    </things>
+    <spoilPerDayWarm>0.15</spoilPerDayWarm>
+  </FoodKeepingDef>
+
+  <FoodKeepingDef>
+    <defName>Keeping_FreshFruit</defName>
+    <label>berries</label>
+    <things>
+      <li>RawBerries</li>
+    </things>
+    <spoilPerDayWarm>0.08</spoilPerDayWarm>
+  </FoodKeepingDef>
+
+  <FoodKeepingDef>
+    <defName>Keeping_Eggs</defName>
+    <label>eggs</label>
+    <things>
+      <li>EggAnimalUnfertilized</li>
+    </things>
+    <spoilPerDayWarm>0.02</spoilPerDayWarm>
+  </FoodKeepingDef>
+
+  <FoodKeepingDef>
+    <defName>Keeping_Grain</defName>
+    <label>grain</label>
+    <things>
+      <li>RawRice</li>
+    </things>
+    <lossPerSeasonOpen>0.05</lossPerSeasonOpen>
+    <lossPerSeasonStored>0.0125</lossPerSeasonStored>
+  </FoodKeepingDef>
+
+  <FoodKeepingDef>
+    <defName>Keeping_Roots</defName>
+    <label>roots</label>
+    <things>
+      <li>RawPotatoes</li>
+    </things>
+    <lossPerSeasonOpen>0.07</lossPerSeasonOpen>
+    <lossPerSeasonStored>0.02</lossPerSeasonStored>
+  </FoodKeepingDef>
+
+  <FoodKeepingDef>
+    <defName>Keeping_DriedRation</defName>
+    <label>trail cake</label>
+    <things>
+      <li>Pemmican</li>
+    </things>
+    <lossPerSeasonOpen>0.01</lossPerSeasonOpen>
+    <lossPerSeasonStored>0</lossPerSeasonStored>
+  </FoodKeepingDef>
+
+</Defs>

@@ -92,6 +92,12 @@ namespace SimWorld.Director
         /// <summary>Winter closes the raiding season before industry (<see cref="RaidingSeason"/>).</summary>
         public RaidingSeason raidingSeason = new RaidingSeason();
 
+        /// <summary>What a season brought, in one letter at its turn (<see cref="Letters.SeasonDispatch"/>).</summary>
+        public Letters.SeasonDispatch seasonDispatch = new Letters.SeasonDispatch();
+
+        /// <summary>The winter count: the year named and tallied at its end (<see cref="YearReckoning"/>).</summary>
+        public YearReckoning yearReckoning = new YearReckoning();
+
         /// <summary>A people that beats raids off is left alone for a while (<see cref="RaidReputation"/>).</summary>
         public RaidReputation raidReputation = new RaidReputation();
         public IncidentQueue incidentQueue = new IncidentQueue();
@@ -191,6 +197,7 @@ namespace SimWorld.Director
                 if (allIncidentTargets[t] is CivilizationTarget) civ = allIncidentTargets[t];
             }
             if (civ != null) raidingSeason.SeasonTick(civ);
+            if (civ != null) seasonDispatch.SeasonTick(civ);
         }
 
         /// <summary>Executes a firing incident, recording it in the chronicle on success and always raising <see cref="IncidentFired"/>.</summary>
@@ -352,6 +359,14 @@ namespace SimWorld.Director
             RaidingSeason? rs = raidingSeason;
             Scribe_Deep.Look(ref rs, "raidingSeason");
             raidingSeason = rs ?? new RaidingSeason();
+
+            Letters.SeasonDispatch? sd = seasonDispatch;
+            Scribe_Deep.Look(ref sd, "seasonDispatch");
+            seasonDispatch = sd ?? new Letters.SeasonDispatch();
+
+            YearReckoning? yr = yearReckoning;
+            Scribe_Deep.Look(ref yr, "yearReckoning");
+            yearReckoning = yr ?? new YearReckoning();
 
             RaidReputation? rr = raidReputation;
             Scribe_Deep.Look(ref rr, "raidReputation");

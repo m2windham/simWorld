@@ -516,7 +516,9 @@ namespace SimWorld.Tests.Pawns
 
             Assert.False(widow.relations.IsMarried);
 
-            Pawn suitor = NewAdult(gender: Gender.Male);
+            // A suitor of her own generation: a match is arranged between people of an age
+            // (FamilyManager.ArrangedMatchMaxAgeGapYears), so a man of thirty would not be matched with her.
+            Pawn suitor = NewAdult(age: 58f, gender: Gender.Male);
             population.Add(suitor);
             Find.FamilyManager.ProcessMarriages(population);
 

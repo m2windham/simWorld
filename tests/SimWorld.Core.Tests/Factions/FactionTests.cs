@@ -267,6 +267,40 @@ namespace SimWorld.Tests.Factions
             Assert.Equal(-100, rough.GoodwillWith(player));
         }
 
+        [Fact]
+        public void Natural_goodwill_drift_does_not_pull_a_declared_foe_back_toward_peace()
+        {
+            Faction player = NewFaction(PlayerDef, "Player");
+            Faction tribal = NewFaction(TribalDef, "Tribal");
+            Find.FactionManager.Add(player);
+            Find.FactionManager.Add(tribal);
+            tribal.SetRelationDirect(player, FactionRelationKind.Neutral, 0);
+            Find.TickManager.DebugSetTicksGame(0);
+            Assert.True(player.DeclareWar(tribal));
+            int atDeclaration = tribal.GoodwillWith(player);
+
+            // The 40 days that bring a peaceful tribe all the way to its target (the test above) leave a foe at war
+            // where the declaration put it: tempers do not cool while the war stands.
+            int intervals = 40 * GenDate.TicksPerDay / Faction.GoodwillCheckInterval;
+            for (int i = 1; i <= intervals; i++)
+            {
+                Find.TickManager.DebugSetTicksGame(i * Faction.GoodwillCheckInterval);
+                tribal.FactionTick();
+            }
+            Assert.True(tribal.WarWith(player));
+            Assert.True(tribal.GoodwillWith(player) <= atDeclaration, "A foe at war drifted toward peace: " + atDeclaration + " -> " + tribal.GoodwillWith(player));
+
+            // Once peace is made, the drift resumes.
+            Assert.True(player.MakePeace(tribal));
+            int atPeace = tribal.GoodwillWith(player);
+            for (int i = intervals + 1; i <= intervals * 2; i++)
+            {
+                Find.TickManager.DebugSetTicksGame(i * Faction.GoodwillCheckInterval);
+                tribal.FactionTick();
+            }
+            Assert.True(tribal.GoodwillWith(player) > atPeace, "Drift should resume after peace, stayed at " + atPeace);
+        }
+
         // ---- FactionManager ----
 
         [Fact]

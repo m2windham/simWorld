@@ -1,8 +1,8 @@
 {
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
-  "updated": "2026-12-03",
-  "testsTotal": 4662,
+  "updated": "2026-12-12",
+  "testsTotal": 4838,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1572,6 +1572,36 @@
           "id": "director.strike",
           "label": "A town can strike a raiders' camp (GodCommands.StrikeCamp, offered on GodViewSnapshot.StrikeOptions with the command's own refusal): its best fighters muster off the map but stay citizens, carry the granary's food, march the raid-reach days, fight one abstract Lanchester battle with losses on both sides, burn the camp on a win and come home with a letter and a chronicle line; the party survives a save (backlog 72; PunitiveStrikeTests).",
           "done": true
+        },
+        {
+          "id": "director.forewarning",
+          "label": "War parties are sighted before they land, and every raid closes with an account of who came, fell and fled (RaidForewarning, RaidAccounts)",
+          "done": true
+        },
+        {
+          "id": "director.warcampaign",
+          "label": "A declared war brings war parties, and goodwill holds while the war stands (WarCampaign, Faction drift guard)",
+          "done": true
+        },
+        {
+          "id": "director.eulogy",
+          "label": "Death letters carry age, who they leave and where they came from; casualties of one day come as one list (Eulogy, DeathCasualtyList)",
+          "done": true
+        },
+        {
+          "id": "director.closecalls",
+          "label": "Close calls and comebacks are remembered: raids held at a cost, the hungriest winter (CloseCalls, ArcWatch)",
+          "done": true
+        },
+        {
+          "id": "director.firstlessons",
+          "label": "First lessons: founding council, first caravan, untended wound, unhoused, lapsed edict (FirstLessons)",
+          "done": true
+        },
+        {
+          "id": "director.eradiseases",
+          "label": "Smallpox and cholera as era diseases with contagion",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -1886,6 +1916,16 @@
           "id": "research.ideasspread",
           "label": "Ideas spread to a town left behind (backlog 42). A town still learning an era after the world's clock has left it paid the full frontier price for knowledge its neighbours had held for years, so a town held back by war, plague or a missing ore stayed behind. IdeasSpread lowers what is left of such an era from the frontier price to RimWorld's over the era's length; a town on the ladder pays as before. Tests: IdeasSpreadTests (6).",
           "done": true
+        },
+        {
+          "id": "research.eragoals",
+          "label": "Era goals say what blocks the next age and which lever moves it, and notice a rival reaching it first (EraConditionBlockers, EraGoalWatch, RivalEraNotice)",
+          "done": true
+        },
+        {
+          "id": "research.opens",
+          "label": "Research letters name what a finished project opens; the rest go to the dispatch",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -1993,6 +2033,11 @@
         {
           "id": "economy.sealanes",
           "label": "Trade by water (SeaLanes): trade routes, coal supply and ore imports cross water once the town knows Sailing (coasts: a water tile beside land) or Navigation (open sea), at half a flat land tile per sea tile; caravans on foot still cannot. Measured: seed 99's arc town stood on a one-tile island, reached none of 36 settlements and spent 270 days with its bloomery idle for want of iron ore while 21 settlements with ore were at peace with it. Pinned by SeaLanesTests.",
+          "done": true
+        },
+        {
+          "id": "economy.foodforecast",
+          "label": "Food forecast: days of food against the next harvest, warned early, with spoilage and a harvest reckoning (FoodForecast, FoodWatch, StoreShrinkage, HarvestReckoning)",
           "done": true
         }
       ],
@@ -2348,6 +2393,21 @@
           "id": "quests.reprisalforce",
           "label": "A tribute offer names the war party behind it (backlog 14; ReprisalForce): 'about 14 raiders, against the 22 of your people who would stand to meet them' where it said 'a force sized to the demand'. The raiders are the reprisal's own points spent on the demander's era fighters at the weighted mean price of each affordable pick, held to what its people can field; no roll, so reading the offer never moves the seeded stream. Within a quarter of the squads really bought (ReprisalForceTests).",
           "done": true
+        },
+        {
+          "id": "quests.letterfold",
+          "label": "Letter bursts fold into one list: the first goes out at once, the rest of the window as one letter (LetterFoldDef)",
+          "done": true
+        },
+        {
+          "id": "quests.dispatch",
+          "label": "Season dispatch and year reckoning: routine news gathered, winter counted (SeasonDispatch, YearReckoning)",
+          "done": true
+        },
+        {
+          "id": "quests.refugees",
+          "label": "Refugees quest: a band asks for shelter, with food and beds weighed (Quest_Refugees)",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2410,6 +2470,16 @@
         {
           "id": "demography.migrantrole",
           "label": "A migrant is an ordinary citizen. MigrationManager flagged every arrival with Notify_RoleChanged, which is never cleared and outranks every other reason in the Full-tier ordering — so arrivals accumulated permanently at the top, unbounded, at roughly 25 per settlement per century, filling the budget with people whose only distinction was having arrived",
+          "done": true
+        },
+        {
+          "id": "demography.townnames",
+          "label": "Names unique among the living of a people, with bynames when taken (TownNames)",
+          "done": true
+        },
+        {
+          "id": "demography.birthsSpread",
+          "label": "Births spread across the year, lovers marry first, arranged matches within fifteen years of age",
           "done": true
         }
       ],
@@ -2659,6 +2729,16 @@
         {
           "id": "god.era-paths",
           "label": "A choice at each era change (host ux-plan 2.5, core request C2): each era after the first offers two or three civic paths with real levers (stats, edict slots, field size, raid deterrence, research cost, ore import cost, mood). The default is taken at once; the player may choose another within three days (DecisionKind.EraPath, GodCommands.ChooseEraPath); EraOutlook.Path shows it. EraPathTests forces every path and checks each lever moves what the simulation reads. Host REQ_010: EraPathOption.EffectLines pairs each Effects line with its EffectSide (Gain/Cost/Neutral, judged for the player; a stat's direction from StatDef.higherIsBetter, false for MentalBreakThreshold), and EraOutlook.PathHistory lists each era's path with era and path labels and ChosenByPlayer, oldest first (saved as eraPaths.takenByPlayer; an older save marks only the current pick). EraPathSideAndHistoryTests pins the side of every line of every shipped path.",
+          "done": true
+        },
+        {
+          "id": "god.edictwear",
+          "label": "Edicts wear on the people who carry them and grievances are written down (EdictWear, EdictReview)",
+          "done": true
+        },
+        {
+          "id": "god.tribute",
+          "label": "Tribute rises each time it is paid and settles after four payments (TributeOfferTerms)",
           "done": true
         }
       ],

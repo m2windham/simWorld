@@ -12,6 +12,7 @@
   <ThoughtDef>
     <defName>UnderHuntersMandate</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>hunter's mandate</label>
@@ -24,6 +25,7 @@
   <ThoughtDef>
     <defName>UnderBreakTheSod</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>break the sod</label>
@@ -36,6 +38,7 @@
   <ThoughtDef>
     <defName>UnderGreatWorksMandate</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>great works mandate</label>
@@ -48,6 +51,7 @@
   <ThoughtDef>
     <defName>UnderIronDiscipline</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>iron discipline</label>
@@ -60,6 +64,7 @@
   <ThoughtDef>
     <defName>UnderIndustrialMobilization</defName>
     <workerClass>SimWorld.God.ThoughtWorker_UnderEdict</workerClass>
+    <thoughtClass>SimWorld.God.Thought_UnderEdict</thoughtClass>
     <stages>
       <li>
         <label>industrial mobilization</label>

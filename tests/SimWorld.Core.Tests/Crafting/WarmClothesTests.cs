@@ -47,6 +47,22 @@ namespace SimWorld.Tests.Crafting
             for (int i = 0; i < ticks; i++) game.TickManager.DoSingleTick();
         }
 
+        /// <summary>
+        /// Everyone's work switched off but the tailor's tailoring, as a player sets it: each work type set by hand
+        /// (<see cref="Pawn_WorkSettings.SetPriority"/>), which a standing role never overrides. A bare
+        /// <see cref="Pawn_WorkSettings.DisableAll"/> is not a hand setting, so a role the generated world handed
+        /// out brought the work back: this world's tailor is the founding council's elder, whose role re-enabled
+        /// hunting and research and took the tailor away from the bench.
+        /// </summary>
+        private static void OnlyTheTailorSews(Settlement settlement, Pawn tailor, Pawn child)
+        {
+            foreach (Pawn p in settlement.Citizens.Where(p => p.Spawned && p.workSettings != null && p != child))
+            {
+                foreach (WorkTypeDef work in DefDatabase<WorkTypeDef>.AllDefsListForReading) p.workSettings!.SetPriority(work, 0);
+            }
+            tailor.workSettings!.SetPriority(WorkTypeDefOf.Tailoring, 1);
+        }
+
         [Fact]
         public void The_tailor_and_armoury_dress_a_child_in_a_shirt_in_a_warm_coat_pants_and_a_parka()
         {
@@ -83,8 +99,7 @@ namespace SimWorld.Tests.Crafting
             float shirtOnly = TemperatureInjuryUtility.ComfortableTemperatureRange(child).min;
             float founder = TemperatureInjuryUtility.ComfortableTemperatureRange(tailor).min;
 
-            foreach (Pawn p in settlement.Citizens.Where(p => p.Spawned && p.workSettings != null && p != child)) p.workSettings.DisableAll();
-            tailor.workSettings.SetPriority(WorkTypeDefOf.Tailoring, 1);
+            OnlyTheTailorSews(settlement, tailor, child);
             OutfittingInitiative.Run(map);
             CompBillGiver bills = ((ThingWithComps)bench).GetComp<CompBillGiver>()!;
             // The robe is sewn only for somebody the armoury is not putting in a hide coat (ClothesUnderArmour, backlog
@@ -165,8 +180,7 @@ namespace SimWorld.Tests.Crafting
             settlement.AddCitizen(child);
             GenSpawn.Spawn(child, open[5], map);
 
-            foreach (Pawn p in settlement.Citizens.Where(p => p.Spawned && p.workSettings != null && p != child)) p.workSettings.DisableAll();
-            tailor.workSettings.SetPriority(WorkTypeDefOf.Tailoring, 1);
+            OnlyTheTailorSews(settlement, tailor, child);
             OutfittingInitiative.Run(map);
 
             int ticks = 0;

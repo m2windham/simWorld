@@ -196,3 +196,5 @@ untouched SimWorld.Work.WorkGiverDef.canBeDoneByNonColonists | A duplicated port
 untouched SimWorld.Work.WorkGiverDef.nonColonistsCanDo | The duplicate of canBeDoneByNonColonists, with no RimWorld counterpart. Whichever is kept, this pair is a deletion and not a wiring job.
 untouched SimWorld.Work.WorkGiverDef.prioritizeSustains | RimWorld keeps a manually-prioritised job prioritised across a sustained work session; this port has no sustain concept and no manual prioritisation to carry, so there is nothing for the flag to preserve.
 untouched SimWorld.Work.WorkTypeDef.disabledForSlaves | Slavery is not modelled: no pawn can be a slave, so nothing can be disabled for one.
+content-silent SimWorld.Letters.LetterFoldDef.labelPrefixes | the one shipped fold (MentalBreaks) matches by mental-break label; matching by a letter's label prefix is the general form for the next burst kind content adds, tested in LetterFoldTests
+content-silent SimWorld.Letters.LetterFoldDef.letterDefs | the one shipped fold (MentalBreaks) matches by mental-break label; matching by LetterDef is the general form for the next burst kind content adds, tested in LetterFoldTests

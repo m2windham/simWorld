@@ -107,12 +107,15 @@ namespace SimWorld.Tests.AI
             Assert.Same(LordDutyDefOf.PanicFlee, squad[2].mindState.duty);
             Assert.Same(LordDutyDefOf.PanicFlee, squad[3].mindState.duty);
 
-            // The player is told, in RimWorld's words, and the chronicle keeps it: the first raid ever to
-            // break is a moment (MomentCurator's first-of-its-kind rule reads the text before the colon).
-            Assert.Contains(Find.LetterStack.LettersListForReading, l => l.text == "Clansfolk from Theirs are fleeing.");
+            // The chronicle keeps it. It is no longer a letter of its own: the raid's one account letter says what
+            // broke them when the band is gone (lane L3, RaidAccounts). Nor is the first flight a moment: nearly
+            // every raid breaks, so its first says nothing about this run, and the curator lists it among the
+            // routine kinds (lane L4, MomentCurator.RoutineCategories); the raid itself and its toll are the story.
+            Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.text == "Clansfolk from Theirs are fleeing.");
             ChronicleEntry entry = Find.Storyteller.Chronicle.Last();
             Assert.Equal("Raiders fleeing: Clansfolk from Theirs are fleeing.", entry.incidentDefName);
-            Assert.True(entry.isMoment);
+            Assert.Contains(MomentCurator.CategoryForFreeform(entry.incidentDefName), MomentCurator.RoutineCategories);
+            Assert.False(entry.isMoment);
         }
 
         [Fact]
@@ -180,7 +183,9 @@ namespace SimWorld.Tests.AI
             map.lordManager.LordManagerTick();
             Assert.IsType<LordToil_ExitMap>(lord.CurLordToil);
             Assert.All(squad, r => Assert.Same(LordDutyDefOf.ExitMapBest, r.mindState.duty));
-            Assert.Contains(Find.LetterStack.LettersListForReading, l => l.text == "Clansfolk from Theirs have given up and are leaving.");
+            // A chronicle line, not a letter: the raid's account letter tells it once they are gone (lane L3).
+            Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName == "Raiders leaving: Clansfolk from Theirs have given up and are leaving.");
+            Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.text == "Clansfolk from Theirs have given up and are leaving.");
         }
 
         [Fact]

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Bursts of same-kind letters fold into one list (LetterFoldDef). The first letter of a burst goes out at
+    once; the rest of the window is released as one list when it closes. Threats, deaths, era turns, choices
+    and the first letter of each kind never fold, whatever a rule here says: that is enforced in code.
+
+    Real-life analogue: the First World War casualty lists. The first telegram went to the family; the paper
+    printed the rest of the week as one list.
+  -->
+
+  <LetterFoldDef>
+    <defName>MentalBreaks</defName>
+    <label>people breaking under strain</label>
+    <description>Breaks after the first in a few days are told as one list.</description>
+    <mentalBreaks>true</mentalBreaks>
+    <windowDays>5</windowDays>
+    <foldLabel>{0} more broke under the strain</foldLabel>
+    <foldIntro>After the first break on day {1}, {0} more of our people broke:</foldIntro>
+  </LetterFoldDef>
+
+</Defs>

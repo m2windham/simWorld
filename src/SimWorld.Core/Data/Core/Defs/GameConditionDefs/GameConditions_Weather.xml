@@ -16,7 +16,7 @@
   <GameConditionDef>
     <defName>HeatWave</defName>
     <label>heat wave</label>
-    <description>Unusual heat lies over the whole civilization. Plants struggle, food spoils faster, and the shade is the only comfortable place to be.</description>
+    <description>Unusual heat lies over the whole civilization. Plants struggle, fresh meat and cooked food go off faster in the stores, and the shade is the only comfortable place to be.</description>
     <conditionClass>SimWorld.Conditions.GameCondition_TemperatureOffset</conditionClass>
     <incident>HeatWave</incident>
     <durationDays>1.5~3.5</durationDays>

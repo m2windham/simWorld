@@ -36,7 +36,14 @@ namespace SimWorld.Director
         /// declared war on you, 4 days ago." / "Your standing with the Ashen Band has fallen to -55 since you
         /// refused their tribute, 3 days ago." The "since" part is there only when the simulation remembers what
         /// turned them (<see cref="FactionGrievance"/>).</summary>
-        internal static string WhyHostile(Faction faction)
+        internal static string WhyHostile(Faction faction) => WhyHostileBare(faction) + BloodClause(faction);
+
+        /// <summary>The blood they owe us, when they owe any (<see cref="Factions.BloodLedger.DebtClause"/>, lane L3):
+        /// " They owe us blood: they killed Grimshaw and 19 others on day 71." Text only; it sizes nothing.</summary>
+        internal static string BloodClause(Faction faction) =>
+            Find.Storyteller?.raidAftermath.Blood.DebtClause(faction) ?? "";
+
+        private static string WhyHostileBare(Faction faction)
         {
             string name = string.IsNullOrEmpty(faction.name) ? (faction.def?.label ?? "These raiders") : faction.name;
             if (faction.def != null && faction.IsPermanentEnemy) return name + " have always been enemies of your people.";

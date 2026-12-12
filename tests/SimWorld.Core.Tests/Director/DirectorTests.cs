@@ -77,7 +77,7 @@ namespace SimWorld.Tests.Director
             Assert.Equal(6, DefDatabase<IncidentTargetTagDef>.DefCount);
             Assert.Equal(5, DefDatabase<DifficultyDef>.DefCount);
             Assert.Equal(3, DefDatabase<StorytellerDef>.DefCount);
-            Assert.Equal(15, DefDatabase<IncidentDef>.DefCount); // +1: GiveQuest_Random (Quests & Scenario port), +1: Drought (Conditions), +1: Earthquake (Director)
+            Assert.Equal(17, DefDatabase<IncidentDef>.DefCount); // +1: GiveQuest_Random (Quests & Scenario port), +1: Drought (Conditions), +1: Earthquake (Director), +2: smallpox and cholera (Incidents_EraDiseases.xml)
 
             Assert.NotNull(IncidentCategoryDefOf.ThreatBig);
             Assert.NotNull(IncidentCategoryDefOf.ThreatSmall);
@@ -549,9 +549,11 @@ namespace SimWorld.Tests.Director
             var storyteller = new global::SimWorld.Director.Storyteller();
             Find.Storyteller = storyteller;
 
-            storyteller.RecordChronicle("Birth: Ada joins family 1.");
+            storyteller.RecordChronicle("Birth: Ada Westerly, daughter of Ines and Holt.");
+            storyteller.RecordChronicle("Wedding: Ines and Holt wed.");
+            storyteller.RecordChronicle("Accession: Holt takes the stewardship of Bramblemarsh.");
+            // Lane L4: the first of a routine kind (an edict, a finished project) is no longer a moment.
             storyteller.RecordChronicle("Edict issued: Hunter's Mandate.");
-            storyteller.RecordChronicle("Edict rescinded: Hunter's Mandate.");
 
             Assert.Equal(3, storyteller.Moments.Count);
         }
