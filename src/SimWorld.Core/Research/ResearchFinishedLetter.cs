@@ -72,6 +72,14 @@ namespace SimWorld.Research
                     string label = thing.label ?? thing.defName;
                     if (seen.Add(label)) things.Add(label);
                 }
+                else if (unlockable is SimWorld.Building.DwellingDef dwelling)
+                {
+                    // A house plan: Windbreak shelters opens the windbreak hut, and the era's own condition (half
+                    // the people under their own roof) waits on it, so it is never "nothing new to build".
+                    if (!dwelling.IsResearchFinished) continue;
+                    string label = dwelling.label ?? dwelling.defName;
+                    if (seen.Add(label)) things.Add(label);
+                }
                 else if (unlockable is RecipeDef recipe)
                 {
                     if (!recipe.AvailableNow) continue;

@@ -160,6 +160,9 @@ namespace SimWorld.Health
         {
             HediffDef def = TemperatureDefOf.Heatstroke;
             float safeMax = comfy.max + SafeMargin;
+            // Shade and rest lower the heat a body takes on (backlog 107; see HeatRelief), for building it and
+            // for shedding it alike.
+            ambient -= HeatRelief.Degrees(pawn);
             if (ambient > safeMax)
             {
                 float gain = HeatOverageCurve.Evaluate(ambient - safeMax) * SeverityPerDegree;

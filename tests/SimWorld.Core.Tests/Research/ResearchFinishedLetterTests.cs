@@ -86,6 +86,26 @@ namespace SimWorld.Tests.Research
         }
 
         [Fact]
+        public void A_project_that_opens_a_house_plan_names_the_house()
+        {
+            // Soak Dec 12: the spring dispatch filed Windbreak shelters under "none of which opens anything new to
+            // build" while the era's roof condition said its first house plan waited on exactly that research.
+            SimWorld.Building.DwellingDef hut = DefDatabase<SimWorld.Building.DwellingDef>.GetNamed("House_Paleo");
+            ResearchProjectDef opener = Assert.Single(hut.researchPrerequisites);
+            foreach (ResearchProjectDef before in opener.prerequisites ?? new List<ResearchProjectDef>())
+            {
+                manager.FinishProject(before);
+            }
+            Assert.Contains(hut, opener.UnlockedDefs);
+
+            FinishByWork(opener);
+
+            Letter letter = Assert.Single(ResearchLetters());
+            Assert.Contains(hut.label ?? hut.defName, letter.text);
+            Assert.DoesNotContain(opener.LabelCap, Find.Storyteller.seasonDispatch.Discoveries);
+        }
+
+        [Fact]
         public void A_letter_names_at_most_three_things_and_counts_the_rest()
         {
             string text = ResearchFinishedLetter.OpensText(
