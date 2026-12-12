@@ -90,6 +90,29 @@ namespace SimWorld.Research
         }
 
         /// <summary>
+        /// The frontier the research agenda works toward (<see cref="ResearchAgenda.NextProject"/>):
+        /// <see cref="FrontierEra"/>, but never more than one era past the era the town is in
+        /// (<see cref="ResearchManager.CurrentEra"/>). Backlog items 99 and 111.
+        /// <para/><b>Why.</b> An era turns on its research and on its conditions, and research alone never waited:
+        /// on seed 99 the town sat in Sticks and stones for 178 days without its roofs while the scholars finished the
+        /// Agrarian age's learning on day 104 and the Bronze age's on day 186, so the letters said "That completes the
+        /// learning of the Agrarian age" to a camp that had never sown a field, and once the roofs went up the town
+        /// crossed two ages on one day. Real learning runs ahead of a people's way of life by a step, not by two: a
+        /// band that sleeps in the open studies the farming its neighbours practise, not the bronze casting their
+        /// neighbours' neighbours have never seen. So the agenda studies the next age while the town waits, and once
+        /// that age's learning is done its scholars turn to other work until the town catches up. The player's or an
+        /// edict's own pick is never held back, and research the town's own age waits on
+        /// (<see cref="ResearchAgenda.AsksOfTheAge"/>) stays open, so a stalled town can always learn its way out.
+        /// </summary>
+        public static EraDef? AgendaFrontier()
+        {
+            EraDef? frontier = FrontierEra();
+            if (frontier == null) return null;
+            EraDef? next = Find.ResearchManager.NextEra;
+            return next != null && frontier.order > next.order ? next : frontier;
+        }
+
+        /// <summary>
         /// True when <paramref name="project"/> belongs to an era past <paramref name="frontier"/>, so the
         /// agenda leaves it until the frontier turns. A project with no era is off the ladder and never waits,
         /// and with no frontier (the whole ladder complete) nothing does.

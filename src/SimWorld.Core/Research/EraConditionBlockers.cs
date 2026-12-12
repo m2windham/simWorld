@@ -53,15 +53,43 @@ namespace SimWorld.Research
             };
         }
 
+        /// <summary>
+        /// The research an unmet <paramref name="condition"/> waits on: the cheapest route of unfinished projects to
+        /// the thing it asks for (what <see cref="Explain"/> names as "waits on X research"), nearest first. Empty
+        /// when the condition is met, the context unmeasurable, or the knowledge is already in hand. What the research
+        /// agenda keeps open past its one-era cap (<see cref="ResearchAgenda.AsksOfTheAge"/>).
+        /// </summary>
+        public static IReadOnlyList<ResearchProjectDef> ResearchWaitedOn(EraCondition condition, EraConditionContext context)
+        {
+            if (condition == null) throw new ArgumentNullException(nameof(condition));
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (!context.Measurable || condition.IsMet(context)) return Array.Empty<ResearchProjectDef>();
+            List<List<ResearchProjectDef>>? routes = condition switch
+            {
+                EraCondition_Building b => BuildingRoutes(b),
+                EraCondition_Made m => MadeRoutes(MakersOf(m)),
+                EraCondition_PoweredDays => PowerRoutes(PowerPlants()),
+                EraCondition_Housed => HouseRoutes(),
+                _ => null,
+            };
+            ResearchWait? wait = routes == null ? null : Cheapest(routes);
+            return wait == null ? Array.Empty<ResearchProjectDef>() : (IReadOnlyList<ResearchProjectDef>)wait.Route;
+        }
+
         // ------------------------------------------------------------------------------------------------
         // Buildings: research first, then whether one is planned, then who raises it.
         // ------------------------------------------------------------------------------------------------
 
-        private static EraConditionBlocker ForBuilding(EraCondition_Building condition, EraConditionContext context)
+        private static List<List<ResearchProjectDef>> BuildingRoutes(EraCondition_Building condition)
         {
             var routes = new List<List<ResearchProjectDef>>();
             for (int i = 0; i < condition.things.Count; i++) routes.Add(Route(condition.things[i].researchPrerequisites));
-            ResearchWait? wait = Cheapest(routes);
+            return routes;
+        }
+
+        private static EraConditionBlocker ForBuilding(EraCondition_Building condition, EraConditionContext context)
+        {
+            ResearchWait? wait = Cheapest(BuildingRoutes(condition));
             if (wait != null) return new EraConditionBlocker(wait.Text(), null, "research:" + wait.Target.defName);
 
             ThingDef thing = condition.things[0];
@@ -90,7 +118,7 @@ namespace SimWorld.Research
         // Made: research, then whether the furnaces are at work, then ore, then demand.
         // ------------------------------------------------------------------------------------------------
 
-        private static EraConditionBlocker ForMade(EraCondition_Made condition, EraConditionContext context)
+        private static List<RecipeDef> MakersOf(EraCondition_Made condition)
         {
             var makers = new List<RecipeDef>();
             IReadOnlyList<RecipeDef> recipes = DefDatabase<RecipeDef>.AllDefsListForReading;
@@ -98,10 +126,20 @@ namespace SimWorld.Research
             {
                 if (Makes(recipes[r], condition.things)) makers.Add(recipes[r]);
             }
+            return makers;
+        }
 
+        private static List<List<ResearchProjectDef>> MadeRoutes(List<RecipeDef> makers)
+        {
             var routes = new List<List<ResearchProjectDef>>();
             for (int r = 0; r < makers.Count; r++) routes.Add(RecipeRoute(makers[r]));
-            ResearchWait? wait = Cheapest(routes);
+            return routes;
+        }
+
+        private static EraConditionBlocker ForMade(EraCondition_Made condition, EraConditionContext context)
+        {
+            List<RecipeDef> makers = MakersOf(condition);
+            ResearchWait? wait = Cheapest(MadeRoutes(makers));
             if (wait != null) return new EraConditionBlocker(wait.Text(), null, "research:" + wait.Target.defName);
 
             ThingDef thing = condition.things[0];
@@ -261,7 +299,7 @@ namespace SimWorld.Research
         // Power: research, then a plant, then its fuel, then a load wired to it.
         // ------------------------------------------------------------------------------------------------
 
-        private static EraConditionBlocker ForPower(EraConditionContext context)
+        private static List<ThingDef> PowerPlants()
         {
             var plants = new List<ThingDef>();
             IReadOnlyList<ThingDef> things = DefDatabase<ThingDef>.AllDefsListForReading;
@@ -272,11 +310,22 @@ namespace SimWorld.Research
                     plants.Add(things[i]);
                 }
             }
-            if (plants.Count == 0) return EraConditionBlocker.None;
+            return plants;
+        }
 
+        private static List<List<ResearchProjectDef>> PowerRoutes(List<ThingDef> plants)
+        {
             var routes = new List<List<ResearchProjectDef>>();
             for (int i = 0; i < plants.Count; i++) routes.Add(Route(plants[i].researchPrerequisites));
-            ResearchWait? wait = Cheapest(routes);
+            return routes;
+        }
+
+        private static EraConditionBlocker ForPower(EraConditionContext context)
+        {
+            List<ThingDef> plants = PowerPlants();
+            if (plants.Count == 0) return EraConditionBlocker.None;
+
+            ResearchWait? wait = Cheapest(PowerRoutes(plants));
             if (wait != null) return new EraConditionBlocker(wait.Text(), null, "research:" + wait.Target.defName);
 
             ThingDef? cheapest = null;
@@ -336,15 +385,22 @@ namespace SimWorld.Research
         private static EraConditionBlocker ForHoused()
         {
             EraConditionBlocker lever = EdictLever("RaiseTheRoofs", "puts building first");
+            List<List<ResearchProjectDef>>? routes = HouseRoutes();
+            ResearchWait? wait = routes == null ? null : Cheapest(routes);
+            if (wait == null) return lever;
+            return new EraConditionBlocker("no house can be raised yet: the first plan " + wait.Text(), null, "research:" + wait.Target.defName);
+        }
+
+        /// <summary>The research routes to every house plan, or null once any plan is known.</summary>
+        private static List<List<ResearchProjectDef>>? HouseRoutes()
+        {
             var routes = new List<List<ResearchProjectDef>>();
             foreach (DwellingDef house in DefDatabase<DwellingDef>.AllDefs)
             {
-                if (house.IsResearchFinished) return lever;
+                if (house.IsResearchFinished) return null;
                 routes.Add(Route(house.researchPrerequisites));
             }
-            ResearchWait? wait = Cheapest(routes);
-            if (wait == null) return lever;
-            return new EraConditionBlocker("no house can be raised yet: the first plan " + wait.Text(), null, "research:" + wait.Target.defName);
+            return routes;
         }
 
         private static EraConditionBlocker EdictLever(string defName, string does)

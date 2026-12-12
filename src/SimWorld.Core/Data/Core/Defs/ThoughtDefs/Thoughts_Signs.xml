@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <!--
+    Signs in the sky and in the fields, and how a town reads them (backlog 93 and 108). All four are small and
+    short on purpose: a real eclipse lasts minutes and the talk about it a day or so, and an omen colours a
+    season's talk rather than anyone's life. These are this port's own sizes, not RimWorld numbers; RimWorld's
+    eclipse carries no mood at all. The tests pin direction and that they wear off, not these literals.
+
+    EclipseDread / EclipseForetold: IncidentWorker_Eclipse. Before astronomy, the sun going dark at midday
+    frightened people (Herodotus' battle at the Halys, stopped by an eclipse; the Babylonian omen lists); after
+    it, a foretold eclipse was a spectacle and a proof of learning (Thales, 585 BC).
+
+    OmenIll / OmenGood: QuestPart_Omen. People read a sign by their own fortunes: the comet of 1066 was doom to
+    Harold's England and a promise to William's Normans.
+  -->
+
+  <ThoughtDef>
+    <defName>EclipseDread</defName>
+    <durationDays>1</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages>
+      <li>
+        <label>the sun went dark</label>
+        <description>At midday the sun went out like a lamp. Nobody knows why, and nobody knows if it will happen again.</description>
+        <baseMoodEffect>-3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>EclipseForetold</defName>
+    <durationDays>1</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages>
+      <li>
+        <label>watched the foretold eclipse</label>
+        <description>The scholars said the sun would go dark, and it did, to the minute. We know the sky.</description>
+        <baseMoodEffect>3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>OmenIll</defName>
+    <durationDays>2</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages>
+      <li>
+        <label>an ill omen</label>
+        <description>Everyone saw the sign, and everyone knows what it means. Worse is coming.</description>
+        <baseMoodEffect>-3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>OmenGood</defName>
+    <durationDays>2</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages>
+      <li>
+        <label>a good omen</label>
+        <description>Everyone saw the sign. The gods, or the land, or luck itself, is with us.</description>
+        <baseMoodEffect>3</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>
