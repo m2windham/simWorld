@@ -157,6 +157,7 @@ namespace SimWorld.Bench.Suites
                         + " war " + snap.Civilizations.Count(c => c.AtWar) + "/" + snap.Civilizations.Count
                         + " silver " + (snap.VisitingTraders.FirstOrDefault()?.SettlementSilver.ToString(CultureInfo.InvariantCulture) ?? "?");
                     Console.WriteLine(line);
+                    Console.WriteLine("  " + HousingLine(current));
                     monthly.Add(line);
                 }
                 if (pop == 0)
@@ -191,6 +192,32 @@ namespace SimWorld.Bench.Suites
             };
             foreach ((string era, int d) in eraDays) parts.Add("eraDay." + era + "=" + d.ToString(CultureInfo.InvariantCulture));
             Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
+        }
+
+        /// <summary>What the "under their own roof" share rests on, for a status line: households, the houses standing
+        /// and going up (each as its plan, finished or not, and its household's members against its beds), and the
+        /// dormitory's beds against the people no house sleeps. A run that stalls on housing is read from this.</summary>
+        private static string HousingLine(SimWorld.World.Settlement town)
+        {
+            Map.Map? map = town.InteriorMap;
+            if (map == null) return "housing: (no map)";
+            IReadOnlyList<SimWorld.Building.Dwelling> dwellings = SimWorld.Building.DwellingUtility.DwellingsOn(map);
+            SortedDictionary<int, int> households = SimWorld.Building.DwellingUtility.Households(town);
+            int citizens = town.Citizens.Count;
+            int housed = SimWorld.Building.DwellingUtility.HousedCitizens(town, map);
+            int dormBeds = map.listerThings.ThingsOfDef(SimWorld.Building.ConstructionThingDefOf.Bed).Count(b => !SimWorld.Building.DwellingUtility.IsDwellingBed(b));
+            var sizes = households.Values.GroupBy(v => v).OrderBy(g => g.Key).Select(g => g.Key + "x" + g.Count());
+            var houses = dwellings.Select(d =>
+            {
+                households.TryGetValue(d.householdId, out int members);
+                return d.def.defName.Replace("House_", "", StringComparison.Ordinal)
+                    + (d.IsComplete(map) ? "" : d.IsHabitable(map) ? "~" : "?")
+                    + (d.beingDemolished ? "-" : "")
+                    + ":" + members + "/" + d.Beds(map).Count;
+            });
+            return "housing: housed " + housed + "/" + citizens + ", households " + households.Count + " [sizes " + string.Join(" ", sizes) + "]"
+                + ", going up " + SimWorld.Building.DwellingUtility.CountUnderway(map) + ", dorm beds " + dormBeds
+                + ", houses [" + string.Join(" ", houses) + "]";
         }
 
         internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();

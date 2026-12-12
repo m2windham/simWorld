@@ -92,7 +92,11 @@ namespace SimWorld.Bench.Suites
             if (map == null) return sb.Append("no map").ToString();
             sb.Append(MetalImport.CanTrade() ? "caravans" : "no pack animals");
             sb.Append(", silver ").Append(town.StoreCountOf(EconomyThingDefOf.Silver))
-                .Append(", food to spare worth ").Append(MetalImport.SurplusFoodValue(town).ToString("0", CultureInfo.InvariantCulture));
+                .Append(", food to spare worth ").Append(MetalImport.SurplusFoodValue(town, map).ToString("0", CultureInfo.InvariantCulture))
+                .Append(" (held ").Append(AI.HuntingInitiative.NutritionAvailable(town, map).ToString("0", CultureInfo.InvariantCulture))
+                .Append(", ledger ").Append(SettlementLarder.StoredNutrition(town).ToString("0", CultureInfo.InvariantCulture))
+                .Append(", kept back ").Append(MetalImport.FoodReserve(town, map).ToString("0", CultureInfo.InvariantCulture))
+                .Append("; sowing stops at ").Append(Building.FarmingInitiative.DaysOfFoodWantedNow(map).ToString("0.0", CultureInfo.InvariantCulture)).Append(" days)");
             WorldGrid? grid = Sim.Find.World?.grid;
             if (grid == null) return sb.Append(", no world").ToString();
             List<(ThingDef Ore, int Short)> shorts = AI.ProspectingInitiative.OreShortfalls(town, map, MetalImportTuning.LoadBatches);
