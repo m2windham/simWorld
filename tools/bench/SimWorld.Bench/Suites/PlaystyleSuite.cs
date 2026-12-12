@@ -491,6 +491,12 @@ namespace SimWorld.Bench.Suites
                 return acted;
             }
 
+            /// <summary>Whether <paramref name="text"/> names <paramref name="label"/> as a whole word or phrase.</summary>
+            private static bool Names(string text, string label) =>
+                label.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(text,
+                    @"\b" + System.Text.RegularExpressions.Regex.Escape(label) + @"\b",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
             private static bool IsAccept(string label)
             {
                 string l = label.ToLowerInvariant();
@@ -524,6 +530,27 @@ namespace SimWorld.Bench.Suites
                 ResearchOverview r = snap.Research;
                 List<ResearchProjectOption> open = r.Projects.Where(p => p.CanStartNow && !p.IsFinished && !p.IsCurrent).ToList();
                 if (open.Count == 0) return 0;
+                if (style != "chaotic" && day % 5 == 0)
+                {
+                    // A player who reads the age's condition does what it names: when a condition waits on research
+                    // ("no house can be raised yet: the first plan waits on Windbreak shelters research, which comes
+                    // after Woodworking"), they set the study it names, the cheapest one that can start now. Without
+                    // this the played styles kept studying whatever was suggested while the age waited on something
+                    // else, and a town left alone out-paced every played one (soak 2026-12-12).
+                    string blockers = string.Join(" ", snap.Era.Conditions.Where(c => !c.IsMet && c.Blocker != null).Select(c => c.Blocker));
+                    if (blockers.Length > 0)
+                    {
+                        ResearchProjectOption? cur = r.Projects.FirstOrDefault(p => p.IsCurrent);
+                        bool curNamed = cur != null && Names(blockers, cur.Label);
+                        ResearchProjectOption? named = open
+                            .Where(p => Names(blockers, p.Label))
+                            .OrderBy(p => p.Cost).FirstOrDefault();
+                        if (!curNamed && named != null)
+                        {
+                            return Do(day, "research -> " + named.DefName + " (the age waits on it)", () => GodCommands.SetResearchProject(named.DefName));
+                        }
+                    }
+                }
                 if (style == "rusher" && (r.AwaitingResearchPick || day % 5 == 0))
                 {
                     // Cheapest open project that gates the next era first, then the cheapest of all.
