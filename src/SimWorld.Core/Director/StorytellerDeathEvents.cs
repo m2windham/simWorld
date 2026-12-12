@@ -63,6 +63,7 @@ namespace SimWorld.Director
             if (ours)
             {
                 Find.Storyteller.deaths.Record(pawn.health.CauseOfDeath);
+                Find.Storyteller.deaths.RecordDiedOf(culprit?.def?.defName);
 
                 // Second axis: not what they died of, but what killed them. An on-map violent death answers
                 // this from its instigator; a raid or pack resolved abstractly has no instigator to read at

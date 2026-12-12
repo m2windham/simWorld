@@ -42,12 +42,16 @@ namespace SimWorld.Letters
 
         private List<string> discoveries = new List<string>();
         private List<string> weather = new List<string>();
+        private List<string> deadlyWeather = new List<string>();
 
         /// <summary>Research finished this season that opened nothing on its own, by label.</summary>
         public IReadOnlyList<string> Discoveries => discoveries;
 
         /// <summary>Weather that ended this season without a letter of its own.</summary>
         public IReadOnlyList<string> Weather => weather;
+
+        /// <summary>Weather that ended this season having killed some of our people, each with its dead.</summary>
+        public IReadOnlyList<string> DeadlyWeather => deadlyWeather;
 
         /// <summary>A project that opened nothing the town can use yet; it goes in this season's dispatch.</summary>
         public void NoteDiscovery(string label)
@@ -59,6 +63,13 @@ namespace SimWorld.Letters
         public void NoteWeather(string line)
         {
             if (!string.IsNullOrEmpty(line)) weather.Add(line);
+        }
+
+        /// <summary>A spell of weather that killed ("a cold snap of 3 days, in which 5 of our people died of the cold"):
+        /// the dispatch tells it apart from the weather that passed without lasting harm.</summary>
+        public void NoteDeadlyWeather(string line)
+        {
+            if (!string.IsNullOrEmpty(line)) deadlyWeather.Add(line);
         }
 
         /// <summary>Once per storyteller interval. Counts the chronicle since the last call and, when the seat's
@@ -94,6 +105,7 @@ namespace SimWorld.Letters
             births = newcomers = raids = 0;
             discoveries.Clear();
             weather.Clear();
+            deadlyWeather.Clear();
         }
 
         /// <summary>Counts births, newcomers and raids in chronicle entries from the last scan up to, not
@@ -129,7 +141,7 @@ namespace SimWorld.Letters
 
         private Letter? SendDispatch(Season ended, int yearNumber, SeasonTally tally)
         {
-            string? text = DispatchText(discoveries, weather, tally);
+            string? text = DispatchText(discoveries, weather, tally, deadlyWeather);
             if (text == null) return null;
             string label = SeasonName(ended) + " dispatch, year " + yearNumber.ToString(CultureInfo.InvariantCulture);
             return Find.LetterStack?.ReceiveLetter(label, text, CalendarLetterDefOf.SeasonDispatch);
@@ -137,7 +149,8 @@ namespace SimWorld.Letters
 
         /// <summary>The dispatch's text, or null when the season held nothing to tell. Tally first, so a reader
         /// who stops after one line knows how the season went.</summary>
-        public static string? DispatchText(IReadOnlyList<string> discoveries, IReadOnlyList<string> weather, SeasonTally tally)
+        public static string? DispatchText(IReadOnlyList<string> discoveries, IReadOnlyList<string> weather, SeasonTally tally,
+            IReadOnlyList<string>? deadlyWeather = null)
         {
             var parts = new List<string>();
             string? count = tally.Sentence();
@@ -147,9 +160,17 @@ namespace SimWorld.Letters
                 parts.Add("The scholars worked out " + ListOf(discoveries, 4)
                     + (discoveries.Count == 1 ? ", which opens nothing new to build or make yet." : ", none of which opens anything new to build or make yet."));
             }
+            // Weather that killed is told with its dead, and only the rest is said to have done no lasting harm.
+            bool deadly = deadlyWeather != null && deadlyWeather.Count > 0;
+            if (deadly)
+            {
+                parts.Add("The weather brought " + string.Join("; and ", deadlyWeather!) + ".");
+            }
             if (weather.Count > 0)
             {
-                parts.Add("The weather brought " + ListOf(weather, 4) + ", and it passed without lasting harm.");
+                parts.Add(deadly
+                    ? "It also brought " + ListOf(weather, 4) + ", which passed without lasting harm."
+                    : "The weather brought " + ListOf(weather, 4) + ", and it passed without lasting harm.");
             }
             if (parts.Count == 0) return null;
             return string.Join(" ", parts);
@@ -223,6 +244,9 @@ namespace SimWorld.Letters
             List<string>? w = weather;
             Scribe_Collections.Look(ref w, "weather", LookMode.Value);
             weather = w ?? new List<string>();
+            List<string>? dw = deadlyWeather;
+            Scribe_Collections.Look(ref dw, "deadlyWeather", LookMode.Value);
+            deadlyWeather = dw ?? new List<string>();
         }
     }
 

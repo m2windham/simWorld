@@ -67,12 +67,32 @@ namespace SimWorld.Conditions
         /// a save from before this field), read as nothing denied.</summary>
         public float nutritionDeniedAtStart = -1f;
 
-        /// <summary>Takes the baseline <see cref="nutritionDeniedAtStart"/> from the storyteller's ledger.</summary>
+        /// <summary>Deaths of <see cref="HarmHediff"/> already counted when this spell began, so its end can say how
+        /// many it killed; -1 when never taken (a save from before this field), read as nobody.</summary>
+        public int harmDeathsAtStart = -1;
+
+        /// <summary>Takes the baselines <see cref="nutritionDeniedAtStart"/> and <see cref="harmDeathsAtStart"/> from the
+        /// storyteller's ledgers.</summary>
         public void MarkImpactBaseline()
         {
             string? source = def?.defName;
             nutritionDeniedAtStart = Find.Storyteller.resourceImpact.NutritionDeniedBy(source);
+            harmDeathsAtStart = Find.Storyteller.deaths.DiedOf(HarmHediff?.defName);
         }
+
+        /// <summary>
+        /// What this spell of weather kills with: hypothermia for one that cools the air (a cold snap), heatstroke for
+        /// one that heats it (a heat wave), nothing for any other. Read off the def's <see
+        /// cref="GameConditionDef.temperatureOffset"/>, so a new spell of cold or heat is covered without a list.
+        /// </summary>
+        public Health.HediffDef? HarmHediff =>
+            def == null || def.temperatureOffset == 0f ? null
+            : def.temperatureOffset < 0f ? Health.TemperatureDefOf.Hypothermia : Health.TemperatureDefOf.Heatstroke;
+
+        /// <summary>Our people who have died of <see cref="HarmHediff"/> since this spell began.</summary>
+        public int HarmDeathsSinceStart =>
+            harmDeathsAtStart < 0 || HarmHediff == null ? 0
+                : System.Math.Max(0, Find.Storyteller.deaths.DiedOf(HarmHediff.defName) - harmDeathsAtStart);
 
         /// <summary>Nutrition this spell has kept off the harvest so far (<see cref="Director.ResourceImpactLedger"/>).</summary>
         public float NutritionDeniedSinceStart =>
@@ -96,6 +116,12 @@ namespace SimWorld.Conditions
         /// </list>
         /// Real-life analogue: nobody announced that a heat wave was over; the chroniclers of 1315 and 1846
         /// wrote down what the harvest came to.
+        /// <para/>
+        /// A spell of cold or heat that killed (<see cref="HarmDeathsSinceStart"/>) always ends in a letter that says how
+        /// many died of it, and goes into the dispatch with its dead. Before, it went into the dispatch as weather that
+        /// "passed without lasting harm" the week five babies froze in it (handsoff-99, days 236 and 240). The
+        /// parish registers of the frost of 1709 and the Chicago heat of 1995 are remembered by their dead, not by
+        /// their length.
         /// </summary>
         public virtual void End()
         {
@@ -103,13 +129,39 @@ namespace SimWorld.Conditions
             float days = TicksPassed / (float)GenDate.TicksPerDay;
             float denied = NutritionDeniedSinceStart;
             string? cost = denied > 0f ? CostSentence(denied, PeopleToFeed()) : null;
-            if (cost != null && def.letterDef != null)
+            int killed = HarmDeathsSinceStart;
+            string? dead = DeadSentence(killed, HarmHediff);
+            if ((cost != null || dead != null) && def.letterDef != null)
             {
-                string text = def.endMessage + " It lasted " + DaysText(days) + ". " + cost;
+                string text = def.endMessage + " It lasted " + DaysText(days) + "." + (dead != null ? " " + dead : "") + (cost != null ? " " + cost : "");
                 Find.LetterStack.ReceiveLetter(def.LabelCap + " over", text, def.letterDef);
+                // Its dead are the season's news too: the dispatch says so rather than leaving it out.
+                if (dead != null) Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff));
+                return;
+            }
+            if (dead != null)
+            {
+                Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff));
                 return;
             }
             Find.Storyteller.seasonDispatch.NoteWeather(DispatchLine(days));
+        }
+
+        /// <summary>"5 of our people died of the cold in it.", or null when nobody did.</summary>
+        public static string? DeadSentence(int killed, Health.HediffDef? harm)
+        {
+            if (killed <= 0) return null;
+            string phrase = DeadPhrase(killed, harm);
+            return char.ToUpperInvariant(phrase[0]) + phrase.Substring(1) + " in it.";
+        }
+
+        /// <summary>"5 of our people died of the cold", "one of our people died of the heat".</summary>
+        public static string DeadPhrase(int killed, Health.HediffDef? harm)
+        {
+            string of = harm == Health.TemperatureDefOf.Hypothermia ? " of the cold"
+                : harm == Health.TemperatureDefOf.Heatstroke ? " of the heat" : "";
+            string who = killed == 1 ? "one of our people" : killed.ToString(CultureInfo.InvariantCulture) + " of our people";
+            return who + " died" + of;
         }
 
         /// <summary>"It kept about 4 days of food for our 42 people off the harvest.", or null when the cost
@@ -181,6 +233,7 @@ namespace SimWorld.Conditions
             Scribe_Values.Look(ref startTick, "startTick");
             Scribe_Values.Look(ref duration, "duration", PermanentDuration);
             Scribe_Values.Look(ref nutritionDeniedAtStart, "nutritionDeniedAtStart", -1f);
+            Scribe_Values.Look(ref harmDeathsAtStart, "harmDeathsAtStart", -1);
         }
     }
 
