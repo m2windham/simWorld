@@ -56,10 +56,8 @@ namespace SimWorld.Research
         /// <summary>
         /// The research an unmet <paramref name="condition"/> waits on: the cheapest route of unfinished projects to
         /// the thing it asks for (what <see cref="Explain"/> names as "waits on X research"), nearest first. Empty
-        /// when the condition is met, the context unmeasurable, or the knowledge is already in hand. What the
-        /// research agenda studies first while the town's own age waits on it (<see cref="ResearchAgenda.GateWork"/>,
-        /// backlog item 87): a people whose age asks for iron puts its learned to the smelting of iron, not to
-        /// medicine.
+        /// when the condition is met, the context unmeasurable, or the knowledge is already in hand. What the research
+        /// agenda keeps open past its one-era cap (<see cref="ResearchAgenda.AsksOfTheAge"/>).
         /// </summary>
         public static IReadOnlyList<ResearchProjectDef> ResearchWaitedOn(EraCondition condition, EraConditionContext context)
         {

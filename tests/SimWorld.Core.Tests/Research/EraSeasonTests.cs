@@ -17,9 +17,9 @@ using Xunit;
 namespace SimWorld.Tests.Research
 {
     /// <summary>
-    /// Backlog items 99, 111 and 87: a town lives a season in every age before the next opens, its scholars run at
-    /// most one age ahead of the age it lives in, the letters say which age the town is in when the learning of
-    /// another is done, and the research the town's own age waits on is studied first.
+    /// Backlog items 99 and 111: a town lives a season in every age before the next opens, its scholars run at
+    /// most one age ahead of the age it lives in except for the research its own age waits on, and the letters say
+    /// which age the town is in when the learning of another is done.
     /// </summary>
     [Collection("GlobalDefs")]
     public class EraSeasonTests : ContentTestBase
@@ -276,10 +276,10 @@ namespace SimWorld.Tests.Research
             Assert.True(era > milestone, "the era line came first: " + string.Join(" | ", lines));
         }
 
-        // ---- research the age waits on goes first (item 87) ----
+        // ---- research the age waits on stays open ----
 
         [Fact]
-        public void The_research_an_age_waits_on_is_studied_before_anything_else()
+        public void The_research_an_age_waits_on_is_never_held_back_by_the_cap()
         {
             using var town = new Town("era-season-asks");
             var steel = Steel();
@@ -293,8 +293,8 @@ namespace SimWorld.Tests.Research
             HashSet<ResearchProjectDef> asks = ResearchAgenda.AsksOfTheAge();
             Assert.True(asks.SetEquals(route));
 
-            // Steel lies ages past the town's, where the agenda otherwise does not go, and it still works its way
-            // there: every pick until the route is done is on it.
+            // Steel lies ages past the town's, where the agenda otherwise does not go, and with the rest of the
+            // shelf learned it still works its way there: every pick until the route is done is on it.
             Assert.Same(Era("Agrarian"), EraPacing.AgendaFrontier());
             for (int i = 0; i < 100 && route.Any(p => !p.IsFinished); i++)
             {

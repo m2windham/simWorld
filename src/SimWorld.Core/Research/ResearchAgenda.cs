@@ -40,8 +40,8 @@ namespace SimWorld.Research
     /// and everything before it. Within that the choice is still cheapest-first, so a civilization sweeps up
     /// what its own age has to offer while it finishes the spine that turns it, and only reaches further once
     /// the age has turned. The frontier is also held to one era past the town's own (<see cref="EraPacing.AgendaFrontier"/>),
-    /// so a town whose way of life stalls does not learn its way two ages ahead, and the research the town's own age
-    /// waits on (<see cref="AsksOfTheAge"/>) comes before everything. Every spine prerequisite sits in the same era or an earlier one (the generator
+    /// so a town whose way of life stalls does not learn its way two ages ahead; only the research the town's own age
+    /// waits on (<see cref="AsksOfTheAge"/>) may lie past it. Every spine prerequisite sits in the same era or an earlier one (the generator
     /// validates that), so the frontier always has something startable until it is complete.
     ///
     /// <para/><b>Nothing left to study is not a dead end.</b> When no authored project can be started the
@@ -83,8 +83,8 @@ namespace SimWorld.Research
         /// The cheapest project, priced at its era's factor (<see cref="EraPacing.CostFactorFor"/>), the civilization could start right now (<see cref="ResearchProjectDef.CanStartNow"/>
         /// — not finished, every visible and hidden prerequisite finished) and that is not in an era past the
         /// frontier (<see cref="EraPacing.AgendaFrontier"/>, <see cref="EraPacing.IsPastFrontier"/>), ties broken by
-        /// <c>defName</c>. Research the town's own age waits on (<see cref="AsksOfTheAge"/>) goes first, past the
-        /// frontier or not. A project the
+        /// <c>defName</c>. Research the town's own age waits on (<see cref="AsksOfTheAge"/>) is never past the
+        /// frontier. A project the
         /// frontier's gate still waits on (<see cref="GateWork"/>) goes ahead of every other.
         /// Null when nothing at all is startable. Reads <see cref="ResearchManager.AllProjects"/> live and
         /// caches nothing: projects are minted into it while a game runs (research.endless), so a cache here
@@ -112,7 +112,7 @@ namespace SimWorld.Research
                 ResearchProjectDef candidate = all[i];
                 if (!candidate.CanStartNow) continue;
                 if (!asks.Contains(candidate) && EraPacing.IsPastFrontier(candidate, frontier)) continue;
-                int tier = Tier(candidate, frontier, gate, asks);
+                int tier = Tier(candidate, frontier, gate);
                 if (best == null || tier < bestTier || (tier == bestTier && IsCheaperThan(candidate, best)))
                 {
                     best = candidate;
@@ -130,22 +130,16 @@ namespace SimWorld.Research
             return gate.Contains(project) ? 1 : 2;
         }
 
-        /// <summary><see cref="Tier(ResearchProjectDef, EraDef?, HashSet{ResearchProjectDef})"/>, with the research
-        /// the town's own age waits on (<see cref="AsksOfTheAge"/>) ahead of everything.</summary>
-        public static int Tier(ResearchProjectDef project, EraDef? frontier, HashSet<ResearchProjectDef> gate, HashSet<ResearchProjectDef> asks) =>
-            asks.Contains(project) ? -1 : Tier(project, frontier, gate);
-
         /// <summary>
         /// The research the town's own age waits on: for every unmet condition of
         /// <see cref="ResearchManager.CurrentEra"/>, the unfinished route to the thing it asks for
-        /// (<see cref="EraConditionBlockers.ResearchWaitedOn"/>). Studied before anything else, whatever era it
-        /// belongs to. Empty with nothing to measure or every condition met. Backlog item 87.
-        /// <para/><b>Why.</b> A gate is research and conditions (<see cref="EraDef.GateOpen"/>), and the agenda only
-        /// ever worked the research half. In the rusher playtest the Classical age asked for 100 iron smelted from
-        /// day 99, the stall letter said "waits on Iron research (not the research focus)", and for 35 days the
-        /// scholars studied medicine. A people whose age turns on iron puts its learned to the smelting of iron:
-        /// real states founded mining academies and assay offices for the metal their age ran on, not for the
-        /// next curiosity on the shelf.
+        /// (<see cref="EraConditionBlockers.ResearchWaitedOn"/>). Never held back by the one-era cap
+        /// (<see cref="EraPacing.AgendaFrontier"/>), so a town whose age asks for something only a later age's learning
+        /// opens can still get there unaided; but it gets no place ahead of the rest of the shelf either. The town
+        /// does not chase its own era's asks by itself (engagement blueprint, design call on pacing P2): the stall
+        /// letter names the research, and putting the scholars on it is the player's research focus, which seats
+        /// more of them at a cost in hands (<see cref="ScholarTuning.FocusBenches"/>, backlog 87). Empty with nothing
+        /// to measure or every condition met.
         /// </summary>
         public static HashSet<ResearchProjectDef> AsksOfTheAge()
         {

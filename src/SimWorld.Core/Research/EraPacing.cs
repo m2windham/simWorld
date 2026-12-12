@@ -102,7 +102,7 @@ namespace SimWorld.Research
         /// neighbours' neighbours have never seen. So the agenda studies the next age while the town waits, and once
         /// that age's learning is done its scholars turn to other work until the town catches up. The player's or an
         /// edict's own pick is never held back, and research the town's own age waits on
-        /// (<see cref="ResearchAgenda.AsksOfTheAge"/>) is always open.
+        /// (<see cref="ResearchAgenda.AsksOfTheAge"/>) stays open, so a stalled town can always learn its way out.
         /// </summary>
         public static EraDef? AgendaFrontier()
         {
