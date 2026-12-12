@@ -80,6 +80,29 @@ namespace SimWorld.Tests.Pawns
         }
 
         [Fact]
+        public void A_match_is_not_made_across_a_lifetime_but_lovers_may_marry_across_one()
+        {
+            // Seniority gives the oldest single person the first pick; a family does not hand a young woman to
+            // a widower forty years older, which also left the match childless (both parents must be fertile).
+            Pawn widower = NewAdult(64f, Gender.Male);
+            Pawn young = NewAdult(23f, Gender.Female);
+            Pawn peer = NewAdult(26f, Gender.Male);
+            Find.FamilyManager.ProcessMarriages(new List<Pawn> { widower, young, peer });
+            Assert.False(widower.relations.IsMarried);
+            Assert.Equal(peer.thingIDNumber, young.relations.spouseId);
+            Assert.True(System.Math.Abs(widower.ageTracker.AgeBiologicalYearsFloat - young.ageTracker.AgeBiologicalYearsFloat)
+                > FamilyManager.ArrangedMatchMaxAgeGapYears);
+
+            // Choice is not bound by it: lovers wed whatever their ages.
+            Pawn older = NewAdult(60f, Gender.Male);
+            Pawn lover = NewAdult(30f, Gender.Female);
+            older.relations.AddDirectRelation(PawnRelationDefOf.Lover, lover.thingIDNumber);
+            lover.relations.AddDirectRelation(PawnRelationDefOf.Lover, older.thingIDNumber);
+            Find.FamilyManager.ProcessMarriages(new List<Pawn> { older, lover });
+            Assert.Equal(lover.thingIDNumber, older.relations.spouseId);
+        }
+
+        [Fact]
         public void Births_come_on_their_own_day_of_the_year_and_name_the_parents()
         {
             var dueDays = new HashSet<int>();

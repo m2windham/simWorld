@@ -144,7 +144,8 @@ namespace SimWorld.Pawns
         /// the two, reaches <see cref="CourtshipOpinionFloor"/>, best pair first.</item>
         /// <item><b>Then a match made for them.</b> Anyone still single with one side past
         /// <see cref="ArrangedMatchAgeYears"/> is matched the old way, by seniority (thing id), skipping a pair
-        /// who openly dislike each other (<see cref="AversionFloor"/>).</item>
+        /// who openly dislike each other (<see cref="AversionFloor"/>) or are further apart in age than
+        /// <see cref="ArrangedMatchMaxAgeGapYears"/>.</item>
         /// </list>
         /// Real marriage ran this way in most of the societies the eras stand for: courtship-led where it could
         /// be, with families arranging a match for those still single in their twenties (the Hajnal pattern in
@@ -222,6 +223,7 @@ namespace SimWorld.Pawns
                     if (matched.Contains(b.thingIDNumber) || !MayWed(a, b)) continue;
                     if (a.ageTracker.AgeBiologicalYearsFloat < ArrangedMatchAgeYears
                         && b.ageTracker.AgeBiologicalYearsFloat < ArrangedMatchAgeYears) continue;
+                    if (Math.Abs(a.ageTracker.AgeBiologicalYearsFloat - b.ageTracker.AgeBiologicalYearsFloat) > ArrangedMatchMaxAgeGapYears) continue;
                     if (eligible.Count <= CourtshipPoolCap
                         && Math.Min(a.relations.OpinionOf(b), b.relations.OpinionOf(a)) < AversionFloor) continue;
                     Wed(a, b, MatchKind.Arranged, matched);
@@ -247,6 +249,22 @@ namespace SimWorld.Pawns
         /// earlier); 22 sits between, so a run of 60-day years sees its eighteen-year-olds courting for a few
         /// years before a match is made. This port's own number, pinned by behaviour in the tests.</summary>
         public const float ArrangedMatchAgeYears = 22f;
+
+        /// <summary>
+        /// The widest age gap a family will arrange a match across. Seniority alone (thing id) hands the oldest
+        /// single person the first pick, and with the young kept apart until <see cref="ArrangedMatchAgeYears"/>
+        /// that pick was an eighteen-year-old: a sixty-year-old widower was matched with a girl while the young
+        /// men of her own age were made to wait, and since a birth needs both parents under
+        /// <see cref="DemographyTuning.MaxFertilityAgeYears"/> the match was childless. Over a century of
+        /// demography (48 founding seeds, the <c>AttentionBudgetTests</c> century) this funnel cut the typical
+        /// town by a fifth (geometric mean 605 people without it, 481 with; the smallest 273, not 95) and left founding bands stalled near
+        /// a hundred people for fifty years, with a score of single young men and every young woman married
+        /// to a man past fifty. Arranged marriages ran between people of an age: the usual gap
+        /// between spouses in parish registers is a few years, the husband older, and a gap past fifteen is
+        /// rare. Fifteen is this port's own number, pinned by behaviour in <c>FamilyStoryTests</c>. Lovers and
+        /// those who choose each other (the first two passes) may still marry across any gap.
+        /// </summary>
+        public const float ArrangedMatchMaxAgeGapYears = 15f;
 
         /// <summary>A pair below this opinion of each other is not matched: nobody arranged a marriage between
         /// open enemies. This port's own number.</summary>
