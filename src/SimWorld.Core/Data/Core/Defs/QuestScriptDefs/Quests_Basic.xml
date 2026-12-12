@@ -137,10 +137,20 @@
     </root>
   </QuestScriptDef>
 
+  <!--
+    The omen (backlog 108). It used to send "The chronicle records a strange omen." and nothing else. Now
+    QuestNode_Omen names a real sign (a comet, a blood moon, a white stag, bees on a doorpost...) and the people
+    read it by their own fortunes, as people did: the comet of 1066 was doom to Harold's England and a promise
+    to William's Normans. A town in grief, hunger or low spirits reads an ill omen, a thriving one a good omen,
+    and everyone carries a small mood memory for two days (QuestPart_Omen). Once the town knows the scientific
+    method the chronicle stops recording omens (QuestNode_Omen refuses to run), so the script falls out of the
+    root draw by itself. Kept rather than dropped, so the weights of the other scripts in this slot are as
+    they were.
+  -->
   <QuestScriptDef>
     <defName>Quest_Omen</defName>
     <label>omen</label>
-    <description>The chronicle records a strange omen.</description>
+    <description>A sign in the sky or the fields, read by the people according to their fortunes.</description>
     <nameTemplate>An omen</nameTemplate>
     <rootSelectionWeight>0.2</rootSelectionWeight>
     <rootMinPoints>0</rootMinPoints>
@@ -150,11 +160,7 @@
     <autoAccept>true</autoAccept>
     <root Class="SimWorld.Quests.QuestNode_Sequence">
       <nodes>
-        <li Class="SimWorld.Quests.QuestNode_Letter">
-          <letterDef>NeutralEvent</letterDef>
-          <label>An omen</label>
-          <text>The chronicle records a strange omen.</text>
-        </li>
+        <li Class="SimWorld.Quests.QuestNode_Omen" />
         <li Class="SimWorld.Quests.QuestNode_Delay">
           <delayTicksRef>expireTicks</delayTicksRef>
           <node Class="SimWorld.Quests.QuestNode_End">
