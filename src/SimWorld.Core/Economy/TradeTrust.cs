@@ -125,6 +125,11 @@ namespace SimWorld.Economy
         /// <summary>Applies <see cref="GiftGoodwillChange"/>. Returns the goodwill gained.</summary>
         public static int RecordGift(Faction? ours, Faction? theirs, float giftValue)
         {
+            if (CanMoveGoodwill(ours, theirs) && giftValue > 0f)
+            {
+                // A gift is contact whether or not it moves the number: Factions.BorderFriction reads this.
+                ours!.GetOrAddRelation(theirs!).lastGiftTick = Find.TickManager.TicksGame;
+            }
             int gain = GiftGoodwillChange(ours, theirs, giftValue);
             if (gain <= 0) return 0;
             int before = ours!.GoodwillWith(theirs!);

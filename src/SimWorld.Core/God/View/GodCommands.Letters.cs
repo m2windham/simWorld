@@ -91,6 +91,7 @@ namespace SimWorld.God.View
             {
                 LetterChoiceKind.AcceptQuest when found.quest == null => "the quest it would accept is gone",
                 LetterChoiceKind.Dismiss => null,
+                LetterChoiceKind.AllyCall => Factions.AllianceObligation.LetterAnswerRefusal(found.letterID, choiceIndex),
                 _ when picked.action == null => "its consequence did not survive a save and load",
                 _ => null,
             };

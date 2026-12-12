@@ -19,6 +19,10 @@ namespace SimWorld.Factions
 
         /// <summary>They declared war on the player.</summary>
         TheyDeclaredWar,
+
+        /// <summary>Close neighbours whose people kept quarrelling over the same land (<see cref="BorderFriction"/>).
+        /// Not one act but a run of them, so it is dated from the first.</summary>
+        BorderQuarrels,
     }
 
     /// <summary>
@@ -70,6 +74,7 @@ namespace SimWorld.Factions
             GrievanceKind.TributeRefused => "you refused their tribute",
             GrievanceKind.YouDeclaredWar => "you declared war on them",
             GrievanceKind.TheyDeclaredWar => "they declared war on you",
+            GrievanceKind.BorderQuarrels => "your people and theirs began quarrelling over the same land",
             _ => "",
         };
 
@@ -113,7 +118,9 @@ namespace SimWorld.Factions
         /// <summary>The kind of wrong a goodwill change with this reason is, or <see cref="GrievanceKind.None"/>
         /// when it is not one this remembers.</summary>
         public static GrievanceKind KindOf(string? reason) =>
-            reason == Quests.QuestPart_Tribute.RefusedReason ? GrievanceKind.TributeRefused : GrievanceKind.None;
+            reason == Quests.QuestPart_Tribute.RefusedReason ? GrievanceKind.TributeRefused
+            : reason == BorderFriction.Reason ? GrievanceKind.BorderQuarrels
+            : GrievanceKind.None;
 
         /// <summary>After <paramref name="actor"/>'s goodwill with <paramref name="other"/> moved by
         /// <paramref name="actualChange"/> to <paramref name="goodwillAfter"/>.</summary>
@@ -135,6 +142,8 @@ namespace SimWorld.Factions
             if (held != null && held.kind != GrievanceKind.None)
             {
                 if (held.IsWar && actor.WarWith(other)) return;
+                // The quarrels are one grievance however many days they run: keep it dated from the first.
+                if (kind == GrievanceKind.BorderQuarrels && held.kind == GrievanceKind.BorderQuarrels) return;
                 if (-actualChange < held.goodwillLost) return;
             }
             Set(actor, other, new FactionGrievance(kind, -actualChange, Find.TickManager.TicksGame));

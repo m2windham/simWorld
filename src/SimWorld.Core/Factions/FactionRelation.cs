@@ -57,6 +57,15 @@ namespace SimWorld.Factions
         /// RimWorld: trading moves no goodwill).</summary>
         public float tradeTrustValue;
 
+        /// <summary>The tick of the last gift this civilization gave <see cref="other"/>, or -1 for none. Kept on the
+        /// giver's side, like <see cref="tradeTrustDay"/>, by <c>Economy.TradeTrust.RecordGift</c>: a gift is contact,
+        /// and contact is what keeps close neighbours from souring (<see cref="BorderFriction"/>).</summary>
+        public int lastGiftTick = -1;
+
+        /// <summary>How the land quarrels with <see cref="other"/> stand (<see cref="BorderFriction"/>), or null while
+        /// there have been none. Kept on the player's side of a relation only.</summary>
+        public BorderFrictionRecord? border;
+
         /// <summary>What turned this civilization against the player, or null: kept only on a relation between
         /// the player and another civilization (see <see cref="FactionGrievance"/> for what counts and when it
         /// is forgotten). Kept the same on both sides, like <see cref="baseGoodwill"/>.</summary>
@@ -90,6 +99,8 @@ namespace SimWorld.Factions
             Scribe_Values.Look(ref warStartTick, "warStartTick");
             Scribe_Values.Look(ref tradeTrustDay, "tradeTrustDay", -1);
             Scribe_Values.Look(ref tradeTrustValue, "tradeTrustValue");
+            Scribe_Values.Look(ref lastGiftTick, "lastGiftTick", -1);
+            Scribe_Deep.Look(ref border, "border");
             Scribe_Deep.Look(ref grievance, "grievance");
             Scribe_Values.Look(ref truceUntilTick, "truceUntilTick", -1);
 

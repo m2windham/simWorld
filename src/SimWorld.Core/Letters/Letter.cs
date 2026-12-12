@@ -106,6 +106,10 @@ namespace SimWorld.Letters
         /// at once (<see cref="Quests.QuestScriptDef.declinedRefireDays"/>). With the quest gone there is
         /// nothing left to turn down, and the letter leaving the stack is the whole effect.</summary>
         RejectQuest = 2,
+
+        /// <summary>Answers the ally's call to arms this letter carries (<see cref="Factions.AllianceObligation"/>);
+        /// which answer is the choice's own position on the letter, and the call keeps that list.</summary>
+        AllyCall = 3,
     }
 
     public sealed class LetterChoice
@@ -188,7 +192,7 @@ namespace SimWorld.Letters
                             Enum.TryParse(kinds[i], out kind);
                         }
 
-                        choices.Add(new LetterChoice(labels[i], ActionFor(kind), kind));
+                        choices.Add(new LetterChoice(labels[i], ActionFor(kind, i), kind));
                     }
                 }
             }
@@ -207,10 +211,12 @@ namespace SimWorld.Letters
         /// <c>GodCommands.ResolveLetterChoice</c>, which refuses rather than reporting a consequence it cannot
         /// deliver.
         /// </summary>
-        private Action? ActionFor(LetterChoiceKind kind)
+        private Action? ActionFor(LetterChoiceKind kind, int index)
         {
             switch (kind)
             {
+                case LetterChoiceKind.AllyCall:
+                    return () => Factions.AllianceObligation.AnswerFromLetter(letterID, index);
                 case LetterChoiceKind.AcceptQuest:
                     return () => quest?.Accept();
                 case LetterChoiceKind.RejectQuest:
