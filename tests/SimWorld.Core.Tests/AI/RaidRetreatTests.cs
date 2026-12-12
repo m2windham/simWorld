@@ -107,13 +107,15 @@ namespace SimWorld.Tests.AI
             Assert.Same(LordDutyDefOf.PanicFlee, squad[2].mindState.duty);
             Assert.Same(LordDutyDefOf.PanicFlee, squad[3].mindState.duty);
 
-            // The chronicle keeps it, and the first raid ever to break is a moment (MomentCurator's
-            // first-of-its-kind rule reads the text before the colon). It is no longer a letter of its own: the
-            // raid's one account letter says what broke them when the band is gone (lane L3, RaidAccounts).
+            // The chronicle keeps it. It is no longer a letter of its own: the raid's one account letter says what
+            // broke them when the band is gone (lane L3, RaidAccounts). Nor is the first flight a moment: nearly
+            // every raid breaks, so its first says nothing about this run, and the curator lists it among the
+            // routine kinds (lane L4, MomentCurator.RoutineCategories); the raid itself and its toll are the story.
             Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.text == "Clansfolk from Theirs are fleeing.");
             ChronicleEntry entry = Find.Storyteller.Chronicle.Last();
             Assert.Equal("Raiders fleeing: Clansfolk from Theirs are fleeing.", entry.incidentDefName);
-            Assert.True(entry.isMoment);
+            Assert.Contains(MomentCurator.CategoryForFreeform(entry.incidentDefName), MomentCurator.RoutineCategories);
+            Assert.False(entry.isMoment);
         }
 
         [Fact]
