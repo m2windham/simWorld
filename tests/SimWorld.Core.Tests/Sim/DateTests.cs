@@ -47,6 +47,8 @@ namespace SimWorld.Tests.Sim
             Assert.Equal(14, GenDate.DayOfQuadrum(ticks, 0f));
             Assert.Equal(13, GenDate.HourOfDay(ticks, 0f));
             Assert.Equal("Day 15 of Reaptide, 5501, 13h", GenDate.DateFullStringAt(ticks, 0f));
+            // The short form a status bar or a letter's corner reads: day and month, the hour, no year.
+            Assert.Equal("15 Reaptide, 13h", GenDate.DateShortStringAt(ticks, 0f));
             Assert.Equal(104, GenDate.DaysPassedAt(ticks));
         }
 

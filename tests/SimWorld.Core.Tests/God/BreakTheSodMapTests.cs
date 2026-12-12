@@ -232,7 +232,7 @@ namespace SimWorld.Tests.God
             Assert.Equal("Forage", job.def.defName);
             gatherer.jobs.StartJob(job, JobCondition.InterruptForced);
             CitizenLine line = GodViewSnapshot.CitizensOf(settlement.tile)!.Citizens.Single(c => c.ThingId == gatherer.thingIDNumber);
-            Assert.Equal("foraging.", line.ActivityLabel);
+            Assert.Equal("foraging", line.ActivityLabel);
 
             // And a wild plant is not the field's harvest: the grower's own giver leaves it to the forager.
             var harvest = (WorkGiver_GrowerHarvest)DefDatabase<WorkGiverDef>.GetNamed("GrowerHarvest").Worker;

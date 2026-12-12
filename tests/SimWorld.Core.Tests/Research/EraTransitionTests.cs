@@ -161,7 +161,9 @@ namespace SimWorld.Tests.Research
 
             List<Letter> letters = EraLetters();
             Assert.Single(letters);
-            Assert.Contains(reached.LabelCap, letters[0].text);
+            Assert.Contains(reached.LabelCap, letters[0].label);
+            // The body does not repeat the label's headline; the chronicle keeps it.
+            Assert.DoesNotContain(headline, letters[0].text);
             // The letter says what the era changed, from content: Agrarian opens edicts and asks for a surplus.
             foreach (string line in EraUnlocks.Describe(reached)) Assert.Contains(line, letters[0].text);
             Assert.Contains("New edicts:", letters[0].text);

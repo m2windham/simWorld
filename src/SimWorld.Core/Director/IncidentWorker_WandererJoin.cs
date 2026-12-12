@@ -221,7 +221,7 @@ namespace SimWorld.Director
             bool watched = Find.God.Attention.FocusedTile == settlement.tile;
             string text = watched
                 ? $"{wanderer.Label} has wandered in and asks to stay. {where} has a new citizen."
-                : $"Word reaches you late: {wanderer.Label} wandered into {where} and stayed, while your attention was elsewhere.";
+                : $"Word reaches you late: {wanderer.Label} wandered into {where} and stayed.";
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter(
                 "A wanderer joins: " + wanderer.Label,

@@ -574,6 +574,10 @@ namespace SimWorld.Tests.God
             // The label a host swaps for DateLabel is that label with the hour on the end, not a second
             // calendar: the day it names is the day DateLabel names.
             Assert.StartsWith(snapshot.DateLabel, snapshot.DateTimeLabel);
+            // The short label is the same clock, read short: same day, same hour, no year.
+            Assert.Equal(GenDate.DateShortStringAt(tick, 0f), snapshot.DateShortLabel);
+            Assert.EndsWith(snapshot.DateTimeLabel.Substring(snapshot.DateTimeLabel.LastIndexOf(',')), snapshot.DateShortLabel);
+            Assert.DoesNotContain(GenDate.Year(tick, 0f).ToString(CultureInfo.InvariantCulture), snapshot.DateShortLabel);
 
             Assert.True(snapshot.HourOfDay >= 0f && snapshot.HourOfDay < 24f);
             Assert.Equal((float)(tick % GenDate.TicksPerDay) / GenDate.TicksPerHour, snapshot.HourOfDay, 4);
