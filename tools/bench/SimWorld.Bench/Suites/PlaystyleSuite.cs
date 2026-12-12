@@ -231,7 +231,17 @@ namespace SimWorld.Bench.Suites
             int onMap = map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount);
             int trees = map.listerThings.ThingsInGroup(Map.ThingRequestGroup.Plant)
                 .Count(t => t.def.plant != null && t.def.plant.IsTree && ReferenceEquals(t.def.plant.harvestedThingDef, wood));
-            return "wood map " + onMap + " ledger " + town.StoreCountOf(wood)
+            ThingDef bed = SimWorld.Building.ConstructionThingDefOf.Bed;
+            var stuffs = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(d => SimWorld.Crafting.GenStuff.CanMake(d, bed))
+                .Select(d => (d.defName, Map: map.listerThings.ThingsOfDef(d).Where(t => t.Spawned).Sum(t => t.stackCount), Ledger: town.StoreCountOf(d)))
+                .Where(s => s.Map + s.Ledger > 0)
+                .Select(s => s.defName + " " + s.Map + "+" + s.Ledger);
+            var bedStuff = map.listerThings.ThingsOfDef(bed).GroupBy(b => b.Stuff?.defName ?? "-").Select(g => g.Key + "x" + g.Count());
+            int farm = map.zoneManager.AllZones.OfType<SimWorld.Building.Zone_Growing>()
+                .Where(z => z.plantDefToGrow?.plant?.IsTree == true).Sum(z => z.CellCount);
+            return "bed stuffs held [" + string.Join(", ", stuffs) + "], beds by stuff [" + string.Join(" ", bedStuff) + "], tree farm " + farm
+                + "; wood map " + onMap + " ledger " + town.StoreCountOf(wood)
                 + " target " + SimWorld.Building.WoodStock.Target(map, wood)
                 + " (sites " + SimWorld.Building.WoodStock.SitesLack(map, wood)
                 + ", fuel " + SimWorld.Building.WorkGiver_ConstructChopWood.FuelWanted(map, wood)
