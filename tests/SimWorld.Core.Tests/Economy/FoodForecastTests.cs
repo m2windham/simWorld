@@ -177,5 +177,22 @@ namespace SimWorld.Tests.Economy
             Assert.Equal(before.readings, after.readings);
             Assert.Equal(before.lowestDaysOfFood, after.lowestDaysOfFood);
         }
+
+        [Fact]
+        public void A_town_living_hand_to_mouth_is_told_once_though_its_stores_are_not_falling()
+        {
+            (Settlement town, CoreMap map) = Town();
+            for (int d = 0; d <= 20; d++)
+            {
+                Day(d);
+                SetDaysOfFood(town, map, 0.5f); // flat, and under a day
+                FoodForecast.RunDay(town, map);
+            }
+
+            List<Letter> warnings = LettersStartingWith("Stores nearly empty");
+            Assert.Single(warnings);
+            Assert.Contains("all but empty", warnings[0].text);
+            Assert.DoesNotContain("run dry in", warnings[0].text);
+        }
     }
 }

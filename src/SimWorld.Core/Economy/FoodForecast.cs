@@ -30,6 +30,10 @@ namespace SimWorld.Economy
         /// whatever the harvest looks like: the floor under "starvation is always announced first".</summary>
         public const float CriticalDays = 3f;
 
+        /// <summary>Days of food under which a town lives hand to mouth: announced even when the stores are not
+        /// falling, because nothing stands between it and a hungry day but tomorrow's hunt.</summary>
+        public const float HandToMouthDays = 1f;
+
         /// <summary>Days past the harvest the stores must reach, three days running, before the town is told
         /// they hold again (so a good hunt on one day does not end the warning).</summary>
         public const float RecoveryMarginDays = 5f;
@@ -134,7 +138,10 @@ namespace SimWorld.Economy
             {
                 get
                 {
-                    if (!HasTrend || FallPerDay <= 0f) return false;
+                    if (!HasTrend) return false;
+                    // Hand to mouth: under a day in store, even if not falling, is one bad hunt from hunger.
+                    if (DaysOfFood < FoodForecastTuning.HandToMouthDays) return true;
+                    if (FallPerDay <= 0f) return false;
                     if (DaysOfFood < FoodForecastTuning.CriticalDays) return true;
                     float horizon = float.IsInfinity(DaysToHarvest) ? FoodForecastTuning.NoHarvestHorizonDays : DaysToHarvest;
                     return DaysLeft < horizon;
@@ -200,7 +207,8 @@ namespace SimWorld.Economy
                 bool first = !entry.warned && sinceLast >= FoodForecastTuning.WarnCooldownDays;
                 // Still short and much worse than when last told (or now nearly empty): say so again, so the
                 // last letter before an empty store is never a week old.
-                bool worse = entry.warned && sinceLast >= FoodForecastTuning.CriticalDays
+                // (Only while falling: a town living hand to mouth for weeks is told once, not every third day.)
+                bool worse = entry.warned && sinceLast >= FoodForecastTuning.CriticalDays && r.FallPerDay > 0f
                     && (critical || r.DaysLeft < entry.warnedDaysLeft * 0.5f);
                 if (first || worse || (!entry.warned && critical))
                 {
@@ -246,12 +254,21 @@ namespace SimWorld.Economy
             int mouths = Mouths(settlement);
             ThingDef? crop = FarmingInitiative.CropFor(map);
             var text = new StringBuilder();
-            text.Append(followUp ? "The stores are still falling, faster than they were. " : "The stores will not last to the harvest. ");
+            bool handToMouth = r.FallPerDay <= 0f;
+            text.Append(handToMouth ? "The stores are all but empty, and the town eats what it brings in each day. "
+                : followUp ? "The stores are still falling, faster than they were. " : "The stores will not last to the harvest. ");
             text.Append(settlement.name).Append(" has ").Append(Int(mouths)).Append(mouths == 1 ? " mouth" : " mouths")
                 .Append(" and ").Append(Days(r.DaysOfFood)).Append(" of food if nothing more came in. ");
-            text.Append(Int(FoodForecastTuning.TrendDays)).Append(" days ago the stores held ")
-                .Append(Days(r.BurnPerDay > 0f ? r.StockThen / r.BurnPerDay : 0f)).Append(" of food; at the rate they have fallen since,")
-                .Append(" they run dry in ").Append(AboutDays(r.DaysLeft)).Append(", ");
+            if (handToMouth)
+            {
+                text.Append("One poor day of hunting or foraging and people go hungry, ");
+            }
+            else
+            {
+                text.Append(Int(FoodForecastTuning.TrendDays)).Append(" days ago the stores held ")
+                    .Append(Days(r.BurnPerDay > 0f ? r.StockThen / r.BurnPerDay : 0f)).Append(" of food; at the rate they have fallen since,")
+                    .Append(" they run dry in ").Append(AboutDays(r.DaysLeft)).Append(", ");
+            }
             text.Append(float.IsInfinity(r.DaysToHarvest)
                 ? "and no harvest is in sight."
                 : "and " + HarvestCalendar.CropWord(crop) + " is " + AboutDays(r.DaysToHarvest) + " off.");
