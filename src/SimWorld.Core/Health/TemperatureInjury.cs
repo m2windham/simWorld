@@ -137,9 +137,6 @@ namespace SimWorld.Health
         {
             HediffDef def = TemperatureDefOf.Hypothermia;
             float safeMin = comfy.min - SafeMargin;
-            // Swaddling and bedding keep a body warmer than the bare air (backlog 94; see ColdRelief), for
-            // taking the cold and for coming back from it alike.
-            ambient += ColdRelief.Degrees(pawn);
             Hediff? existing = pawn.health.hediffSet.GetFirstHediffOfDef(def);
             if (ambient < safeMin)
             {
