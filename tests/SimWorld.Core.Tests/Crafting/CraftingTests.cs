@@ -240,12 +240,18 @@ namespace SimWorld.Tests.Crafting
         {
             RecipeDef recipe = MakeAdHocRecipe(allowMixing: false, count: 0.5f, RawPotatoes, MeatGeneric);
             Bill_Production bill = MakeBill(recipe);
-            var candidates = new List<ItemStack> { new ItemStack(RawPotatoes, 3), new ItemStack(MeatGeneric, 20) };
             var chosen = new List<ItemStack>();
 
-            // Only 3 potato units (0.15 nutrition) are ever considered once potatoes lock the slot; meat is
-            // skipped despite being plentiful, so 0.5 nutrition is never reached.
-            Assert.False(BillIngredientsFinder.TryFindBestIngredients(bill, candidates, chosen));
+            // RimWorld's no-mix search (TryFindBestBillIngredientsInSet_NoMix) fills a slot from the first def
+            // whose whole supply covers it: the nearer potatoes are too few on their own, so the slot is filled
+            // from meat alone, and not one potato is mixed in.
+            var plentyOfMeat = new List<ItemStack> { new ItemStack(RawPotatoes, 3), new ItemStack(MeatGeneric, 20) };
+            Assert.True(BillIngredientsFinder.TryFindBestIngredients(bill, plentyOfMeat, chosen));
+            Assert.All(chosen, stack => Assert.Equal(MeatGeneric, stack.Def));
+
+            // When only a mix of the two would reach 0.5 nutrition, the slot cannot be filled at all.
+            var onlyAMixWouldDo = new List<ItemStack> { new ItemStack(RawPotatoes, 6), new ItemStack(MeatGeneric, 6) };
+            Assert.False(BillIngredientsFinder.TryFindBestIngredients(bill, onlyAMixWouldDo, chosen));
             Assert.Empty(chosen);
         }
 
