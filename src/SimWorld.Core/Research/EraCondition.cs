@@ -90,6 +90,7 @@ namespace SimWorld.Research
                 }
                 Housed += Building.DwellingUtility.HousedCitizens(s, map);
                 StoredNutrition += AI.HuntingInitiative.NutritionAvailable(s, map);
+                NutritionEatenPerDay += AI.HuntingInitiative.NutritionEatenPerDay(s, map);
             }
         }
 
@@ -108,6 +109,10 @@ namespace SimWorld.Research
 
         /// <summary>Food on the maps and in the ledgers (<see cref="AI.HuntingInitiative.NutritionAvailable"/>).</summary>
         public float StoredNutrition { get; }
+
+        /// <summary>What the living citizens eat in a day, each at their own hunger rate
+        /// (<see cref="AI.HuntingInitiative.NutritionEatenPerDay"/>): the day the town's own larder is counted in.</summary>
+        public float NutritionEatenPerDay { get; }
 
         /// <summary>What the civilization has made and run (<see cref="ResearchManager.Industry"/>).</summary>
         public IndustryRecord Industry { get; }
@@ -174,12 +179,20 @@ namespace SimWorld.Research
 
         public override float Target => days;
 
-        /// <summary>Days of food per head: stored nutrition over what the people eat in a day at hunger rate 1
-        /// (<see cref="Needs.Need_Food.BaseFoodFallPerTick"/>). With nobody to feed there is no surplus to speak of.</summary>
+        /// <summary>Days of food: stored nutrition over what the people eat in a day, each at their own hunger rate
+        /// (<see cref="EraConditionContext.NutritionEatenPerDay"/>). With nobody to feed there is no surplus to speak of.
+        ///
+        /// <para/><b>The defect this closes.</b> The day used to be a flat 1.6 nutrition a head, every citizen eating as
+        /// an adult at hunger rate 1, while the town sizes its own larder (<see cref="Building.FarmingInitiative.StoreTarget"/>)
+        /// and decides what it can trade away (<see cref="Economy.MetalImport.SpareNutrition"/>) by what its people
+        /// actually eat, children less. The two days differed by about a sixth: on seed 101 of the 20-citizen arc a
+        /// granary exactly as full as the town wanted it, 17 of its own days, read as 14.6 of the gate's, short of the
+        /// Classical age's 15, and selling the surplus above it for ore left the gate unmet at every sample. Days of
+        /// food are days of what is eaten.</summary>
         public override float Current(EraConditionContext context) =>
-            context.Citizens == 0
+            context.Citizens == 0 || context.NutritionEatenPerDay <= 0f
                 ? 0f
-                : context.StoredNutrition / (context.Citizens * Needs.Need_Food.BaseFoodFallPerTick * GenDate.TicksPerDay);
+                : context.StoredNutrition / context.NutritionEatenPerDay;
 
         public override string Label => "Food in store for " + days + " days";
     }
