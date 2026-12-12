@@ -135,6 +135,19 @@ namespace SimWorld.World
         }
 
         /// <summary>
+        /// Takes a living <paramref name="pawn"/> off the roster, off the map first if it stands there, and says
+        /// whether it was on it. The mirror of <see cref="AddCitizen"/>, for someone who leaves alive: a captive
+        /// carried off (<see cref="Quests.CaptiveHold"/>). The roster no longer saves them, so the caller must hold
+        /// and save the pawn itself until it puts them back.
+        /// </summary>
+        public bool RemoveCitizen(Pawn pawn)
+        {
+            if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            if (pawn.Spawned) pawn.DeSpawn();
+            return citizens.Remove(pawn);
+        }
+
+        /// <summary>
         /// Gives <paramref name="pawn"/> this settlement's <see cref="WorldObject.faction"/> when it has none
         /// of its own. <b>The single defect this closes:</b> hostility rests on both sides carrying a
         /// <see cref="Pawn.faction"/> (<c>AI.AttackTargetsUtility.HostileTo</c>), and every citizen this port
