@@ -376,9 +376,22 @@ namespace SimWorld.Building
         public static bool StoreIsFull(Settlement? settlement, Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
+            float target = StoreTarget(settlement, map);
+            if (target <= 0f) return false;
+            return HuntingInitiative.NutritionAvailable(settlement, map) >= target;
+        }
+
+        /// <summary>
+        /// The nutrition the town's fields are sown to hold today: <see cref="DaysOfFoodWantedNow"/> days of what
+        /// its mouths burn, 0 with nobody to feed. <see cref="StoreIsFull"/> stops sowing at it, and
+        /// <c>Economy.MetalImport</c> sells food for ore only above it, so what a town keeps against its winter
+        /// and what it will part with are one figure.
+        /// </summary>
+        public static float StoreTarget(Settlement? settlement, Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
             float burnedPerDay = HuntingInitiative.NutritionWanted(settlement, map) / HuntingTuning.DaysOfFoodWanted;
-            if (burnedPerDay <= 0f) return false;
-            return HuntingInitiative.NutritionAvailable(settlement, map) >= burnedPerDay * DaysOfFoodWantedNow(map);
+            return burnedPerDay <= 0f ? 0f : burnedPerDay * DaysOfFoodWantedNow(map);
         }
 
         /// <summary>

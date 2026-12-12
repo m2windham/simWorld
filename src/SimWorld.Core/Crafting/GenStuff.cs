@@ -14,7 +14,8 @@ namespace SimWorld.Crafting
         /// <para/>
         /// <b>Trimmed:</b> RimWorld checks melee weapons against steel/plasteel and apparel against
         /// cloth/leather before this chain, and tries plasteel and plain leather in it; this port has no
-        /// plasteel or plain-leather stuff, and nothing here asks for a weapon's or garment's default.
+        /// plasteel, its plain leather is reached only by the load-order fallback (a bed is the one building that takes
+        /// it, <see cref="Building.HideBedding"/>), and nothing here asks for a weapon's or garment's default.
         /// From memory of RimWorld's source, not a copy of it.
         /// </summary>
         public static ThingDef? DefaultStuffFor(ThingDef def)

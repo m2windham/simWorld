@@ -218,6 +218,7 @@ namespace SimWorld.Bench.Suites
                         + " silver " + current.StoreCountOf(SimWorld.Economy.EconomyThingDefOf.Silver).ToString(CultureInfo.InvariantCulture);
                     Console.WriteLine(line);
                     if (watch != null) Console.WriteLine(watch.CensusLine());
+                    Console.WriteLine("  " + HousingLine(current));
                     monthly.Add(line);
                 }
                 if (pop == 0)
@@ -252,6 +253,128 @@ namespace SimWorld.Bench.Suites
             };
             foreach ((string era, int d) in eraDays) parts.Add("eraDay." + era + "=" + d.ToString(CultureInfo.InvariantCulture));
             Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
+        }
+
+        /// <summary>What the "under their own roof" share rests on, for a status line: households, the houses standing
+        /// and going up (each as its plan, finished or not, and its household's members against its beds), and the
+        /// dormitory's beds against the people no house sleeps. A run that stalls on housing is read from this.</summary>
+        private static string HousingLine(SimWorld.World.Settlement town)
+        {
+            Map.Map? map = town.InteriorMap;
+            if (map == null) return "housing: (no map)";
+            IReadOnlyList<SimWorld.Building.Dwelling> dwellings = SimWorld.Building.DwellingUtility.DwellingsOn(map);
+            SortedDictionary<int, int> households = SimWorld.Building.DwellingUtility.Households(town);
+            int citizens = town.Citizens.Count;
+            int housed = SimWorld.Building.DwellingUtility.HousedCitizens(town, map);
+            int dormBeds = map.listerThings.ThingsOfDef(SimWorld.Building.ConstructionThingDefOf.Bed).Count(b => !SimWorld.Building.DwellingUtility.IsDwellingBed(b));
+            var sizes = households.Values.GroupBy(v => v).OrderBy(g => g.Key).Select(g => g.Key + "x" + g.Count());
+            var houses = dwellings.Select(d =>
+            {
+                households.TryGetValue(d.householdId, out int members);
+                return d.def.defName.Replace("House_", "", StringComparison.Ordinal)
+                    + (d.IsComplete(map) ? "" : d.IsHabitable(map) ? "~" : "?")
+                    + (d.beingDemolished ? "-" : "")
+                    + ":" + members + "/" + d.Beds(map).Count;
+            });
+            var unfinished = dwellings.Where(d => !d.beingDemolished && !d.IsComplete(map)).Select(d => PartsLine(map, d));
+            return "housing: housed " + housed + "/" + citizens + ", households " + households.Count + " [sizes " + string.Join(" ", sizes) + "]"
+                + ", going up " + SimWorld.Building.DwellingUtility.CountUnderway(map) + ", dorm beds " + dormBeds
+                + ", houses [" + string.Join(" ", houses) + "]"
+                + (unfinished.Any() ? "; unfinished " + string.Join(" | ", unfinished) : "")
+                + "; " + WoodLine(town, map) + "; " + JobsLine(town, map);
+        }
+
+        /// <summary>The town's logs: on the map, in the ledger, what it wants held (its sites' lack, its fires' want and
+        /// a season's burn), and the trees left to fell.</summary>
+        private static string WoodLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            ThingDef wood = SimWorld.Crafting.StuffDefOf.WoodLog;
+            int onMap = map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount);
+            int trees = map.listerThings.ThingsInGroup(Map.ThingRequestGroup.Plant)
+                .Count(t => t.def.plant != null && t.def.plant.IsTree && ReferenceEquals(t.def.plant.harvestedThingDef, wood));
+            ThingDef bed = SimWorld.Building.ConstructionThingDefOf.Bed;
+            var stuffs = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(d => SimWorld.Crafting.GenStuff.CanMake(d, bed))
+                .Select(d => (d.defName, Map: map.listerThings.ThingsOfDef(d).Where(t => t.Spawned).Sum(t => t.stackCount), Ledger: town.StoreCountOf(d)))
+                .Where(s => s.Map + s.Ledger > 0)
+                .Select(s => s.defName + " " + s.Map + "+" + s.Ledger);
+            var bedStuff = map.listerThings.ThingsOfDef(bed).GroupBy(b => b.Stuff?.defName ?? "-").Select(g => g.Key + "x" + g.Count());
+            int farm = map.zoneManager.AllZones.OfType<SimWorld.Building.Zone_Growing>()
+                .Where(z => z.plantDefToGrow?.plant?.IsTree == true).Sum(z => z.CellCount);
+            SimWorld.Farming.CropDemandDef? treeDemand = DefDatabase<SimWorld.Farming.CropDemandDef>.GetNamedSilentFail("TreesForWood");
+            string farmWhy = "";
+            if (treeDemand != null)
+            {
+                ThingDef crop = treeDemand.crop;
+                int bestPlants = map.mapPawns.AllPawnsSpawned.Where(p => p.RaceProps.Humanlike && p.Faction == town.faction)
+                    .Select(p => p.skills?.GetSkill(SimWorld.Work.SkillDefOf.Plants)?.Level ?? 0).DefaultIfEmpty(0).Max();
+                int sowable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop));
+                int farmable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop)
+                    && treeDemand.Worker.AllowsCell(map, c)
+                    && (map.settlementCompound == null || !map.settlementCompound.Reserves(Map.CellRect.SingleCell(c))));
+                int foodField = SimWorld.Building.FarmingInitiative.FieldOf(map)?.CellCount ?? 0;
+                Map.IntVec3? band = SimWorld.Building.SettlementReach.BandCell(map);
+                float regrown = band == null ? 0f : SimWorld.Building.WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value);
+                farmWhy = " (wanted " + treeDemand.Worker.CellsWanted(map, town) + ", wood/day "
+                    + SimWorld.Farming.CropDemandWorker_Wood.WoodWantedPerDay(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
+                    + ", regrown trees/day " + regrown.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", best Plants " + bestPlants + " of " + crop.plant!.sowMinSkill + ", sowable cells " + sowable + ", farm may take " + farmable + ", food field " + foodField + ")";
+            }
+            return "bed stuffs held [" + string.Join(", ", stuffs) + "], beds by stuff [" + string.Join(" ", bedStuff) + "], tree farm " + farm + farmWhy
+                + "; wood map " + onMap + " ledger " + town.StoreCountOf(wood)
+                + " target " + SimWorld.Building.WoodStock.Target(map, wood)
+                + " (sites " + SimWorld.Building.WoodStock.SitesLack(map, wood)
+                + ", fuel " + SimWorld.Building.WorkGiver_ConstructChopWood.FuelWanted(map, wood)
+                + ", burn/day " + SimWorld.Building.WoodStock.DailyBurn(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
+                + "), trees " + trees;
+        }
+
+        /// <summary>What the town's citizens on the map are doing right now, by job.</summary>
+        private static string JobsLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            var jobs = map.mapPawns.AllPawnsSpawned.Where(p => p.Faction == town.faction)
+                .GroupBy(p => p.jobs?.curJob?.def.defName ?? "-").OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key + "x" + g.Count());
+            return "jobs " + string.Join(" ", jobs);
+        }
+
+        /// <summary>One unfinished house's parts, by kind: built, framed (with the share of work done and whether its
+        /// materials are in), planned as a blueprint, or with nothing at all on the cell, and what else stands there.</summary>
+        private static string PartsLine(Map.Map map, SimWorld.Building.Dwelling d)
+        {
+            var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var notes = new List<string>();
+            foreach ((SimWorld.Building.DwellingPartKind kind, Map.IntVec3 cell, Map.Rot4 _) in d.Parts)
+            {
+                string state;
+                if (SimWorld.Building.Dwelling.IsBuilt(map, kind, cell)) state = "built";
+                else
+                {
+                    IReadOnlyList<Things.Thing> here = map.thingGrid.ThingsListAt(cell);
+                    var frame = here.OfType<SimWorld.Building.Frame>().FirstOrDefault();
+                    var bp = here.OfType<SimWorld.Building.Blueprint>().FirstOrDefault();
+                    if (frame != null)
+                    {
+                        state = "frame";
+                        if (notes.Count < 3)
+                        {
+                            notes.Add(kind + "@" + cell + " frame " + frame.EntityToBuild.defName + "/" + (frame.Stuff?.defName ?? "-")
+                                + " " + (frame.PercentComplete * 100f).ToString("0", CultureInfo.InvariantCulture) + "% mats " + (frame.MaterialsFullySatisfied() ? "in" : "short"));
+                        }
+                    }
+                    else if (bp != null) state = "bp";
+                    else state = "none";
+                    if (state != "frame" && notes.Count < 3)
+                    {
+                        notes.Add(kind + "@" + cell + " " + state + " " + (bp != null ? bp.EntityToBuild.defName + "/" + (bp.stuffToUse?.defName ?? "-") : "")
+                            + " on [" + string.Join(",", here.Where(t => !(t is SimWorld.Building.Blueprint)).Select(t => t.def.defName)) + "]");
+                    }
+                }
+                string key = kind.ToString().Substring(0, 1) + "." + state;
+                counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
+            }
+            return d.def.defName.Replace("House_", "", StringComparison.Ordinal) + "#" + d.id + " "
+                + string.Join(" ", counts.Select(kv => kv.Key + "=" + kv.Value)) + " {" + string.Join("; ", notes) + "}";
         }
 
         internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
@@ -368,6 +491,12 @@ namespace SimWorld.Bench.Suites
                 return acted;
             }
 
+            /// <summary>Whether <paramref name="text"/> names <paramref name="label"/> as a whole word or phrase.</summary>
+            private static bool Names(string text, string label) =>
+                label.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(text,
+                    @"\b" + System.Text.RegularExpressions.Regex.Escape(label) + @"\b",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
             private static bool IsAccept(string label)
             {
                 string l = label.ToLowerInvariant();
@@ -401,6 +530,27 @@ namespace SimWorld.Bench.Suites
                 ResearchOverview r = snap.Research;
                 List<ResearchProjectOption> open = r.Projects.Where(p => p.CanStartNow && !p.IsFinished && !p.IsCurrent).ToList();
                 if (open.Count == 0) return 0;
+                if (style != "chaotic" && day % 5 == 0)
+                {
+                    // A player who reads the age's condition does what it names: when a condition waits on research
+                    // ("no house can be raised yet: the first plan waits on Windbreak shelters research, which comes
+                    // after Woodworking"), they set the study it names, the cheapest one that can start now. Without
+                    // this the played styles kept studying whatever was suggested while the age waited on something
+                    // else, and a town left alone out-paced every played one (soak 2026-12-12).
+                    string blockers = string.Join(" ", snap.Era.Conditions.Where(c => !c.IsMet && c.Blocker != null).Select(c => c.Blocker));
+                    if (blockers.Length > 0)
+                    {
+                        ResearchProjectOption? cur = r.Projects.FirstOrDefault(p => p.IsCurrent);
+                        bool curNamed = cur != null && Names(blockers, cur.Label);
+                        ResearchProjectOption? named = open
+                            .Where(p => Names(blockers, p.Label))
+                            .OrderBy(p => p.Cost).FirstOrDefault();
+                        if (!curNamed && named != null)
+                        {
+                            return Do(day, "research -> " + named.DefName + " (the age waits on it)", () => GodCommands.SetResearchProject(named.DefName));
+                        }
+                    }
+                }
                 if (style == "rusher" && (r.AwaitingResearchPick || day % 5 == 0))
                 {
                     // Cheapest open project that gates the next era first, then the cheapest of all.

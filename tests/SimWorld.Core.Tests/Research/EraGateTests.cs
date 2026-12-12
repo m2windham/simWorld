@@ -108,6 +108,33 @@ namespace SimWorld.Tests.Research
             _ = settlement;
         }
 
+        // Seed 101 of the 20-citizen arc: the town's granary, full at 17 of its own days, read as 14.6 of the gate's
+        // (a flat adult's ration a head), so the Classical age's 15 days was short whenever the town sold its surplus.
+        [Fact]
+        public void Food_in_store_is_counted_in_days_of_what_the_people_eat_the_day_the_town_sizes_its_own_larder_by()
+        {
+            Settlement settlement = OpenedTribe("era-food-days");
+            global::SimWorld.Map.Map map = settlement.InteriorMap!;
+            var gate = new EraCondition_FoodStores { days = 15f };
+            List<Pawn> people = settlement.Citizens.Where(p => !p.Dead).ToList();
+
+            foreach (Pawn p in people) p.ageTracker.DebugSetAge(30f);
+            settlement.AddStore(DefDatabase<ThingDef>.GetNamed("RawRice"), 2000);
+            EraConditionContext adults = EraConditionContext.Now();
+            Assert.True(adults.StoredNutrition > 0f);
+
+            for (int i = 0; i < people.Count; i += 2) people[i].ageTracker.DebugSetAge(6f);
+            EraConditionContext withChildren = EraConditionContext.Now();
+            Assert.Equal(adults.StoredNutrition, withChildren.StoredNutrition, 3);
+            Assert.True(gate.Current(withChildren) > gate.Current(adults) * 1.05f,
+                "The same store lasts longer among children, who eat less.");
+
+            // The gate's day is the larder's day: a store as full as the town wants it reads as the days it wants.
+            float larderDay = global::SimWorld.Building.FarmingInitiative.StoreTarget(settlement, map)
+                / global::SimWorld.Building.FarmingInitiative.DaysOfFoodWantedNow(map);
+            Assert.Equal(withChildren.StoredNutrition / larderDay, gate.Current(withChildren), 2);
+        }
+
         [Fact]
         public void Every_era_but_the_last_names_a_condition_beside_its_research()
         {

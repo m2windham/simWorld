@@ -66,7 +66,7 @@ namespace SimWorld.Economy
                 if (unitBuy <= 0f) continue;
 
                 int silver = session.deal.PlayerSilverAvailable();
-                List<(Tradeable Line, int Spare, float Unit)> foods = SpareFood(session, settlement, caravan);
+                List<(Tradeable Line, int Spare, float Unit)> foods = SpareFood(session, settlement, map, caravan);
                 float budget = silver;
                 foreach ((Tradeable _, int spare, float unit) in foods) budget += spare * unit;
 
@@ -97,12 +97,12 @@ namespace SimWorld.Economy
             return null;
         }
 
-        /// <summary>Each food the town could sell without eating into <see cref="MetalImport.FoodReserve"/>, with the
-        /// session line it would be sold on and the caravan's price for one unit, in defName order.</summary>
-        private static List<(Tradeable Line, int Spare, float Unit)> SpareFood(TradeSession session, Settlement settlement, TraderCaravan caravan)
+        /// <summary>Each food the town could sell without eating into its reserve (<see cref="MetalImport.SpareNutrition"/>),
+        /// with the session line it would be sold on and the caravan's price for one unit, in defName order.</summary>
+        private static List<(Tradeable Line, int Spare, float Unit)> SpareFood(TradeSession session, Settlement settlement, Map.Map map, TraderCaravan caravan)
         {
             var result = new List<(Tradeable, int, float)>();
-            float spareNutrition = SettlementLarder.StoredNutrition(settlement) - MetalImport.FoodReserve(settlement);
+            float spareNutrition = MetalImport.SpareNutrition(settlement, map);
             if (spareNutrition <= 0f) return result;
             foreach ((ThingDef food, int count) in MetalImport.FoodsByDefName(settlement))
             {

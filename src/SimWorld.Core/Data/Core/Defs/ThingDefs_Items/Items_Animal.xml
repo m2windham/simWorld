@@ -16,10 +16,20 @@
   <ThingDef ParentName="BaseAnimalProductItem">
     <defName>Leather_Plain</defName>
     <label>leather</label>
-    <description>Sturdy leather tanned from an animal hide. Makes tough, plain apparel.</description>
+    <description>Sturdy leather tanned from an animal hide. Makes tough, plain apparel, and bedding.</description>
     <thingCategories><li>Leathers</li></thingCategories>
     <stackLimit>75</stackLimit>
     <statBases><MarketValue>2</MarketValue><DeteriorationRate>2</DeteriorationRate></statBases>
+    <!-- A stuff, as RimWorld's Leather_Plain is (Leathery). Read by the hide robe and parka, which already named
+         Leathery, and by the bed (Building.HideBedding): a pit house's people sleep on hides and furs on the bench
+         of earth along its wall, and a treeless map's first homes otherwise waited for timber nobody could fell.
+         No statFactors: RimWorld's plain-leather factors were not sourceable from here, so it builds at the stat
+         defaults (MaxHitPoints x1, which makes no bed renewal prefer it: renewal goes by era first, and leather,
+         made by no recipe, is a first-era material like wood). -->
+    <stuffProps>
+      <categories><li>Leathery</li></categories>
+      <commonality>1</commonality>
+    </stuffProps>
   </ThingDef>
 
   <ThingDef ParentName="BaseAnimalProductItem">
