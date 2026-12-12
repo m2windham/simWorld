@@ -124,6 +124,8 @@ namespace SimWorld.Director
         private int seenRaidDeaths = -1;
         private Faction? lastFaction;
         private int lastClosedTick = -1;
+        // The living citizens of the last raid written, kept so a late death of its wounds is charged by name.
+        private List<Pawn> lateWatched = new List<Pawn>();
 
         public IReadOnlyList<RaidAccount> Open => open;
 
@@ -205,6 +207,7 @@ namespace SimWorld.Director
 
             int named = 0;
             for (int i = 0; i < open.Count; i++) named += TakeTheDead(open[i], now);
+            List<string> lateNames = TakeTheLateDead();
 
             int unnamed = newDeaths - named;
             if (unnamed > 0)
@@ -216,7 +219,7 @@ namespace SimWorld.Director
                 }
                 else if (lastFaction != null && lastClosedTick >= 0 && now - lastClosedTick <= LateCreditTicks)
                 {
-                    blood.CreditOurDead(lastFaction, unnamed, null, now);
+                    blood.CreditOurDead(lastFaction, unnamed, lateNames, now);
                 }
             }
 
@@ -252,6 +255,21 @@ namespace SimWorld.Director
                 taken++;
             }
             return taken;
+        }
+
+        /// <summary>The last raid's citizens who have died of its wounds since it was written, by name, taken off the
+        /// watch (each is named once, here or by an open account that watches them too).</summary>
+        private List<string> TakeTheLateDead()
+        {
+            var names = new List<string>();
+            for (int i = lateWatched.Count - 1; i >= 0; i--)
+            {
+                Pawn p = lateWatched[i];
+                if (p != null && !p.Dead) continue;
+                lateWatched.RemoveAt(i);
+                if (p != null && CarriesRaidWound(p)) names.Add(p.Label);
+            }
+            return names;
         }
 
         /// <summary>Whether <paramref name="pawn"/> carries a wound a raid gave them (<see cref="Hediff.sourceIncident"/>).</summary>
@@ -304,6 +322,7 @@ namespace SimWorld.Director
             Written++;
             lastFaction = faction;
             lastClosedTick = now;
+            lateWatched = a.watched.FindAll(p => p != null && !p.Dead);
             LetterDef def = a.deadCount > 0 || a.livestock > 0
                 ? LetterDefOf.NegativeEvent
                 : a.beatenOff ? LetterDefOf.PositiveEvent : LetterDefOf.NeutralEvent;
@@ -374,6 +393,11 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref seenRaidDeaths, "seenRaidDeaths", -1);
             Scribe_References.Look(ref lastFaction, "lastFaction");
             Scribe_Values.Look(ref lastClosedTick, "lastClosedTick", -1);
+            if (Scribe.mode == LoadSaveMode.Saving) lateWatched.RemoveAll(p => p == null || p.Dead);
+            List<Pawn>? late = lateWatched;
+            Scribe_Collections.Look(ref late, "lateWatched", LookMode.Reference);
+            lateWatched = late ?? new List<Pawn>();
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) lateWatched.RemoveAll(p => p == null);
             int written = Written;
             Scribe_Values.Look(ref written, "written");
             Written = written;

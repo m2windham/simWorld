@@ -165,6 +165,28 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
+        public void A_citizen_who_dies_of_the_raid_after_its_account_is_written_is_still_owed_by_name()
+        {
+            Pose pose = Raided();
+            Accounts.OpenFor(pose.Theirs, pose.Lord, pose.Town, pose.Squad.Count, forewarned: false);
+            foreach (Pawn r in pose.Squad) r.health.ForceDowned = true;
+            pose.Map.lordManager.LordManagerTick();
+            int closedAt = Find.TickManager.TicksGame + RaidAccounts.QuietTicks + 1000;
+            Tick(closedAt);
+            Assert.Single(AccountLetters());
+            Assert.Equal(0, Find.Storyteller.raidAftermath.Blood.Owed(pose.Theirs));
+
+            Pawn late = pose.Town.Citizens[1];
+            Shoot(late, pose.Squad[0]);
+            Assert.True(late.Dead);
+            Tick(closedAt + GenDate.TicksPerDay);
+
+            Assert.Equal(1, Find.Storyteller.raidAftermath.Blood.Owed(pose.Theirs));
+            Assert.Equal(new[] { late.Label }, Find.Storyteller.raidAftermath.Blood.Of(pose.Theirs)!.owedNames);
+            Assert.Single(AccountLetters());   // no second account for it
+        }
+
+        [Fact]
         public void A_band_that_never_leaves_is_still_accounted_for()
         {
             Pose pose = Raided();
