@@ -206,7 +206,7 @@ namespace SimWorld.Director
             seenRaidDeaths = raidDeaths;
 
             int named = 0;
-            for (int i = 0; i < open.Count; i++) named += TakeTheDead(open[i], now);
+            for (int i = 0; i < open.Count; i++) named += TakeTheDead(open, i, now);
             List<string> lateNames = TakeTheLateDead();
 
             int unnamed = newDeaths - named;
@@ -234,9 +234,21 @@ namespace SimWorld.Director
             }
         }
 
-        /// <summary>Moves the watched citizens who have died of the raid into the account's dead. Returns how many.</summary>
-        private static int TakeTheDead(RaidAccount a, int now)
+        /// <summary>
+        /// Moves the watched citizens who have died of the raid into account <paramref name="index"/>'s dead, and off
+        /// every other open account's watch, so each death is told and charged once. Returns how many.
+        /// <para/>
+        /// Every account watches every citizen alive when its raid landed, so two raids on the town at once watch the
+        /// same people. Before, each took the same dead: on handsoff-99 day 555 two "After the raid" letters both said
+        /// "We lost Iris and Ottilie", the blood ledger charged Grey Keep four lives for two, and the vengeance a week
+        /// later paid back "Iris, Ottilie and 2 others". A wound carries the raid, not the band (<see
+        /// cref="Hediff.sourceIncident"/>), so which of two raids at once struck the blow is not known: the death goes
+        /// to the raid that landed first, as an annal enters one action under the first band that came.
+        /// </para>
+        /// </summary>
+        private static int TakeTheDead(List<RaidAccount> accounts, int index, int now)
         {
+            RaidAccount a = accounts[index];
             int taken = 0;
             for (int i = a.watched.Count - 1; i >= 0; i--)
             {
@@ -253,6 +265,10 @@ namespace SimWorld.Director
                 a.deadCount++;
                 a.lastDeathTick = now;
                 taken++;
+                for (int k = 0; k < accounts.Count; k++)
+                {
+                    if (k != index) accounts[k].watched.Remove(p);
+                }
             }
             return taken;
         }

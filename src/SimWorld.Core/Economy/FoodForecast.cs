@@ -47,6 +47,14 @@ namespace SimWorld.Economy
         /// <summary>Days of food at the low point at or under which a recovery also goes down in the chronicle
         /// as a close call.</summary>
         public const float CloseCallDays = 5f;
+
+        /// <summary>
+        /// A store falling by less than this share of what the town eats in a day is "barely falling": the town
+        /// brings in nearly all it eats. Its trend is not turned into a date: four days of food falling by a
+        /// hundredth of a day's eating a day reads, as "they last about 530 days" (handsoff-99 day 480), as a
+        /// promise nobody could make, when what the five days showed is that the stores held about level.
+        /// </summary>
+        public const float BarelyFallingShare = 0.1f;
     }
 
     /// <summary>
@@ -132,6 +140,17 @@ namespace SimWorld.Economy
             /// <summary>Days until the stores run dry at the rate they are falling.</summary>
             public float DaysLeft => FallPerDay > 0f ? Stock / FallPerDay : float.PositiveInfinity;
 
+            /// <summary>Falling, but by less than <see cref="FoodForecastTuning.BarelyFallingShare"/> of a day's
+            /// eating a day: the town brings in nearly all it eats, and the trend names no date worth telling.</summary>
+            public bool BarelyFalling => FallPerDay > 0f && FallPerDay < FoodForecastTuning.BarelyFallingShare * BurnPerDay;
+
+            /// <summary>The harvest, or with none in sight a season (<see cref="FoodForecastTuning.NoHarvestHorizonDays"/>):
+            /// what the stores must last to.</summary>
+            public float Horizon => float.IsInfinity(DaysToHarvest) ? FoodForecastTuning.NoHarvestHorizonDays : DaysToHarvest;
+
+            /// <summary>Whether, at the rate they are falling, the stores run dry before <see cref="Horizon"/>.</summary>
+            public bool RunsDryFirst => FallPerDay > 0f && DaysLeft < Horizon;
+
             /// <summary>Whether, on this reading, the stores run dry before the harvest (or, with none in sight,
             /// within a season), or are nearly empty and still falling.</summary>
             public bool Short
@@ -143,8 +162,7 @@ namespace SimWorld.Economy
                     if (DaysOfFood < FoodForecastTuning.HandToMouthDays) return true;
                     if (FallPerDay <= 0f) return false;
                     if (DaysOfFood < FoodForecastTuning.CriticalDays) return true;
-                    float horizon = float.IsInfinity(DaysToHarvest) ? FoodForecastTuning.NoHarvestHorizonDays : DaysToHarvest;
-                    return DaysLeft < horizon;
+                    return RunsDryFirst;
                 }
             }
 
@@ -155,8 +173,7 @@ namespace SimWorld.Economy
                 get
                 {
                     if (FallPerDay <= 0f) return DaysOfFood >= FoodForecastTuning.CriticalDays;
-                    float horizon = float.IsInfinity(DaysToHarvest) ? FoodForecastTuning.NoHarvestHorizonDays : DaysToHarvest;
-                    return DaysLeft >= horizon + FoodForecastTuning.RecoveryMarginDays;
+                    return DaysLeft >= Horizon + FoodForecastTuning.RecoveryMarginDays;
                 }
             }
         }
@@ -212,7 +229,7 @@ namespace SimWorld.Economy
                     && (critical || r.DaysLeft < entry.warnedDaysLeft * 0.5f);
                 if (first || worse || (!entry.warned && critical))
                 {
-                    SendWarning(settlement, map, r, followUp: entry.warned);
+                    SendWarning(settlement, map, r, followUp: entry.warned, entry.warned ? entry.warnedDaysLeft : float.PositiveInfinity);
                     entry.lastWarnTick = now;
                     entry.warnedDaysLeft = r.DaysLeft;
                 }
@@ -249,14 +266,21 @@ namespace SimWorld.Economy
         // The letters.
         // -----------------------------------------------------------------------------------------------
 
-        private static void SendWarning(Settlement settlement, Map.Map map, Reading r, bool followUp)
+        /// <summary>
+        /// The warning letter. Every sentence in it is the same reading's: the opening says the stores run dry before
+        /// the harvest only when the trend it then quotes does, a follow-up says the stores fall faster only when
+        /// they run dry sooner than the last letter said (<paramref name="lastDaysLeft"/>), and a store that is barely
+        /// falling is not given a date. Before, a store under three days was always told it "will not last to the
+        /// harvest", then in the next sentence that it ran dry in 18 days with the crop 4 days off
+        /// (handsoff-99 day 543), and every follow-up said "faster than they were" though the fall had slowed.
+        /// </summary>
+        private static void SendWarning(Settlement settlement, Map.Map map, Reading r, bool followUp, float lastDaysLeft)
         {
             int mouths = Mouths(settlement);
             ThingDef? crop = FarmingInitiative.CropFor(map);
             var text = new StringBuilder();
-            bool handToMouth = r.FallPerDay <= 0f;
-            text.Append(handToMouth ? "The stores are all but empty, and the town eats what it brings in each day. "
-                : followUp ? "The stores are still falling, faster than they were. " : "The stores will not last to the harvest. ");
+            bool handToMouth = r.FallPerDay <= 0f || r.BarelyFalling;
+            text.Append(Opening(r, followUp, lastDaysLeft));
             text.Append(settlement.name).Append(" has ").Append(Int(mouths)).Append(mouths == 1 ? " mouth" : " mouths")
                 .Append(" and ").Append(Days(r.DaysOfFood)).Append(" of food if nothing more came in. ");
             if (handToMouth)
@@ -267,7 +291,7 @@ namespace SimWorld.Economy
             {
                 text.Append(Int(FoodForecastTuning.TrendDays)).Append(" days ago the stores held ")
                     .Append(Days(r.BurnPerDay > 0f ? r.StockThen / r.BurnPerDay : 0f)).Append(" of food; at the rate they have fallen since,")
-                    .Append(" they run dry in ").Append(AboutDays(r.DaysLeft)).Append(", ");
+                    .Append(r.RunsDryFirst ? " they run dry in " : " they would last ").Append(AboutDays(r.DaysLeft)).Append(", ");
             }
             text.Append(float.IsInfinity(r.DaysToHarvest)
                 ? "and no harvest is in sight."
@@ -294,11 +318,27 @@ namespace SimWorld.Economy
                 + (float.IsInfinity(r.DaysToHarvest) ? "with no harvest in sight." : Days(r.DaysToHarvest) + " before " + HarvestCalendar.CropWord(crop) + " comes in."));
         }
 
+        /// <summary>The warning's first sentence, true to the reading it opens.</summary>
+        internal static string Opening(Reading r, bool followUp, float lastDaysLeft)
+        {
+            if (r.FallPerDay <= 0f) return "The stores are all but empty, and the town eats what it brings in each day. ";
+            if (r.BarelyFalling) return "The stores are all but empty, and the town brings in barely less than it eats each day. ";
+            if (!r.RunsDryFirst)
+            {
+                return float.IsInfinity(r.DaysToHarvest)
+                    ? "The stores are nearly empty, though at the rate they are falling they should last the season. "
+                    : "The stores are nearly empty, though at the rate they are falling they should reach the harvest. ";
+            }
+            if (!followUp) return "The stores will not last to the harvest. ";
+            return r.DaysLeft < lastDaysLeft ? "The stores are still falling, faster than they were. " : "The stores are still falling. ";
+        }
+
         private static void SendRecovery(Settlement settlement, Map.Map map, Reading r, FoodWatch.Entry entry)
         {
             ThingDef? crop = FarmingInitiative.CropFor(map);
             string holds = r.FallPerDay <= 0f
                 ? "the stores are no longer falling"
+                : r.BarelyFalling ? "the stores have all but stopped falling"
                 : "at the rate they are falling they last " + AboutDays(r.DaysLeft);
             string text = "Recovery: the stores at " + settlement.name + " hold to the harvest. They stand at "
                 + Days(r.DaysOfFood) + " of food, " + holds

@@ -119,7 +119,8 @@ namespace SimWorld.Director
 
             if (fronts.Count == 0 || !DifficultyUtility.AllowsBigThreats) return;
             if (lastAnyCampaignTick >= 0 && now - lastAnyCampaignTick < AnyIntervalTicks) return;
-            if (RaidingSeason.InLull(civ) || aftermath.InRespite(now) || forewarning.AnyOnTheRoad(now)) return;
+            if (RaidingSeason.InLull(civ) || aftermath.InRespite(now) || forewarning.AnyOnTheRoad(now)
+                || Find.Storyteller.incidentQueue.AnyRaidQueued()) return;
 
             WarFront? due = null;
             for (int i = 0; i < fronts.Count; i++)

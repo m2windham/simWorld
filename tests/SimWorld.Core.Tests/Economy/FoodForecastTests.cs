@@ -194,5 +194,73 @@ namespace SimWorld.Tests.Economy
             Assert.Contains("all but empty", warnings[0].text);
             Assert.DoesNotContain("run dry in", warnings[0].text);
         }
+    
+        /// <summary>
+        /// Handsoff-99 day 543: three days of food, falling slowly enough to last about 18 days, with the crop four
+        /// days off. The letter opened "The stores will not last to the harvest" and then gave the numbers that said
+        /// they would. A nearly empty store is still announced, but its first sentence agrees with its trend.
+        /// </summary>
+        [Fact]
+        public void A_nearly_empty_store_that_reaches_the_harvest_is_not_told_it_will_not()
+        {
+            const float burn = 10f;
+            var r = new FoodForecast.Reading(stock: 2.8f * burn, burnPerDay: burn, fallPerDay: burn / 6f, daysToHarvest: 4f, hasTrend: true, stockThen: 4f * burn);
+            Assert.True(r.Short, "a store under the critical floor was not announced");
+            Assert.False(r.RunsDryFirst);
+            string opening = FoodForecast.Opening(r, followUp: false, lastDaysLeft: float.PositiveInfinity);
+            Assert.DoesNotContain("will not last", opening);
+            Assert.Contains("should reach the harvest", opening);
+
+            var dry = new FoodForecast.Reading(stock: 3f * burn, burnPerDay: burn, fallPerDay: burn, daysToHarvest: 10f, hasTrend: true, stockThen: 8f * burn);
+            Assert.True(dry.RunsDryFirst);
+            Assert.Contains("will not last", FoodForecast.Opening(dry, followUp: false, lastDaysLeft: float.PositiveInfinity));
+        }
+
+        /// <summary>A follow-up says the stores fall faster only when they run dry sooner than the last letter said.</summary>
+        [Fact]
+        public void A_follow_up_says_faster_only_when_the_stores_run_dry_sooner()
+        {
+            const float burn = 10f;
+            var r = new FoodForecast.Reading(stock: 4f * burn, burnPerDay: burn, fallPerDay: burn / 2f, daysToHarvest: 12f, hasTrend: true, stockThen: 6.5f * burn);
+            Assert.Equal(8f, r.DaysLeft, 3);
+            Assert.DoesNotContain("faster", FoodForecast.Opening(r, followUp: true, lastDaysLeft: 6f));
+            Assert.Contains("faster", FoodForecast.Opening(r, followUp: true, lastDaysLeft: 12f));
+        }
+
+        /// <summary>
+        /// Handsoff-99 day 480: "They stand at 4 days of food, at the rate they are falling they last about 530 days."
+        /// A store falling by a hundredth of a day's eating a day held about level; its trend is not turned into a
+        /// date, in the recovery or in a warning.
+        /// </summary>
+        [Fact]
+        public void A_store_that_is_barely_falling_is_not_given_a_date()
+        {
+            (Settlement town, CoreMap map) = Town(people: 30);
+            int d = 0;
+            for (; d <= 8; d++)
+            {
+                Day(d);
+                SetDaysOfFood(town, map, 12f - d);
+                FoodForecast.RunDay(town, map);
+            }
+            Assert.Single(LettersStartingWith("Food will run short"));
+
+            // Then the hunters and foragers bring in nearly all the town eats: the stores slip a little each day.
+            for (int k = 0; k < 15; k++, d++)
+            {
+                Day(d);
+                SetDaysOfFood(town, map, 4f - 0.03f * k);
+                FoodForecast.RunDay(town, map);
+            }
+
+            Letter recovered = Assert.Single(LettersStartingWith("The stores will hold"));
+            Assert.DoesNotContain("last about", recovered.text);
+            Assert.DoesNotContain("more than a year", recovered.text);
+            Assert.Contains("all but stopped falling", recovered.text);
+
+            var level = new FoodForecast.Reading(stock: 2f, burnPerDay: 1f, fallPerDay: 0.01f, daysToHarvest: 4f, hasTrend: true, stockThen: 2.05f);
+            Assert.True(level.BarelyFalling);
+            Assert.DoesNotContain("run dry", FoodForecast.Opening(level, followUp: false, lastDaysLeft: float.PositiveInfinity));
+        }
     }
 }

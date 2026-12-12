@@ -44,7 +44,7 @@ namespace SimWorld.Bench.Suites
             foreach (Pawn p in known)
             {
                 if (p.Dead || reported.Contains(p)) continue;
-                Hediff? cold = p.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia);
+                Hediff? cold = Exposure(p);
                 if (cold == null || cold.Severity < 0.04f) continue;
                 if (!tracks.TryGetValue(p, out Track? t))
                 {
@@ -75,7 +75,7 @@ namespace SimWorld.Bench.Suites
             // A survivor's track is dropped once it has warmed through, so a later cold spell gets its own onset.
             foreach (Pawn p in tracks.Keys.ToList())
             {
-                Hediff? cold = p.Dead ? null : p.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia);
+                Hediff? cold = p.Dead ? null : Exposure(p);
                 if (!p.Dead && cold == null) tracks.Remove(p);
             }
         }
@@ -120,11 +120,11 @@ namespace SimWorld.Bench.Suites
         private static string Describe(Pawn p, SimWorld.World.Settlement settlement, Map.Map? map, int tick)
         {
             var sb = new StringBuilder();
-            Hediff? cold = p.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia);
+            Hediff? cold = Exposure(p);
             sb.Append("d").Append(Day(tick)).Append(" h").Append((tick % 60000) / 2500)
                 .Append(' ').Append(p.Label).Append(" age ").Append(Age(p)).Append(' ')
                 .Append(p.ageTracker?.CurLifeStage?.defName ?? "-")
-                .Append(" sev ").Append(F(cold?.Severity ?? 0f));
+                .Append(' ').Append(cold?.def.defName ?? "-").Append(" sev ").Append(F(cold?.Severity ?? 0f));
             if (p.Spawned && p.Map != null)
             {
                 FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(p);
@@ -174,6 +174,16 @@ namespace SimWorld.Bench.Suites
                 parts.Add(sb.ToString());
             }
             return parts.Count == 0 ? "none" : string.Join(" | ", parts);
+        }
+
+        /// <summary>The worse of a pawn's hypothermia and heatstroke, either of which the watch follows.</summary>
+        private static Hediff? Exposure(Pawn p)
+        {
+            Hediff? cold = p.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Hypothermia);
+            Hediff? heat = p.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Heatstroke);
+            if (cold == null) return heat;
+            if (heat == null) return cold;
+            return heat.Severity > cold.Severity ? heat : cold;
         }
 
         private static string Day(int tick) => (tick / 60000f).ToString("0.00", CultureInfo.InvariantCulture);

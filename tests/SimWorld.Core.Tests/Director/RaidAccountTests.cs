@@ -186,6 +186,46 @@ namespace SimWorld.Tests.Director
             Assert.Single(AccountLetters());   // no second account for it
         }
 
+        /// <summary>
+        /// Two raids on the town at once both watch every citizen (handsoff-99 day 555: a reprisal and a war party of
+        /// the same people landed together). A death is told in one account and owed once, never in both: before, both
+        /// letters said "We lost Iris and Ottilie" and the blood ledger owed four lives for two.
+        /// </summary>
+        [Fact]
+        public void Two_raids_at_once_tell_and_owe_each_of_our_dead_once()
+        {
+            Pose pose = Raided(citizens: 4, raiders: 2);
+            var second = new List<Pawn>();
+            for (int i = 0; i < 2; i++)
+            {
+                Pawn r = NewHuman("Second" + i);
+                r.faction = pose.Theirs;
+                r.spawnedByIncident = RaidDef;
+                GenSpawn.Spawn(r, new IntVec3(20 + i, 0, 30), pose.Map);
+                second.Add(r);
+            }
+            Lord secondLord = LordMaker.MakeNewLord(pose.Theirs, new LordJob_AssaultColony(pose.Theirs), pose.Map, second);
+            Accounts.OpenFor(pose.Theirs, pose.Lord, pose.Town, pose.Squad.Count, forewarned: true);
+            Accounts.OpenFor(pose.Theirs, secondLord, pose.Town, second.Count, forewarned: false);
+
+            Pawn victim = pose.Town.Citizens[0];
+            Shoot(victim, second[0]);
+            Assert.True(victim.Dead);
+            foreach (Pawn r in pose.Squad.Concat(second)) r.health.ForceDowned = true;
+            pose.Map.lordManager.LordManagerTick();
+            Assert.Empty(pose.Map.lordManager.lords);
+            int now = Find.TickManager.TicksGame;
+            Tick(now + 1000);
+            Tick(now + 1000 + RaidAccounts.QuietTicks + 1000);
+
+            List<Letter> accounts = AccountLetters();
+            Assert.Equal(2, accounts.Count);
+            Assert.Single(accounts, l => l.text.Contains("We lost " + victim.Label, StringComparison.Ordinal));
+            Assert.Single(accounts, l => l.text.Contains("We lost nobody", StringComparison.Ordinal));
+            Assert.Equal(1, Find.Storyteller.raidAftermath.Blood.Owed(pose.Theirs));
+            Assert.Equal(1, Find.Storyteller.raidAftermath.Blood.Of(pose.Theirs)!.ourDeadEver);
+        }
+
         [Fact]
         public void A_band_that_never_leaves_is_still_accounted_for()
         {
