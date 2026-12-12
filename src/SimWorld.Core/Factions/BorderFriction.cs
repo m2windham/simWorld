@@ -151,6 +151,17 @@ namespace SimWorld.Factions
         /// <summary>At most one offer to pay for the harm per neighbour in this many days.</summary>
         public const int CompensationCooldownDays = 30;
 
+        /// <summary>
+        /// How many neighbours a town quarrels with at once, a people already at war with it (other than a permanent
+        /// enemy) taking a place. A village's border trouble is with the one or two peoples whose grazing and water
+        /// it actually shares, not with every people within a day's walk: the reivers' feuds ran along one border, and
+        /// a Neolithic valley's quarrels were with the next valley. Before this every close people soured at once,
+        /// and in a populated world a town left alone ended at war with the whole region, its wanderers gone and its
+        /// growth halved (seed 102: 44 people and the Industrial age before, 22 and Medieval after). The places go to
+        /// the quarrels already running, then to the nearest; ties by name, so the choice is draw-free.
+        /// </summary>
+        public const int MaxQuarrels = 2;
+
         /// <summary>Call once per game tick (from <see cref="FactionManager.FactionManagerTick"/>, before the world's
         /// own diplomacy). Acts once a day, and only once a world exists with the player's people settled in it.</summary>
         public static void Tick(FactionManager manager)
@@ -165,9 +176,12 @@ namespace SimWorld.Factions
             if (ours.Count == 0) return;
 
             IReadOnlyList<Faction> all = manager.AllFactionsListForReading;
+            var quarrels = new List<(Faction them, BorderFrictionReading reading)>();
+            int wars = 0;
             for (int i = 0; i < all.Count; i++)
             {
                 Faction them = all[i];
+                if (OccupiesAQuarrel(player, them)) wars++;
                 if (!Eligible(player, them)) continue;
                 BorderFrictionReading? reading = Read(player, them, world, ours);
                 if (reading == null || reading.Value.DailyFall <= 0f)
@@ -176,8 +190,39 @@ namespace SimWorld.Factions
                     if (quiet != null) Recover(quiet, player.GoodwillWith(them));
                     continue;
                 }
-                Apply(player, them, player.GetOrAddRelation(them), reading.Value);
+                quarrels.Add((them, reading.Value));
             }
+
+            quarrels.Sort((a, b) => QuarrelOrder(player, a.them, a.reading, b.them, b.reading));
+            int places = Math.Max(0, MaxQuarrels - wars);
+            for (int i = 0; i < quarrels.Count; i++)
+            {
+                (Faction them, BorderFrictionReading reading) = quarrels[i];
+                FactionRelation rel = player.GetOrAddRelation(them);
+                if (i < places) Apply(player, them, rel, reading);
+                else if (rel.border != null) Recover(rel.border, player.GoodwillWith(them));
+            }
+        }
+
+        /// <summary>A people at war with <paramref name="player"/> that is not its permanent enemy: that war is one of
+        /// the town's quarrels (<see cref="MaxQuarrels"/>).</summary>
+        private static bool OccupiesAQuarrel(Faction player, Faction them)
+        {
+            if (them == null || ReferenceEquals(player, them) || them.def.isPlayer || them.defeated) return false;
+            return !them.IsPermanentEnemy && them.WarWith(player);
+        }
+
+        /// <summary>Quarrels already under way first (at or past the first warning), then the nearest, then the most
+        /// soured, then by name.</summary>
+        private static int QuarrelOrder(Faction player, Faction a, BorderFrictionReading ra, Faction b, BorderFrictionReading rb)
+        {
+            int ga = player.GoodwillWith(a), gb = player.GoodwillWith(b);
+            int runningA = ga <= WarnGoodwill ? 0 : 1, runningB = gb <= WarnGoodwill ? 0 : 1;
+            if (runningA != runningB) return runningA.CompareTo(runningB);
+            float da = ra.TravelDays < 0f ? 0f : ra.TravelDays, db = rb.TravelDays < 0f ? 0f : rb.TravelDays;
+            if (da != db) return da.CompareTo(db);
+            if (ga != gb) return ga.CompareTo(gb);
+            return string.CompareOrdinal(a.loadID, b.loadID);
         }
 
         /// <summary>Whether <paramref name="them"/> can quarrel with <paramref name="player"/> at all: another living,
@@ -322,7 +367,14 @@ namespace SimWorld.Factions
             if (step > 0)
             {
                 rec.carry -= step;
-                player.TryAffectGoodwillWith(them, -step, canSendMessage: false, canSendHostilityLetter: false, reason: Reason);
+                // Quarrels over grazing make enemies, not wars of extermination: friction takes relations to the line
+                // where raiding starts and no further. Below it, what happens is the raids' and the wars' own doing
+                // (the blood they leave, a war declared); before this a neighbour left alone slid on to -100 and the
+                // stronger side, judging us weak, went to war, which a town that never sues for peace never left.
+                int room = player.GoodwillWith(them) - HostileGoodwill;
+                if (room < step) step = Math.Max(0, room);
+                if (step > 0)
+                    player.TryAffectGoodwillWith(them, -step, canSendMessage: false, canSendHostilityLetter: false, reason: Reason);
             }
 
             int goodwill = player.GoodwillWith(them);

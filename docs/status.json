@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-12",
-  "testsTotal": 4948,
+  "testsTotal": 4951,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1963,7 +1963,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Factions · Economy · Caravans",
       "status": "verified",
-      "tests": 344,
+      "tests": 347,
       "items": [
         {
           "id": "economy.goodwill",
@@ -2072,7 +2072,7 @@
         },
         {
           "id": "economy.borderfriction",
-          "label": "Border friction (BorderFriction, backlog 102/112): close neighbours that compete for land drift toward bad blood unless kept up with trade, gifts or a pact; the player is warned twice, offered a payment for the harm, and an untended neighbour turns hostile and raids. Before this, a solo start saw no raid for 200 to 380 days because early neighbours only ever grew friendlier (BorderFrictionTests).",
+          "label": "Border friction (BorderFriction, backlog 102/112): close neighbours that compete for land drift toward bad blood unless kept up with trade, gifts or a pact; the player is warned twice, offered a payment for the harm, and an untended neighbour turns hostile and raids. Before this, a solo start saw no raid for 200 to 380 days because early neighbours only ever grew friendlier (BorderFrictionTests). Friction alone stops at the raiding line, and a town quarrels with two neighbours at once, a war taking a place.",
           "done": true
         }
       ],

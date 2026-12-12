@@ -174,6 +174,61 @@ namespace SimWorld.Tests.Factions
         }
 
         [Fact]
+        public void Quarrels_alone_take_a_neighbour_to_enmity_and_no_further()
+        {
+            // Grazing disputes make raiders, not wars of extermination: once relations reach the line where raids
+            // start, friction stops pushing. Before, a town left alone slid on to -100 with every neighbour.
+            Faction player = BareWorld();
+            Faction them = Neighbour(player, 0.95f, 1.05f, goodwill: 0);
+
+            int lowest = int.MaxValue;
+            bool hostile = false;
+            RunDays(300, eachDay: _ =>
+            {
+                int g = player.GoodwillWith(them);
+                if (g < lowest) lowest = g;
+                hostile |= them.HostileTo(player);
+            });
+
+            Assert.True(hostile, "the slide still reaches open enmity");
+            Assert.True(lowest >= BorderFriction.HostileGoodwill - 1, "friction pushed relations to " + lowest + ", past the raiding line");
+        }
+
+        [Fact]
+        public void A_town_quarrels_with_two_neighbours_at_once_not_the_whole_region()
+        {
+            Faction player = BareWorld();
+            var all = new List<Faction>();
+            // Disjoint bands, so each is a different people.
+            float[] lo = { 0.85f, 0.95f, 1.05f, 1.15f };
+            for (int i = 0; i < lo.Length; i++) all.Add(Neighbour(player, lo[i], lo[i] + 0.09f, goodwill: 0));
+
+            RunDays(250);
+
+            int soured = all.Count(f => player.GoodwillWith(f) <= BorderFriction.WarnGoodwill);
+            Assert.Equal(BorderFriction.MaxQuarrels, soured);
+            Assert.All(all.Where(f => player.GoodwillWith(f) > BorderFriction.WarnGoodwill),
+                f => Assert.True(player.GoodwillWith(f) >= 0, f.name + " soured while two quarrels were already running"));
+        }
+
+        [Fact]
+        public void A_war_with_a_neighbour_takes_one_of_the_two_places()
+        {
+            Faction player = BareWorld();
+            Faction atWar = Neighbour(player, 0.95f, 1.05f, goodwill: 0);
+            player.SetRelationDirect(atWar, FactionRelationKind.Hostile, -100);
+            DiplomacyActions.DeclareWar(player, atWar, "a test");
+            Assert.True(player.WarWith(atWar));
+            var others = new List<Faction>();
+            float[] lo = { 0.80f, 1.10f, 1.25f };
+            for (int i = 0; i < lo.Length; i++) others.Add(Neighbour(player, lo[i], lo[i] + 0.09f, goodwill: 0));
+
+            RunDays(250);
+
+            Assert.Equal(BorderFriction.MaxQuarrels - 1, others.Count(f => player.GoodwillWith(f) <= BorderFriction.WarnGoodwill));
+        }
+
+        [Fact]
         public void A_neighbour_whose_life_overlaps_ours_little_sours_more_slowly()
         {
             Faction player = BareWorld();
