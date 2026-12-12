@@ -670,7 +670,9 @@ namespace SimWorld.Building
                 // in wood over a wooden bench is no renewal, and renewal would plan it again in the better stuff the
                 // day after, for ever. It is called off; renewal plans it again once its material is held.
                 bool renewal = GenConstruct.ThingToReplace(site) != null;
-                ThingDef? replacement = renewal ? null : GenStuff.AffordableStuffFor(map, entity);
+                // A pit house's bed waiting on timber is laid in hides the town holds (HideBedding).
+                ThingDef? replacement = renewal ? null
+                    : HideBedding.StuffForStalledBed(map, site, entity, stuff) ?? GenStuff.AffordableStuffFor(map, entity);
                 if (!renewal && (replacement == null || ReferenceEquals(replacement, stuff))) continue;
 
                 IntVec3 cell = site.Position;
