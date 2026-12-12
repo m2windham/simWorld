@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Raid shapes (backlog 82, tension blueprint C3): what a band outnumbered by the town it came to goes for instead of
+    the town itself. Chosen by the odds when the band reaches the edge of the map (SimWorld.Director.RaidShapes), never
+    drawn up front, so they do not change what a band is raised as: pointsFactor stays 1. The description is what the
+    raid letter tells the player they came for. selectionWeight weighs the shapes against each other only; the cattle
+    raid, the oldest raid there is, is the likeliest where there is a herd.
+  -->
+
+  <RaidStrategyDef>
+    <defName>CattleRaid</defName>
+    <label>cattle raid</label>
+    <description>They have not come to fight the town. They have come for the herd, and will wait for the town to sleep before they drive it off.</description>
+    <workerClass>SimWorld.Director.RaidStrategyWorker_CattleRaid</workerClass>
+    <selectionWeight>3.0</selectionWeight>
+  </RaidStrategyDef>
+
+  <RaidStrategyDef>
+    <defName>Ambush</defName>
+    <label>ambush</label>
+    <description>Too few to take the town, they have gone to ground beyond the houses to fall on anyone working out alone.</description>
+    <workerClass>SimWorld.Director.RaidStrategyWorker_Ambush</workerClass>
+    <selectionWeight>2.0</selectionWeight>
+  </RaidStrategyDef>
+
+  <RaidStrategyDef>
+    <defName>BurnFields</defName>
+    <label>field burning</label>
+    <description>They have not come to take the town but to burn its standing crops, and will run once the fields are alight.</description>
+    <workerClass>SimWorld.Director.RaidStrategyWorker_BurnFields</workerClass>
+    <selectionWeight>2.0</selectionWeight>
+  </RaidStrategyDef>
+
+</Defs>

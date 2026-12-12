@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- The raid shapes' jobs (backlog 82). Bound by SimWorld.AI.RaidShapeJobDefOf. -->
+
+  <JobDef>
+    <defName>RaidLurk</defName>
+    <label>lie in wait</label>
+    <driverClass>SimWorld.AI.JobDriver_RaidLurk</driverClass>
+    <reportString>lying in wait.</reportString>
+  </JobDef>
+
+  <JobDef>
+    <defName>TorchCrop</defName>
+    <label>torch crop</label>
+    <driverClass>SimWorld.AI.JobDriver_TorchCrop</driverClass>
+    <reportString>setting the fields alight.</reportString>
+  </JobDef>
+
+</Defs>
