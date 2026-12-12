@@ -96,6 +96,10 @@ namespace SimWorld.Director
             if (civ == null) return false;
             SimWorld.World.Settlement? settlement = civ.ChooseTargetSettlement(rand);
 
+            // The first pack this civilization has ever met teaches (backlog 86). Read before TryExecute records
+            // this firing, so it is true exactly once, and off the story state the game already saves.
+            bool first = def != null && !civ.StoryState.HasFired(def);
+
             // Ablated: everything above has happened — the storyteller picked this incident, the refire
             // timer is spent, the pack was sized — and nothing below will. The one draw Generate would have
             // taken is taken anyway so the stream lands where it would have, because a defect that advances
@@ -119,7 +123,7 @@ namespace SimWorld.Director
             {
                 parms.location = TurnAmong(pack, map, rand);
                 if (settlement != null) parms.location.tile = settlement.tile;
-                SendLetter(settlement, kind, pack.Count, watched: true, parms.location, pack);
+                SendLetter(settlement, kind, pack.Count, watched: true, parms.location, pack, first);
                 return true;
             }
 
@@ -135,7 +139,7 @@ namespace SimWorld.Director
                 SettlementRaidResolver.Resolve(settlement, pack, null, rand);
 
                 parms.location = new Letters.EventLocation(settlement.tile);
-                SendLetter(settlement, kind, pack.Count, watched: false, parms.location, null);
+                SendLetter(settlement, kind, pack.Count, watched: false, parms.location, null, first);
                 return true;
             }
 
@@ -312,16 +316,76 @@ namespace SimWorld.Director
         /// feed.
         /// </summary>
         private static void SendLetter(SimWorld.World.Settlement? settlement, PawnKindDef kind, int count, bool watched, Letters.EventLocation location,
-            IReadOnlyList<Pawn>? present)
+            IReadOnlyList<Pawn>? present, bool first)
         {
             string where = string.IsNullOrEmpty(settlement?.name) ? "a settlement" : settlement!.name;
             string text = watched
                 ? $"A pack of {count} {kind.LabelFor(count)} has been driven mad at {where}."
                 : $"Word reaches you late: a pack of {count} {kind.LabelFor(count)} was driven mad at {where} while your attention was elsewhere.";
+            if (first) text += FirstLesson(settlement, where, watched);
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Maddened beasts: " + where, text, LetterDefOf.ThreatBig,
                 IncidentWorker_RaidEnemy.LoadIdsOf(present));
             if (letter != null) letter.location = location;
+        }
+
+        /// <summary>
+        /// What the first letter of the game about a maddened pack adds (backlog 86, "the first 20 days teach before
+        /// they punish"). The storyteller's intro sends this pack on day 4 of every game as the first lesson, and the
+        /// letter used to be one line naming the animals. A first lesson says what is happening, what the people
+        /// will do and what the player can do, and that it ends.
+        ///
+        /// <para/><b>Real-life analogue.</b> A rabid wolf or dog, or a herd panicked by fire or storm, attacks
+        /// anyone in its way and does not stop to feed or flee; villages met it with whoever had a spear or a gun,
+        /// kept the children in, and waited for it to drop. Rabies runs its course in days, a stampede in hours.
+        ///
+        /// <para/>Everything said is what this port does: armed citizens engage on their own and the unarmed fight
+        /// only when cornered (<see cref="AI.CombatPostureUtility"/>), the take-up-arms edict sends everyone, and
+        /// the pack's madness ends after <see cref="ManhunterDurationTicks"/>. Nobody flees here, so the letter
+        /// does not tell the player to send people indoors.
+        /// </summary>
+        public static string FirstLesson(SimWorld.World.Settlement? settlement, string where, bool watched)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("\n\nWhat this is: animals maddened by sickness or terror, as a rabid dog is or a herd bolting from a fire, "
+                + "go for anyone near them and do not stop to feed or run.");
+
+            int grown = 0;
+            int armed = 0;
+            if (settlement != null)
+            {
+                foreach (Pawn p in settlement.Citizens)
+                {
+                    if (p.Dead || !p.RaceProps.Humanlike || AI.TurnOut.IsChild(p)) continue;
+                    grown++;
+                    if (AI.AttackVerbUtility.HasEquippedWeapon(p)) armed++;
+                }
+            }
+
+            // Unwatched, the pack has already been reckoned with, so the lesson speaks of what happens when beasts turn.
+            sb.Append(watched ? "\n\nWhat the people will do: " : "\n\nWhat the people do when beasts turn: ");
+            string n = armed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (armed == 0) sb.Append("nobody at ").Append(where).Append(" carries a weapon, so each person fights only when a beast reaches them.");
+            else sb.Append(n).Append(armed == 1 ? " person at " : " people at ").Append(where)
+                .Append(armed == 1 ? " carries a weapon and will go out to meet them" : " carry weapons and will go out to meet them")
+                .Append("; the rest fight only when a beast reaches them.");
+
+            God.EdictDef? takeUpArms = AI.CombatAIDefOf.TakeUpArms;
+            if (takeUpArms != null && Find.God != null && Find.God.CanActivate(takeUpArms) && grown > armed)
+            {
+                sb.Append(" An edict to ").Append(takeUpArms.label).Append(watched ? " sends" : " would send")
+                    .Append(" everyone at them, armed or not, and it weighs on their spirits while it holds.");
+            }
+
+            int days = Math.Max(1, (int)Math.Round((float)ManhunterDurationTicks / GenDate.TicksPerDay));
+            sb.Append(watched ? " Or wait it out: the madness passes within about " : " The madness passes within about ").Append(days == 1 ? "a day" : days.ToString(System.Globalization.CultureInfo.InvariantCulture) + " days")
+                .Append(", and a beast that lives that long calms and wanders off.");
+
+            if (!watched)
+            {
+                sb.Append("\n\nA settlement you are watching meets a pack with everyone on hand; one you are not watching is reckoned without you, and fares worse.");
+            }
+            return sb.ToString();
         }
     }
 }
