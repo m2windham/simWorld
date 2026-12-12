@@ -5,6 +5,7 @@ using System.Linq;
 
 using SimWorld.Defs;
 using SimWorld.God.View;
+using SimWorld.Health;
 using SimWorld.Pawns;
 using SimWorld.Research;
 using SimWorld.Scenario;
@@ -68,6 +69,8 @@ namespace SimWorld.Bench.Suites
             int quietStreak = 0, quietLongest = 0;
             int lettersAll = 0, lettersChoice = 0, raidsSeen = 0;
             var monthly = new List<string>();
+            var rosterYesterday = new Dictionary<int, Pawn>();
+            int statisticalYesterday = -1;
 
             ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             Console.WriteLine("t d0 start: " + home.name + ", band " + founded + ", era " + lastEra);
@@ -88,6 +91,33 @@ namespace SimWorld.Bench.Suites
                 GodViewSnapshot snap = GodViewSnapshot.Capture(200);
                 SimWorld.World.Settlement current = game.CivilizationTarget.Seat ?? home;
                 int eventsToday = 0;
+
+                // Who joined or left the roster today, and how (backlog 104: year summaries short of the count).
+                var rosterToday = new Dictionary<int, Pawn>();
+                foreach (Pawn p in current.Citizens) rosterToday[p.thingIDNumber] = p;
+                if (statisticalYesterday >= 0)
+                {
+                    foreach (KeyValuePair<int, Pawn> kv in rosterYesterday)
+                    {
+                        if (rosterToday.ContainsKey(kv.Key)) continue;
+                        Pawn p = kv.Value;
+                        Console.WriteLine("x d" + day + " roster left: " + p.Label + (p.Dead ? " dead " + p.health.CauseOfDeath.ToString() : " alive")
+                            + " faction " + (p.Faction?.name ?? "none") + (p.Spawned ? " on map" : " off map"));
+                    }
+                    foreach (KeyValuePair<int, Pawn> kv in rosterToday)
+                    {
+                        if (rosterYesterday.ContainsKey(kv.Key)) continue;
+                        Pawn p = kv.Value;
+                        Console.WriteLine("x d" + day + " roster joined: " + p.Label + " age "
+                            + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture));
+                    }
+                    if (current.StatisticalPopulation != statisticalYesterday)
+                    {
+                        Console.WriteLine("x d" + day + " roster statistical: " + statisticalYesterday + " -> " + current.StatisticalPopulation);
+                    }
+                }
+                rosterYesterday = rosterToday;
+                statisticalYesterday = current.StatisticalPopulation;
 
                 foreach (ChronicleLine line in snap.RecentHistory.Where(l => l.Tick > lastTick).OrderBy(l => l.Tick))
                 {
@@ -149,7 +179,27 @@ namespace SimWorld.Bench.Suites
                             + " job " + (p.jobs?.curJob?.def.defName ?? "-")
                             + " at " + p.Position
                             + " hediffs " + string.Join(",", p.health.hediffSet.hediffs.Select(h => h.def.defName).Distinct())
-                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture));
+                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture)
+                            + " " + StarvingDetail(p, interior));
+                    }
+                    // Heat and cold that have started to hurt (backlog 107 and 94): who, how far along, the air they
+                    // stand in against the outdoors, whether there is a roof over them and what they are doing.
+                    foreach (Pawn p in interior.mapPawns.AllPawnsSpawned)
+                    {
+                        if (p.Faction != current.faction || p.Dead) continue;
+                        foreach (Hediff h in p.health.hediffSet.hediffs)
+                        {
+                            if (h.def != Health.TemperatureDefOf.Heatstroke && h.def != Health.TemperatureDefOf.Hypothermia) continue;
+                            if (h.CurStageIndex < (int)Health.TemperatureInjuryStage.Minor) continue;
+                            Console.WriteLine("x d" + day + " " + h.def.defName.ToLowerInvariant() + ": " + p.Label
+                                + " age " + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture)
+                                + " sev " + h.Severity.ToString("0.00", CultureInfo.InvariantCulture)
+                                + " air " + Health.TemperatureInjuryUtility.AmbientTemperature(p).ToString("0", CultureInfo.InvariantCulture)
+                                + " outdoor " + interior.outdoorTemperature.ToString("0", CultureInfo.InvariantCulture)
+                                + (interior.roofGrid.Roofed(p.Position) ? " roofed" : " open")
+                                + (p.Downed ? " downed" : "")
+                                + " job " + (p.jobs?.curJob?.def.defName ?? "-"));
+                        }
                     }
                 }
 
@@ -165,7 +215,7 @@ namespace SimWorld.Bench.Suites
                         + " edicts [" + string.Join(",", snap.Edicts.Where(e => e.IsActive).Select(e => e.DefName)) + "]"
                         + " deaths " + Find.Storyteller.deaths.Total
                         + " war " + snap.Civilizations.Count(c => c.AtWar) + "/" + snap.Civilizations.Count
-                        + " silver " + (snap.VisitingTraders.FirstOrDefault()?.SettlementSilver.ToString(CultureInfo.InvariantCulture) ?? "?");
+                        + " silver " + current.StoreCountOf(SimWorld.Economy.EconomyThingDefOf.Silver).ToString(CultureInfo.InvariantCulture);
                     Console.WriteLine(line);
                     if (watch != null) Console.WriteLine(watch.CensusLine());
                     Console.WriteLine("  " + HousingLine(current));
@@ -328,6 +378,35 @@ namespace SimWorld.Bench.Suites
         }
 
         internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+
+        /// <summary>Why a starving citizen has not eaten: their age and life stage, the food lying on their map, how
+        /// much of it they could walk to and claim, and what the food-finder would hand them right now. Bench-only
+        /// diagnosis for backlog items 98 and 106 (starving beside full stores).</summary>
+        private static string StarvingDetail(Pawn p, Map.Map map)
+        {
+            float onMap = 0f, reachable = 0f;
+            int items = 0, reserved = 0;
+            IReadOnlyList<Things.Thing> all = map.listerThings.ThingsInGroup(SimWorld.Map.ThingRequestGroup.Item);
+            for (int i = 0; i < all.Count; i++)
+            {
+                Things.Thing t = all[i];
+                if (!t.def.IsNutritionGivingIngestible) continue;
+                float n = t.def.ingestible!.nutrition * t.stackCount;
+                onMap += n;
+                items++;
+                if (!map.reservationManager.CanReserve(p, t)) { reserved++; continue; }
+                if (AI.Reachability.CanReach(p, t, AI.PathEndMode.OnCell)) reachable += n;
+            }
+            string give = "-";
+            try { give = new AI.JobGiver_GetFood().TryIssueJobPackage(p).Job?.def.defName ?? "none"; }
+            catch (Exception e) { give = "threw " + e.GetType().Name; }
+            return "age " + (p.ageTracker?.AgeBiologicalYearsFloat ?? 0f).ToString("0.0", CultureInfo.InvariantCulture)
+                + " stage " + (p.ageTracker?.CurLifeStage?.defName ?? "?")
+                + " mapfood " + onMap.ToString("0", CultureInfo.InvariantCulture) + "/" + items + " items"
+                + " reachable " + reachable.ToString("0", CultureInfo.InvariantCulture)
+                + " reserved " + reserved
+                + " getfood " + give;
+        }
 
         private static string Clip(string s, int n) => s.Length <= n ? s : s.Substring(0, n) + "…";
 
