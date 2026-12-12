@@ -201,6 +201,31 @@ namespace SimWorld.Tests.Farming
             Assert.All(farm.Cells, c => Assert.True(sandy.terrainGrid.TerrainAt(c).fertility >= global::SimWorld.MapGen.TreeTuning.MinFertility));
         }
 
+        // Seed 99 again: counting fertile ground still credited 0.56 trees a day while one tree stood, because scrub
+        // covered the soil and a cell with a plant on it takes no tree.
+        [Fact]
+        public void Soil_under_undergrowth_takes_no_tree_so_the_wild_is_credited_only_the_bare_ground()
+        {
+            CoreMap open = ForestTileMap(soilRows: Size);
+            Settlement openTown = TownOf(open, 4);
+            Hearths(open, 3);
+            float wildOnBare = WildPlantSpawner.TreesRegrownPerDayNear(open, openTown.Citizens[0].Position);
+
+            CoreMap scrub = ForestTileMap(soilRows: Size);
+            Settlement scrubTown = TownOf(scrub, 4);
+            Hearths(scrub, 3);
+            for (int x = 0; x < Size; x++)
+                for (int z = 0; z < Size - 2; z++)
+                {
+                    var c = new IntVec3(x, 0, z);
+                    if (global::SimWorld.MapGen.TreeTuning.CanGrowTreeAt(scrub, c)) GenSpawn.Spawn(ThingMaker.MakeThing(WildPlantDefOf.WildPlant), c, scrub);
+                }
+            float wildOnScrub = WildPlantSpawner.TreesRegrownPerDayNear(scrub, scrubTown.Citizens[0].Position);
+            Assert.True(wildOnScrub < wildOnBare / 4f,
+                $"Undergrowth roots no tree: {wildOnScrub:0.00} trees a day credited against {wildOnBare:0.00} on bare soil.");
+            Assert.True(Trees.Worker.CellsWanted(scrub, scrubTown) > 0, "A town whose wild cannot keep its fires should plant trees.");
+        }
+
         [Fact]
         public void Nobody_with_Plants_6_means_no_farm()
         {
