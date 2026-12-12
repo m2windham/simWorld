@@ -1371,7 +1371,7 @@
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Director",
       "status": "verified",
-      "tests": 337,
+      "tests": 354,
       "items": [
         {
           "id": "director.personality",
@@ -1601,6 +1601,16 @@
         {
           "id": "director.eradiseases",
           "label": "Smallpox and cholera as era diseases with contagion",
+          "done": true
+        },
+        {
+          "id": "director.raidshapes",
+          "label": "Raids pick a shape by the odds (RaidShapes): a band facing at least three quarters its number in defenders assaults; a band well outnumbered takes a soft target instead, driving off the herd by night, ambushing a straggler or burning the fields, and leaves once it has it; in between it is a seeded gamble. The aftermath letter says what was taken and how fast they were gone. Real-life blueprint: cattle raids and border reiving, not suicidal assaults on a town several times their size (RaidShapeTests).",
+          "done": true
+        },
+        {
+          "id": "director.enemydead",
+          "label": "Our dead are our own: a raider held on our roster who dies of their wounds is written as \"Captive died\" and kept out of the death ledger, the worst-day record and the year title (backlog 101/103, EnemyCaptiveDeathTests).",
           "done": true
         }
       ],
@@ -1938,7 +1948,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Factions · Economy · Caravans",
       "status": "verified",
-      "tests": 313,
+      "tests": 344,
       "items": [
         {
           "id": "economy.goodwill",
@@ -2038,6 +2048,16 @@
         {
           "id": "economy.foodforecast",
           "label": "Food forecast: days of food against the next harvest, warned early, with spoilage and a harvest reckoning (FoodForecast, FoodWatch, StoreShrinkage, HarvestReckoning)",
+          "done": true
+        },
+        {
+          "id": "economy.allycall",
+          "label": "Alliances bind both ways (AllianceObligation, AllyCall): an ally at war or raided calls on us at most once a year; send fighters away for a week and the march, pay silver in lieu, or refuse and lose the alliance for a year. Answered calls earn help when we are raided (AllianceObligationTests).",
+          "done": true
+        },
+        {
+          "id": "economy.borderfriction",
+          "label": "Border friction (BorderFriction, backlog 102/112): close neighbours that compete for land drift toward bad blood unless kept up with trade, gifts or a pact; the player is warned twice, offered a payment for the harm, and an untended neighbour turns hostile and raids. Before this, a solo start saw no raid for 200 to 380 days because early neighbours only ever grew friendlier (BorderFrictionTests).",
           "done": true
         }
       ],
@@ -2322,7 +2342,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Quests · Scenario · Letters (quests.moments' curator lives in src/SimWorld.Core/Director — see director.chronicle)",
       "status": "verified",
-      "tests": 105,
+      "tests": 125,
       "items": [
         {
           "id": "quests.scenario",
@@ -2407,6 +2427,16 @@
         {
           "id": "quests.refugees",
           "label": "Refugees quest: a band asks for shelter, with food and beds weighed (Quest_Refugees)",
+          "done": true
+        },
+        {
+          "id": "quests.searchparty",
+          "label": "Search party choice letter (Quest_SearchParty): send 2 to 4 searchers away for 3 to 6 days for a lost party, with found alive, too late or nothing as outcomes and a chance of wounds; refusing costs goodwill. Replaces the lost-caravan report (SearchPartyTests).",
+          "done": true
+        },
+        {
+          "id": "quests.ransom",
+          "label": "Ransom choice letter (Quest_Ransom): a citizen seized outside town, held for a named price; refused, the captive is most likely sold on, may escape, or comes home years later (RansomTests).",
           "done": true
         }
       ],
