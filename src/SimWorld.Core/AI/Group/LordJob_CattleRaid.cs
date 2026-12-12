@@ -48,6 +48,13 @@ namespace SimWorld.AI.Group
         /// </summary>
         public const int HeadsPerReiver = 3;
 
+        /// <summary>
+        /// On a dark night a band among the herd is seen only by someone awake within this many cells of one of them,
+        /// the boy with the herd or a man up with a sick child. SimWorld's own figure: about the reach of a voice or a
+        /// barking dog, well short of a day's sight, pinned by behaviour tests rather than sourced.
+        /// </summary>
+        public const float SeenCells = 12f;
+
         private int livestockTaken;
 
         /// <summary>The beasts in hand when the band turned for home, driven off as the raiders leave.</summary>
@@ -59,6 +66,9 @@ namespace SimWorld.AI.Group
         /// <summary>Whether it got as far as the herd.</summary>
         private bool wentForHerd;
 
+        /// <summary>Whether the town has seen it at the herd: from then on it raises the alarm.</summary>
+        private bool seen;
+
         /// <summary>For Scribe.</summary>
         public LordJob_CattleRaid()
         {
@@ -69,6 +79,62 @@ namespace SimWorld.AI.Group
         }
 
         public override int LivestockTaken => livestockTaken;
+
+        /// <summary>
+        /// Who a fighter may go for while a cattle raid is on its map (<see cref="JobGiver_AIFightEnemies"/>): reivers
+        /// do not cut down the herd they came to drive off, and the herd does not charge the men quietly driving it.
+        /// Null, which changes nothing, for anyone else and on any map with no cattle raid on it. A beast gone
+        /// manhunting is fought like any other.
+        /// </summary>
+        public static Func<Pawn, bool>? FightValidator(Pawn searcher)
+        {
+            Map.Map? map = searcher?.Map;
+            if (map == null) return null;
+            List<Lord> lords = map.lordManager.lords;
+            bool any = false;
+            for (int i = 0; i < lords.Count && !any; i++) any = lords[i].LordJob is LordJob_CattleRaid;
+            if (!any) return null;
+            if (searcher!.RaceProps.Animal && searcher.faction != null) return target => !IsCattleRaider(target);
+            if (IsCattleRaider(searcher))
+                return target => !(target.RaceProps.Animal && target.faction != null && !AttackTargetsUtility.IsManhunting(target));
+            return null;
+        }
+
+        private static bool IsCattleRaider(Pawn pawn) => pawn.GetLord()?.LordJob is LordJob_CattleRaid;
+
+        /// <summary>
+        /// A cattle raid moving on the herd by day is seen at once, and the town turns out. By night it is not: the town
+        /// sleeps on until someone awake comes within <see cref="SeenCells"/> of a raider, or a raider is hurt or lost,
+        /// which only happens to a band that was found. Then the hue and cry goes up and stays up. This is the whole
+        /// of why reivers rode by night; a band that raised the town the moment it stirred would never be worth sending.
+        /// </summary>
+        public override bool RaisesTheAlarm(Lord lord)
+        {
+            if (!base.RaisesTheAlarm(lord)) return false;
+            if (seen) return true;
+            if (!ThinkNode_ConditionalTired.IsSleepHour() || Found(lord)) seen = true;
+            return seen;
+        }
+
+        private bool Found(Lord lord)
+        {
+            if (lord.numPawnsLostViolently > 0) return true;
+            Map.Map? map = lord.Map;
+            if (map == null) return false;
+            List<Pawn> standing = Standing(lord);
+            for (int r = 0; r < standing.Count; r++)
+            {
+                if (standing[r].health.summaryHealth.SummaryHealthPercent < 1f) return true;
+            }
+            IReadOnlyList<Pawn> all = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Pawn p = all[i];
+                if (!p.RaceProps.Humanlike || p.Downed || p.Asleep || !ReferenceEquals(p.faction, town)) continue;
+                if (Nearest(standing, p.Position, SeenCells) != null) return true;
+            }
+            return false;
+        }
 
         /// <summary>Head rounded up when the band turned for home.</summary>
         public int RoundedUp => roundedUp;
@@ -243,6 +309,7 @@ namespace SimWorld.AI.Group
             Scribe_Values.Look(ref livestockTaken, "livestockTaken");
             Scribe_Values.Look(ref roundedUp, "roundedUp");
             Scribe_Values.Look(ref wentForHerd, "wentForHerd");
+            Scribe_Values.Look(ref seen, "seen");
             List<Pawn>? list = Scribe.mode == LoadSaveMode.Saving ? inHand.FindAll(p => p != null && p.Spawned) : inHand;
             Scribe_Collections.Look(ref list, "inHand", LookMode.Reference);
             inHand = list ?? new List<Pawn>();

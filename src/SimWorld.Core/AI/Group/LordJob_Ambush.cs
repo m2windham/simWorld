@@ -113,7 +113,7 @@ namespace SimWorld.AI.Group
         {
             if (caught.Count == 0) return "They lay in wait for anyone working out alone, caught nobody, and slipped away.";
             string names = JoinNames(caught);
-            if (caughtOutside == caught.Count) return "They fell on " + names + ", out working away from the houses.";
+            if (caughtOutside == caught.Count) return "They fell on " + names + " out beyond the houses.";
             return "They fell on " + names + ".";
         }
 
