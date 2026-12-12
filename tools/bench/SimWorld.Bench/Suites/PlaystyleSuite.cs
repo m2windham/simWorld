@@ -149,7 +149,8 @@ namespace SimWorld.Bench.Suites
                             + " job " + (p.jobs?.curJob?.def.defName ?? "-")
                             + " at " + p.Position
                             + " hediffs " + string.Join(",", p.health.hediffSet.hediffs.Select(h => h.def.defName).Distinct())
-                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture));
+                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture)
+                            + " " + StarvingDetail(p, interior));
                     }
                 }
 
@@ -205,6 +206,35 @@ namespace SimWorld.Bench.Suites
         }
 
         internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+
+        /// <summary>Why a starving citizen has not eaten: their age and life stage, the food lying on their map, how
+        /// much of it they could walk to and claim, and what the food-finder would hand them right now. Bench-only
+        /// diagnosis for backlog items 98 and 106 (starving beside full stores).</summary>
+        private static string StarvingDetail(Pawn p, Map.Map map)
+        {
+            float onMap = 0f, reachable = 0f;
+            int items = 0, reserved = 0;
+            IReadOnlyList<Things.Thing> all = map.listerThings.ThingsInGroup(SimWorld.Map.ThingRequestGroup.Item);
+            for (int i = 0; i < all.Count; i++)
+            {
+                Things.Thing t = all[i];
+                if (!t.def.IsNutritionGivingIngestible) continue;
+                float n = t.def.ingestible!.nutrition * t.stackCount;
+                onMap += n;
+                items++;
+                if (!map.reservationManager.CanReserve(p, t)) { reserved++; continue; }
+                if (AI.Reachability.CanReach(p, t, AI.PathEndMode.OnCell)) reachable += n;
+            }
+            string give = "-";
+            try { give = new AI.JobGiver_GetFood().TryIssueJobPackage(p).Job?.def.defName ?? "none"; }
+            catch (Exception e) { give = "threw " + e.GetType().Name; }
+            return "age " + (p.ageTracker?.AgeBiologicalYearsFloat ?? 0f).ToString("0.0", CultureInfo.InvariantCulture)
+                + " stage " + (p.ageTracker?.CurLifeStage?.defName ?? "?")
+                + " mapfood " + onMap.ToString("0", CultureInfo.InvariantCulture) + "/" + items + " items"
+                + " reachable " + reachable.ToString("0", CultureInfo.InvariantCulture)
+                + " reserved " + reserved
+                + " getfood " + give;
+        }
 
         private static string Clip(string s, int n) => s.Length <= n ? s : s.Substring(0, n) + "…";
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SimWorld.Needs;
+using SimWorld.Pawns;
 using SimWorld.Things;
 
 namespace SimWorld.AI
@@ -78,6 +79,12 @@ namespace SimWorld.AI
                 if (pawn.IsHashIntervalTick(LookForOtherJobsIntervalTicks))
                 {
                     Job? other = job.restUntilHealed ? PatientRestUtility.JobWorthGettingUpFor(pawn) : JobGiver_Work.TryGiveEmergencyJob(pawn);
+                    // Hunger and a hungry child do get a sleeper up (backlog 98 and 106). Starving, a sleeper
+                    // wakes and eats if there is food to reach; the comment above kept hunger out, and the
+                    // Dec 11 play-style logs caught 358 starving citizens lying asleep on their feet beside
+                    // stores that held food. A parent wakes for their own baby crying with hunger, and anyone
+                    // wakes for one of their own people starving where they lie, as parents and neighbours do.
+                    other ??= WakingHunger(pawn);
                     if (other != null)
                     {
                         pawn.jobs.StartJob(other, JobCondition.InterruptOptional);
@@ -102,5 +109,24 @@ namespace SimWorld.AI
         }
 
         public override void Notify_Ending() => pawn.Asleep = false;
+
+        private static readonly JobGiver_GetFood GetFood = new JobGiver_GetFood();
+
+        /// <summary>What hunger would get this sleeper up for: their own starvation, with food to reach; their own
+        /// baby (or any child of theirs too weak to stand) urgently hungry; or anyone of their people starving
+        /// where they lie. Null when none of those is true, which is almost always, and cheap when so: the
+        /// starving test is one field read, and the feeding scan returns at its first filter for every pawn who
+        /// is not down.</summary>
+        internal static Job? WakingHunger(Pawn pawn)
+        {
+            if (pawn.Downed) return null;
+            if (pawn.needs.food != null && pawn.needs.food.Starving)
+            {
+                Job? eat = GetFood.TryIssueJobPackage(pawn).Job;
+                if (eat != null) return eat;
+            }
+            return JobGiver_FeedTheHelpless.TryGiveFeedJob(pawn, HungerCategory.UrgentlyHungry, ownChildrenOnly: true)
+                ?? JobGiver_FeedTheHelpless.TryGiveFeedJob(pawn, HungerCategory.Starving);
+        }
     }
 }

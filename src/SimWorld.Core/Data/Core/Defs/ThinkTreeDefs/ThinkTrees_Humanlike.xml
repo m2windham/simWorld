@@ -130,6 +130,16 @@
           <emergency>true</emergency>
         </li>
 
+        <!--
+          Feeding a hungry baby, or one of our own too weak to stand (SimWorld.AI.JobGiver_FeedTheHelpless;
+          backlog 98 and 106). A standing behaviour, not a work type: a parent feeds their baby before their own
+          meal, and in any village a child who cannot feed itself is fed by whoever is near. Below emergency work
+          (a fire or a bleeding wound comes first) and the feeder's own starvation; above the feeder's own
+          hunger, sleep, recreation, the edict tier and routine work, which is where it used to wait behind every
+          edict in force while the babies starved.
+        -->
+        <li Class="SimWorld.AI.JobGiver_FeedTheHelpless" />
+
         <li Class="SimWorld.AI.ThinkNode_ConditionalHungry">
           <subNodes>
             <li Class="SimWorld.AI.JobGiver_GetFood" />
