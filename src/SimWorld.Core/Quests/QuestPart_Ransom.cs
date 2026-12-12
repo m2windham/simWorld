@@ -160,7 +160,7 @@ namespace SimWorld.Quests
         protected override void RunInt()
         {
             Slate slate = QuestGen.slate;
-            var part = new QuestPart_Ransom
+            var part = new QuestPart_Ransom()
             {
                 inSignal = CurrentInSignal,
                 captiveId = slate.Get(RansomTerms.CaptiveIdKey, -1),

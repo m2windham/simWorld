@@ -35,7 +35,7 @@ namespace SimWorld.Tests.Quests
             // and CaravanArrival (LetterDefs/Letters_Calendar.xml); 16 with the era-goal letters
             // (LetterDefs/Letters_EraGoals.xml).
             Assert.Equal(16, DefDatabase<LetterDef>.DefCount);
-            Assert.Equal(4, DefDatabase<QuestScriptDef>.DefCount); // 4 with Quest_Refugees (Quests_Refugees.xml)
+            Assert.Equal(6, DefDatabase<QuestScriptDef>.DefCount); // 4 with Quest_Refugees (Quests_Refugees.xml); +2 Quest_SearchParty, Quest_Ransom (Quests_Choices.xml)
 
             Assert.NotNull(LetterDefOf.NeutralEvent);
             Assert.NotNull(LetterDefOf.PositiveEvent);

@@ -51,9 +51,8 @@ namespace SimWorld.Tests.God
                 subdivisionOverride: 3, soloStart: true, bandSize: 20);
 
             IncidentDef giveQuest = DefDatabase<IncidentDef>.GetNamed("GiveQuest_Random");
-            // Above every autoAccept script's rootMaxPoints (Quest_Omen tops out at 50) and within both
-            // manual-accept scripts' range (Quest_Tribute, Quest_LostCaravan both run to 99999) — so a
-            // ChoiceLetter is guaranteed regardless of which of the two the weighted pick lands on.
+            // Above every autoAccept script's rootMaxPoints (Quest_Omen tops out at 50) and within every
+            // manual-accept script's range — so a ChoiceLetter is guaranteed whichever the weighted pick lands on.
             var parms = new IncidentParms { target = new CivilizationTarget(), points = 100f };
             Find.Storyteller.incidentQueue.Add(new FiringIncident(giveQuest, null, parms), Find.TickManager.TicksGame);
 
@@ -89,7 +88,9 @@ namespace SimWorld.Tests.God
 
             Assert.Equal(GodCommandOutcome.Done, result.Outcome);
             Assert.True(result.Changed);
-            Assert.Equal(QuestState.Ongoing, quest.State);
+            // Accepted: some scripts end on acceptance (refugees taken in), the rest run on.
+            Assert.NotEqual(QuestState.NotYetAccepted, quest.State);
+            Assert.True(quest.acceptanceTick >= 0);
             Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.letterID == pending.LetterID);
             Assert.Empty(GodViewSnapshot.Capture().PendingLetters);
         }

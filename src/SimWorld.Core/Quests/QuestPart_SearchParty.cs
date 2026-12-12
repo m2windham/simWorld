@@ -233,7 +233,7 @@ namespace SimWorld.Quests
                 ? (quest.acceptanceTick - quest.appearanceTick) / (float)GenDate.TicksPerDay
                 : 0f;
             bool found = rand.Chance(FindChance(memberIds.Count));
-            bool alive = rand.Chance(AliveChance(daysWaited));
+            bool survivors = rand.Chance(AliveChance(daysWaited));
             bool recruits = rand.Chance(RecruitChance);
             float recruitAge = rand.Range(MigrationTuning.MinMigrantAgeYears, MigrationTuning.MaxMigrantAgeYears);
             int recruitSeed = rand.Int;
@@ -247,7 +247,7 @@ namespace SimWorld.Quests
                 hurtAmounts[i] = rand.Range(WoundDamage);
             }
 
-            outcome = !found ? SearchOutcome.NotFound : alive ? SearchOutcome.FoundAlive : SearchOutcome.FoundTooLate;
+            outcome = !found ? SearchOutcome.NotFound : survivors ? SearchOutcome.FoundAlive : SearchOutcome.FoundTooLate;
 
             for (int i = 0; i < back.Count; i++)
             {
@@ -526,7 +526,7 @@ namespace SimWorld.Quests
         {
             List<Faction> peoples = Candidates();
             Faction? people = peoples.Count > 0 ? peoples[Rand.Range(0, peoples.Count)] : null;
-            var part = new QuestPart_SearchParty
+            var part = new QuestPart_SearchParty()
             {
                 inSignal = CurrentInSignal,
                 count = Rand.RangeInclusive(countRange.min, countRange.max),

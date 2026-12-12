@@ -121,9 +121,14 @@ namespace SimWorld.Tests.God
             {
                 if (other != caravan) Find.QuestManager.Notify_QuestScriptFired(other, Find.TickManager.TicksGame);
             }
-            IncidentDef give = DefDatabase<IncidentDef>.GetNamed("GiveQuest_Random");
-            Assert.True(give.Worker.TryExecute(new IncidentParms { target = Find.CurrentGame!.CivilizationTarget, points = 100f }));
-            Quest quest = Find.QuestManager.QuestsListForReading.Last();
+            // Retired from the storyteller's draw for the search party (Quests_Choices.xml), so offered the way
+            // IncidentWorker_GiveQuest offers a drawn script.
+            var slate = new Slate();
+            slate.Set("points", 100f);
+            Quest quest = QuestGen.Generate(caravan, slate);
+            Find.QuestManager.Add(quest);
+            Find.QuestManager.Notify_QuestScriptFired(caravan, Find.TickManager.TicksGame);
+            IncidentWorker_GiveQuest.Offer(quest);
             Assert.Same(caravan, quest.root);
             ChoiceLetter letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>().Last();
             return (quest, letter);
