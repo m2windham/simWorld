@@ -215,9 +215,50 @@ namespace SimWorld.Bench.Suites
                     + (d.beingDemolished ? "-" : "")
                     + ":" + members + "/" + d.Beds(map).Count;
             });
+            var unfinished = dwellings.Where(d => !d.beingDemolished && !d.IsComplete(map)).Select(d => PartsLine(map, d));
             return "housing: housed " + housed + "/" + citizens + ", households " + households.Count + " [sizes " + string.Join(" ", sizes) + "]"
                 + ", going up " + SimWorld.Building.DwellingUtility.CountUnderway(map) + ", dorm beds " + dormBeds
-                + ", houses [" + string.Join(" ", houses) + "]";
+                + ", houses [" + string.Join(" ", houses) + "]"
+                + (unfinished.Any() ? "; unfinished " + string.Join(" | ", unfinished) : "");
+        }
+
+        /// <summary>One unfinished house's parts, by kind: built, framed (with the share of work done and whether its
+        /// materials are in), planned as a blueprint, or with nothing at all on the cell, and what else stands there.</summary>
+        private static string PartsLine(Map.Map map, SimWorld.Building.Dwelling d)
+        {
+            var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var notes = new List<string>();
+            foreach ((SimWorld.Building.DwellingPartKind kind, Map.IntVec3 cell, Map.Rot4 _) in d.Parts)
+            {
+                string state;
+                if (SimWorld.Building.Dwelling.IsBuilt(map, kind, cell)) state = "built";
+                else
+                {
+                    IReadOnlyList<Things.Thing> here = map.thingGrid.ThingsListAt(cell);
+                    var frame = here.OfType<SimWorld.Building.Frame>().FirstOrDefault();
+                    var bp = here.OfType<SimWorld.Building.Blueprint>().FirstOrDefault();
+                    if (frame != null)
+                    {
+                        state = "frame";
+                        if (notes.Count < 3)
+                        {
+                            notes.Add(kind + "@" + cell + " frame " + frame.EntityToBuild.defName + "/" + (frame.Stuff?.defName ?? "-")
+                                + " " + (frame.PercentComplete * 100f).ToString("0", CultureInfo.InvariantCulture) + "% mats " + (frame.MaterialsFullySatisfied() ? "in" : "short"));
+                        }
+                    }
+                    else if (bp != null) state = "bp";
+                    else state = "none";
+                    if (state != "frame" && notes.Count < 3)
+                    {
+                        notes.Add(kind + "@" + cell + " " + state + " " + (bp != null ? bp.EntityToBuild.defName + "/" + (bp.stuffToUse?.defName ?? "-") : "")
+                            + " on [" + string.Join(",", here.Where(t => !(t is SimWorld.Building.Blueprint)).Select(t => t.def.defName)) + "]");
+                    }
+                }
+                string key = kind.ToString().Substring(0, 1) + "." + state;
+                counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
+            }
+            return d.def.defName.Replace("House_", "", StringComparison.Ordinal) + "#" + d.id + " "
+                + string.Join(" ", counts.Select(kv => kv.Key + "=" + kv.Value)) + " {" + string.Join("; ", notes) + "}";
         }
 
         internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
