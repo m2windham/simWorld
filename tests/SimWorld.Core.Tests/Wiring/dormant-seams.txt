@@ -33,7 +33,7 @@ notify SimWorld.Scenario.ScenPart.Notify_PawnGenerated | Blocked on pawn generat
 
 # ---- worker: a Def pointing at a worker that does nothing ----
 
-worker SimWorld.Director.IncidentDef.workerClass = SimWorld.Director.IncidentWorker_Placeholder | Blocked on weather and visitor systems: VisitorGroup, Eclipse, ToxicFallout, HeatWave, ColdSnap and Flashstorm fire, record the firing, and change nothing. Declared as such in Incidents_Misc.xml.
+worker SimWorld.Director.IncidentDef.workerClass = SimWorld.Director.IncidentWorker_Placeholder | Blocked on a fallout system: ToxicFallout is the one incident left on it, at baseChance 0 so it never fires. Declared as such in Incidents_Misc.xml.
 
 
 # ---- content-silent: code reads it, no shipped Def sets it ----

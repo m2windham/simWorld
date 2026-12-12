@@ -242,7 +242,7 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
-        public void The_shipped_incidents_that_fire_and_do_nothing_are_the_recorded_three()
+        public void The_shipped_incidents_that_fire_and_do_nothing_are_the_recorded_ones()
         {
             Assert.Empty(Content.Result.Errors);
 
@@ -252,7 +252,7 @@ namespace SimWorld.Tests.Director
                 if (HasNoEffect(def.Worker)) stubs.Add(def.defName);
             }
 
-            // An inventory, not a tuning constant: these three incidents return true and change nothing, so a
+            // An inventory, not a tuning constant: these incidents return true and change nothing, so a
             // reading that counted them as pressure would be wrong. If this fails because an incident gained a
             // real worker, that is good news — delete it from this list and from the finding in the bench's
             // own report. If it fails because a fourth stub was added, that is the thing this test exists to
@@ -261,9 +261,10 @@ namespace SimWorld.Tests.Director
             // It has already earned its keep once. It listed WandererJoin and failed the moment that lane's
             // real worker merged — two lanes written against the same base, neither wrong, and this is what
             // noticed. The list is deliberately explicit rather than a count for exactly that reason: a count
-            // would have stayed green if one stub had been implemented and another added.
+            // would have stayed green if one stub had been implemented and another added. Eclipse and
+            // VisitorGroup left it with backlog 93; ToxicFallout is the last, and fires at baseChance 0.
             Assert.Equal(
-                new[] { "Eclipse", "ToxicFallout", "VisitorGroup" },
+                new[] { "ToxicFallout" },
                 stubs.ToArray());
         }
 
