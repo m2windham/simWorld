@@ -155,7 +155,7 @@ namespace SimWorld.Bench.Suites
                         + " edicts [" + string.Join(",", snap.Edicts.Where(e => e.IsActive).Select(e => e.DefName)) + "]"
                         + " deaths " + Find.Storyteller.deaths.Total
                         + " war " + snap.Civilizations.Count(c => c.AtWar) + "/" + snap.Civilizations.Count
-                        + " silver " + (snap.VisitingTraders.FirstOrDefault()?.SettlementSilver.ToString(CultureInfo.InvariantCulture) ?? "?");
+                        + " silver " + current.StoreCountOf(SimWorld.Economy.EconomyThingDefOf.Silver).ToString(CultureInfo.InvariantCulture);
                     Console.WriteLine(line);
                     monthly.Add(line);
                 }
