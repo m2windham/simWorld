@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Choice letters where real people had a choice (backlog 85, decisions blueprint C2). Each answer moves people,
+    stores or relations through the sim's own machinery. The offer's Asks, Reward, Risk and If-you-refuse lines are
+    read off the parts that will run (IQuestOfferTermsPart), not written here.
+  -->
+
+  <!--
+    A lost caravan, answered with a search party (QuestPart_SearchParty). It replaces Quest_LostCaravan in the
+    storyteller's draw: that offer asked nothing and paid 200 silver. Accepting sends 2 to 4 of the town's able adults
+    away for 3 to 6 days with food from the stores; when they come back they may have found the caravan alive (silver,
+    goodwill, sometimes a survivor who stays), found it too late (salvage), or found nothing, and some may be hurt.
+    Refusing costs goodwill with the caravan's people.
+
+    Real-life analogue: frontier search parties, mountain rescue, the Donner Party relief parties of 1847.
+  -->
+  <QuestScriptDef>
+    <defName>Quest_SearchParty</defName>
+    <label>lost caravan</label>
+    <description>A neighbouring people's caravan is lost on the road, and they ask you to send people to look for it.</description>
+    <nameTemplate>Lost caravan</nameTemplate>
+    <rootSelectionWeight>1.0</rootSelectionWeight>
+    <rootMinPoints>0</rootMinPoints>
+    <rootMaxPoints>99999</rootMaxPoints>
+    <minRefireDays>10</minRefireDays>
+    <expireDaysRange>1~3</expireDaysRange>
+    <declinedRefireDays>15</declinedRefireDays>
+    <autoAccept>false</autoAccept>
+    <root Class="SimWorld.Quests.QuestNode_SearchParty">
+      <countRange>2~4</countRange>
+      <daysRange>3~6</daysRange>
+      <silverRange>150~300</silverRange>
+    </root>
+  </QuestScriptDef>
+
+  <!--
+    A ransom for one of ours, held by a hostile people (QuestPart_Ransom). Never drawn by the storyteller's quest
+    offers (weight 0, and its node will not run without a captive): it follows the capture itself,
+    IncidentWorker_CaptiveTaken (IncidentDefs/Incidents_Captive.xml). Paying hands silver or goods over from the
+    stores; refusing, or letting the envoys leave unanswered, leaves the captive to the captors (CaptiveHold).
+
+    Real-life analogues: medieval ransoms, the redemption of Barbary captives, Viking thrall-taking.
+  -->
+  <QuestScriptDef>
+    <defName>Quest_Ransom</defName>
+    <label>ransom</label>
+    <description>One of your people is held by a hostile people, who ask a ransom.</description>
+    <nameTemplate>Ransom</nameTemplate>
+    <rootSelectionWeight>0</rootSelectionWeight>
+    <rootMinPoints>0</rootMinPoints>
+    <rootMaxPoints>99999</rootMaxPoints>
+    <expireDaysRange>2~4</expireDaysRange>
+    <declinedRefireDays>0</declinedRefireDays>
+    <autoAccept>false</autoAccept>
+    <root Class="SimWorld.Quests.QuestNode_Ransom" />
+  </QuestScriptDef>
+
+</Defs>

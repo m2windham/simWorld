@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+  <!--
+    What a captive's close kin (spouse, parents, children) feel (Quests.CaptiveKin; backlog 85, the ransom choice).
+    The town's answer to a ransom is felt at home: families of Barbary captives petitioned their parishes and
+    parliaments to pay, and held it against them when they would not. Numbers are this port's own.
+  -->
+  <ThoughtDef>
+    <defName>KinTakenCaptive</defName>
+    <durationDays>15</durationDays>
+    <stackLimit>3</stackLimit>
+    <stackedEffectMultiplier>0.6</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>family taken captive</label>
+        <description>Someone of my own family was carried off by raiders.</description>
+        <baseMoodEffect>-8</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>KinLeftInCaptivity</defName>
+    <durationDays>30</durationDays>
+    <stackLimit>3</stackLimit>
+    <stackedEffectMultiplier>0.6</stackedEffectMultiplier>
+    <nullifyingTraits>
+      <li>Psychopath</li>
+    </nullifyingTraits>
+    <stages>
+      <li>
+        <label>family left in chains</label>
+        <description>The town would not pay to bring my family home.</description>
+        <baseMoodEffect>-10</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>KinHomeFromCaptivity</defName>
+    <durationDays>10</durationDays>
+    <stackLimit>3</stackLimit>
+    <stackedEffectMultiplier>0.6</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>family home from captivity</label>
+        <description>Someone of my family who was carried off is home again.</description>
+        <baseMoodEffect>8</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>
