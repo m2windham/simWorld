@@ -53,8 +53,7 @@ namespace SimWorld.Research
             text += OpensText(things, works);
             if (finishedEra != null)
             {
-                string era = finishedEra.label != null ? finishedEra.LabelCap : finishedEra.defName;
-                text += " That completes the learning of the " + Director.YearReckoning.AgeName(era) + ".";
+                text += " " + EraLine(finishedEra);
             }
             Find.LetterStack.ReceiveLetter("Discovery: " + name, text, ResearchLetterDefOf.ResearchFinished);
         }
@@ -110,6 +109,35 @@ namespace SimWorld.Research
             if (more != null) shown.Add(more);
             return SeasonDispatch.ListOf(shown, shown.Count);
         }
+
+        /// <summary>
+        /// The letter's line for an age whose learning <paramref name="finished"/> just completed, read against the
+        /// age the town is in (backlog item 99). Learning is not living: a camp that has finished the Agrarian age's
+        /// learning while it still sleeps in the open has not entered the Agrarian age, and "That completes the
+        /// learning of the Agrarian age" alone read as if it had. So:
+        /// <list type="bullet">
+        /// <item>an age ahead of the town's: "..., though the town still lives in the Sticks and stones age.";</item>
+        /// <item>the age the town has just left by this finish: "..., and with it the town enters the Bronze age.";</item>
+        /// <item>the town's own age, every ask met but its season not yet lived: the day the next age opens;</item>
+        /// <item>otherwise the plain line.</item>
+        /// </list>
+        /// </summary>
+        public static string EraLine(EraDef finished)
+        {
+            string line = "That completes the learning of the " + AgeOf(finished);
+            ResearchManager research = Find.ResearchManager;
+            EraDef? current = research.CurrentEra;
+            if (current == null || current == finished) return line + "." + (current == null ? "" : EraGoalWatch.SeasonLine(current));
+            if (finished.order > current.order) return line + ", though the town still lives in the " + AgeOf(current) + ".";
+            if (finished.order == current.order - 1 && research.EraEnteredTick == Find.TickManager.TicksGame)
+            {
+                return line + ", and with it the town enters the " + AgeOf(current) + ".";
+            }
+            return line + ".";
+        }
+
+        private static string AgeOf(EraDef era) =>
+            Director.YearReckoning.AgeName(era.label != null ? era.LabelCap : era.defName);
 
         /// <summary>The age whose learning <paramref name="project"/> just completed, or null. A project
         /// finishes an age when it is on the age's spine and the spine is now complete; an age with no spine

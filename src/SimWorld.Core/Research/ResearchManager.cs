@@ -38,6 +38,11 @@ namespace SimWorld.Research
         /// <summary>The era the civilization is in (<see cref="CurrentEra"/>). Null until first read, and then
         /// derived from research alone: a new game, or a save from before the era was kept.</summary>
         private EraDef? currentEra;
+
+        /// <summary>The tick the town entered <see cref="currentEra"/> by a turn (<see cref="TryAdvanceEra"/>), or -1
+        /// for the era a game starts in and a save from before this was kept: what <see cref="EraDwellEndsTick"/>
+        /// counts the season from.</summary>
+        private int eraEnteredTick = -1;
         private IndustryRecord industry = new IndustryRecord();
 
         /// <summary>What the civilization has made at its own benches and how long its grid has run: what the
@@ -276,6 +281,17 @@ namespace SimWorld.Research
         /// an era whose research was done turns once the town meets its conditions. The ladder never runs
         /// backwards: a condition that fails after the turn does not take the era away.
         /// </summary>
+        /// <remarks>
+        /// <b>A season in every age</b> (backlog items 99 and 111). A town with people on its map lives at least
+        /// <see cref="EraDwellDays"/> days in an era it turned into before the next can open, so one call crosses
+        /// one era, and a gate already open waits for the long tick after the season. On seed 99 a town that stalled
+        /// in Sticks and stones for want of roofs had the learning of two ages in hand when the roofs went up, and
+        /// crossed into Agrarian and the Bronze age on the same day: the letters announced a way of life the town had
+        /// not lived a day of. Real ages turn on generations, and even a people that borrows its neighbours' learning
+        /// wholesale takes years to put it into fields, kilns and law; a season is the least the game can hold a town
+        /// to and still let a fast town feel fast. A world with no town to live in (a bare research test, a tool) is
+        /// not held, and neither is the era a game starts in.
+        /// </remarks>
         /// <returns>Whether the civilization entered at least one era.</returns>
         public bool TryAdvanceEra()
         {
@@ -283,16 +299,22 @@ namespace SimWorld.Research
             if (from == null) return false;
             EraConditionContext? context = null;
             bool advanced = false;
+            int now = Find.TickManager.TicksGame;
             while (true)
             {
                 EraDef? next = NextEra;
                 if (next == null || !from.IsComplete) break;
-                if (from.conditions.Count > 0)
+                if (from.conditions.Count > 0 || eraEnteredTick >= 0)
                 {
                     context ??= EraConditionContext.Now();
-                    if (!from.ConditionsMet(context)) break;
+                    if (from.conditions.Count > 0 && !from.ConditionsMet(context)) break;
+                    if (context.Measurable && now < EraDwellEndsTick) break;
                 }
+                // The day's milestones go out before the era letter, so the ask that opened the gate is told
+                // first and the new age's letter follows it, not a day ahead of it (backlog item 111).
+                if (!advanced && context != null && context.Measurable) Find.God.EraGoals.Check(now);
                 currentEra = next;
+                eraEnteredTick = now;
                 advanced = true;
                 AdvanceTechLevelToEra();
                 Notify_EraReached(from, next);
@@ -301,6 +323,18 @@ namespace SimWorld.Research
             }
             return advanced;
         }
+
+        /// <summary>The fewest days a town lives in an era it turned into before the next can open: one season
+        /// (<see cref="GenDate.DaysPerQuadrum"/>). See <see cref="TryAdvanceEra"/>.</summary>
+        public const int EraDwellDays = GenDate.DaysPerQuadrum;
+
+        /// <summary>The tick the town entered <see cref="CurrentEra"/> by a turn, or -1 for the era the game started
+        /// in.</summary>
+        public int EraEnteredTick => eraEnteredTick;
+
+        /// <summary>The first tick the next era may open at (<see cref="EraDwellDays"/> after
+        /// <see cref="EraEnteredTick"/>), or -1 when the era the town is in holds it for no season.</summary>
+        public int EraDwellEndsTick => eraEnteredTick < 0 ? -1 : eraEnteredTick + EraDwellDays * GenDate.TicksPerDay;
 
         /// <summary>The era research alone puts a civilization in: walking the ladder from the start, the
         /// earliest era whose research spine is not finished, or the last era once every one is.</summary>
@@ -322,7 +356,11 @@ namespace SimWorld.Research
             EraDef? research = ResearchEra();
             if (research == null) return;
             EraDef? current = CurrentEra;
-            if (current == null || research.order > current.order) currentEra = research;
+            if (current == null || research.order > current.order)
+            {
+                currentEra = research;
+                eraEnteredTick = -1;
+            }
         }
 
         /// <summary>
@@ -492,6 +530,8 @@ namespace SimWorld.Research
             Scribe_Values.Look(ref researcherTechLevel, "researcherTechLevel", TechLevel.Neolithic);
             // Absent from a save made before the era was kept: left null, and the first read derives it.
             Scribe_Defs.Look(ref currentEra, "currentEra");
+            // Absent from a save made before the season was kept: -1, so a loaded town is not held.
+            Scribe_Values.Look(ref eraEnteredTick, "eraEnteredTick", -1);
             // Absent from a save made before the record was kept: an empty record, so a town loaded mid-age
             // starts counting its industry from the load.
             IndustryRecord? record = industry;
