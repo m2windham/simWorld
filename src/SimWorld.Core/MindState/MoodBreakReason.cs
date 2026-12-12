@@ -13,10 +13,17 @@ namespace SimWorld.MindState
     /// whoever reads the news wants to know what. So the letter names the two thoughts dragging hardest, worst
     /// first, with what each costs, read from the mood as last computed (the read the citizen panel makes, so the
     /// two never disagree and the letter moves no clock).
+    ///
+    /// <para/>Once the thoughts are named, <see cref="Opening"/> is dropped: it was the same sentence on every break
+    /// letter (166 in one playtest run), and the named thoughts already say the mood broke and why. It stays only
+    /// when there is nothing to name, so the letter still gives a reason.
     /// </summary>
     public static class MoodBreakReason
     {
         public const string Opening = "Their mood has been at breaking point for some time.";
+
+        /// <summary>What opens the reason when the heaviest thoughts are named.</summary>
+        public const string Weighing = "Weighing on them most: ";
 
         /// <summary>How many of the heaviest thoughts the letter names.</summary>
         public const int Named = 2;
@@ -43,7 +50,7 @@ namespace SimWorld.MindState
                 string cost = System.Math.Round(worst[i].offset).ToString("0", CultureInfo.InvariantCulture);
                 parts.Add(worst[i].label + " (" + cost + ")");
             }
-            return Opening + " Weighing on them most: " + string.Join(", ", parts) + ".";
+            return Weighing + string.Join(", ", parts) + ".";
         }
     }
 }

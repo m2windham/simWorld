@@ -53,6 +53,7 @@ namespace SimWorld.God.View
             int ticksGame,
             string dateLabel,
             string dateTimeLabel,
+            string dateShortLabel,
             float hourOfDay,
             CivilizationSummary civilization,
             IReadOnlyList<SettlementSummary> settlements,
@@ -69,6 +70,7 @@ namespace SimWorld.God.View
             TicksGame = ticksGame;
             DateLabel = dateLabel;
             DateTimeLabel = dateTimeLabel;
+            DateShortLabel = dateShortLabel;
             HourOfDay = hourOfDay;
             Civilization = civilization;
             Settlements = settlements;
@@ -113,6 +115,10 @@ namespace SimWorld.God.View
         /// which <see cref="DateLabel"/> alone cannot. Read off <see cref="TickManager.TicksAbs"/>, the
         /// calendar clock, like <see cref="HourOfDay"/>.</summary>
         public string DateTimeLabel { get; }
+
+        /// <summary>The short form a status bar shows — "15 Frosttide, 18h" (<see cref="GenDate.DateShortStringAt"/>)
+        /// — with <see cref="DateTimeLabel"/> left for its tooltip. Same clock as <see cref="DateTimeLabel"/>.</summary>
+        public string DateShortLabel { get; }
 
         /// <summary>
         /// The hour of the day, 0 up to but never reaching 24, with its fraction: 13.5 is half past one in
@@ -242,6 +248,7 @@ namespace SimWorld.God.View
                 ticks,
                 GenDate.DateReadoutStringAt(ticks, 0f),
                 GenDate.DateFullStringAt(ticksAbs, 0f),
+                GenDate.DateShortStringAt(ticksAbs, 0f),
                 GenDate.HourFloat(ticksAbs, 0f),
                 CivilizationSummary.From(god.Rollup, settlements.Count),
                 settlementSummaries,

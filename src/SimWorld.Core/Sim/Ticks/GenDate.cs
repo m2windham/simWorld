@@ -96,6 +96,19 @@ namespace SimWorld.Sim
             return "Day " + day.ToString(CultureInfo.InvariantCulture) + " of " + QuadrumLabel(QuadrumAt(absTicks, longitude)) + ", " + Year(absTicks, longitude).ToString(CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// The date as a status bar or a letter's corner reads it: "15 Frosttide, 18h". The year is left out
+        /// because a run lives inside a handful of them and the long form (<see cref="DateFullStringAt"/>)
+        /// already carries it for a tooltip; "Day … of" is left out because a number before a month name reads
+        /// as a day on any calendar, the way "15 March" does.
+        /// </summary>
+        public static string DateShortStringAt(long absTicks, float longitude)
+        {
+            int day = DayOfQuadrum(absTicks, longitude) + 1;
+            return day.ToString(CultureInfo.InvariantCulture) + " " + QuadrumLabel(QuadrumAt(absTicks, longitude)) + ", "
+                + HourOfDay(absTicks, longitude).ToString(CultureInfo.InvariantCulture) + "h";
+        }
+
         /// <summary>"13h" appended to the date readout.</summary>
         public static string DateFullStringAt(long absTicks, float longitude) =>
             DateReadoutStringAt(absTicks, longitude) + ", " + HourOfDay(absTicks, longitude).ToString(CultureInfo.InvariantCulture) + "h";

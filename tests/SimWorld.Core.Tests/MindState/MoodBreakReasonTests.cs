@@ -29,8 +29,9 @@ namespace SimWorld.Tests.MindState
 
             string reason = MoodBreakReason.For(p);
 
-            Assert.StartsWith(MoodBreakReason.Opening, reason);
-            Assert.Contains("Weighing on them most:", reason);
+            // The named thoughts are the reason; the fixed opener every break letter repeated is gone.
+            Assert.StartsWith(MoodBreakReason.Weighing, reason);
+            Assert.DoesNotContain(MoodBreakReason.Opening, reason);
             Assert.Contains("Ate it raw", reason);
             Assert.Contains("Slept on bare earth", reason);
             Assert.DoesNotContain("hearty", reason);
