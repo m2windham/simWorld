@@ -219,7 +219,33 @@ namespace SimWorld.Bench.Suites
             return "housing: housed " + housed + "/" + citizens + ", households " + households.Count + " [sizes " + string.Join(" ", sizes) + "]"
                 + ", going up " + SimWorld.Building.DwellingUtility.CountUnderway(map) + ", dorm beds " + dormBeds
                 + ", houses [" + string.Join(" ", houses) + "]"
-                + (unfinished.Any() ? "; unfinished " + string.Join(" | ", unfinished) : "");
+                + (unfinished.Any() ? "; unfinished " + string.Join(" | ", unfinished) : "")
+                + "; " + WoodLine(town, map) + "; " + JobsLine(town, map);
+        }
+
+        /// <summary>The town's logs: on the map, in the ledger, what it wants held (its sites' lack, its fires' want and
+        /// a season's burn), and the trees left to fell.</summary>
+        private static string WoodLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            ThingDef wood = SimWorld.Crafting.StuffDefOf.WoodLog;
+            int onMap = map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount);
+            int trees = map.listerThings.ThingsInGroup(Map.ThingRequestGroup.Plant)
+                .Count(t => t.def.plant != null && t.def.plant.IsTree && ReferenceEquals(t.def.plant.harvestedThingDef, wood));
+            return "wood map " + onMap + " ledger " + town.StoreCountOf(wood)
+                + " target " + SimWorld.Building.WoodStock.Target(map, wood)
+                + " (sites " + SimWorld.Building.WoodStock.SitesLack(map, wood)
+                + ", fuel " + SimWorld.Building.WorkGiver_ConstructChopWood.FuelWanted(map, wood)
+                + ", burn/day " + SimWorld.Building.WoodStock.DailyBurn(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
+                + "), trees " + trees;
+        }
+
+        /// <summary>What the town's citizens on the map are doing right now, by job.</summary>
+        private static string JobsLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            var jobs = map.mapPawns.AllPawnsSpawned.Where(p => p.Faction == town.faction)
+                .GroupBy(p => p.jobs?.curJob?.def.defName ?? "-").OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key + "x" + g.Count());
+            return "jobs " + string.Join(" ", jobs);
         }
 
         /// <summary>One unfinished house's parts, by kind: built, framed (with the share of work done and whether its
