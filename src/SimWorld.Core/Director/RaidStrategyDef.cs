@@ -88,6 +88,20 @@ namespace SimWorld.Director
             if (faction == null) throw new ArgumentNullException(nameof(faction));
             return faction.def.techLevel >= def.minTechLevel;
         }
+
+        /// <summary>
+        /// Whether this tactic is a raid shape chosen by the odds on arrival (<see cref="RaidShapes"/>) rather than
+        /// drawn up front by <c>IncidentWorker_RaidEnemy.ChooseStrategy</c>. False for the assault tactics.
+        /// </summary>
+        public virtual bool ChosenByOdds => false;
+
+        /// <summary>
+        /// The lord job that runs a band using this tactic on <paramref name="map"/> (RimWorld:
+        /// <c>RaidStrategyWorker.MakeLordJob</c>). An assault by default; a raid shape returns its own
+        /// (<see cref="RaidStrategyWorker_Shape"/>).
+        /// </summary>
+        public virtual SimWorld.AI.Group.LordJob MakeLordJob(Faction faction, SimWorld.Map.Map map, SimWorld.World.Settlement? settlement) =>
+            new SimWorld.AI.Group.LordJob_AssaultColony(faction);
     }
 
     /// <summary>Straight assault: the whole squad heads for the colony at once (RimWorld: <c>RimWorld.RaidStrategyWorker_ImmediateAttack</c>). No tech floor — every raiding faction can do this.</summary>

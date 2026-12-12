@@ -226,7 +226,9 @@ namespace SimWorld.Director
                         return false;
                     }
                 }
-                parms.location = Arrive(pawns, faction, map, LastRaidSettlement, Rand.Current, arriving?.side ?? -1, out SimWorld.AI.Group.Lord lord);
+                // What they came for, read from the odds now that the band stands at the edge (RaidShapes, backlog 82).
+                strategy = RaidShapes.Choose(strategy, faction, pawns, LastRaidSettlement, map, Rand.Current);
+                parms.location = Arrive(pawns, faction, map, LastRaidSettlement, Rand.Current, arriving?.side ?? -1, strategy, out SimWorld.AI.Group.Lord lord);
                 if (LastRaidSettlement != null)
                 {
                     parms.location.tile = LastRaidSettlement.tile;
@@ -295,6 +297,7 @@ namespace SimWorld.Director
                 // The band the watch reported is here: the true count now, against the scouts' estimate.
                 text = $"The war party seen coming from the {RaidForewarning.SideName(warned.side)} is here: {squad.ToLowerInvariant()} from {faction.name} has come for {where}"
                     + (warned.toldSize != raiders ? $" (the scouts said about {warned.toldSize})." : ".");
+                if (strategy.Worker.ChosenByOdds) text += " " + strategy.description;
             }
             else if (outcome == null)
             {
@@ -384,7 +387,7 @@ namespace SimWorld.Director
         private static RaidStrategyDef ChooseStrategy(Faction faction)
         {
             List<RaidStrategyDef> usable = DefDatabase<RaidStrategyDef>.AllDefsListForReading
-                .Where(s => s.Worker.CanUseWith(faction))
+                .Where(s => !s.Worker.ChosenByOdds && s.Worker.CanUseWith(faction))
                 .ToList();
             if (usable.Count == 0) return RaidStrategyDefOf.ImmediateAttack;
             return GenCollection.TryRandomElementByWeight((IReadOnlyList<RaidStrategyDef>)usable, s => s.selectionWeight, Rand.Current, out RaidStrategyDef picked)
@@ -424,7 +427,7 @@ namespace SimWorld.Director
         /// simplification: a raid arrived as one stack of pawns standing inside each other.
         /// </summary>
         private static Letters.EventLocation Arrive(IReadOnlyList<Pawn> pawns, Faction faction, Map.Map map,
-            SimWorld.World.Settlement? settlement, RandomStream rand, int side, out SimWorld.AI.Group.Lord lord)
+            SimWorld.World.Settlement? settlement, RandomStream rand, int side, RaidStrategyDef strategy, out SimWorld.AI.Group.Lord lord)
         {
             IntVec3 entry = FindEntryCell(map, faction, settlement, rand, side);
             // Where the god view marks it: the entry cell, and where each raider came in.
@@ -443,9 +446,9 @@ namespace SimWorld.Director
             // (RaidStrategyWorker.MakeLords): the squad becomes one Lord running LordJob_AssaultColony, whose
             // first toil hands every member the assault duty — and which, unlike the bare duty this used to
             // hand out, remembers how many it came with, so it can break and run (SimWorld.AI.Group.Lord).
-            // Every strategy gets the assault job: RimWorld's siege has a lord job of its own, and this port's
-            // Siege strategy has never behaved as anything but an assault.
-            lord = SimWorld.AI.Group.LordMaker.MakeNewLord(faction, new SimWorld.AI.Group.LordJob_AssaultColony(faction), map, pawns);
+            // The strategy makes the lord job (RaidStrategyWorker.MakeLordJob): an assault, or the raid shape the odds
+            // picked (RaidShapes). This port's Siege strategy still runs as an assault.
+            lord = SimWorld.AI.Group.LordMaker.MakeNewLord(faction, strategy.Worker.MakeLordJob(faction, map, settlement), map, pawns);
             return location;
         }
 
