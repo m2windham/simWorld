@@ -265,21 +265,6 @@ namespace SimWorld.Director
         }
 
         /// <summary>
-        /// Whether <paramref name="pawn"/> belongs to another people: carrying a faction that is not the player's and
-        /// either not on the civilization's roster at all (a rival camp's own) or held on it as an enemy
-        /// (<see cref="StorytellerDeathEvents.IsEnemyHeld"/>). A pawn with no faction, or a world with no player
-        /// faction, answers false: the question cannot be asked, and the old behaviour (count them) stands.
-        /// </summary>
-        internal static bool IsAnotherPeoplesDead(Pawn pawn)
-        {
-            Factions.Faction? theirs = pawn.Faction;
-            Factions.Faction? player = Find.FactionManager?.OfPlayer;
-            if (theirs == null || player == null || theirs.def.isPlayer || ReferenceEquals(theirs, player)) return false;
-            if (StorytellerDeathEvents.IsEnemyHeld(pawn)) return true;
-            return !StorytellerPawnEvents.IsCivilizationMember(pawn, allowDead: true);
-        }
-
-        /// <summary>
         /// Minimal, dedicated extension of the chronicle for a pawn's death (SimWorld hook, called by
         /// <see cref="FamilyManager.HandleDeath"/>): reuses <see cref="ChronicleEntry.incidentDefName"/> for a
         /// stable headline ("Death") and <see cref="ChronicleEntry.targetLabel"/> for who, the same way
@@ -293,15 +278,6 @@ namespace SimWorld.Director
         public void RecordDeath(Pawn pawn, DeathCause cause, string detail = "")
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
-
-            // Another people's dead are not ours (backlog 103). FamilyManager.HandleDeath reaches here for every
-            // death it deals, and it deals the deaths of rival camps too: a war band's losses, a camp our strike
-            // burned. Before this the six Red Kin killed in our own strike on their camp became our chronicle's
-            // "Worst day: 6 people died in a single day", beside a strike line that said "0 of ours dead". The
-            // strike and raid accounts already say how many of theirs fell; the death notification has already
-            // said whether this one was ours (StorytellerDeathEvents), and this asks the same question.
-            if (IsAnotherPeoplesDead(pawn)) return;
-
             string label = string.IsNullOrEmpty(detail) ? pawn.Label : pawn.Label + " (" + detail + ")";
 
             // Once per death, keyed on who died. Every death reaches here from the death notification
