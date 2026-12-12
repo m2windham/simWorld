@@ -1510,7 +1510,7 @@
         },
         {
           "id": "director.earthquakeinjury",
-          "label": "An earthquake hurts people only where a roof falls on them (quake-roof, 2026-11-28): a wall it brings down is a roof holder leaving the map, RoofCollapseCellsFinder drops the roof that wall alone held (beyond RoofMaxSupportDistance of any holder, or cut off from all), and RoofCollapserImmediate deals RimWorld's built-roof hit (15-30 Crush, top/outside) to whoever is under it. A bed that breaks under a standing roof hurts nobody (EarthquakeRoofTests). Deaths under the roof are credited to the quake from the ledger delta.",
+          "label": "An earthquake hurts people where what it brings down falls on them. A wall it brings down is a roof holder leaving the map: RoofCollapseCellsFinder drops the roof that wall alone held (beyond RoofMaxSupportDistance of any holder, or cut off from all), and RoofCollapserImmediate deals RimWorld's built-roof hit (15-30 Crush, top/outside) to whoever is under it (quake-roof, 2026-11-28). A wall of the town's own that falls may also strike whoever is beside it, on the trunk or a limb, harder for stone and earth than wood, likelier for someone lying down who cannot step clear (falling masonry; backlog 90 made it land: the blow went through Thing.TakeDamage, which leaves a pawn no injury, so ten playtest quakes of 23 to 155 structures each hurt no one; EarthquakeFallingMasonryTests). A bed that breaks under a standing roof with no wall falling beside it hurts nobody (EarthquakeRoofTests). Deaths are credited to the quake from the ledger delta.",
           "done": true
         },
         {
