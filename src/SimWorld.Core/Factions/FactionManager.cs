@@ -62,6 +62,7 @@ namespace SimWorld.Factions
                 tickSnapshot.Clear();
             }
 
+            BorderFriction.Tick(this);
             DiplomacyAI.Tick(this);
         }
 
