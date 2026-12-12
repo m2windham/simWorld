@@ -100,6 +100,9 @@ namespace SimWorld.Director
 
         /// <summary>A people that beats raids off is left alone for a while (<see cref="RaidReputation"/>).</summary>
         public RaidReputation raidReputation = new RaidReputation();
+
+        /// <summary>What allies owe each other: calls to arms, contingents away, help owed (<see cref="Factions.AllianceObligation"/>).</summary>
+        public Factions.AllianceObligation allyCalls = new Factions.AllianceObligation();
         public IncidentQueue incidentQueue = new IncidentQueue();
 
         /// <summary>Decides which chronicle entries are worth remembering as a moment (tracker item
@@ -198,6 +201,7 @@ namespace SimWorld.Director
             }
             if (civ != null) raidingSeason.SeasonTick(civ);
             if (civ != null) seasonDispatch.SeasonTick(civ);
+            if (civ is CivilizationTarget allied) allyCalls.CallTick(Find.TickManager.TicksGame, allied);
         }
 
         /// <summary>Executes a firing incident, recording it in the chronicle on success and always raising <see cref="IncidentFired"/>.</summary>
@@ -371,6 +375,10 @@ namespace SimWorld.Director
             RaidReputation? rr = raidReputation;
             Scribe_Deep.Look(ref rr, "raidReputation");
             raidReputation = rr ?? new RaidReputation();
+
+            Factions.AllianceObligation? ac = allyCalls;
+            Scribe_Deep.Look(ref ac, "allyCalls");
+            allyCalls = ac ?? new Factions.AllianceObligation();
 
             IncidentQueue? q = incidentQueue;
             Scribe_Deep.Look(ref q, "incidentQueue");

@@ -74,6 +74,10 @@ namespace SimWorld.Factions
         /// <summary><see cref="Sim.TickManager.TicksGame"/> at signing.</summary>
         public int startTick;
 
+        /// <summary>The tick this treaty was ended early, or -1: an alliance whose call to arms went unanswered
+        /// ends on the day faith was broken (<see cref="AllianceObligation"/>). The record stays as history.</summary>
+        public int endTick = -1;
+
         /// <summary>For Scribe's deep-load construction.</summary>
         public Treaty()
         {
@@ -89,7 +93,8 @@ namespace SimWorld.Factions
         public int ExpiresAtTick => startTick + def.durationDays * GenDate.TicksPerDay;
 
         /// <summary>Still in force at <paramref name="atTick"/>: permanent (durationDays &lt;= 0) or not yet past <see cref="ExpiresAtTick"/>.</summary>
-        public bool IsActive(int atTick) => def.durationDays <= 0 || atTick < ExpiresAtTick;
+        public bool IsActive(int atTick) =>
+            (endTick < 0 || atTick < endTick) && (def.durationDays <= 0 || atTick < ExpiresAtTick);
 
         public void ExposeData()
         {
@@ -97,6 +102,7 @@ namespace SimWorld.Factions
             Scribe_Defs.Look(ref d, "def");
             def = d!;
             Scribe_Values.Look(ref startTick, "startTick", 0);
+            Scribe_Values.Look(ref endTick, "endTick", -1);
         }
 
         public override string ToString() => def?.defName + "@" + startTick;
