@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 
 using SimWorld.Building;
+using SimWorld.Factions;
 using SimWorld.Health;
 using SimWorld.Letters;
 using SimWorld.Pawns;
@@ -53,6 +54,16 @@ namespace SimWorld.Director
             if (pawn == null) return false;
 
             bool ours = StorytellerPawnEvents.IsCivilizationMember(pawn, allowDead: true);
+
+            // A raider held among our people (taken in a raid, kept on our roster) who dies of the wounds they came
+            // with is not one of ours: a town that buries an enemy prisoner does not count it among its own dead
+            // (backlog 101/103). Before this the year's worst day read "3 people died in a single day" while the raid
+            // account beside it said "We lost nobody". Their death still goes in the chronicle, as what it is.
+            if (ours && IsEnemyHeld(pawn))
+            {
+                ours = false;
+                Find.Storyteller.RecordChronicle("Captive died: " + pawn.Label + " of " + pawn.Faction!.name + " died in our keeping.");
+            }
 
             SendDeathLetter(pawn, dinfo, culprit);
 
@@ -187,6 +198,17 @@ namespace SimWorld.Director
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="pawn"/> belongs to a people at enmity with the player's own, whatever roster it
+        /// stands on. Read from the dead pawn's own faction, which a death leaves in place.
+        /// </summary>
+        internal static bool IsEnemyHeld(Pawn pawn)
+        {
+            Faction? theirs = pawn.Faction;
+            Faction? player = Find.FactionManager?.OfPlayer;
+            return theirs != null && player != null && !theirs.def.isPlayer && theirs.HostileTo(player);
         }
 
         private static void SendDeathLetter(Pawn pawn, DamageInfo? dinfo, Hediff? culprit)

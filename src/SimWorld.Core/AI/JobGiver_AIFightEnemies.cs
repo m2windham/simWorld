@@ -52,7 +52,7 @@ namespace SimWorld.AI
         /// <summary>The enemy to go for; overridden by <see cref="JobGiver_Manhunter"/>, which has already
         /// decided.</summary>
         protected virtual Pawn? FindTarget(Pawn pawn) =>
-            AttackTargetFinder.BestAttackTarget(pawn, CombatPostureUtility.TargetAcquireRadiusFor(pawn));
+            AttackTargetFinder.BestAttackTarget(pawn, CombatPostureUtility.TargetAcquireRadiusFor(pawn), Group.LordJob_CattleRaid.FightValidator(pawn));
     }
 
     /// <summary>

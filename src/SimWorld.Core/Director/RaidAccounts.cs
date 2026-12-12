@@ -26,6 +26,9 @@ namespace SimWorld.Director
 
         /// <summary>Every one of them fell.</summary>
         AllFell,
+
+        /// <summary>Did what it came for (a raid shape: the herd, a straggler, the fields) and left in good order.</summary>
+        Withdrew,
     }
 
     /// <summary>One raid on the watched town, from the moment it lands until its account is written.</summary>
@@ -54,6 +57,9 @@ namespace SimWorld.Director
         public bool beatenOff;
         public string renown = "";
 
+        /// <summary>What a raid shape took or burned, as a sentence (RaidShapes, backlog 82); empty for an assault.</summary>
+        public string taken = "";
+
         public void ExposeData()
         {
             Scribe_References.Look(ref faction, "faction");
@@ -80,6 +86,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref livestock, "livestock");
             Scribe_Values.Look(ref beatenOff, "beatenOff");
             Scribe_Values.Look(ref renown, "renown", "");
+            Scribe_Values.Look(ref taken, "taken", "");
         }
     }
 
@@ -175,7 +182,7 @@ namespace SimWorld.Director
         /// The band of <paramref name="lord"/> has left the map, or fallen to the last man. Returns false when no
         /// account is open for it (a raid posed without a settlement), so the caller tells the town itself.
         /// </summary>
-        public bool Notify_BandGone(Lord lord, RaidEnding ending, int fell, int livestock, bool beatenOff, string? renown)
+        public bool Notify_BandGone(Lord lord, RaidEnding ending, int fell, int livestock, bool beatenOff, string? renown, string? taken = null)
         {
             RaidAccount? account = For(lord);
             if (account == null) return false;
@@ -186,6 +193,7 @@ namespace SimWorld.Director
             account.livestock = livestock;
             account.beatenOff = beatenOff;
             account.renown = renown ?? "";
+            account.taken = taken ?? "";
             return true;
         }
 
@@ -343,7 +351,7 @@ namespace SimWorld.Director
             lastFaction = faction;
             lastClosedTick = now;
             lateWatched = a.watched.FindAll(p => p != null && !p.Dead);
-            LetterDef def = a.deadCount > 0 || a.livestock > 0
+            LetterDef def = a.deadCount > 0 || a.livestock > 0 || a.taken.Length > 0
                 ? LetterDefOf.NegativeEvent
                 : a.beatenOff ? LetterDefOf.PositiveEvent : LetterDefOf.NeutralEvent;
             Find.Storyteller?.RecordChronicle("Raid ended: " + Name(faction) + " at " + Where(a) + ", " + a.came + " came, "
@@ -372,6 +380,7 @@ namespace SimWorld.Director
 
             if (a.livestock > 0)
                 sb.Append(" They drove off ").Append(a.livestock == 1 ? "one head" : a.livestock + " head").Append(" of livestock as they went.");
+            if (!string.IsNullOrEmpty(a.taken)) sb.Append(' ').Append(a.taken);
             if (!string.IsNullOrEmpty(a.renown)) sb.Append(' ').Append(a.renown);
             if (!string.IsNullOrEmpty(avenged)) sb.Append(' ').Append(avenged);
             else if (blood != null && a.faction != null && a.deadCount > 0)
@@ -392,6 +401,10 @@ namespace SimWorld.Director
                     return Capital(fell) + " and the rest broke and ran.";
                 case RaidEnding.AllFell:
                     return a.came == 1 ? "The raider fell." : "Every one of them fell.";
+                case RaidEnding.Withdrew:
+                    int gone = Math.Max(1, (a.bandGoneTick - a.openTick) / GenDate.TicksPerHour);
+                    return "They were in and gone within " + gone + (gone == 1 ? " hour" : " hours") + ", and "
+                        + (a.raidersFell <= 0 ? "none of them fell." : (a.raidersFell == 1 ? "one" : a.raidersFell.ToString(CultureInfo.InvariantCulture)) + " of them fell.");
                 case RaidEnding.GaveUp:
                     int hours = Math.Max(1, (a.bandGoneTick - a.openTick) / GenDate.TicksPerHour);
                     return "They held the field for " + hours + (hours == 1 ? " hour" : " hours") + ", lost "

@@ -34,7 +34,8 @@ namespace SimWorld.Tests.Factions
         {
             Assert.Empty(Content.Result.Errors);
             Assert.Equal(3, DefDatabase<PawnGroupKindDef>.DefCount);
-            Assert.Equal(2, DefDatabase<RaidStrategyDef>.DefCount);
+            // Two ways of attacking, plus the three raid shapes chosen by the odds (Director/RaidShapes.cs).
+            Assert.Equal(2, DefDatabase<RaidStrategyDef>.AllDefsListForReading.Count(s => !s.Worker.ChosenByOdds));
             Assert.NotNull(PawnGroupKindDefOf.Combat);
             Assert.NotNull(RaidStrategyDefOf.ImmediateAttack);
 

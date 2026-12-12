@@ -105,12 +105,17 @@
     </root>
   </QuestScriptDef>
 
+  <!--
+    Retired from the storyteller's draw (weight 0, backlog 85): it asked nothing and paid 200 silver, which is not a
+    decision. The lost caravan now comes as Quest_SearchParty (Quests_Choices.xml), which sends people. Kept as the
+    plain delay-then-reward script the quest machinery's own tests run.
+  -->
   <QuestScriptDef>
     <defName>Quest_LostCaravan</defName>
     <label>lost caravan</label>
     <description>A caravan lost on the road offers a reward for its rescue.</description>
     <nameTemplate>Lost caravan</nameTemplate>
-    <rootSelectionWeight>1.0</rootSelectionWeight>
+    <rootSelectionWeight>0</rootSelectionWeight>
     <rootMinPoints>0</rootMinPoints>
     <rootMaxPoints>99999</rootMaxPoints>
     <minRefireDays>6</minRefireDays>

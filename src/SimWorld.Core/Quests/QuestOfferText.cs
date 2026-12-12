@@ -24,12 +24,12 @@ namespace SimWorld.Quests
             string sender = QuestOfferTerms.SenderText(quest);
             if (sender.Length > 0) lines.Add("From: " + sender + ".");
             lines.Add(asked);
-            // Refugees at the gate name their own terms off the town's stores (lane L6, RefugeeTerms).
-            QuestPart_Refugees? refugees = RefugeeTerms.Of(quest);
-            lines.Add("Asks: " + (refugees != null ? RefugeeTerms.AsksText(refugees) : QuestOfferTerms.AsksText(quest)) + ".");
+            // A part that names its own terms (refugees, a search party, a ransom: IQuestOfferTermsPart) is read
+            // through QuestOfferTerms, the same reader the god view uses.
+            lines.Add("Asks: " + QuestOfferTerms.AsksText(quest) + ".");
             lines.Add("Reward: " + RewardLine(quest) + ".");
-            lines.Add("Risk: " + (refugees != null ? RefugeeTerms.RiskText(refugees) : QuestOfferTerms.RiskText(quest)) + ".");
-            lines.Add("If you refuse: " + (refugees != null ? RefugeeTerms.IfRefusedText(refugees) : QuestOfferTerms.IfRefusedText(quest)) + ".");
+            lines.Add("Risk: " + QuestOfferTerms.RiskText(quest) + ".");
+            lines.Add("If you refuse: " + QuestOfferTerms.IfRefusedText(quest) + ".");
             if (quest.ticksUntilAcceptanceExpiry > 0)
             {
                 lines.Add("The offer stands for " + GenDate.ToStringTicksToPeriod(quest.ticksUntilAcceptanceExpiry) + ".");
@@ -48,8 +48,8 @@ namespace SimWorld.Quests
             // A tribute pays in a truce, not in reward parts; say what it buys (lane L6, TributeOfferTerms).
             string truce = TributeOfferTerms.RewardText(quest);
             if (truce.Length > 0) return truce;
-            QuestPart_Refugees? refugees = RefugeeTerms.Of(quest);
-            if (refugees != null) return RefugeeTerms.RewardText(refugees);
+            IQuestOfferTermsPart? terms = QuestOfferTerms.Terms(quest);
+            if (terms != null) return terms.OfferRewardText;
             string reward = RewardText(quest.PromisedRewards);
             if (reward == "nothing") return reward;
             int after = QuestOfferTerms.RewardTicksAfterAcceptance(quest);

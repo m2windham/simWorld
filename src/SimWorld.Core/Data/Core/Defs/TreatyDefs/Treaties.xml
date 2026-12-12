@@ -33,11 +33,12 @@
   <TreatyDef>
     <defName>Alliance</defName>
     <label>alliance</label>
-    <description>A lasting non-aggression and trade pact between two civilizations that trust each other.</description>
+    <description>A lasting non-aggression and trade pact between two civilizations that trust each other. It binds both ways: when an ally is attacked it calls on us to send fighters, or silver in their place, and refusing ends the alliance.</description>
     <nonAggression>true</nonAggression>
     <tradeAccess>true</tradeAccess>
     <tradeAccessPriceGain>0.15</tradeAccessPriceGain>
-    <!-- Permanent: a real alliance is not on a countdown the way the lesser two pacts are. -->
+    <!-- Permanent: a real alliance is not on a countdown the way the lesser two pacts are. It is kept, though, by
+         answering the ally's calls to arms (Factions.AllianceObligation); one refused ends it (Treaty.endTick). -->
     <durationDays>0</durationDays>
     <signingGoodwill>30</signingGoodwill>
     <!-- "Two civilizations that trust each other": above where goodwill settles on its own (Factions.xml's

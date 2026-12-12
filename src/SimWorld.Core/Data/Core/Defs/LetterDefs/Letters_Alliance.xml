@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    An ally's call to arms (Factions.AllianceObligation, backlog 83). Its own file and its own def (CLAUDE.md, "add a
+    file rather than edit a shared one"): a choice letter with three answers (send fighters, pay in their place,
+    refuse), so a host can draw it apart from a quest offer, and so a fold never holds it back.
+  -->
+
+  <LetterDef>
+    <defName>AllyCall</defName>
+    <label>call to arms</label>
+    <description>An ally under attack calls on us to keep the alliance: send fighters, pay in their place, or refuse.</description>
+    <letterClass>SimWorld.Letters.ChoiceLetter</letterClass>
+  </LetterDef>
+
+</Defs>

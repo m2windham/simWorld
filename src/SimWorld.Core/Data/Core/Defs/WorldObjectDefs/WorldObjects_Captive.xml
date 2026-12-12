@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    One of the player's people held by a hostile people (Quests.CaptiveHold; backlog 85, the ransom choice). Its own
+    file: DefLoader.AddDirectory loads every XML file under a Def folder, so additive content edits no shared file.
+  -->
+
+  <WorldObjectDef>
+    <defName>CaptiveHold</defName>
+    <label>captive</label>
+    <worldObjectClass>SimWorld.Quests.CaptiveHold</worldObjectClass>
+  </WorldObjectDef>
+
+</Defs>

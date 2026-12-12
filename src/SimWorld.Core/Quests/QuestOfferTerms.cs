@@ -44,6 +44,9 @@ namespace SimWorld.Quests
         /// kind — a solo start has no rivals — or the quest names no sender.</summary>
         public static Faction? Sender(Quest quest)
         {
+            IQuestOfferTermsPart? terms = Terms(quest);
+            if (terms != null) return terms.OfferSender;
+
             // A demand names its own demander, one faction among perhaps several of its kind: the offer is from
             // that one, the same faction the reprisal would come from.
             QuestPart_Tribute? demand = Demand(quest);
@@ -62,12 +65,26 @@ namespace SimWorld.Quests
         /// ("an outlander civilization"); "" when the quest names no sender.</summary>
         public static string SenderText(Quest quest)
         {
+            IQuestOfferTermsPart? terms = Terms(quest);
+            if (terms != null) return terms.OfferSenderText;
             Faction? sender = Sender(quest);
             if (sender != null && sender.name.Length > 0) return sender.name;
             string? defName = SenderFactionDefName(quest);
             FactionDef? def = defName != null ? DefDatabase<FactionDef>.GetNamedSilentFail(defName) : null;
             if (def == null || string.IsNullOrEmpty(def.label)) return "";
             return Article(def.label) + " " + def.label;
+        }
+
+        /// <summary>The part that names the offer's own terms (refugees, a search party, a ransom), or null when the
+        /// terms are read off the quest's demand and reward parts (<see cref="IQuestOfferTermsPart"/>).</summary>
+        public static IQuestOfferTermsPart? Terms(Quest quest)
+        {
+            if (quest == null) return null;
+            foreach (QuestPart part in quest.PartsListForReading)
+            {
+                if (part is IQuestOfferTermsPart terms) return terms;
+            }
+            return null;
         }
 
         /// <summary>The first demand the quest makes, or null when it asks nothing.</summary>
@@ -83,6 +100,8 @@ namespace SimWorld.Quests
         /// <summary>Silver the demand asks for, rounded as <see cref="QuestPart_Tribute"/> rounds it; 0 with no demand.</summary>
         public static int SilverDemanded(Quest quest)
         {
+            IQuestOfferTermsPart? terms = Terms(quest);
+            if (terms != null) return terms.OfferSilverAsked;
             QuestPart_Tribute? demand = Demand(quest);
             return demand == null ? 0 : (int)System.Math.Round(demand.silverDemanded, System.MidpointRounding.AwayFromZero);
         }
@@ -122,6 +141,8 @@ namespace SimWorld.Quests
         /// </summary>
         public static string AsksText(Quest quest)
         {
+            IQuestOfferTermsPart? terms = Terms(quest);
+            if (terms != null) return terms.OfferAsksText;
             QuestPart_Tribute? demand = Demand(quest);
             if (demand == null) return "nothing";
             int silver = SilverDemanded(quest);
@@ -141,6 +162,8 @@ namespace SimWorld.Quests
         /// </summary>
         public static string RiskText(Quest quest)
         {
+            IQuestOfferTermsPart? terms = Terms(quest);
+            if (terms != null) return terms.OfferRiskText;
             QuestPart_Tribute? demand = Demand(quest);
             if (demand != null)
             {
@@ -217,6 +240,8 @@ namespace SimWorld.Quests
         /// </summary>
         public static string IfRefusedText(Quest quest)
         {
+            IQuestOfferTermsPart? terms = Terms(quest);
+            if (terms != null) return terms.OfferIfRefusedText;
             QuestPart_Tribute? demand = Demand(quest);
             string reprisal = demand != null ? Reprisal(quest, demand) : "";
             string text = reprisal.Length > 0 ? reprisal + "; ignoring the offer counts as refusing" : "nothing happens";

@@ -26,7 +26,7 @@ namespace SimWorld.Quests
     /// Not in RimWorld in this shape (its refugee quests are hospitality with a payout); the shape is the arc's: a
     /// town that grows by choosing whom to feed.
     /// </summary>
-    public sealed class QuestPart_Refugees : QuestPart
+    public sealed class QuestPart_Refugees : QuestPart, IQuestOfferTermsPart
     {
         /// <summary>The chronicle line's prefix, so a reader can find every answer to such an offer.</summary>
         public const string ChroniclePrefix = "Refugees: ";
@@ -117,6 +117,21 @@ namespace SimWorld.Quests
                 text = RefugeeTerms.TakenInText(town, Arrived, daysBefore, daysAfter),
             });
         }
+
+        // The offer's terms (IQuestOfferTermsPart), read off the town's stores as they stand (RefugeeTerms).
+        Factions.Faction? IQuestOfferTermsPart.OfferSender => null;
+
+        string IQuestOfferTermsPart.OfferSenderText => "";
+
+        int IQuestOfferTermsPart.OfferSilverAsked => 0;
+
+        string IQuestOfferTermsPart.OfferAsksText => RefugeeTerms.AsksText(this);
+
+        string IQuestOfferTermsPart.OfferRewardText => RefugeeTerms.RewardText(this);
+
+        string IQuestOfferTermsPart.OfferRiskText => RefugeeTerms.RiskText(this);
+
+        string IQuestOfferTermsPart.OfferIfRefusedText => RefugeeTerms.IfRefusedText(this);
 
         public override void ExposeData()
         {

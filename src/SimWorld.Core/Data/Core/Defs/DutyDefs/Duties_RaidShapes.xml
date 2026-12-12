@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The duties of the raid shapes (backlog 82; SimWorld.AI.Group.LordJob_RaidShape and its kinds), bound by
+    SimWorld.AI.Group.RaidShapeDutyDefOf. As for the assault, the fight tier sits above every duty in the think tree,
+    so a raider on any of these still fights whoever comes at him; these say only where he goes when nobody does.
+  -->
+
+  <!-- Wait where you stand, hidden: for dark, for a straggler, for the moment. -->
+  <DutyDef>
+    <defName>RaidLurk</defName>
+    <thinkNode Class="SimWorld.AI.JobGiver_RaidLurk" />
+  </DutyDef>
+
+  <!-- Go among the town's herd, and hold there. -->
+  <DutyDef>
+    <defName>RaidRoundUpHerd</defName>
+    <thinkNode Class="SimWorld.AI.ThinkNode_Priority">
+      <subNodes>
+        <li Class="SimWorld.AI.JobGiver_GoToHerd" />
+        <li Class="SimWorld.AI.JobGiver_RaidLurk" />
+      </subNodes>
+    </thinkNode>
+  </DutyDef>
+
+  <!-- Stalk whoever of the town is outside its home area; lie in wait while nobody is. -->
+  <DutyDef>
+    <defName>RaidAmbush</defName>
+    <thinkNode Class="SimWorld.AI.ThinkNode_Priority">
+      <subNodes>
+        <li Class="SimWorld.AI.JobGiver_StalkStraggler" />
+        <li Class="SimWorld.AI.JobGiver_RaidLurk" />
+      </subNodes>
+    </thinkNode>
+  </DutyDef>
+
+  <!-- Put a torch to the nearest standing crop not yet alight. -->
+  <DutyDef>
+    <defName>RaidBurnFields</defName>
+    <thinkNode Class="SimWorld.AI.ThinkNode_Priority">
+      <subNodes>
+        <li Class="SimWorld.AI.JobGiver_TorchCrop" />
+        <li Class="SimWorld.AI.JobGiver_RaidLurk" />
+      </subNodes>
+    </thinkNode>
+  </DutyDef>
+
+</Defs>

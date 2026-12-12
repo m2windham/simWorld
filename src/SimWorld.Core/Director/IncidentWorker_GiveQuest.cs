@@ -63,6 +63,9 @@ namespace SimWorld.Director
             int now = Find.TickManager.TicksGame;
             foreach (QuestScriptDef d in DefDatabase<QuestScriptDef>.AllDefsListForReading)
             {
+                // Weight 0 is a script the draw never offers (a ransom follows its capture; the old lost caravan is
+                // retired), so it must not keep this incident fireable either.
+                if (d.rootSelectionWeight <= 0f) continue;
                 if (parms.points < d.rootMinPoints || parms.points > d.rootMaxPoints) continue;
                 if (!Find.QuestManager.CanFire(d, now)) continue;
                 if (!d.CanRun(parms.points)) continue;
