@@ -561,10 +561,14 @@ namespace SimWorld.Director
             string people = toll.PeopleKnown ? " " + toll.PeopleText() : "";
             string text = watched
                 ? "An earthquake tears through " + where + ". " + fell + people
-                : "Word reaches you late: an earthquake struck " + where + ". " + fell + people;
+                : Letters.Letter.LatePrefix + "an earthquake struck " + where + ". " + fell + people;
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Earthquake: " + where, text, LetterDefOf.NegativeEvent);
-            if (letter != null) letter.location = location;
+            if (letter != null)
+            {
+                letter.location = location;
+                letter.reportedLate = !watched;
+            }
         }
     }
 }

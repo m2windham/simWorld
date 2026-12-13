@@ -307,7 +307,7 @@ namespace SimWorld.Director
             else
             {
                 string ending = outcome.Value.Repelled ? "The settlement held." : "They broke in.";
-                text = $"Word reaches you late: {squad.ToLowerInvariant()} from {faction.name} fell on {where} while your attention was elsewhere. "
+                text = Letters.Letter.LatePrefix + $"{squad.ToLowerInvariant()} from {faction.name} fell on {where}. "
                     + $"{ending} Dead: {outcome.Value.TotalLivesLost} of the settlement, {outcome.Value.RaidersKilled} of the raiders."
                     + after;
             }
@@ -316,7 +316,22 @@ namespace SimWorld.Director
             if (!string.IsNullOrEmpty(why)) text += "\n\n" + why;
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Raid: " + where, text, LetterDefOf.ThreatBig, LoadIdsOf(present));
-            if (letter != null) letter.location = location;
+            if (letter != null)
+            {
+                letter.location = location;
+                letter.reportedLate = outcome != null;
+                letter.subjectDefName = faction.def?.defName;
+                letter.headline = Headline(raiders, faction);
+                letter.cause = string.IsNullOrEmpty(why) ? null : why;
+            }
+        }
+
+        /// <summary>A raid letter in a line: "7 raiders from the Ashfell", "A lone raider from the Ashfell". The
+        /// count is the true one; the scouts' guess stays in the text.</summary>
+        internal static string Headline(int raiders, Faction faction)
+        {
+            string squad = raiders == 1 ? "A lone raider" : $"{raiders} raiders";
+            return string.IsNullOrEmpty(faction.name) ? squad : squad + " from " + faction.name;
         }
 
         /// <summary>The civilization's settlement at <paramref name="tile"/>, or null if none stands there now.</summary>
