@@ -107,13 +107,16 @@ namespace SimWorld.Economy
             if (game == null) return;
             IReadOnlyList<Settlement> towns = game.CivilizationTarget.Settlements;
             int hungry = 0;
+            // Grain bought in a dearth comes in before the day's reading, so the reading counts it (backlog 122).
+            GrainPurchase.DeliverAndPrune();
             for (int i = 0; i < towns.Count; i++)
             {
                 Map.Map? map = towns[i].InteriorMap;
                 if (map == null) continue;
                 // The reckoning first: a short harvest found today keeps the day's recovery out of the letters.
                 HarvestReckoning.RunDay(towns[i], map);
-                RunDay(towns[i], map);
+                Reading r = RunDay(towns[i], map);
+                GrainPurchase.TryOrder(towns[i], map, r);
                 hungry += Hungry(towns[i]);
             }
             // The year's own count of its hunger, so its letter cannot call a famine year quiet (backlog 126).
@@ -611,6 +614,8 @@ namespace SimWorld.Economy
             {
                 levers.Add("Buy food from the next caravan that comes, if the town has silver for it.");
             }
+            string? grain = GrainPurchase.LeverLine(settlement, HuntingInitiative.NutritionEatenPerDay(settlement, map));
+            if (grain != null) levers.Add(grain);
             levers.Add("The hunters already go out on their own once the stores fall under " + Days(HuntingTuning.DaysOfFoodWanted) + ".");
             return levers;
         }
