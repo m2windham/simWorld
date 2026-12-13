@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 
 using SimWorld.Director;
+using SimWorld.Map;
 using SimWorld.Sim;
 
 namespace SimWorld.Alerts
@@ -19,10 +20,28 @@ namespace SimWorld.Alerts
 
         public override string DefaultLabel => "War party coming";
 
-        public override AlertReport GetReport(AlertContext context) =>
-            Coming(context.SettlementTile, Find.TickManager.TicksGame).Count > 0
-                ? AlertReport.ActiveWithoutCulprits
-                : AlertReport.Inactive;
+        /// <summary>Up while any band is coming, pointing at the middle of each edge the watch named (one cell per
+        /// side, in the order the bands were sighted) so the host can show where to look and where to stand.</summary>
+        public override AlertReport GetReport(AlertContext context)
+        {
+            List<PendingWarParty> coming = Coming(context.SettlementTile, Find.TickManager.TicksGame);
+            if (coming.Count == 0) return AlertReport.Inactive;
+            List<IntVec3> cells = EdgeCells(coming, context.Map);
+            return cells.Count > 0 ? AlertReport.AtCells(cells) : AlertReport.ActiveWithoutCulprits;
+        }
+
+        /// <summary>The middle of each map edge these bands were seen coming from, each side once; none for a band
+        /// whose side is not known.</summary>
+        public static List<IntVec3> EdgeCells(IReadOnlyList<PendingWarParty> coming, Map.Map? map)
+        {
+            var cells = new List<IntVec3>();
+            foreach (PendingWarParty p in coming)
+            {
+                IntVec3? cell = RaidForewarning.EdgeMiddle(p.side, map);
+                if (cell.HasValue && !cells.Contains(cell.Value)) cells.Add(cell.Value);
+            }
+            return cells;
+        }
 
         public override string GetLabel(AlertContext context, AlertReport report)
         {

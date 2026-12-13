@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 
 using SimWorld.Alerts;
+using SimWorld.Map;
 
 namespace SimWorld.God.View
 {
@@ -13,7 +14,7 @@ namespace SimWorld.God.View
     {
         internal AlertView(
             string defName, string label, string explanation, AlertPriority priority, int settlementTile,
-            IReadOnlyList<int> culpritThingIds)
+            IReadOnlyList<int> culpritThingIds, IReadOnlyList<IntVec3>? cells = null)
         {
             DefName = defName;
             Label = label;
@@ -21,6 +22,7 @@ namespace SimWorld.God.View
             Priority = priority;
             SettlementTile = settlementTile;
             CulpritThingIds = culpritThingIds;
+            Cells = cells ?? System.Array.Empty<IntVec3>();
         }
 
         /// <summary>RimWorld's alert class name, e.g. <c>Alert_LowFood</c> — stable across saves and builds.
@@ -44,6 +46,12 @@ namespace SimWorld.God.View
         /// for an alert about the settlement as a whole (low food).</summary>
         public IReadOnlyList<int> CulpritThingIds { get; }
 
+        /// <summary>Cells on that settlement's map the alert points at when nobody is there to select yet: the middle
+        /// of the edge a sighted war party will come in by (<see cref="Alert_WarPartyComing"/>). Empty for an alert
+        /// whose culprits are its places, or one about the settlement as a whole. Values, like
+        /// <see cref="EventLocationView.Cell"/>, so the host can pan to it and mark it.</summary>
+        public IReadOnlyList<IntVec3> Cells { get; }
+
         internal static List<AlertView> ActiveNow()
         {
             List<ActiveAlert> active = AlertsReadout.ActiveAlerts();
@@ -61,7 +69,8 @@ namespace SimWorld.God.View
                     a.Alert.GetExplanation(a.Context, a.Report),
                     a.Alert.Priority,
                     a.Context.SettlementTile,
-                    ids));
+                    ids,
+                    a.Report.Cells.Count == 0 ? null : new List<IntVec3>(a.Report.Cells)));
             }
             return views;
         }

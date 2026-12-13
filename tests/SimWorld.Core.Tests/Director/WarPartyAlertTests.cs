@@ -108,5 +108,36 @@ namespace SimWorld.Tests.Director
             p.toldArriveTick = 4000;
             Assert.Equal(4000, p.ToldArriveTick);
         }
+
+        [Fact]
+        public void The_alert_points_at_the_middle_of_each_edge_the_watch_named()
+        {
+            var map = new global::SimWorld.Map.Map(50, 40, global::SimWorld.Map.TerrainDefOf.Soil);
+            var bands = new[]
+            {
+                new PendingWarParty { side = 0 },
+                new PendingWarParty { side = 3 },
+                new PendingWarParty { side = 0 },
+                new PendingWarParty { side = -1 },
+            };
+            var cells = Alert_WarPartyComing.EdgeCells(bands, map);
+            Assert.Equal(new[] { new global::SimWorld.Map.IntVec3(0, 0, 19), new global::SimWorld.Map.IntVec3(24, 0, 39) }, cells);
+            Assert.Equal(new global::SimWorld.Map.IntVec3(49, 0, 19), RaidForewarning.EdgeMiddle(1, map));
+            Assert.Equal(new global::SimWorld.Map.IntVec3(24, 0, 0), RaidForewarning.EdgeMiddle(2, map));
+            Assert.Null(RaidForewarning.EdgeMiddle(-1, map));
+            Assert.Null(RaidForewarning.EdgeMiddle(0, null));
+        }
+
+        [Fact]
+        public void An_alert_about_places_is_up_only_with_a_place()
+        {
+            Assert.False(AlertReport.AtCells(null).Active);
+            Assert.False(AlertReport.AtCells(new global::SimWorld.Map.IntVec3[0]).Active);
+            AlertReport at = AlertReport.AtCells(new[] { new global::SimWorld.Map.IntVec3(0, 0, 5) });
+            Assert.True(at.Active);
+            Assert.Empty(at.Culprits);
+            Assert.Single(at.Cells);
+            Assert.Empty(AlertReport.ActiveWithoutCulprits.Cells);
+        }
     }
 }
