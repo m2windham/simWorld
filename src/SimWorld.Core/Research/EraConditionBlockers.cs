@@ -103,12 +103,13 @@ namespace SimWorld.Research
             }
             if (planned > built) return new EraConditionBlocker(name + " is going up", null, "building:planned");
 
-            string lever = name + " can be ordered built at any time";
+            string lever = name + " can be placed from the town's build menu";
             if (thing.defName == SettlementWorkshops.SmithyDefName)
             {
-                // SettlementWorkshops raises the smithy only once a citizen lacks what one of its recipes makes.
+                // SettlementWorkshops lays out the smithy the age asks for (AgeAsksFor, backlog 114) the next time
+                // it plans the town's workshops, so "none is planned" lasts only until then.
                 return new EraConditionBlocker(
-                    "none is planned: the town raises a smithy only once someone lacks the arms or tools it makes",
+                    "none is planned yet: the town lays out the age's smithy when it next plans its workshops",
                     lever, "building:unwanted");
             }
             return new EraConditionBlocker("none is planned", lever, "building:unplanned");
@@ -353,7 +354,7 @@ namespace SimWorld.Research
             {
                 return planned
                     ? new EraConditionBlocker("a " + plantName + " is going up", null, "power:planned")
-                    : new EraConditionBlocker("no " + plantName + " stands", "a " + plantName + " can be ordered built at any time", "power:none");
+                    : new EraConditionBlocker("no " + plantName + " stands", "a " + plantName + " can be placed from the town's build menu", "power:none");
             }
             if (!fuelled) return new EraConditionBlocker("the " + plantName + " has no fuel", null, "power:fuel");
             for (int s = 0; s < context.Settlements.Count; s++)
@@ -534,7 +535,7 @@ namespace SimWorld.Research
     /// <summary>
     /// The cause of an unmet era condition and the lever that starts it, in plain words a status line can carry
     /// after the reading: <see cref="Blocker"/> reads "waits on Electricity research (not the research focus)",
-    /// <see cref="Lever"/> reads "a smithy can be ordered built at any time". Either may be null.
+    /// <see cref="Lever"/> reads "a smithy can be placed from the town's build menu". Either may be null.
     /// </summary>
     public readonly struct EraConditionBlocker
     {

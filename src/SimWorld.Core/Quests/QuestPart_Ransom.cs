@@ -87,7 +87,7 @@ namespace SimWorld.Quests
             }
 
             paid = true;
-            handedOver = handOver.Description;
+            handedOver = TributeBurden.ReceiptText(handOver.Description, ransom, handOver.Total);
             hold.Ransom();
             Find.Storyteller.RecordChronicle(RansomTerms.ChroniclePrefix + captiveName + " ransomed from " + captorName
                 + " for " + handedOver + ".");
@@ -117,7 +117,7 @@ namespace SimWorld.Quests
         int IQuestOfferTermsPart.OfferSilverAsked => ransom;
 
         string IQuestOfferTermsPart.OfferAsksText =>
-            Num(ransom) + " silver's worth in silver or goods from your stores, handed over when you accept";
+            RansomTerms.WithPreview(Num(ransom) + " silver's worth in silver or goods from your stores, handed over when you accept", ransom);
 
         string IQuestOfferTermsPart.OfferRewardText =>
             captiveName + " (" + Num(captiveAge) + ") comes home to " + homeName + " about " + RansomTerms.Period(travelTicks)
@@ -217,6 +217,16 @@ namespace SimWorld.Quests
             }
             int raw = BaseRansom + RansomPerSkillLevel * best;
             return (int)(Math.Round(raw / 10.0, MidpointRounding.AwayFromZero) * 10);
+        }
+
+        /// <summary><paramref name="asks"/>, followed by what paying <paramref name="value"/> would hand over out of
+        /// the treasury as it stands now (<see cref="TributeBurden.PreviewText"/>), so the player knows before they
+        /// answer whether it is silver, cloth or the town's grain, and whether the stores can cover it at all
+        /// (backlog 130).</summary>
+        internal static string WithPreview(string asks, int value)
+        {
+            string preview = TributeBurden.PreviewText(QuestCivilization.TreasuryOf(QuestCivilization.Current), value);
+            return preview.Length == 0 ? asks : asks + "; " + preview;
         }
 
         /// <summary>"3 days", "2 years", "5 hours".</summary>

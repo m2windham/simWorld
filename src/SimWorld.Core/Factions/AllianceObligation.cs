@@ -399,7 +399,7 @@ namespace SimWorld.Factions
             {
                 def = AllianceDefOf.AllyCall,
                 label = "Call to arms: " + ally.name,
-                text = OfferText(call, player, noFighters, noPayment),
+                text = OfferText(call, player, noFighters, noPayment, seat),
             };
             for (int i = 0; i < call.answers.Count; i++)
             {
@@ -486,7 +486,7 @@ namespace SimWorld.Factions
             _ => "Refuse the call",
         };
 
-        private static string OfferText(AllyCall call, Faction player, string? noFighters, string? noPayment)
+        private static string OfferText(AllyCall call, Faction player, string? noFighters, string? noPayment, CoreSettlement seat)
         {
             Faction ally = call.ally!;
             Faction foe = call.foe!;
@@ -517,7 +517,13 @@ namespace SimWorld.Factions
             sb.Append("Pay in their place: ");
             if (noPayment == null)
             {
-                sb.Append(Num(call.lieuValue)).Append(" silver's worth from our stores, silver first and then goods. The alliance holds, and ")
+                // What would go, as the stores stand (backlog 130): coin, or the goods by name, before the answer.
+                TributeHandOver plan = TributeBurden.Plan(seat, call.lieuValue);
+                string what = plan.Covered
+                    ? " (as they stand now, " + plan.Description
+                      + (plan.OverpaidForWantOfSmaller ? ", worth " + Num(plan.Total) + ": nothing smaller is in store" : "") + ")"
+                    : "";
+                sb.Append(Num(call.lieuValue)).Append(" silver's worth from our stores").Append(what).Append(". The alliance holds, and ")
                     .Append(ally.name).Append(" is satisfied (+").Append(GoodwillForPayment).Append(" goodwill) but owes us nothing.\n\n");
             }
             else

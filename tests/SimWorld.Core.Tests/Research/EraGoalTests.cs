@@ -118,7 +118,7 @@ namespace SimWorld.Tests.Research
             Assert.NotNull(grid.Blocker);
             Assert.StartsWith("no ", grid.Blocker);
             Assert.EndsWith(" stands", grid.Blocker);
-            Assert.Contains("can be ordered built", grid.Lever);
+            Assert.Contains("can be placed from the town's build menu", grid.Lever);
             Assert.DoesNotContain("waits on", grid.Text);
         }
 

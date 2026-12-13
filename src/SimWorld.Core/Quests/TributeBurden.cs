@@ -139,87 +139,241 @@ namespace SimWorld.Quests
         }
 
         /// <summary>
-        /// Hands <paramref name="value"/> over out of <paramref name="treasury"/>: silver first, then a like share
-        /// of every payable good, whole units, rounded up so the collector is never short. Nothing moves unless the
-        /// whole of it can (all or nothing, <see cref="QuestPart_Tribute"/>). Deterministic: goods are taken in
-        /// def-name order and no roll is drawn.
+        /// Hands <paramref name="value"/> over out of <paramref name="treasury"/>, made up as <see cref="Plan"/> makes
+        /// it up. Nothing moves unless the whole of it can (all or nothing, <see cref="QuestPart_Tribute"/>): the
+        /// same test <see cref="PayableValue"/> answers, so an offer that reads as payable is one this pays.
         /// </summary>
         public static TributeHandOver TryHandOver(Settlement? treasury, int value)
         {
-            if (treasury == null || value <= 0) return default;
-            if (PayableValue(treasury) < value) return default;
-
-            int silver = 0;
+            TributeHandOver plan = Plan(treasury, value);
+            if (!plan.Covered || treasury == null) return default;
             ThingDef? silverDef = EconomyThingDefOf.Silver;
-            if (silverDef != null)
-            {
-                silver = Math.Min(value, treasury.StoreCountOf(silverDef));
-                if (silver > 0) treasury.AddStore(silverDef, -silver);
-            }
+            if (plan.Silver > 0 && silverDef != null) treasury.AddStore(silverDef, -plan.Silver);
+            foreach (KeyValuePair<ThingDef, int> g in plan.Goods) treasury.AddStore(g.Key, -g.Value);
+            return plan;
+        }
+
+        /// <summary>
+        /// What handing <paramref name="value"/> over out of <paramref name="treasury"/> would take, without taking
+        /// it (backlog 130): the offer reads it to say what will go before the player answers, and
+        /// <see cref="TryHandOver"/> takes exactly this.
+        ///
+        /// <para/><b>How a debt in silver is made up, as it was in practice.</b> Coin first. Then goods, chosen to
+        /// come close to the sum rather than a little of everything: the dearest goods that fit under what is
+        /// still owed, as many as fit, and the last sliver with the cheapest single thing that covers it. A
+        /// collector owed six silver is handed a few lengths of cloth, not a thirty-silver knife, when the cloth is
+        /// there; a captive's ransom goes in the town's valuables, which carry. Food the town needs goes last: a
+        /// town hands over its grain only once its other goods are gone, except out of a granary holding more
+        /// than a year (<see cref="HoldsYearOfFood"/>), whose surplus is the first thing it can spare. When the
+        /// only thing left that covers the sum is worth far more than it, it goes, and
+        /// <see cref="TributeHandOver.OverpaidForWantOfSmaller"/> says so, so the letter can.
+        ///
+        /// <para/>Deterministic: ties are broken by defName and no roll is drawn. Not covered (nothing to take)
+        /// when the treasury could not hand the whole of it over.
+        /// </summary>
+        public static TributeHandOver Plan(Settlement? treasury, int value)
+        {
+            if (treasury == null || value <= 0) return default;
+            if (PayableValue(treasury) < value) return new TributeHandOver(value);
+
+            ThingDef? silverDef = EconomyThingDefOf.Silver;
+            int silver = silverDef != null ? Math.Min(value, treasury.StoreCountOf(silverDef)) : 0;
             int owed = value - silver;
             bool glut = HoldsYearOfFood(treasury);
             var goods = new List<KeyValuePair<ThingDef, int>>();
-            float goodsValue = 0f;
             if (owed > 0)
             {
-                List<KeyValuePair<ThingDef, int>> stock = treasury.Stores
+                List<Stock> stock = treasury.Stores
                     .Where(e => e.Value > 0 && !ReferenceEquals(e.Key, silverDef) && Payable(e.Key))
-                    .OrderBy(e => e.Key.defName, StringComparer.Ordinal)
+                    .Select(e => new Stock(e.Key, e.Value, UnitValue(e.Key, glut), !glut && e.Key.IsNutritionGivingIngestible ? 1 : 0))
+                    .Where(s => s.Unit > 0f)
+                    .OrderBy(s => s.Tier).ThenByDescending(s => s.Unit).ThenBy(s => s.Def.defName, StringComparer.Ordinal)
                     .ToList();
-                float stockValue = stock.Sum(e => UnitValue(e.Key, glut) * e.Value);
-                float share = stockValue > 0f ? Math.Min(1f, owed / stockValue) : 0f;
-                foreach (KeyValuePair<ThingDef, int> e in stock)
+                Dictionary<ThingDef, int> greedy = Greedy(stock, owed);
+                Dictionary<ThingDef, int>? single = SingleCover(stock, owed);
+                Dictionary<ThingDef, int> chosen = single != null && Worth(single, stock) < Worth(greedy, stock) ? single : greedy;
+                if (Worth(chosen, stock) + Epsilon < owed) return new TributeHandOver(value); // never short
+                foreach (Stock s in stock)
                 {
-                    if (goodsValue >= owed) break;
-                    int take = Math.Min(e.Value, (int)Math.Ceiling(e.Value * share - 1e-4));
-                    if (take <= 0) continue;
-                    treasury.AddStore(e.Key, -take);
-                    goods.Add(new KeyValuePair<ThingDef, int>(e.Key, take));
-                    goodsValue += UnitValue(e.Key, glut) * take;
-                }
-                // Rounding down a share can leave a sliver owed; the collector takes whole units until it is met.
-                foreach (KeyValuePair<ThingDef, int> e in stock)
-                {
-                    if (goodsValue >= owed) break;
-                    float unit = UnitValue(e.Key, glut);
-                    int left = treasury.StoreCountOf(e.Key);
-                    if (left <= 0 || unit <= 0f) continue;
-                    int take = Math.Min(left, (int)Math.Ceiling((owed - goodsValue) / unit - 1e-4));
-                    if (take <= 0) continue;
-                    treasury.AddStore(e.Key, -take);
-                    int at = goods.FindIndex(g => ReferenceEquals(g.Key, e.Key));
-                    if (at >= 0) goods[at] = new KeyValuePair<ThingDef, int>(e.Key, goods[at].Value + take);
-                    else goods.Add(new KeyValuePair<ThingDef, int>(e.Key, take));
-                    goodsValue += unit * take;
+                    if (chosen.TryGetValue(s.Def, out int n) && n > 0) goods.Add(new KeyValuePair<ThingDef, int>(s.Def, n));
                 }
             }
-            return new TributeHandOver(silver, (int)Math.Round(goodsValue, MidpointRounding.AwayFromZero), Describe(silver, goods, glut));
+            float goodsValue = goods.Sum(g => UnitValue(g.Key, glut) * g.Value);
+            return new TributeHandOver(silver, (int)Math.Round(goodsValue, MidpointRounding.AwayFromZero), Describe(silver, goods, glut),
+                value, goods);
         }
+
+        private readonly struct Stock
+        {
+            public Stock(ThingDef def, int count, float unit, int tier)
+            {
+                Def = def;
+                Count = count;
+                Unit = unit;
+                Tier = tier;
+            }
+
+            public ThingDef Def { get; }
+            public int Count { get; }
+            public float Unit { get; }
+            public int Tier { get; }
+        }
+
+        /// <summary>The dearest goods that fit under what is owed, as many as fit, food the town needs last; then
+        /// the cheapest single unit that covers the sliver left; then any unit the sum no longer needs is put
+        /// back.</summary>
+        private static Dictionary<ThingDef, int> Greedy(List<Stock> stock, float owed)
+        {
+            var taken = new Dictionary<ThingDef, int>();
+            float left = owed;
+            foreach (Stock s in stock)
+            {
+                if (left <= Epsilon) break;
+                int n = Math.Min(s.Count, (int)Math.Floor(left / s.Unit + Epsilon));
+                if (n <= 0) continue;
+                taken[s.Def] = n;
+                left -= n * s.Unit;
+            }
+            if (left > Epsilon)
+            {
+                Stock? cover = null;
+                foreach (Stock s in stock)
+                {
+                    int already = taken.TryGetValue(s.Def, out int t) ? t : 0;
+                    if (already >= s.Count || s.Unit + Epsilon < left) continue;
+                    if (cover == null || s.Unit < cover.Value.Unit) cover = s;
+                }
+                if (cover != null)
+                {
+                    taken[cover.Value.Def] = (taken.TryGetValue(cover.Value.Def, out int t) ? t : 0) + 1;
+                    left -= cover.Value.Unit;
+                }
+            }
+            // The last unit can make an earlier, cheaper one unneeded: put back what the sum still stands without.
+            foreach (Stock s in stock.OrderBy(x => x.Unit).ThenBy(x => x.Def.defName, StringComparer.Ordinal))
+            {
+                while (taken.TryGetValue(s.Def, out int n) && n > 0 && -left >= s.Unit - Epsilon)
+                {
+                    if (n == 1) taken.Remove(s.Def);
+                    else taken[s.Def] = n - 1;
+                    left += s.Unit;
+                }
+            }
+            return taken;
+        }
+
+        /// <summary>The cheapest single unit worth the whole of what is owed, when there is one: one axe for a debt
+        /// a knife and a half would otherwise make up at twice the sum.</summary>
+        private static Dictionary<ThingDef, int>? SingleCover(List<Stock> stock, float owed)
+        {
+            Stock? best = null;
+            foreach (Stock s in stock)
+            {
+                if (s.Unit + Epsilon < owed) continue;
+                if (best == null || s.Unit < best.Value.Unit) best = s;
+            }
+            return best == null ? null : new Dictionary<ThingDef, int> { [best.Value.Def] = 1 };
+        }
+
+        private static float Worth(Dictionary<ThingDef, int> taken, List<Stock> stock) =>
+            stock.Sum(s => taken.TryGetValue(s.Def, out int n) ? n * s.Unit : 0f);
+
+        private const float Epsilon = 1e-4f;
+
+        /// <summary>How far over the sum a hand-over may run on whole units before the letter says so: a tenth of
+        /// it, and at least one silver. This port's own line; tests pin a fivefold overpayment named and an exact
+        /// one not.</summary>
+        public static bool Overshoots(int asked, int handedOver) =>
+            asked > 0 && handedOver - asked > Math.Max(1, asked / 10);
+
+        /// <summary>
+        /// What an offer that asks <paramref name="value"/> would take out of <paramref name="treasury"/> as it stands
+        /// now, for the offer's own words: "as your stores stand now, that would be 120 silver and 3 bolts of cloth";
+        /// with nothing smaller in store, "... 1 knife, worth 30 silver: nothing smaller is in store"; and when the
+        /// stores could not cover it, "your stores hold only 140 silver's worth now, so as they stand nothing would
+        /// be handed over". "" with no treasury.
+        /// </summary>
+        public static string PreviewText(Settlement? treasury, int value)
+        {
+            if (treasury == null || value <= 0) return "";
+            TributeHandOver plan = Plan(treasury, value);
+            if (!plan.Covered)
+            {
+                return "your stores hold only " + Num((int)PayableValue(treasury)) + " silver's worth now, so as they stand"
+                    + " nothing would be handed over";
+            }
+            string text = "as your stores stand now, that would be " + plan.Description;
+            if (plan.OverpaidForWantOfSmaller) text += ", worth " + Num(plan.Total) + " silver: nothing smaller is in store";
+            return text;
+        }
+
+        /// <summary>A hand-over in a receipt's words: "60 silver" when it came to the sum, "1 knife (30 silver's worth,
+        /// against the 6 asked: nothing smaller was in store)" when it ran well over (<see cref="Overshoots"/>).</summary>
+        public static string ReceiptText(string description, int asked, int handedOver)
+        {
+            if (Overshoots(asked, handedOver))
+            {
+                return description + " (" + Num(handedOver) + " silver's worth, against the " + Num(asked)
+                    + " asked: nothing smaller was in store)";
+            }
+            return description;
+        }
+
+        private static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);
 
         private static string Describe(int silver, List<KeyValuePair<ThingDef, int>> goods, bool glut)
         {
             var parts = new List<string>();
             if (silver > 0) parts.Add(silver.ToString(CultureInfo.InvariantCulture) + " silver");
-            foreach (KeyValuePair<ThingDef, int> g in goods.OrderByDescending(g => UnitValue(g.Key, glut) * g.Value).Take(3))
+            List<KeyValuePair<ThingDef, int>> byValue = goods
+                .OrderByDescending(g => UnitValue(g.Key, glut) * g.Value)
+                .ThenBy(g => g.Key.defName, StringComparer.Ordinal)
+                .ToList();
+            int shown = byValue.Count <= MaxNamed ? byValue.Count : MaxNamed - 1;
+            for (int i = 0; i < shown; i++)
             {
-                parts.Add(g.Value.ToString(CultureInfo.InvariantCulture) + " " + (g.Key.label ?? g.Key.defName));
+                parts.Add(byValue[i].Value.ToString(CultureInfo.InvariantCulture) + " " + (byValue[i].Key.label ?? byValue[i].Key.defName));
             }
-            int more = goods.Count - 3;
-            var sb = new StringBuilder(string.Join(", ", parts));
-            if (more > 0) sb.Append(" and ").Append(more.ToString(CultureInfo.InvariantCulture)).Append(more == 1 ? " other good" : " other goods");
-            return sb.ToString();
+            int more = byValue.Count - shown;
+            if (more > 0) parts.Add(more.ToString(CultureInfo.InvariantCulture) + (more == 1 ? " other good" : " other goods"));
+            if (parts.Count <= 1) return parts.Count == 0 ? "" : parts[0];
+            return string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
         }
+
+        /// <summary>How many kinds a hand-over names before it counts the rest as "other goods".</summary>
+        private const int MaxNamed = 4;
     }
 
-    /// <summary>What one tribute handed over. Values only.</summary>
+    /// <summary>What one tribute handed over, or would hand over (<see cref="TributeBurden.Plan"/>). Values only.</summary>
     public readonly struct TributeHandOver
     {
         internal TributeHandOver(int silver, int goodsValue, string description)
+            : this(silver, goodsValue, description, silver + goodsValue, null)
+        {
+        }
+
+        /// <summary>A plan the stores could not cover: nothing would move.</summary>
+        internal TributeHandOver(int asked)
+        {
+            Silver = 0;
+            GoodsValue = 0;
+            description = "";
+            Asked = asked;
+            Covered = false;
+            goods = null;
+        }
+
+        internal TributeHandOver(int silver, int goodsValue, string description, int asked, List<KeyValuePair<ThingDef, int>>? goods)
         {
             Silver = silver;
             GoodsValue = goodsValue;
-            Description = description;
+            this.description = description;
+            Asked = asked;
+            Covered = silver + goodsValue > 0;
+            this.goods = goods;
         }
+
+        private readonly List<KeyValuePair<ThingDef, int>>? goods;
 
         /// <summary>Silver coins handed over.</summary>
         public int Silver { get; }
@@ -230,7 +384,23 @@ namespace SimWorld.Quests
         /// <summary>The total handed over, silver and goods at market value.</summary>
         public int Total => Silver + GoodsValue;
 
+        /// <summary>What was asked, in silver's worth.</summary>
+        public int Asked { get; }
+
+        /// <summary>Whether the stores cover the whole of it (all or nothing).</summary>
+        public bool Covered { get; }
+
+        /// <summary>Each good and how many, besides the silver.</summary>
+        public IReadOnlyList<KeyValuePair<ThingDef, int>> Goods =>
+            goods ?? (IReadOnlyList<KeyValuePair<ThingDef, int>>)Array.Empty<KeyValuePair<ThingDef, int>>();
+
+        /// <summary>Whether whole units ran well over the sum because nothing smaller was in store
+        /// (<see cref="TributeBurden.Overshoots"/>).</summary>
+        public bool OverpaidForWantOfSmaller => Covered && TributeBurden.Overshoots(Asked, Total);
+
+        private readonly string? description;
+
         /// <summary>"120 silver, 40 rice, 6 cloth and 2 other goods", or "" when nothing was handed over.</summary>
-        public string Description { get; }
+        public string Description => description ?? "";
     }
 }
