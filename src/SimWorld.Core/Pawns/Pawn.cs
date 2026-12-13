@@ -414,18 +414,28 @@ namespace SimWorld.Pawns
             // Normal tick list, which TickerType above already restricts to Full. Guards a list/tier desync
             // rather than doing the tier's own work — see the class doc on TickerType.
             if (tier.Tier != PawnTier.Full) return;
+            long p = TickProfiler.Begin();
             health.HealthTick();
+            TickProfiler.End("pawn/health", p);
             if (Dead) return;
+            p = TickProfiler.Begin();
             needs.NeedsTrackerTick();
+            TickProfiler.End("pawn/needs", p);
+            p = TickProfiler.Begin();
             mindState.MindStateTick();
+            TickProfiler.End("pawn/mindState", p);
+            p = TickProfiler.Begin();
             skills.SkillsTick();
             ageTracker.AgeTick();
             training.TrainingTrackerTick();
             apparel.ApparelTrackerTick();
+            TickProfiler.End("pawn/skills+age+training+apparel", p);
             // Jobs run last: a job's think-tree choice and its toils' FailOn checks should see this tick's
             // fresh needs/health/mind-state numbers rather than last tick's, and nothing else this tick
             // reacts to a job starting, ending, or a pawn moving, so nothing needs to run after it.
+            p = TickProfiler.Begin();
             jobs.JobTrackerTick();
+            TickProfiler.End("pawn/jobs", p);
         }
 
         /// <summary>Where a non-Full pawn actually advances (system 11: tiering) — see <see cref="Pawn_TierTracker.CoarseTick"/>.</summary>

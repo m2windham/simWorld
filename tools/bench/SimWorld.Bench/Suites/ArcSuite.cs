@@ -114,6 +114,8 @@ namespace SimWorld.Bench.Suites
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
+            SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
+            SimWorld.Sim.TickProfiler.Reset();
             var interval = Stopwatch.StartNew();
             int births = 0;
             int stillbirths = 0;
@@ -193,6 +195,7 @@ namespace SimWorld.Bench.Suites
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
                 Console.WriteLine("  " + study.Line());
                 if (watch != null) Console.WriteLine(watch.CensusLine());
+                if (opt.Profile) ProfileReading.Print(day - samples[samples.Count - 2].Day, game, current);
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
                 for (int m = momentsSeen; m < moments.Count; m++) Console.WriteLine("  moment " + Moment(moments[m]));
                 momentsSeen = moments.Count;

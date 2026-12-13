@@ -25,8 +25,15 @@ namespace SimWorld.AI
             for (int i = 0; i < givers.Count; i++)
             {
                 if (!(givers[i].Worker is WorkGiver_Scanner scanner)) continue;
-                if (scanner.ShouldSkip(pawn) || scanner.MissingRequiredCapacity(pawn)) continue;
+                long p = SimWorld.Sim.TickProfiler.Begin();
+                if (scanner.ShouldSkip(pawn) || scanner.MissingRequiredCapacity(pawn))
+                {
+                    SimWorld.Sim.TickProfiler.End("workgiver/skip", p);
+                    continue;
+                }
+                lastScanCandidates = 0;
                 Job? job = TryFindJobOnScanner(pawn, scanner);
+                if (p != 0L) SimWorld.Sim.TickProfiler.End("workgiver/" + givers[i].defName, p, lastScanCandidates);
                 if (job != null) return job;
             }
             return null;
@@ -79,6 +86,7 @@ namespace SimWorld.AI
                 // measured slower: many scans do walk deep, refused at every candidate, and popping a heap through
                 // List<long> costs more than one sort.)
                 int count = order.Count;
+                lastScanCandidates = count;
                 long last = long.MinValue;
                 for (int pick = 0; pick < LinearPicks && pick < count; pick++)
                 {
@@ -125,6 +133,10 @@ namespace SimWorld.AI
         }
 
         [ThreadStatic] private static Stack<ScanBuffers>? freeBuffers;
+
+        /// <summary>How many candidates the last thing scan collected; read only by the opt-in tick profiler
+        /// (<see cref="SimWorld.Sim.TickProfiler"/>, backlog 120), never by the simulation.</summary>
+        [ThreadStatic] private static int lastScanCandidates;
 
         private static ScanBuffers RentBuffers()
         {

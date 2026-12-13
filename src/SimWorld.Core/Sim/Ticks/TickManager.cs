@@ -142,11 +142,55 @@ namespace SimWorld.Sim
         {
             ticksGameInt++;
             int t = ticksGameInt;
+            if (TickProfiler.Enabled)
+            {
+                DoSingleTickProfiled(t);
+                return;
+            }
             for (int i = 0; i < PreTickers.Count; i++) PreTickers[i](t);
             tickListNormal.Tick(t);
             tickListRare.Tick(t);
             tickListLong.Tick(t);
             for (int i = 0; i < PostTickers.Count; i++) PostTickers[i](t);
+        }
+
+        private static readonly string[] PreKeys = Keys("tick/pre/", 8);
+        private static readonly string[] PostKeys = Keys("tick/post/", 40);
+
+        private static string[] Keys(string prefix, int n)
+        {
+            var keys = new string[n];
+            for (int i = 0; i < n; i++) keys[i] = prefix + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+            return keys;
+        }
+
+        /// <summary>The same tick as <see cref="DoSingleTick"/>, in the same order, with each hook and tick list timed
+        /// (<see cref="TickProfiler"/>, backlog 120). Hooks are keyed by their position in the list.</summary>
+        private void DoSingleTickProfiled(int t)
+        {
+            long all = TickProfiler.Begin();
+            for (int i = 0; i < PreTickers.Count; i++)
+            {
+                long p = TickProfiler.Begin();
+                PreTickers[i](t);
+                TickProfiler.End(i < PreKeys.Length ? PreKeys[i] : "tick/pre/more", p);
+            }
+            long n = TickProfiler.Begin();
+            tickListNormal.Tick(t);
+            TickProfiler.End("tick/list/normal", n);
+            n = TickProfiler.Begin();
+            tickListRare.Tick(t);
+            TickProfiler.End("tick/list/rare", n);
+            n = TickProfiler.Begin();
+            tickListLong.Tick(t);
+            TickProfiler.End("tick/list/long", n);
+            for (int i = 0; i < PostTickers.Count; i++)
+            {
+                long p = TickProfiler.Begin();
+                PostTickers[i](t);
+                TickProfiler.End(i < PostKeys.Length ? PostKeys[i] : "tick/post/more", p);
+            }
+            TickProfiler.End("tick", all);
         }
 
         /// <summary>

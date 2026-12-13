@@ -17,6 +17,8 @@ namespace SimWorld.Sim
         private bool ticking;
 
         public TickerType TickType { get; }
+
+        private string ProfilePrefix => TickType == TickerType.Normal ? "list/normal/" : TickType == TickerType.Rare ? "list/rare/" : "list/long/";
         public int TickInterval { get; }
 
         public TickList(TickerType tickType)
@@ -117,12 +119,14 @@ namespace SimWorld.Sim
                         toDeregister.Add(t);
                         continue;
                     }
+                    long p = TickProfiler.Begin();
                     switch (TickType)
                     {
                         case TickerType.Normal: t.Tick(); break;
                         case TickerType.Rare: t.TickRare(); break;
                         case TickerType.Long: t.TickLong(); break;
                     }
+                    if (p != 0L) TickProfiler.End(TickProfiler.TypeKey(ProfilePrefix, t.GetType()), p);
                 }
             }
             finally

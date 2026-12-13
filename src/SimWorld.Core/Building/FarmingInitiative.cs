@@ -164,10 +164,16 @@ namespace SimWorld.Building
             // The village is laid out before any field breaks ground: a field marks home area round itself,
             // and a home area that is only a field's border has no room for the compound
             // (SettlementConstructionInitiative.EnsureCompound).
+            long prof = Sim.TickProfiler.Begin();
             if (settlement != null) SettlementConstructionInitiative.EnsureCompound(settlement, map);
+            Sim.TickProfiler.End("farming/EnsureCompound", prof);
             // Non-food crops (cotton for cloth, ...) keep fields of their own, each sized by its CropDemandDef.
+            prof = Sim.TickProfiler.Begin();
             Farming.CropDemandFields.Run(map, settlement);
+            Sim.TickProfiler.End("farming/CropDemandFields", prof);
+            prof = Sim.TickProfiler.Begin();
             int wanted = FieldCellsWantedFor(settlement, map);
+            Sim.TickProfiler.End("farming/FieldCellsWantedFor", prof);
             if (wanted <= 0) return;
 
             // An edict breaking new ground (Break the sod) sizes the field up and sows it whatever the store holds.
@@ -179,7 +185,10 @@ namespace SimWorld.Building
             // field lies fallow until the store is drawn down. Without this the field (sized at
             // FieldSizeMargin times what the mouths burn) out-produced them every year, banked food never
             // spoils, and the ledger and the storage huts sized from it grew for as long as the game ran.
-            if (edictFactor <= 1f && StoreIsFull(settlement, map))
+            prof = Sim.TickProfiler.Begin();
+            bool full = edictFactor <= 1f && StoreIsFull(settlement, map);
+            Sim.TickProfiler.End("farming/StoreIsFull", prof);
+            if (full)
             {
                 Zone_Growing? fallow = FieldOf(map);
                 if (fallow != null) fallow.allowSow = false;
@@ -199,7 +208,9 @@ namespace SimWorld.Building
 
             if (field.CellCount < wanted)
             {
+                prof = Sim.TickProfiler.Begin();
                 GrowField(map, field, crop, Math.Min(wanted - field.CellCount, FarmingTuning.MaxCellsPerPass));
+                Sim.TickProfiler.End("farming/GrowField", prof);
                 return;
             }
 

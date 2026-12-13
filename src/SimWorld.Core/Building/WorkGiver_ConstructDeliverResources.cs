@@ -25,10 +25,16 @@ namespace SimWorld.Building
             // RimWorld hands a builder the blocking-thing job instead of a delivery while something stands in
             // the way (GenConstruct.HandleBlockingThingJob), and for another pawn that is no job at all: wait
             // for them to move. A pawn on the blueprint of an impassable building would be walled in by its frame.
-            if (thing is Blueprint blueprint && GenConstruct.FirstBlockingPawn(blueprint, pawn) != null) return false;
+            long p = Sim.TickProfiler.Begin();
+            bool blocked = thing is Blueprint blueprint && GenConstruct.FirstBlockingPawn(blueprint, pawn) != null;
+            Sim.TickProfiler.End("deliver/blocking", p);
+            if (blocked) return false;
             if (!pawn.Map!.reservationManager.CanReserve(pawn, thing)) return false;
             if (CostsNothing(thing)) return true;
-            return FindNeededResource(pawn, thing) != null;
+            p = Sim.TickProfiler.Begin();
+            bool found = FindNeededResource(pawn, thing) != null;
+            Sim.TickProfiler.End("deliver/resource", p);
+            return found;
         }
 
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)

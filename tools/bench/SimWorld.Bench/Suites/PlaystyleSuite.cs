@@ -74,6 +74,10 @@ namespace SimWorld.Bench.Suites
 
             ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             Console.WriteLine("t d0 start: " + home.name + ", band " + founded + ", era " + lastEra);
+            SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
+            SimWorld.Sim.TickProfiler.Reset();
+            int profiledFrom = 0;
+            long benchDay = 0;
             for (day = 1; day <= opt.Days; day++)
             {
                 for (int i = 0; i < GenDate.TicksPerDay; i++)
@@ -86,9 +90,12 @@ namespace SimWorld.Bench.Suites
                     if (now % ExposureWatch.Every == 0) watch.Sample(watched, now);
                     if (now % 2500 == 0) watch.SampleBabies(watched);
                 }
+                benchDay = SimWorld.Sim.TickProfiler.Begin();
                 raids.DayTick();
 
+                long captured = SimWorld.Sim.TickProfiler.Begin();
                 GodViewSnapshot snap = GodViewSnapshot.Capture(200);
+                SimWorld.Sim.TickProfiler.End("bench/GodViewSnapshot.Capture", captured);
                 SimWorld.World.Settlement current = game.CivilizationTarget.Seat ?? home;
                 int eventsToday = 0;
 
@@ -150,7 +157,9 @@ namespace SimWorld.Bench.Suites
                     eventsToday++;
                 }
 
+                long acted = SimWorld.Sim.TickProfiler.Begin();
                 eventsToday += player.Act(day, snap, current, raids.Count);
+                SimWorld.Sim.TickProfiler.End("bench/player.Act", acted);
 
                 SettlementSummary? s = snap.Settlements.FirstOrDefault(x => x.Tile == current.tile) ?? snap.Settlements.FirstOrDefault();
                 int pop = s?.TotalPopulation ?? 0;
@@ -221,7 +230,12 @@ namespace SimWorld.Bench.Suites
                     if (watch != null) Console.WriteLine(watch.CensusLine());
                     Console.WriteLine("  " + HousingLine(current));
                     monthly.Add(line);
+                    SimWorld.Sim.TickProfiler.End("bench/day", benchDay);
+                    benchDay = 0;
+                    if (opt.Profile) ProfileReading.Print(day - profiledFrom, game, current);
+                    profiledFrom = day;
                 }
+                SimWorld.Sim.TickProfiler.End("bench/day", benchDay);
                 if (pop == 0)
                 {
                     Console.WriteLine("t d" + day + " EXTINCT: the settlement is gone.");
