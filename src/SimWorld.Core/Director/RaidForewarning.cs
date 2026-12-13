@@ -334,6 +334,22 @@ namespace SimWorld.Director
             return -1;
         }
 
+        /// <summary>The middle cell of a map edge (0 west, 1 east, 2 south, 3 north), the spot to point at when the
+        /// watch says only which side a band comes from; null for an unknown side or no map.</summary>
+        public static IntVec3? EdgeMiddle(int side, Map.Map? map)
+        {
+            if (map == null) return null;
+            int maxX = map.Size.x - 1, maxZ = map.Size.z - 1;
+            switch (side)
+            {
+                case 0: return new IntVec3(0, 0, maxZ / 2);
+                case 1: return new IntVec3(maxX, 0, maxZ / 2);
+                case 2: return new IntVec3(maxX / 2, 0, 0);
+                case 3: return new IntVec3(maxX / 2, 0, maxZ);
+                default: return null;
+            }
+        }
+
         public static string SideName(int side)
         {
             switch (side)

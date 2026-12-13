@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 
+using SimWorld.Map;
 using SimWorld.Pawns;
 using SimWorld.Things;
 
@@ -53,10 +54,11 @@ namespace SimWorld.Alerts
     /// </summary>
     public sealed class AlertReport
     {
-        private AlertReport(bool active, IReadOnlyList<Thing> culprits)
+        private AlertReport(bool active, IReadOnlyList<Thing> culprits, IReadOnlyList<IntVec3>? cells = null)
         {
             Active = active;
             Culprits = culprits;
+            Cells = cells ?? Array.Empty<IntVec3>();
         }
 
         public static AlertReport Inactive { get; } = new AlertReport(false, Array.Empty<Thing>());
@@ -74,6 +76,14 @@ namespace SimWorld.Alerts
 
         /// <summary>Active with nobody to point at (RimWorld: <c>AlertReport.Active</c>).</summary>
         public static AlertReport ActiveWithoutCulprits { get; } = new AlertReport(true, Array.Empty<Thing>());
+
+        /// <summary>Places on the map the alert is about when there is nothing standing there to point at yet: the
+        /// edge a sighted war party will come in by. Empty for most alerts, whose culprits are their places.</summary>
+        public IReadOnlyList<IntVec3> Cells { get; }
+
+        /// <summary>Active, about these places and no one in particular; inactive when there are none.</summary>
+        public static AlertReport AtCells(IReadOnlyList<IntVec3>? cells) =>
+            cells == null || cells.Count == 0 ? Inactive : new AlertReport(true, Array.Empty<Thing>(), cells);
     }
 
     /// <summary>
