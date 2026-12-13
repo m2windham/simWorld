@@ -189,6 +189,7 @@ namespace SimWorld.Map
         /// </summary>
         public void MapTick()
         {
+            long p;
             // RimWorld runs this first in Map.MapPreTick. Its queue is filled and emptied inside the room
             // tracker's own rebuild below, so this finds it empty; kept for RimWorld's shape.
             autoBuildRoofAreaSetter.AutoBuildRoofAreaSetterTick_First();
@@ -196,24 +197,36 @@ namespace SimWorld.Map
             // Before the weather, which reads gameConditionManager.AggregateTemperatureOffset() as part of
             // the offset it hands GenTemperature: a heat wave that ends on this tick must already be gone
             // when that number is taken, not one tick later.
+            p = Sim.TickProfiler.Begin();
             gameConditionManager.GameConditionManagerTick();
+            Sim.TickProfiler.End("map/gameConditionManager", p);
 
             // Then, so the rooms equalise toward the outdoor temperature this tick's weather just set
             // rather than the previous tick's (RimWorld ticks its own weatherManager ahead of the map's
             // temperature work for the same reason).
+            p = Sim.TickProfiler.Begin();
             weatherManager.WeatherManagerTick();
+            Sim.TickProfiler.End("map/weatherManager", p);
+            p = Sim.TickProfiler.Begin();
             powerNetManager.PowerNetManagerTick();
+            Sim.TickProfiler.End("map/powerNetManager", p);
+            p = Sim.TickProfiler.Begin();
             roomTracker.RoomTrackerTick();
+            Sim.TickProfiler.End("map/roomTracker", p);
 
             // After the rooms, so a cell's room (and so whether it melts at the outdoor or the indoor
             // temperature) is this tick's; after the weather, so the snow rate is this tick's.
+            p = Sim.TickProfiler.Begin();
             steadyEnvironmentEffects.SteadyEnvironmentEffectsTick();
+            Sim.TickProfiler.End("map/steadyEnvironmentEffects", p);
 
             // Undergrowth grows back toward what this map's biome supports, at the pace that biome sets
             // (Building.WildPlantSpawner). Stateless and seeded from this map's own id and the tick, so it
             // needs nothing here to own or save, and draws nothing from the ambient Rand stream. A map with
             // no world tile — which is most test maps — is left exactly as its owner built it.
+            p = Sim.TickProfiler.Begin();
             Building.WildPlantSpawner.WildPlantSpawnerTick(this);
+            Sim.TickProfiler.End("map/WildPlantSpawner", p);
 
             // And the wildlife comes back the same way the undergrowth does, toward what this map's biome
             // supports (Pawns.WildAnimalSpawner) — without which a map's animals are a one-off scatter that
@@ -221,7 +234,9 @@ namespace SimWorld.Map
             // map's own id and the tick, so it needs nothing here to own or save and draws nothing from the
             // ambient Rand stream; self-gated on the rare bucket, so the population walk it makes is paid
             // once every 250 ticks rather than every one. A map with no world tile is left alone.
+            p = Sim.TickProfiler.Begin();
             Pawns.WildAnimalSpawner.WildAnimalSpawnerTick(this);
+            Sim.TickProfiler.End("map/WildAnimalSpawner", p);
 
             // The settlement's own food economy, both halves self-gated on the rare bucket exactly like the
             // initiatives Sim.Game.WireTickHooks drives: the field it clears and sows (Building.FarmingInitiative,
@@ -229,25 +244,43 @@ namespace SimWorld.Map
             // over its larder (Crafting.CookingInitiative, the bill nobody was queueing). Driven from here
             // rather than from that list because both act on a map and nothing else: they need no Game, they
             // are a no-op on a map no settlement owns, and this is the tick every map already gets.
+            p = Sim.TickProfiler.Begin();
             Building.FarmingInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/FarmingInitiative", p);
+            p = Sim.TickProfiler.Begin();
             Crafting.CookingInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/CookingInitiative", p);
             // Shirts and knives for the citizens who lack them, at whatever bench stands (same cadence).
+            p = Sim.TickProfiler.Begin();
             Crafting.OutfittingInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/OutfittingInitiative", p);
             // The metal those weapon bills want, smelted back to the ore (crafting.materialladder; same cadence,
             // after the bills it reads and before the mining that digs its ore).
+            p = Sim.TickProfiler.Begin();
             Crafting.SmeltingInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/SmeltingInitiative", p);
             // The rock it wants dug: Mine designations by need (AI.MiningInitiative, same cadence).
+            p = Sim.TickProfiler.Begin();
             AI.MiningInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/MiningInitiative", p);
             // New seams in the hills for a town that knows a metal and has run out of its ore (AI.ProspectingInitiative).
+            p = Sim.TickProfiler.Begin();
             AI.ProspectingInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/ProspectingInitiative", p);
 
             // And where no seam can be found, a caravan buys the ore from a neighbour with some.
+            p = Sim.TickProfiler.Begin();
             Economy.MetalImport.TickMap(this);
+            Sim.TickProfiler.End("map/MetalImport", p);
             // Or a caravan at the gate sells it (backlog 41).
+            p = Sim.TickProfiler.Begin();
             Economy.CaravanOreTrade.TickMap(this);
+            Sim.TickProfiler.End("map/CaravanOreTrade", p);
 
             // Raids: each lord notices who it has lost and whether that, or the clock, ends the assault.
+            p = Sim.TickProfiler.Begin();
             lordManager.LordManagerTick();
+            Sim.TickProfiler.End("map/lordManager", p);
         }
 
         private void InitializeGridsExceptPath(int sizeX, int sizeZ, TerrainDef fill)

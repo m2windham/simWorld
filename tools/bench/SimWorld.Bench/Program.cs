@@ -247,6 +247,9 @@ namespace SimWorld.Bench
                             else throw new ArgumentException("--tribute takes pay or ignore, not " + v);
                         }
                         break;
+                    case "--profile":
+                        opt.Profile = ParseBool(Next(args, ref i), "--profile");
+                        break;
                     case "--death-detail":
                         opt.DeathDetail = ParseBool(Next(args, ref i), "--death-detail");
                         break;

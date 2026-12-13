@@ -88,6 +88,11 @@ namespace SimWorld.Bench
         /// (<see cref="Suites.ExposureWatch"/>). Read-only: the run is the same run without it.</summary>
         public bool DeathDetail { get; set; }
 
+        /// <summary>--suite arc: time every tick hook, tick list and pawn subsystem (<see cref="SimWorld.Sim.TickProfiler"/>)
+        /// and print the table and the accumulator counts after every sample (<see cref="Suites.ProfileReading"/>,
+        /// backlog 120). Read-only: the run is the same run without it, apart from those lines and its wall clock.</summary>
+        public bool Profile { get; set; }
+
         /// <summary>--suite arc: "auto" lets a stand-in player issue edicts (<see cref="Suites.EdictStandIn"/>);
         /// "none" (default) issues none, as every arc run before it.</summary>
         public bool AutoEdicts { get; set; }
