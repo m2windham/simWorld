@@ -381,15 +381,42 @@ namespace SimWorld.Research
         /// <summary>Houses: no house plan is known until the research of the lowest rung is done (a band that has
         /// not learned to raise a windbreak sleeps in the open however many hands are idle). Once one is known, the
         /// cause is labour, which has no single name, so only the lever is given: the edict that puts building
-        /// first. Real-life analogue: a housing board reports "no approved design" or "builders on other work", and
+        /// first; unless the land will not carry the known plan and another of its age would, which is named
+        /// (<see cref="ForHousedKnown"/>, backlog 115). Real-life analogue: a housing board reports "no approved design" or "builders on other work", and
         /// only the first is a blocker it can name.</summary>
         private static EraConditionBlocker ForHoused(EraConditionContext context)
         {
             EraConditionBlocker lever = EdictLever("RaiseTheRoofs", "puts building first");
+            if (DwellingUtility.PreferredDwellingDef() != null) return ForHousedKnown(context, lever);
             List<List<ResearchProjectDef>>? routes = HouseRoutes(context);
             ResearchWait? wait = routes == null ? null : Cheapest(routes);
             if (wait == null) return lever;
             return new EraConditionBlocker("no house can be raised yet: the first plan " + wait.Text(), null, "research:" + wait.Target.defName);
+        }
+
+        /// <summary>A plan is known. When the land will not carry it and an unlearned plan of its age would
+        /// (<see cref="HousePlanAdvice"/>, backlog 115), the line says what the known plan waits on and which research
+        /// the other plan waits on: "the windbreak huts wait on wood the land does not give: a pit house waits on Pit
+        /// dwellings research (not the research focus)". Otherwise only the lever, as before.</summary>
+        private static EraConditionBlocker ForHousedKnown(EraConditionContext context, EraConditionBlocker lever)
+        {
+            HousePlanAdvice.Advice? advice = HousePlanAdvice.BetterPlanToLearn(context.Settlements);
+            if (advice == null) return lever;
+            var routes = new List<List<ResearchProjectDef>>();
+            for (int i = 0; i < advice.Better.Count; i++) routes.Add(Route(advice.Better[i].researchPrerequisites));
+            ResearchWait? wait = Cheapest(routes);
+            if (wait == null) return lever;
+            DwellingDef better = advice.Better[routes.IndexOf(wait.Route)];
+            return new EraConditionBlocker(
+                "the " + Plural(advice.Raised) + " wait on " + (advice.ShortOf.label ?? advice.ShortOf.defName) + " the land does not give: a "
+                + (better.label ?? better.defName) + " " + wait.Text(),
+                lever.Lever, "research:" + wait.Target.defName);
+        }
+
+        private static string Plural(DwellingDef def)
+        {
+            string label = def.label ?? def.defName;
+            return label.EndsWith("s", StringComparison.Ordinal) ? label + "es" : label + "s";
         }
 
         /// <summary>The research routes to the house plans the town could raise with what it can get, or null once any
@@ -403,11 +430,24 @@ namespace SimWorld.Research
             var houses = new List<DwellingDef>();
             foreach (DwellingDef house in DefDatabase<DwellingDef>.AllDefs)
             {
-                if (house.IsResearchFinished) return null;
+                if (house.IsResearchFinished) return BetterHouseRoutes(context);
                 houses.Add(house);
             }
             var routes = new List<List<ResearchProjectDef>>();
             foreach (DwellingDef house in DwellingMaterials.LeastShort(houses, context.Settlements)) routes.Add(Route(house.researchPrerequisites));
+            return routes;
+        }
+
+        /// <summary>Once a plan is known, the research routes to the plans of its age the town could raise with what
+        /// the land gives it when the known one waits on what it does not (<see cref="HousePlanAdvice"/>, backlog 115):
+        /// on a nearly treeless map that has learned the windbreak hut, the pit house. Null while the known plan can be
+        /// raised, as before.</summary>
+        private static List<List<ResearchProjectDef>>? BetterHouseRoutes(EraConditionContext context)
+        {
+            HousePlanAdvice.Advice? advice = HousePlanAdvice.BetterPlanToLearn(context.Settlements);
+            if (advice == null) return null;
+            var routes = new List<List<ResearchProjectDef>>();
+            for (int i = 0; i < advice.Better.Count; i++) routes.Add(Route(advice.Better[i].researchPrerequisites));
             return routes;
         }
 
