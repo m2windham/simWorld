@@ -93,7 +93,7 @@ namespace SimWorld.Director
 
             SimWorld.World.World? world = Find.World;
             string loadId = world != null ? world.NextLoadId("Faction") : "Faction_Outlaws";
-            var outlaws = new Faction(def, "the outlaw bands", loadId);
+            var outlaws = new Faction(def, "outlaws", loadId);
             world?.factions.Add(outlaws);
             manager.Add(outlaws);
             // Only the player is given a relation: nobody else ever meets them. The permanent-enemy branch draws nothing.
