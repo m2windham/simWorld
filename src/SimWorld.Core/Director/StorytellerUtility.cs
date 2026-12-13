@@ -30,6 +30,28 @@ namespace SimWorld.Director
         };
 
         /// <summary>
+        /// How much of a full person's pawn points somebody adds by age (RimWorld Biotech, wiki "Raid points",
+        /// read 2026-12-13): a baby adds nothing, a child's share rises from 0 at age 3 to half at 13, then to
+        /// whole at 18. Raiders size a party to the people who can fight back, and a town's babies are not
+        /// among them. Before this every head counted in full, so a town with more children met the same raid
+        /// with fewer defenders: with the season-long birth roll in (backlog 134) raid deaths rose in all six
+        /// pooled seeds while the towns stayed the same size.
+        /// </summary>
+        public static readonly SimpleCurve PawnPointsFactorByAgeCurve = new SimpleCurve
+        {
+            { 3f, 0f },
+            { 13f, 0.5f },
+            { 18f, 1f },
+        };
+
+        /// <summary>The share of a full person's pawn points <paramref name="pawn"/> adds, by age; 1 for anybody not humanlike or without an age tracker.</summary>
+        internal static float AgePointsFactor(Pawn pawn)
+        {
+            if (pawn.ageTracker == null || !pawn.RaceProps.Humanlike) return 1f;
+            return PawnPointsFactorByAgeCurve.Evaluate(pawn.ageTracker.AgeBiologicalYearsFloat);
+        }
+
+        /// <summary>
         /// RimWorld's threat-points formula: wealth curve, plus per-pawn points scaled by each pawn's health
         /// (dead pawns contribute nothing, hurt ones contribute proportionally less down to half), times
         /// difficulty's threat scale, times the civilization's current adaptation factor, times the
@@ -58,7 +80,7 @@ namespace SimWorld.Director
             foreach (Pawn pawn in target.PlayerPawnsForStoryteller)
             {
                 float factor = pawn.Dead ? 0f : GenMath.Lerp(0.5f, 1f, pawn.health.summaryHealth.SummaryHealthPercent);
-                points += perColonist * factor;
+                points += perColonist * factor * AgePointsFactor(pawn);
             }
 
             Storyteller storyteller = Find.Storyteller;
