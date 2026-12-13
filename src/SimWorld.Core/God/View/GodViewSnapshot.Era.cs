@@ -72,8 +72,8 @@ namespace SimWorld.God.View
         /// when nothing can be named (<see cref="EraConditionBlockers"/>). A fact, never advice: show it verbatim.</summary>
         public string? Blocker { get; }
 
-        /// <summary>The control the player holds that starts an unmet condition ("a smithy can be ordered built at
-        /// any time", "the Break the sod edict puts every hand in the fields"); null when none can honestly be
+        /// <summary>The control the player holds that starts an unmet condition ("a smithy can be placed from the town's build menu",
+        /// "the Break the sod edict puts every hand in the fields"); null when none can honestly be
         /// named.</summary>
         public string? Lever { get; }
 
