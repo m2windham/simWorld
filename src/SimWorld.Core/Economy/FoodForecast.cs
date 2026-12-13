@@ -265,8 +265,11 @@ namespace SimWorld.Economy
 
                 // The harvest the town was promised when it first ran short has come and gone, and it is still
                 // short with the crop "a few days off": the field is cut a stalk at a time and eaten as it is cut.
+                // Only with a crop in the ground: with nothing sown the forecast is a whole growing time, a
+                // different want (an empty field), which the warning's own levers already name.
                 bool overdue = entry.harvestDueTick >= 0 && !float.IsInfinity(r.DaysToHarvest)
-                    && now - entry.harvestDueTick >= FoodForecastTuning.HarvestOverdueDays * GenDate.TicksPerDay;
+                    && now - entry.harvestDueTick >= FoodForecastTuning.HarvestOverdueDays * GenDate.TicksPerDay
+                    && CropStanding(map);
                 if (overdue && entry.handToMouthToldTick < 0)
                 {
                     SendHandToMouth(settlement, map, r);
@@ -317,6 +320,12 @@ namespace SimWorld.Economy
             entry.mostHungry = 0;
             entry.hungerDeathsAtWarn = -1;
             return r;
+        }
+
+        private static bool CropStanding(Map.Map map)
+        {
+            ThingDef? crop = FarmingInitiative.CropFor(map);
+            return crop != null && map.listerThings.ThingsOfDef(crop).Count > 0;
         }
 
         /// <summary>How bad a store is, coarsely: 0 under a day of food, 1 under the critical floor, 2 above it. A

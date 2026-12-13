@@ -237,10 +237,11 @@ namespace SimWorld.Tests.Economy
         {
             (Settlement town, CoreMap map) = Town(people: 30);
             int d = 0;
+            // Down to six days, not four: a recovery is lettered only once the stores clearly hold (backlog 116).
             for (; d <= 8; d++)
             {
                 Day(d);
-                SetDaysOfFood(town, map, 12f - d);
+                SetDaysOfFood(town, map, 14f - d);
                 FoodForecast.RunDay(town, map);
             }
             Assert.Single(LettersStartingWith("Food will run short"));
@@ -249,7 +250,7 @@ namespace SimWorld.Tests.Economy
             for (int k = 0; k < 15; k++, d++)
             {
                 Day(d);
-                SetDaysOfFood(town, map, 4f - 0.03f * k);
+                SetDaysOfFood(town, map, 6f - 0.03f * k);
                 FoodForecast.RunDay(town, map);
             }
 

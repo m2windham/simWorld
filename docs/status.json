@@ -659,6 +659,11 @@
           "id": "pawngen.uniquenames",
           "label": "Founders go by unused names: RimWorld's GeneratePawnName_Shuffled nickname loop with NameUseChecker tracking nicknames; backstories that bar work are weighted down (SelectionWeightFactorFromWorkTagsDisabled). Bands with a repeated name: 46/50 to 7/50. Ported constants are recalled, not quoted. Open: small name banks and tribal backstory pool.",
           "done": true
+        },
+        {
+          "id": "pawngen.outsidernames",
+          "label": "Outsiders do not take the town's names (backlog 133, OutsiderNamesTests): a raider, refugee, wanderer or captive avoids every name the player's people have gone by, living or dead, while the bank allows; a baby born in the town may still be named for the dead. The set is saved with the game. The wedding line names the spouse whose surname the household takes.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -1637,6 +1642,11 @@
           "id": "director.lettershonest",
           "label": "Letters say what happened (backlog 126, 129, 132): the year reckoning names a famine year by its hunger (\"the year 7 starved\", \"the hungry year\") and calls a year quiet only with no raid, death, hunger or empty stores; a forewarned war party arrives no larger than the band that was sighted (RaidForewarning.HoldToSighted); a burned or abandoned camp whose fighters are out says the party already sent still comes instead of promising no more raids; every \"day N\" in a letter is the 1-based day the player counts (Sim.GameDay); era halfway beats say half, more than half or nearly all by the actual count.",
           "done": true
+        },
+        {
+          "id": "director.eclipserare",
+          "label": "Eclipses rare (backlog 118, EclipseFrequencyTests): at most once in five game years and rarer than an ordinary misc event; a total eclipse over one place is a once-in-generations sight. Year titles read as phrases (backlog 133, YearTitleTests): no 'the year of the first stalled', no '— Declared by the player'.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2098,6 +2108,11 @@
         {
           "id": "economy.hungerletters",
           "label": "The food recovery letter and close call read the actual hunger (backlog 131): how many went hungry at the worst, how many are still weak, and lives lost; \"came through without going hungry\" only when nobody did, and no close call for a want that killed.",
+          "done": true
+        },
+        {
+          "id": "economy.storescadence",
+          "label": "Stores letters told on change, not on a timer (backlog 116, FoodForecastCadenceTests): a want is told when it starts, when it falls a band (under three days, under a day) or now runs dry first, and otherwise only after 30 quiet days; a climb back to a few days is not lettered as a recovery (5 days or more is); a town whose promised harvest came and went with the stores still empty is told once that its field is too small and eats each sheaf as it is cut; the start of starving, and a doubling of the starving, are told at once.",
           "done": true
         }
       ],
