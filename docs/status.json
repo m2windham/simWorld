@@ -2382,6 +2382,11 @@
           "id": "building.dwellings.treeless115",
           "label": "A treeless town is pointed at the house its land can carry, and raises several at once when it can (backlog 115): once the windbreak hut is known and waits on wood the map does not give, the age's line and research agenda name Pit dwellings (\"the windbreak huts wait on wood the land does not give: a pit house waits on Pit dwellings research\"), where before they named only an edict and seed 99's played towns waited about 90 days on logs (HousePlanAdvice). Past two houses going up, one more for every four builders on the map while what every house going up still needs and the new one's cost are all within what the town can get (HouseRaising). Pinned by TreelessHousingTests; not yet run on the bench.",
           "done": true
+        },
+        {
+          "id": "building.dwellings.treeless115.researchbench",
+          "label": "A treeless band lays its research bench in hides when no wood can come (backlog 115): the bench takes Leathery stuff and ObtainableStuff counts it as a work bench, so on a map whose wood cannot come it is laid in the hides the town holds and a bench already waiting on logs is planned again in hides; wood stays the default. On seed 99 the builder's bench waited on logs from day 1 to day 199 and the first age learned nothing at a bench. Pinned by TreelessResearchBenchTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
