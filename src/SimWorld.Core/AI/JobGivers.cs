@@ -34,6 +34,14 @@ namespace SimWorld.AI
     {
         protected override Job? TryGiveJob(Pawn pawn)
         {
+            Thing? best = BestFoodFor(pawn);
+            return best != null ? new Job(JobDefOf.Ingest, best) : null;
+        }
+
+        /// <summary>The food <paramref name="pawn"/> would go and eat now, or null when there is none it can reserve
+        /// and reach.</summary>
+        internal static Thing? BestFoodFor(Pawn pawn)
+        {
             Need_Food? food = pawn.needs.food;
             Map.Map? map = pawn.Map;
             if (food == null || map == null) return null;
@@ -52,7 +60,7 @@ namespace SimWorld.AI
                 best = t;
                 bestScore = score;
             }
-            return best != null ? new Job(JobDefOf.Ingest, best) : null;
+            return best;
         }
     }
 
