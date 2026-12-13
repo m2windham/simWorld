@@ -108,6 +108,32 @@ namespace SimWorld.Economy
             /// this field), read as none since.</summary>
             public int hungerDeathsAtWarn = -1;
 
+            /// <summary>Days of food the last warning letter told of: a later reading is "materially worse" only
+            /// against what the town was last told, so an unchanged state is not told again every few days.</summary>
+            public float warnedDaysOfFood = float.MaxValue;
+
+            /// <summary>Whether the last warning letter said the stores run dry before the harvest.</summary>
+            public bool warnedRunsDry;
+
+            /// <summary>Tick of the last "the stores will hold" letter, -1 for none. A recovery is lettered only when
+            /// a warning went out after it, so a store that dips and recovers by turns is told once.</summary>
+            public int lastRecoveryLetterTick = -1;
+
+            /// <summary>Tick by which the harvest was promised when this run of short readings began, -1 when the
+            /// stores are not short or no harvest was in sight. A promise that passes with the stores still short
+            /// means the field is eaten as it is cut.</summary>
+            public int harvestDueTick = -1;
+
+            /// <summary>Tick the town was told it lives hand to mouth off a field too small for it, -1 for never.</summary>
+            public int handToMouthToldTick = -1;
+
+            /// <summary>How many of the town's people were starving when the town was last told of it (0: not told,
+            /// or told and since fed long enough to forget).</summary>
+            public int starvingTold;
+
+            /// <summary>Consecutive day-starts with nobody starving since the last starving letter.</summary>
+            public int fedDays;
+
             public void ExposeData()
             {
                 Scribe_Values.Look(ref tile, "tile", -1);
@@ -128,6 +154,13 @@ namespace SimWorld.Economy
                 Scribe_Values.Look(ref shortReckoningTick, "shortReckoningTick", -1);
                 Scribe_Values.Look(ref mostHungry, "mostHungry");
                 Scribe_Values.Look(ref hungerDeathsAtWarn, "hungerDeathsAtWarn", -1);
+                Scribe_Values.Look(ref warnedDaysOfFood, "warnedDaysOfFood", float.MaxValue);
+                Scribe_Values.Look(ref warnedRunsDry, "warnedRunsDry");
+                Scribe_Values.Look(ref lastRecoveryLetterTick, "lastRecoveryLetterTick", -1);
+                Scribe_Values.Look(ref harvestDueTick, "harvestDueTick", -1);
+                Scribe_Values.Look(ref handToMouthToldTick, "handToMouthToldTick", -1);
+                Scribe_Values.Look(ref starvingTold, "starvingTold");
+                Scribe_Values.Look(ref fedDays, "fedDays");
             }
         }
     }

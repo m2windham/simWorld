@@ -181,8 +181,9 @@ namespace SimWorld.Tests.Economy
             var watch = global::SimWorld.Economy.FoodWatch.Current.For(town.tile);
             // Warned earlier; the stores have since held for days, so today would bring the recovery letter.
             watch.warned = true;
+            watch.lastWarnTick = 0; // the warning letter went out
             watch.safeDays = global::SimWorld.Economy.FoodForecastTuning.RecoveryDays;
-            Stock(town, map, Winter(map) / 3f);
+            Stock(town, map, Winter(map) * 0.75f); // short of the winter, but past the line a recovery is told at (backlog 116)
             for (int d = 0; d <= global::SimWorld.Economy.FoodForecastTuning.TrendDays; d++) watch.readings.Add(town.StoreCountOf(Meal) * Meal.ingestible!.nutrition);
 
             Assert.NotNull(HarvestReckoning.Reckon(town, map, null));

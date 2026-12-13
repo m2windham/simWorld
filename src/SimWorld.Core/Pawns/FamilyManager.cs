@@ -314,7 +314,22 @@ namespace SimWorld.Pawns
             };
             string house = string.IsNullOrEmpty(household.surname) ? "a new household" : "the " + household.surname + " household";
             if (!AnotherPeoplesAffair(a, b))
-                Find.Storyteller?.RecordChronicle("Wedding: " + a.Label + " and " + b.Label + " wed" + how + "; " + house + " is founded.");
+                Find.Storyteller?.RecordChronicle("Wedding: " + WeddingName(a, b, household.surname) + " and " + WeddingName(b, a, household.surname)
+                    + " wed" + how + "; " + house + " is founded.");
+        }
+
+        /// <summary>
+        /// How a spouse is named in the wedding line: by the name they go by, and in full when the new household
+        /// takes a surname neither name shows. "Willowmere and Mordecai wed; the Ridgeback household is founded"
+        /// (builder-101 day 180) named a house after nobody in the line; a parish register writes the groom's
+        /// full name, "Willowmere and Mordecai Ridgeback wed", and the house's name reads as his.
+        /// </summary>
+        internal static string WeddingName(Pawn spouse, Pawn other, string? surname)
+        {
+            string label = spouse.Label;
+            if (string.IsNullOrEmpty(surname) || !(spouse.Name is NameTriple t) || t.last != surname) return label;
+            if (label.IndexOf(surname!, StringComparison.Ordinal) >= 0 || other.Label.IndexOf(surname!, StringComparison.Ordinal) >= 0) return label;
+            return label + " " + surname;
         }
 
         private static string DaysText(int days) =>

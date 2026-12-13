@@ -41,8 +41,25 @@ namespace SimWorld.Economy
         /// <summary>Consecutive safe readings before the recovery line.</summary>
         public const int RecoveryDays = 3;
 
-        /// <summary>Least gap between two warnings, unless the second is the critical one.</summary>
-        public const float WarnCooldownDays = 10f;
+        /// <summary>Days an unchanged shortage goes untold after its last letter: two seasons. A steward reports a
+        /// change at once and a standing want at the quarter's accounts, not every third day.</summary>
+        public const float QuietDays = 30f;
+
+        /// <summary>Days of food a recovery must reach before "the stores will hold" is written: past the close-call
+        /// line, so a store that climbs back to three or four days is not told it is safe and then, the next day,
+        /// that it is nearly empty.</summary>
+        public const float RecoveredDays = CloseCallDays;
+
+        /// <summary>Days past the harvest promised at the first short reading, still short, before the town is told
+        /// it lives hand to mouth. Slack for a slow-ripening crop, not long enough to tell a forty-day story in
+        /// rolling "five days off"s.</summary>
+        public const float HarvestOverdueDays = 5f;
+
+        /// <summary>The starving must grow by at least this many (and double) before the town is told again.</summary>
+        public const int StarvingJump = 3;
+
+        /// <summary>Consecutive days with nobody starving before a fresh start of starving is told as new.</summary>
+        public const int StarvingForgetDays = 10;
 
         /// <summary>Days of food at the low point at or under which a recovery also goes down in the chronicle
         /// as a close call.</summary>
@@ -205,6 +222,15 @@ namespace SimWorld.Economy
 
         /// <summary>One day for one town: read, and write the letter the reading calls for, if any. Returns the
         /// reading. Public so a test can drive a day without arranging the clock.</summary>
+        /// <remarks>
+        /// <b>Told on change, not on a timer</b> (backlog 116). A steward reports when the stores first run short,
+        /// when they get materially worse than he last said, and when they truly recover; an unchanged state is
+        /// told again only after <see cref="FoodForecastTuning.QuietDays"/>. Before, a town hovering at two or three
+        /// days of food got "Stores nearly empty" every third day for 300 days (every seed-99 run), and a store
+        /// that dipped and recovered by turns got "will hold" and "nearly empty" a day apart. Real danger is never
+        /// held back: the first warning, a drop to under a day, a forecast that now runs dry first, the start of
+        /// starving and a jump in the starving are all told at once.
+        /// </remarks>
         public static Reading RunDay(Settlement settlement, Map.Map map)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
@@ -215,6 +241,7 @@ namespace SimWorld.Economy
             int now = Find.TickManager.TicksGame;
             int hungry = Hungry(settlement);
             if (entry.warned && hungry > entry.mostHungry) entry.mostHungry = hungry;
+            WatchStarving(settlement, map, r, entry);
 
             if (r.Short)
             {
@@ -224,31 +251,43 @@ namespace SimWorld.Economy
                     entry.lowestDaysOfFood = r.DaysOfFood;
                     entry.lowestTick = now;
                 }
-
-                float sinceLast = entry.lastWarnTick < 0 ? float.PositiveInfinity : (now - entry.lastWarnTick) / (float)GenDate.TicksPerDay;
-                bool critical = r.DaysOfFood < FoodForecastTuning.CriticalDays;
-                bool first = !entry.warned && sinceLast >= FoodForecastTuning.WarnCooldownDays;
-                // Still short and much worse than when last told (or now nearly empty): say so again, so the
-                // last letter before an empty store is never a week old.
-                // (Only while falling: a town living hand to mouth for weeks is told once, not every third day.)
-                bool worse = entry.warned && sinceLast >= FoodForecastTuning.CriticalDays && r.FallPerDay > 0f
-                    && (critical || r.DaysLeft < entry.warnedDaysLeft * 0.5f);
-                if (first || worse || (!entry.warned && critical))
+                if (entry.harvestDueTick < 0 && !float.IsInfinity(r.DaysToHarvest))
                 {
-                    SendWarning(settlement, map, r, followUp: entry.warned, entry.warned ? entry.warnedDaysLeft : float.PositiveInfinity);
-                    entry.lastWarnTick = now;
-                    entry.warnedDaysLeft = r.DaysLeft;
+                    entry.harvestDueTick = now + (int)(r.DaysToHarvest * GenDate.TicksPerDay);
                 }
                 if (!entry.warned)
                 {
-                    entry.warned = true;
+                    // A new run of short readings: count the hungry and the starved from here (backlog 131).
                     entry.mostHungry = hungry;
                     entry.hungerDeathsAtWarn = HungerDeaths();
-                    if (entry.lastWarnTick != now)
-                    {
-                        // Short again within the cooldown of the last warning: the earlier letter still stands.
-                        entry.warnedDaysLeft = r.DaysLeft;
-                    }
+                }
+                entry.warned = true;
+
+                // The harvest the town was promised when it first ran short has come and gone, and it is still
+                // short with the crop "a few days off": the field is cut a stalk at a time and eaten as it is cut.
+                // Only with a crop in the ground: with nothing sown the forecast is a whole growing time, a
+                // different want (an empty field), which the warning's own levers already name.
+                bool overdue = entry.harvestDueTick >= 0 && !float.IsInfinity(r.DaysToHarvest)
+                    && now - entry.harvestDueTick >= FoodForecastTuning.HarvestOverdueDays * GenDate.TicksPerDay
+                    && CropStanding(map);
+                if (overdue && entry.handToMouthToldTick < 0)
+                {
+                    SendHandToMouth(settlement, map, r);
+                    entry.handToMouthToldTick = now;
+                    MarkTold(entry, r, now);
+                    return r;
+                }
+
+                float sinceLast = entry.lastWarnTick < 0 ? float.PositiveInfinity : (now - entry.lastWarnTick) / (float)GenDate.TicksPerDay;
+                bool told = entry.warnedDaysOfFood < float.MaxValue;
+                bool worse = told && (Band(r.DaysOfFood) < Band(entry.warnedDaysOfFood)
+                    || (r.RunsDryFirst && (!entry.warnedRunsDry || r.DaysLeft < entry.warnedDaysLeft * 0.5f)));
+                bool reminder = sinceLast >= FoodForecastTuning.QuietDays;
+                if (!told || worse || reminder)
+                {
+                    SendWarning(settlement, map, r, followUp: told, told ? entry.warnedDaysLeft : float.PositiveInfinity,
+                        handToMouth: entry.handToMouthToldTick >= 0);
+                    MarkTold(entry, r, now);
                 }
                 return r;
             }
@@ -262,14 +301,94 @@ namespace SimWorld.Economy
             entry.safeDays = r.Holds ? entry.safeDays + 1 : 0;
             if (entry.safeDays < FoodForecastTuning.RecoveryDays) return r;
 
-            SendRecovery(settlement, map, r, entry, hungry);
             entry.warned = false;
             entry.safeDays = 0;
+            entry.harvestDueTick = -1;
+            // A store back to three or four days, not falling, is out of the warning but not out of want: telling
+            // the town "the stores will hold" and then, a day later, "nearly empty" again is the flicker the
+            // engagement runs read as noise. The recovery is lettered only once the stores clearly hold; until
+            // then the last warning stands, and a later dip is told only if it is worse than that warning said.
+            if (r.DaysOfFood < FoodForecastTuning.RecoveredDays || entry.lastWarnTick <= entry.lastRecoveryLetterTick) return r;
+
+            SendRecovery(settlement, map, r, entry, hungry);
+            entry.lastRecoveryLetterTick = now;
+            entry.warnedDaysOfFood = float.MaxValue;
+            entry.warnedRunsDry = false;
+            entry.handToMouthToldTick = -1;
             entry.lowestDaysOfFood = float.MaxValue;
             entry.lowestTick = -1;
             entry.mostHungry = 0;
             entry.hungerDeathsAtWarn = -1;
             return r;
+        }
+
+        private static bool CropStanding(Map.Map map)
+        {
+            ThingDef? crop = FarmingInitiative.CropFor(map);
+            return crop != null && map.listerThings.ThingsOfDef(crop).Count > 0;
+        }
+
+        /// <summary>How bad a store is, coarsely: 0 under a day of food, 1 under the critical floor, 2 above it. A
+        /// follow-up goes out when the band drops, not when the count wobbles inside it.</summary>
+        internal static int Band(float daysOfFood)
+        {
+            if (daysOfFood < FoodForecastTuning.HandToMouthDays) return 0;
+            if (daysOfFood < FoodForecastTuning.CriticalDays) return 1;
+            return 2;
+        }
+
+        private static void MarkTold(FoodWatch.Entry entry, Reading r, int now)
+        {
+            entry.lastWarnTick = now;
+            entry.warnedDaysLeft = r.DaysLeft;
+            entry.warnedDaysOfFood = r.DaysOfFood;
+            entry.warnedRunsDry = r.RunsDryFirst;
+        }
+
+        /// <summary>
+        /// The start of starving, told at once whatever the stores' letters are doing, and told again only when the
+        /// starving grow materially (doubled, and by at least <see cref="FoodForecastTuning.StarvingJump"/>), or
+        /// start again after the town has been fed for <see cref="FoodForecastTuning.StarvingForgetDays"/>.
+        /// Deaths of hunger keep their own letter, one per death.
+        /// </summary>
+        private static void WatchStarving(Settlement settlement, Map.Map map, Reading r, FoodWatch.Entry entry)
+        {
+            int starving = 0;
+            IReadOnlyList<Pawns.Pawn> citizens = settlement.Citizens;
+            for (int i = 0; i < citizens.Count; i++)
+            {
+                Pawns.Pawn p = citizens[i];
+                if (!p.Dead && p.needs?.food != null && p.needs.food.Starving) starving++;
+            }
+            if (starving == 0)
+            {
+                if (entry.starvingTold > 0 && ++entry.fedDays >= FoodForecastTuning.StarvingForgetDays)
+                {
+                    entry.starvingTold = 0;
+                    entry.fedDays = 0;
+                }
+                return;
+            }
+            entry.fedDays = 0;
+            bool first = entry.starvingTold == 0;
+            bool grown = !first && starving >= 2 * entry.starvingTold && starving - entry.starvingTold >= FoodForecastTuning.StarvingJump;
+            if (!first && !grown) return;
+
+            int mouths = Mouths(settlement);
+            string who = starving == 1 ? "1 of its people is" : Int(starving) + " of its " + Int(mouths) + " people are";
+            string text = settlement.name + " is starving: " + who + " going without food altogether"
+                + (grown ? ", up from " + Int(entry.starvingTold) + " when last told" : "")
+                + ". The stores hold " + Days(r.DaysOfFood) + " of food. A starving body weakens by the day, and the"
+                + " smallest and the weakest go first.";
+            List<string> levers = Levers(settlement, map);
+            if (levers.Count > 0)
+            {
+                text += "\n\nWhat can be done:";
+                for (int i = 0; i < levers.Count; i++) text += "\n- " + levers[i];
+            }
+            Find.LetterStack?.ReceiveLetter("Starving: " + settlement.name, text, LetterDefOf.ThreatBig);
+            Find.Storyteller?.RecordChronicle("Hunger: " + who + " starving at " + settlement.name + ".");
+            entry.starvingTold = starving;
         }
 
         // -----------------------------------------------------------------------------------------------
@@ -284,16 +403,16 @@ namespace SimWorld.Economy
         /// harvest", then in the next sentence that it ran dry in 18 days with the crop 4 days off
         /// (handsoff-99 day 543), and every follow-up said "faster than they were" though the fall had slowed.
         /// </summary>
-        private static void SendWarning(Settlement settlement, Map.Map map, Reading r, bool followUp, float lastDaysLeft)
+        private static void SendWarning(Settlement settlement, Map.Map map, Reading r, bool followUp, float lastDaysLeft, bool handToMouth = false)
         {
             int mouths = Mouths(settlement);
             ThingDef? crop = FarmingInitiative.CropFor(map);
             var text = new StringBuilder();
-            bool handToMouth = r.FallPerDay <= 0f || r.BarelyFalling;
+            bool level = r.FallPerDay <= 0f || r.BarelyFalling;
             text.Append(Opening(r, followUp, lastDaysLeft));
             text.Append(settlement.name).Append(" has ").Append(Int(mouths)).Append(mouths == 1 ? " mouth" : " mouths")
                 .Append(" and ").Append(Days(r.DaysOfFood)).Append(" of food if nothing more came in. ");
-            if (handToMouth)
+            if (level)
             {
                 text.Append("One poor day of hunting or foraging and people go hungry, ");
             }
@@ -303,8 +422,11 @@ namespace SimWorld.Economy
                     .Append(Days(r.BurnPerDay > 0f ? r.StockThen / r.BurnPerDay : 0f)).Append(" of food; at the rate they have fallen since,")
                     .Append(r.RunsDryFirst ? " they run dry in " : " they would last ").Append(AboutDays(r.DaysLeft)).Append(", ");
             }
+            // Once the town has been told it eats its field as it is cut, a rolling "the rice is 5 days off" is a
+            // promise the last forty days have broken: say what is true instead.
             text.Append(float.IsInfinity(r.DaysToHarvest)
                 ? "and no harvest is in sight."
+                : handToMouth ? "and the field still yields only what is eaten as it is cut."
                 : "and " + HarvestCalendar.CropWord(crop) + " is " + AboutDays(r.DaysToHarvest) + " off.");
 
             float fellBy = r.StockThen - r.Stock;
@@ -325,7 +447,36 @@ namespace SimWorld.Economy
             LetterDef kind = r.DaysOfFood < FoodForecastTuning.CriticalDays ? LetterDefOf.ThreatBig : LetterDefOf.NegativeEvent;
             Find.LetterStack?.ReceiveLetter(label, text.ToString(), kind);
             Find.Storyteller?.RecordChronicle("Food short: " + settlement.name + " has " + Days(r.DaysOfFood) + " of food, "
-                + (float.IsInfinity(r.DaysToHarvest) ? "with no harvest in sight." : Days(r.DaysToHarvest) + " before " + HarvestCalendar.CropWord(crop) + " comes in."));
+                + (float.IsInfinity(r.DaysToHarvest) ? "with no harvest in sight."
+                    : handToMouth ? "living off the field as it is cut."
+                    : Days(r.DaysToHarvest) + " before " + HarvestCalendar.CropWord(crop) + " comes in."));
+        }
+
+        /// <summary>
+        /// Said once, plainly, when the harvest the town was promised on first running short has come and gone and
+        /// the stores are still empty with the crop "a few days off" (backlog 116, handsoff-99 days 377 to 424: "5
+        /// days before the rice comes in" for forty days). The forecast reads the middle of a field sown and cut a
+        /// stalk at a time, so it is always about a week away, and each sheaf is eaten as it is cut. The truth is
+        /// not a date: the field is too small for the people.
+        /// </summary>
+        private static void SendHandToMouth(Settlement settlement, Map.Map map, Reading r)
+        {
+            int mouths = Mouths(settlement);
+            ThingDef? crop = FarmingInitiative.CropFor(map);
+            var text = new StringBuilder();
+            text.Append(settlement.name).Append(" lives hand to mouth. The harvest that was due has come and gone, and the stores still hold ")
+                .Append(Days(r.DaysOfFood)).Append(" of food: ").Append(HarvestCalendar.CropWord(crop))
+                .Append(" ripens a little at a time and every sheaf is eaten as soon as it is cut, so the barns never fill. The field is too small for ")
+                .Append(Int(mouths)).Append(mouths == 1 ? " mouth" : " mouths")
+                .Append(". Until there is more field, fewer mouths or food from outside, the town is one poor day from hunger.");
+            List<string> levers = Levers(settlement, map);
+            if (levers.Count > 0)
+            {
+                text.Append("\n\nWhat can be done:");
+                for (int i = 0; i < levers.Count; i++) text.Append("\n- ").Append(levers[i]);
+            }
+            Find.LetterStack?.ReceiveLetter("Living hand to mouth: " + settlement.name, text.ToString(), LetterDefOf.ThreatBig);
+            Find.Storyteller?.RecordChronicle("Hand to mouth: " + settlement.name + "'s field is too small for its " + Int(mouths) + " people; each sheaf is eaten as it is cut.");
         }
 
         /// <summary>The warning's first sentence, true to the reading it opens.</summary>

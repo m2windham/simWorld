@@ -17,6 +17,32 @@ namespace SimWorld.Pawns
         private static readonly HashSet<string> usedFullNames = new HashSet<string>(StringComparer.Ordinal);
         private static readonly HashSet<string> usedNicks = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The names (<see cref="Name.ToStringShort"/>) the player's own people have gone by, living or dead
+        /// (backlog 133). A raider, refugee, wanderer or captive drawn later avoids them: chaotic-99 had a Red Horde
+        /// raider "Ivorine" cut down a child while the town's own Ivorine lived, and builder-101 took in a refugee
+        /// "Eastwick" fifty days after burying its elder Eastwick, so every letter after named one man for two. A
+        /// real town tells same-named people apart by a byname; a stranger arriving with the name of the dead
+        /// elder reads as the dead walking. A child born into the town is not held to it: naming a baby for a
+        /// grandparent is ordinary. Per thread, as <see cref="TownNames"/> is, so one bench game's people never
+        /// shape another's names.
+        /// </summary>
+        [ThreadStatic] private static HashSet<string>? playerNicksSet;
+
+        private static HashSet<string> playerNicks => playerNicksSet ??= new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Every name the player's people have gone by, living or dead.</summary>
+        public static IEnumerable<string> PlayerNicks => playerNicks;
+
+        /// <summary>Whether one of the player's people, living or dead, has gone by <paramref name="nick"/>.</summary>
+        public static bool PlayerNickIsUsed(string nick) => playerNicks.Contains(nick);
+
+        /// <summary>Records that one of the player's people goes by <paramref name="nick"/>.</summary>
+        public static void AddPlayerNick(string? nick)
+        {
+            if (!string.IsNullOrEmpty(nick)) playerNicks.Add(nick!);
+        }
+
         public static bool NameWordIsUsed(string fullName) => usedFullNames.Contains(fullName);
 
         /// <summary>Whether a <see cref="NameTriple"/> already given out goes by <paramref name="nick"/> — the
@@ -36,6 +62,7 @@ namespace SimWorld.Pawns
         {
             usedFullNames.Clear();
             usedNicks.Clear();
+            playerNicksSet?.Clear();
             TownNames.Clear();
         }
 
@@ -51,12 +78,15 @@ namespace SimWorld.Pawns
         {
             List<string>? full = Scribe.mode == LoadSaveMode.Saving ? usedFullNames.OrderBy(n => n, StringComparer.Ordinal).ToList() : null;
             List<string>? nicks = Scribe.mode == LoadSaveMode.Saving ? usedNicks.OrderBy(n => n, StringComparer.Ordinal).ToList() : null;
+            List<string>? ours = Scribe.mode == LoadSaveMode.Saving ? playerNicks.OrderBy(n => n, StringComparer.Ordinal).ToList() : null;
             Scribe_Collections.Look(ref full, "usedFullNames", LookMode.Value);
             Scribe_Collections.Look(ref nicks, "usedNicks", LookMode.Value);
+            Scribe_Collections.Look(ref ours, "playerNicks", LookMode.Value);
             if (Scribe.mode != LoadSaveMode.LoadingVars) return;
             Clear();
             if (full != null) usedFullNames.UnionWith(full);
             if (nicks != null) usedNicks.UnionWith(nicks);
+            if (ours != null) playerNicks.UnionWith(ours);
         }
 
         /// <summary>Marks <paramref name="name"/> used, whatever kind of name it is.</summary>
@@ -100,7 +130,12 @@ namespace SimWorld.Pawns
         /// before. Pinned by behaviour in <c>PawnNameTests</c> and <c>TownNamesTests</c>, not by the constants.
         /// </para>
         /// </summary>
-        public static NameTriple GeneratePawnName(Pawn pawn)
+        public static NameTriple GeneratePawnName(Pawn pawn) => GeneratePawnName(pawn, newborn: false);
+
+        /// <summary>As <see cref="GeneratePawnName(Pawn)"/>; a pawn that is not <paramref name="newborn"/> also
+        /// avoids every name the player's people have gone by, living or dead
+        /// (<see cref="NameUseChecker.PlayerNickIsUsed"/>), while the name bank allows.</summary>
+        public static NameTriple GeneratePawnName(Pawn pawn, bool newborn)
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             // Naming draws from its own stream, seeded by exactly one draw from the caller's, so how many names
@@ -109,7 +144,7 @@ namespace SimWorld.Pawns
             Rand.PushState(Rand.Int);
             try
             {
-                return GeneratePawnNameInner(pawn);
+                return GeneratePawnNameInner(pawn, newborn);
             }
             finally
             {
@@ -117,7 +152,7 @@ namespace SimWorld.Pawns
             }
         }
 
-        private static NameTriple GeneratePawnNameInner(Pawn pawn)
+        private static NameTriple GeneratePawnNameInner(Pawn pawn, bool newborn)
         {
             Gender gender = pawn.gender == Gender.None ? Gender.Male : pawn.gender;
 
@@ -126,7 +161,18 @@ namespace SimWorld.Pawns
             // for a pawn of no people, as before.
             Factions.Faction? faction = pawn.Faction;
             HashSet<string>? living = faction != null ? TownNames.LivingNicks(faction, pawn) : null;
-            bool Taken(string nick) => living != null ? living.Contains(nick) : NameUseChecker.NickIsUsed(nick);
+
+            // Anyone arriving from outside (a raider, a refugee, a wanderer, a captive) also keeps clear of the
+            // player's people, the dead among them (backlog 133). The living are read in first, so a refugee who
+            // joined and has since died is still remembered.
+            Factions.Faction? player = newborn ? null : Find.FactionManager.OfPlayer;
+            if (player != null)
+            {
+                foreach (string nick in TownNames.LivingNicks(player, pawn)) NameUseChecker.AddPlayerNick(nick);
+                if (living != null) living.UnionWith(PlayerNicksExcept(pawn));
+            }
+            bool Taken(string nick) => living != null ? living.Contains(nick)
+                : NameUseChecker.NickIsUsed(nick) || (player != null && NameUseChecker.PlayerNickIsUsed(nick));
 
             string first = RandomNameFromBank(gender, NameSlot.First) ?? "Ash";
             string last = RandomNameFromBank(Gender.None, NameSlot.Last) ?? "Colony";
@@ -176,9 +222,22 @@ namespace SimWorld.Pawns
             }
         }
 
+        /// <summary>The player's people's names, the one <paramref name="pawn"/> already bears left out (a
+        /// pawn renamed keeps the right to its own name).</summary>
+        private static IEnumerable<string> PlayerNicksExcept(Pawn pawn)
+        {
+            string? own = pawn.Name?.ToStringShort;
+            foreach (string nick in NameUseChecker.PlayerNicks)
+            {
+                if (!string.Equals(nick, own, StringComparison.Ordinal)) yield return nick;
+            }
+        }
+
         private static NameTriple Issue(Pawn pawn, NameTriple name)
         {
             NameUseChecker.AddName(name);
+            Factions.Faction? player = pawn.Faction != null ? Find.FactionManager.OfPlayer : null;
+            if (player != null && ReferenceEquals(pawn.Faction, player)) NameUseChecker.AddPlayerNick(name.ToStringShort);
             pawn.Name = name;
             TownNames.NoteNamed(pawn);
             return name;
