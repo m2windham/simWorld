@@ -81,7 +81,8 @@ namespace SimWorld.Pawns
         public const float BaseBirthChancePerInterval = 0.35f;
 
         /// <summary>
-        /// Multiplier applied when the household is not food secure (<see cref="FoodSecurityThreshold"/>).
+        /// Multiplier applied when the household spent the whole last season short of food
+        /// (<c>Need_Food.WellFedShare</c> 0); a part-fed season scales between this and 1.
         /// Same order of magnitude as Epoch's own food-insecurity multiplier (0.4,
         /// <c>docs/research/epoch-inspiration.md</c> §5) but chosen independently: famine's depressive effect
         /// on historical fertility is well documented, and roughly halving-to-more-than-halving the chance
@@ -90,10 +91,10 @@ namespace SimWorld.Pawns
         public const float FoodInsecureBirthFactor = 0.4f;
 
         /// <summary>
-        /// Food need level (0-1) below which a parent counts as not food secure. SimWorld has no
-        /// settlement-level food-store signal wired to Pawns yet, so this uses each parent's own
-        /// <c>Need_Food</c> level — the weaker-fed partner decides, matching "a household is only as
-        /// food-secure as its hungriest member".
+        /// Food need level (0-1) below which a person counts as not food secure at a glance. The birth roll
+        /// used to read it at the single tick of the roll, which caught well-fed couples between meals; it
+        /// now reads <c>Need_Food.WellFedShare</c> over the last season instead (backlog 134), still taking
+        /// the weaker-fed partner. Kept as the reference the migration threshold is set against.
         /// </summary>
         public const float FoodSecurityThreshold = 0.5f;
 
