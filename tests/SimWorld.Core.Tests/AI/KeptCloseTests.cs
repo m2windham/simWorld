@@ -26,7 +26,7 @@ namespace SimWorld.Tests.AI
     /// <see cref="WorkGiver_KeepChildWarm"/>). In the hands-off run on seed 99 every cold snap killed babies and only
     /// babies: they wore nothing and lay alone in unheated beds while their robed parents lived. Pinned as
     /// behaviour: a held baby is as warm as the robe holding it, and no warmer; a naked keeper adds nothing; kin go
-    /// first; a keeper eats before settling down; the keeping ends with the cold.
+    /// first; a keeper with food to eat eats before settling down, and a hungry one with none still keeps the child; the keeping ends with the cold.
     /// </summary>
     [Collection("GlobalDefs")]
     public class KeptCloseTests : ContentTestBase
@@ -239,11 +239,48 @@ namespace SimWorld.Tests.AI
             Assert.True(Giver().HasJobOnThing(neighbour, baby));
 
             neighbour.needs.food!.CurLevel = 0.1f * neighbour.needs.food.MaxLevel;
+            Thing meal = GenSpawn.Spawn(ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("MealSimple")), new IntVec3(1, 0, 11), map);
             Assert.False(Giver().HasJobOnThing(neighbour, baby), "a hungry keeper settled down without eating");
+            meal.Destroy();
             neighbour.needs.food.CurLevel = neighbour.needs.food.MaxLevel;
 
             StartKeeping(neighbour, baby);
             Assert.False(Giver().HasJobOnThing(other, baby), "a second keeper was sent");
+        }
+
+        /// <summary>
+        /// Backlog 94 and 122: in a famine a hungry parent still holds a freezing child. Hunger sends a keeper to eat
+        /// first only when there is food to eat; with the stores empty, the hungry mother is offered the keeping and the
+        /// held baby takes less hypothermia than one left alone. On seed 99 every cold snap that killed small children
+        /// struck a town with no food, and no hungry adult was ever sent.
+        /// </summary>
+        [Fact]
+        public void A_hungry_parent_with_nothing_to_eat_still_keeps_a_freezing_child_warm()
+        {
+            CoreMap map = NewMap(0f);
+            Faction f = NewFaction();
+            Pawn mother = Adult(map, f, new IntVec3(2, 0, 2), robed: true, "Mother");
+            Pawn baby = Baby(map, f, new IntVec3(6, 0, 6), mother);
+            Pawn alone = Baby(map, f, new IntVec3(11, 0, 11));
+            mother.needs.food!.CurLevel = 0f;
+            Assert.True(mother.needs.food.Starving);
+
+            Assert.False(Giver().ShouldSkip(mother), "a starving mother with nothing to eat was skipped");
+            Assert.True(Giver().HasJobOnThing(mother, baby));
+
+            // With a meal at hand she eats first, as before.
+            Thing meal = GenSpawn.Spawn(ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("MealSimple")), new IntVec3(1, 0, 2), map);
+            Assert.True(Giver().ShouldSkip(mother), "a hungry mother settled down beside food without eating");
+            meal.Destroy();
+
+            StartKeeping(mother, baby);
+            float held0 = Hypothermia(baby), alone0 = Hypothermia(alone);
+            for (int i = 0; i < 60; i++)
+            {
+                TemperatureInjuryUtility.TemperatureInterval(baby);
+                TemperatureInjuryUtility.TemperatureInterval(alone);
+            }
+            Assert.True(Hypothermia(baby) - held0 < Hypothermia(alone) - alone0, "the held baby froze as fast as the one alone");
         }
 
         /// <summary>
