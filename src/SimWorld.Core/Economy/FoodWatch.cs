@@ -101,6 +101,13 @@ namespace SimWorld.Economy
             /// chronicle only, since the town has just been told the winter is the danger.</summary>
             public int shortReckoningTick = -1;
 
+            /// <summary>Most of the town's people going hungry (malnourished) on any day while warned (backlog 131).</summary>
+            public int mostHungry;
+
+            /// <summary>Deaths of hunger on the ledger when the warning began, -1 when not warned (or a save from before
+            /// this field), read as none since.</summary>
+            public int hungerDeathsAtWarn = -1;
+
             public void ExposeData()
             {
                 Scribe_Values.Look(ref tile, "tile", -1);
@@ -119,6 +126,8 @@ namespace SimWorld.Economy
                 Scribe_Values.Look(ref lowestTick, "lowestTick", -1);
                 Scribe_Values.Look(ref reckonedYear, "reckonedYear", int.MinValue);
                 Scribe_Values.Look(ref shortReckoningTick, "shortReckoningTick", -1);
+                Scribe_Values.Look(ref mostHungry, "mostHungry");
+                Scribe_Values.Look(ref hungerDeathsAtWarn, "hungerDeathsAtWarn", -1);
             }
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using SimWorld.Sim;
 
@@ -89,6 +90,41 @@ namespace SimWorld.Conditions
             def == null || def.temperatureOffset == 0f ? null
             : def.temperatureOffset < 0f ? Health.TemperatureDefOf.Hypothermia : Health.TemperatureDefOf.Heatstroke;
 
+        /// <summary>Whether this spell has warned that it is hurting our people (<see cref="WeatherHarmWatch"/>): once per spell.</summary>
+        public bool harmWarned;
+
+        /// <summary>Names of our people this spell was seen to kill (<see cref="WeatherHarmWatch"/>), in order of death.</summary>
+        public List<string> harmDeadNames = new List<string>();
+
+        /// <summary>How many of <see cref="harmDeadNames"/> were small children or babies.</summary>
+        public int harmDeadChildren;
+
+        /// <summary>Who this spell has seen in danger and not yet seen die. Not saved: after a load the ledger still counts
+        /// the dead (<see cref="HarmDeathsSinceStart"/>), and the watch picks up whoever is still in danger at its next look.</summary>
+        private List<Pawns.Pawn>? endangered;
+
+        /// <summary>Keeps <paramref name="p"/> among those this spell has put in danger.</summary>
+        public void Endanger(Pawns.Pawn p)
+        {
+            endangered ??= new List<Pawns.Pawn>();
+            if (!endangered.Contains(p)) endangered.Add(p);
+        }
+
+        /// <summary>Moves anyone this spell put in danger who has since died into <see cref="harmDeadNames"/>.</summary>
+        public void NoteHarmDead()
+        {
+            if (endangered == null) return;
+            for (int i = 0; i < endangered.Count; i++)
+            {
+                Pawns.Pawn p = endangered[i];
+                // Only a death of the air is the spell's: a freezing child who was carried off by a fever is not.
+                if (!p.Dead || p.health?.CauseOfDeath != Pawns.DeathCause.Exposure) continue;
+                harmDeadNames.Add(p.Label);
+                if (WeatherHarmWatch.IsSmallChild(p)) harmDeadChildren++;
+            }
+            endangered.RemoveAll(p => p.Dead);
+        }
+
         /// <summary>Our people who have died of <see cref="HarmHediff"/> since this spell began.</summary>
         public int HarmDeathsSinceStart =>
             harmDeathsAtStart < 0 || HarmHediff == null ? 0
@@ -126,33 +162,36 @@ namespace SimWorld.Conditions
         public virtual void End()
         {
             if (def?.endMessage == null) return;
+            if (HarmHediff != null) WeatherHarmWatch.Sample(this, WeatherHarmWatch.OurPeople());
             float days = TicksPassed / (float)GenDate.TicksPerDay;
             float denied = NutritionDeniedSinceStart;
             string? cost = denied > 0f ? CostSentence(denied, PeopleToFeed()) : null;
             int killed = HarmDeathsSinceStart;
-            string? dead = DeadSentence(killed, HarmHediff);
+            string? dead = DeadSentence(killed, HarmHediff, WeatherHarmWatch.DeadDetail(killed, harmDeadNames, harmDeadChildren));
             if ((cost != null || dead != null) && def.letterDef != null)
             {
                 string text = def.endMessage + " It lasted " + DaysText(days) + "." + (dead != null ? " " + dead : "") + (cost != null ? " " + cost : "");
                 Find.LetterStack.ReceiveLetter(def.LabelCap + " over", text, def.letterDef);
                 // Its dead are the season's news too: the dispatch says so rather than leaving it out.
-                if (dead != null) Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff));
+                if (dead != null) Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff) + WeatherHarmWatch.ChildrenClause(killed, harmDeadChildren));
                 return;
             }
             if (dead != null)
             {
-                Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff));
+                Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff) + WeatherHarmWatch.ChildrenClause(killed, harmDeadChildren));
                 return;
             }
             Find.Storyteller.seasonDispatch.NoteWeather(DispatchLine(days));
         }
 
-        /// <summary>"5 of our people died of the cold in it.", or null when nobody did.</summary>
-        public static string? DeadSentence(int killed, Health.HediffDef? harm)
+        /// <summary>"5 of our people died of the cold in it.", or null when nobody did; with <paramref name="detail"/>
+        /// (<see cref="WeatherHarmWatch.DeadDetail"/>) "7 of our people died of the cold in it, all of them small children
+        /// or babies: Hester, Verity, Yorick, Persephone and 3 more."</summary>
+        public static string? DeadSentence(int killed, Health.HediffDef? harm, string detail = "")
         {
             if (killed <= 0) return null;
             string phrase = DeadPhrase(killed, harm);
-            return char.ToUpperInvariant(phrase[0]) + phrase.Substring(1) + " in it.";
+            return char.ToUpperInvariant(phrase[0]) + phrase.Substring(1) + " in it" + detail + ".";
         }
 
         /// <summary>"5 of our people died of the cold", "one of our people died of the heat".</summary>
@@ -234,6 +273,11 @@ namespace SimWorld.Conditions
             Scribe_Values.Look(ref duration, "duration", PermanentDuration);
             Scribe_Values.Look(ref nutritionDeniedAtStart, "nutritionDeniedAtStart", -1f);
             Scribe_Values.Look(ref harmDeathsAtStart, "harmDeathsAtStart", -1);
+            Scribe_Values.Look(ref harmWarned, "harmWarned");
+            List<string>? names = harmDeadNames;
+            Scribe_Collections.Look(ref names, "harmDeadNames", LookMode.Value);
+            harmDeadNames = names ?? new List<string>();
+            Scribe_Values.Look(ref harmDeadChildren, "harmDeadChildren");
         }
     }
 
@@ -289,6 +333,13 @@ namespace SimWorld.Conditions
     {
         /// <summary>RimWorld: <c>GameCondition_HeatWave.LerpTicks</c>.</summary>
         public const int LerpTicks = 12000;
+
+        /// <summary>Once an hour, looks at who the cold or heat is hurting (<see cref="WeatherHarmWatch"/>, backlog 128).</summary>
+        public override void GameConditionTick()
+        {
+            if (HarmHediff == null || TicksPassed <= 0 || TicksPassed % WeatherHarmWatch.IntervalTicks != 0) return;
+            WeatherHarmWatch.Sample(this, WeatherHarmWatch.OurPeople());
+        }
 
         public override float TemperatureOffset()
         {

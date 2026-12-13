@@ -76,8 +76,8 @@ namespace SimWorld.Tests.Letters
             Assert.Equal(0, Stack.HeldForFoldCount);
             Letter list = Stack.LettersListForReading[1];
             Assert.Contains("2", list.label);
-            Assert.Contains("Corrin (hiding away, day 1)", list.text);
-            Assert.Contains("Elian (hiding away, day 1)", list.text);
+            Assert.Contains("Corrin (hiding away, day 2)", list.text);
+            Assert.Contains("Elian (hiding away, day 2)", list.text);
         }
 
         [Fact]

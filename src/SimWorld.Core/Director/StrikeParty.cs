@@ -77,6 +77,10 @@ namespace SimWorld.Director
         private int wounded;
         private bool campBroken;
 
+        /// <summary>Their fighters were out against us when the camp burned (<see cref="RaidForewarning.WarPartyOut"/>),
+        /// so the letter does not promise that no raid comes (backlog 129).</summary>
+        private bool theirPartyOut;
+
         /// <summary>The "Avenged" sentence the strike earned, told in its letter home; empty when it settled nothing.</summary>
         private string avengedLine = "";
 
@@ -214,6 +218,7 @@ namespace SimWorld.Director
                 canSendHostilityLetter: false, reason: "struck their camp");
 
             result = won ? StrikeResult.CampBurned : StrikeResult.BeatenOff;
+            theirPartyOut = won && RaidForewarning.WarPartyOut(theirs);
             if (won || camp.TotalPopulation < WarBand.MinViableBand) campBroken = WarBand.Abandon(camp);
 
             List<Pawn> survivors = living.Where(p => !p.Dead).ToList();
@@ -422,7 +427,7 @@ namespace SimWorld.Director
                 case StrikeResult.CampBurned:
                     letters.ReceiveLetter("Camp burned: " + campName,
                         "The war party of " + Count(sent) + " from " + home + " fell on " + BandName + "'s camp at " + campName
-                        + " and burned it. The band has scattered, and no more raids will come from there. "
+                        + " and burned it. " + RaidForewarning.NoMoreRaidsLine("The band has scattered", theirPartyOut) + " "
                         + Losses() + " " + back + (avengedLine.Length > 0 ? " " + avengedLine : ""),
                         LetterDefOf.PositiveEvent);
                     break;
@@ -492,6 +497,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref theirDead, "theirDead", 0);
             Scribe_Values.Look(ref wounded, "wounded", 0);
             Scribe_Values.Look(ref campBroken, "campBroken", false);
+            Scribe_Values.Look(ref theirPartyOut, "theirPartyOut", false);
             Scribe_Values.Look(ref homeLost, "homeLost", false);
             Scribe_Values.Look(ref avengedLine, "avengedLine", "");
         }

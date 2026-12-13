@@ -33,7 +33,7 @@ namespace SimWorld.Tests.Director
             string? line = arc.Observe(GenDate.TicksPerDay * 300, 12);
             Assert.NotNull(line);
             Assert.StartsWith("Comeback:", line);
-            Assert.Contains("day 70", line);
+            Assert.Contains("day 71", line); // tick 70 days in is the 71st day: the player counts from day 1
             Assert.Contains("fallen to 5", line);
             Assert.Null(arc.Observe(GenDate.TicksPerDay * 301, 12));
             Assert.Equal(1, arc.Comebacks);
@@ -82,7 +82,7 @@ namespace SimWorld.Tests.Director
         public void An_outnumbered_raid_held_is_a_close_call_and_a_slaughter_is_not()
         {
             Assert.True(CloseCalls.NoteRaidHeld("Steel Vale", raiders: 14, defenders: 6, ourDowned: 1, ourDead: 0, tick: GenDate.TicksPerDay * 70));
-            Assert.Contains("6 held off 14 of Steel Vale on day 70", Find.Storyteller.Chronicle.Last().incidentDefName);
+            Assert.Contains("6 held off 14 of Steel Vale on day 71", Find.Storyteller.Chronicle.Last().incidentDefName);
             Assert.False(CloseCalls.NoteRaidHeld("Steel Vale", raiders: 30, defenders: 6, ourDowned: 6, ourDead: 5, tick: 0));
         }
 

@@ -39,7 +39,7 @@ namespace SimWorld.Research
         /// sends nothing and a 30-day one sends one letter.</summary>
         public const int StallDays = 30;
 
-        private const int BeatFirst = 1, BeatHalf = 2, BeatMet = 4;
+        internal const int BeatFirst = 1, BeatHalf = 2, BeatMet = 4;
 
         private string? eraDefName;
         private List<ConditionTrack> tracks = new List<ConditionTrack>();
@@ -74,6 +74,10 @@ namespace SimWorld.Research
             Check(now);
             rivals.Check();
         }
+
+        /// <summary>The town has just entered a new era: the rival notice looks at once, so a town first in the land
+        /// is recorded so on the day it got there rather than the day after (backlog item 132).</summary>
+        public void NoteEraTurn() => rivals.Check();
 
         /// <summary>The day's pass, ungated: public so a test can drive it.</summary>
         public void Check(int now)
@@ -121,7 +125,7 @@ namespace SimWorld.Research
                     string line = BeatLine(c, beat, reading, town, era);
                     if (beat == BeatMet) line += " " + StillAsked(era, i, context);
                     beats.Add(line);
-                    headline ??= BeatHeadline(c, beat, town);
+                    headline ??= BeatHeadline(c, beat, town, reading);
                     Find.Storyteller.RecordChronicle("Milestone: " + line);
                 }
 
@@ -186,7 +190,7 @@ namespace SimWorld.Research
         // Words.
         // ------------------------------------------------------------------------------------------------
 
-        private static string BeatHeadline(EraCondition c, int beat, string town) => c switch
+        private static string BeatHeadline(EraCondition c, int beat, string town, float reading) => c switch
         {
             EraCondition_Building b when beat == BeatMet => Cap(BuildingName(b)) + " stands at " + town,
             EraCondition_Made m when beat == BeatFirst => "The first " + Thing(m) + " is " + m.verb + " at " + town,
@@ -194,7 +198,7 @@ namespace SimWorld.Research
             EraCondition_Housed when beat == BeatFirst => "Households under their own roofs at " + town,
             EraCondition_FoodStores when beat == BeatFirst => "Food put by at " + town,
             _ when beat == BeatMet => "An ask of the age is met at " + town,
-            _ when beat == BeatHalf => "Halfway, at " + town,
+            _ when beat == BeatHalf => HalfHeadline(BandOf(c, reading)) + ", at " + town,
             _ => "A start, at " + town,
         };
 
@@ -204,13 +208,14 @@ namespace SimWorld.Research
         {
             string age = GodManager.AgeName(era);
             int n = (int)Math.Floor(reading);
+            HalfBand band = BandOf(c, reading);
             switch (c)
             {
                 case EraCondition_Made m:
                     return beat switch
                     {
                         BeatFirst => "The first " + Thing(m) + " is " + m.verb + " at " + town + ": " + n + " of the " + m.count + " the " + age + " asks for.",
-                        BeatHalf => "Half the " + Thing(m) + " the " + age + " asks for is " + m.verb + " at " + town + ": " + n + " of " + m.count + ".",
+                        BeatHalf => Share(band) + " the " + Thing(m) + " the " + age + " asks for is " + m.verb + " at " + town + ": " + n + " of " + m.count + ".",
                         _ => m.count + " " + Thing(m) + " " + m.verb + " at " + town + ": the " + age + "'s ask is met.",
                     };
                 case EraCondition_PoweredDays p:
@@ -231,7 +236,7 @@ namespace SimWorld.Research
                     return beat switch
                     {
                         BeatFirst => "The first households move under their own roofs at " + town + ": " + pct + "% of the people, of the " + want + "% the " + age + " asks for.",
-                        BeatHalf => "Half the way to roofs for " + want + "% of the people at " + town + ": " + pct + "% sleep under their own now.",
+                        BeatHalf => Share(band) + " the way to roofs for " + want + "% of the people at " + town + ": " + pct + "% sleep under their own now.",
                         _ => (h.share >= 1f ? "Everyone at " + town + " now sleeps" : want + "% of the people at " + town + " now sleep")
                             + " under their own roof: the " + age + "'s ask is met.",
                     };
@@ -242,7 +247,7 @@ namespace SimWorld.Research
                     return beat switch
                     {
                         BeatFirst => "Food is put by at " + town + ": " + n + " days' worth of the " + want + " the " + age + " asks for.",
-                        BeatHalf => "Halfway to " + want + " days of food in store at " + town + ": " + n + " days' worth held.",
+                        BeatHalf => Toward(band) + " " + want + " days of food in store at " + town + ": " + n + " days' worth held.",
                         _ => town + " has " + want + " days of food in store: the " + age + "'s ask is met.",
                     };
                 }
@@ -250,7 +255,7 @@ namespace SimWorld.Research
                 {
                     int want = (int)Math.Round(pop.Target);
                     return beat == BeatHalf
-                        ? town + " has grown to " + n + " people, half the " + want + " the " + age + " asks for."
+                        ? town + " has grown to " + n + " people, " + Share(band).ToLowerInvariant() + " the " + want + " the " + age + " asks for."
                         : town + " has grown to " + want + " people: the " + age + "'s ask is met.";
                 }
                 default:
@@ -258,11 +263,49 @@ namespace SimWorld.Research
                     return beat switch
                     {
                         BeatMet => c.Label + " at " + town + ": " + state + ". The " + age + "'s ask is met.",
-                        BeatHalf => "Halfway to \"" + c.Label + "\" at " + town + ": " + state + ".",
+                        BeatHalf => Toward(band) + " \"" + c.Label + "\" at " + town + ": " + state + ".",
                         _ => "A start on \"" + c.Label + "\" at " + town + ": " + state + ".",
                     };
             }
         }
+
+        /// <summary>
+        /// How far past half a condition stood when its half-way beat was read (backlog item 132). The watch looks once a
+        /// day and a works can make a season's iron in one, so the beat can first be seen well past half: "Half the iron
+        /// ... 70 of 100" and "Half the steel ... 56 of 60" read as the game miscounting. A town crier says what the count
+        /// is, so the words follow the reading: half, more than half, nearly all.
+        /// </summary>
+        internal enum HalfBand { Half, MoreThanHalf, NearlyAll }
+
+        /// <summary>Under 65% of the target is half; under 85% more than half; past that nearly all. Judgement, pinned by
+        /// a test on the order of the three words rather than the cut-offs.</summary>
+        internal static HalfBand BandOf(EraCondition c, float reading)
+        {
+            float target = c.Target;
+            float share = target > 0f ? reading / target : 0.5f;
+            return share < 0.65f ? HalfBand.Half : share < 0.85f ? HalfBand.MoreThanHalf : HalfBand.NearlyAll;
+        }
+
+        private static string Share(HalfBand band) => band switch
+        {
+            HalfBand.Half => "Half",
+            HalfBand.MoreThanHalf => "More than half",
+            _ => "Nearly all",
+        };
+
+        private static string Toward(HalfBand band) => band switch
+        {
+            HalfBand.Half => "Halfway to",
+            HalfBand.MoreThanHalf => "Past halfway to",
+            _ => "Nearly at",
+        };
+
+        private static string HalfHeadline(HalfBand band) => band switch
+        {
+            HalfBand.Half => "Halfway",
+            HalfBand.MoreThanHalf => "Past halfway",
+            _ => "Nearly there",
+        };
 
         /// <summary>After a met beat, what the age still asks: the other unmet conditions by name, or the research
         /// left.</summary>
@@ -296,7 +339,7 @@ namespace SimWorld.Research
             int opens = research.EraDwellEndsTick;
             if (next == null || research.CurrentEra != era || opens <= Find.TickManager.TicksGame || !era.IsComplete) return "";
             if (era.conditions.Count > 0 && !era.ConditionsMet(EraConditionContext.Now())) return "";
-            return " The " + GodManager.AgeName(next) + " opens on day " + (GenDate.DaysPassedAt(opens) + 1)
+            return " The " + GodManager.AgeName(next) + " opens on day " + GameDay.Number(opens)
                 + ", once the town has lived a season in this one.";
         }
 
