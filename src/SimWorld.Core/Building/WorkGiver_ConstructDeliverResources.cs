@@ -22,19 +22,31 @@ namespace SimWorld.Building
         public override bool HasJobOnThing(Pawn pawn, Thing thing, bool forced = false)
         {
             if (!thing.Spawned) return false;
+            if (!pawn.Map!.reservationManager.CanReserve(pawn, thing)) return false;
+            // Is there anything to bring? Asked before whether anybody is in the way, because that question is the
+            // expensive one (backlog 120): for a wall it floods the ground on either side, up to a thousand cells
+            // (SealedPocket), and it was asked of every blueprint on every job search, so a town whose blueprints
+            // wait on wood the map does not have paid it for each of them, all day, for as long as they waited, and
+            // a day of game time cost more real time the more of them stood. All four tests are reads with no side
+            // effect and the answer is their conjunction, so asking them in this order gives the same answer.
+            if (!CostsNothing(thing))
+            {
+                long p = Sim.TickProfiler.Begin();
+                bool found = FindNeededResource(pawn, thing) != null;
+                Sim.TickProfiler.End("deliver/resource", p);
+                if (!found) return false;
+            }
             // RimWorld hands a builder the blocking-thing job instead of a delivery while something stands in
             // the way (GenConstruct.HandleBlockingThingJob), and for another pawn that is no job at all: wait
             // for them to move. A pawn on the blueprint of an impassable building would be walled in by its frame.
-            long p = Sim.TickProfiler.Begin();
-            bool blocked = thing is Blueprint blueprint && GenConstruct.FirstBlockingPawn(blueprint, pawn) != null;
-            Sim.TickProfiler.End("deliver/blocking", p);
-            if (blocked) return false;
-            if (!pawn.Map!.reservationManager.CanReserve(pawn, thing)) return false;
-            if (CostsNothing(thing)) return true;
-            p = Sim.TickProfiler.Begin();
-            bool found = FindNeededResource(pawn, thing) != null;
-            Sim.TickProfiler.End("deliver/resource", p);
-            return found;
+            if (thing is Blueprint blueprint)
+            {
+                long p = Sim.TickProfiler.Begin();
+                bool blocked = GenConstruct.FirstBlockingPawn(blueprint, pawn) != null;
+                Sim.TickProfiler.End("deliver/blocking", p);
+                if (blocked) return false;
+            }
+            return true;
         }
 
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)
