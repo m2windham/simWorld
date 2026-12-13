@@ -116,7 +116,7 @@ namespace SimWorld.Pawns.Generation
             GenerateSkills(pawn);
             GenerateAppearance(pawn);
 
-            pawn.Name = humanlike ? PawnBioAndNameGenerator.GeneratePawnName(pawn) : PawnBioAndNameGenerator.GenerateName(pawn);
+            pawn.Name = humanlike ? PawnBioAndNameGenerator.GeneratePawnName(pawn, request.Newborn) : PawnBioAndNameGenerator.GenerateName(pawn);
 
             if (request.Newborn)
             {

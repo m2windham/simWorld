@@ -276,7 +276,9 @@ namespace SimWorld.Director
                         return "the year the " + AgeName(era) + " began";
                     }
                 case "War declared":
-                    return "the year of war between " + rest.Replace(" vs ", " and ");
+                    // The line carries who declared it after a dash ("Bone Horde vs Red Tribe — Declared by the
+                    // player"): a chronicle note, not part of a year's name (backlog 133, chaotic-99 day 60).
+                    return "the year of war between " + BeforeDash(rest).Replace(" vs ", " and ");
                 case MomentCurator.HeaviestBlowCategory:
                     return "the year " + rest;
             }
@@ -286,7 +288,54 @@ namespace SimWorld.Director
                 string label = string.IsNullOrEmpty(incident.label) ? incident.defName : incident.label!;
                 return "the year of the first " + label.ToLowerInvariant();
             }
-            return "the year of the first " + FirstOf(category);
+            if (TitleByCategory.TryGetValue(BeforeDash(category), out string? titled)) return titled;
+            return "the year of the first " + FirstOf(BeforeDash(category));
+        }
+
+        /// <summary>
+        /// Year names for the chronicle's own kinds that do not read as "the year of the first …" (backlog 133):
+        /// "Stalled" made "the year of the first stalled" (chaotic-101 day 170), and a kind named by what happened
+        /// ("Camp abandoned", "Food short") reads the same way. Each says what a town would call that year.
+        /// Kinds named by a plain noun ("Birth", "Wedding", "Raid") keep the general form.
+        /// </summary>
+        private static readonly Dictionary<string, string> TitleByCategory = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Stalled"] = "the year the age stalled",
+            ["Food short"] = "the year the stores ran low",
+            ["Hand to mouth"] = "the year the town lived hand to mouth",
+            ["Hunger"] = "the year of hunger",
+            ["Recovery"] = "the year the stores recovered",
+            ["Harvest home, a thin one"] = "the year of a thin harvest",
+            ["Stillborn"] = "the year of the first stillbirth",
+            ["Last founder"] = "the year the last founder died",
+            ["Captive died"] = "the year a captive died",
+            ["Camp abandoned"] = "the year a camp was abandoned",
+            ["Alliance broken"] = "the year an alliance broke",
+            ["Raid ended"] = "the year of the first raid",
+            ["Raiders settled"] = "the year the raiders settled as neighbours",
+            ["War out of reach"] = "the year a war could not reach us",
+            ["War party sighted"] = "the year a war party was sighted",
+            ["War party turned back"] = "the year a war party turned back",
+            ["Path chosen"] = "the year a path was chosen",
+            ["Path confirmed"] = "the year a path was chosen",
+            ["Edict resumed"] = "the year an edict was taken up again",
+            ["Edict suspended"] = "the year an edict was set aside",
+            ["Edict ran its course"] = "the year an edict ran its course",
+            ["Lay down arms"] = "the year we laid down arms",
+            ["Civilization emerged"] = "the year a new people rose",
+            ["A new age"] = "the year a new age opened",
+            ["Age opened"] = "the year a new age opened",
+            ["Renown"] = "the year of renown",
+            ["Rivals"] = "the year our rivals moved ahead",
+            ["Comeback"] = "the year of the comeback",
+        };
+
+        /// <summary>The text before a " — " aside, trimmed; the whole text when there is none.</summary>
+        private static string BeforeDash(string text)
+        {
+            int dash = text.IndexOf(" \u2014 ", StringComparison.Ordinal);
+            if (dash < 0) dash = text.IndexOf(" - ", StringComparison.Ordinal);
+            return (dash >= 0 ? text.Substring(0, dash) : text).Trim();
         }
 
         /// <summary>"Bronze age" stays itself; "Agrarian" reads "Agrarian age".</summary>
@@ -299,9 +348,22 @@ namespace SimWorld.Director
         private static string FirstOf(string category)
         {
             string c = category.ToLowerInvariant();
+            int comma = c.IndexOf(',');
+            if (comma > 0) c = c.Substring(0, comma).Trim();
             foreach (string verb in new[] { " issued", " signed", " declared", " offered", " reached" })
             {
                 if (c.EndsWith(verb, StringComparison.Ordinal)) return c.Substring(0, c.Length - verb.Length);
+            }
+            // Any other kind named "noun + what happened to it" ("Treaty broken"): the noun alone, so a kind added
+            // later without an entry in TitleByCategory still reads "the year of the first treaty".
+            int space = c.LastIndexOf(' ');
+            if (space > 0)
+            {
+                string last = c.Substring(space + 1);
+                if (last.EndsWith("ed", StringComparison.Ordinal) || last == "broken" || last == "chosen" || last == "taken" || last == "given")
+                {
+                    return c.Substring(0, space);
+                }
             }
             return c;
         }
