@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5080,
+  "testsTotal": 5084,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1386,7 +1386,7 @@
       "translationState": "proposed",
       "module": "src/SimWorld.Core/Director",
       "status": "verified",
-      "tests": 356,
+      "tests": 360,
       "items": [
         {
           "id": "director.personality",
@@ -1636,6 +1636,11 @@
         {
           "id": "director.lettershonest",
           "label": "Letters say what happened (backlog 126, 129, 132): the year reckoning names a famine year by its hunger (\"the year 7 starved\", \"the hungry year\") and calls a year quiet only with no raid, death, hunger or empty stores; a forewarned war party arrives no larger than the band that was sighted (RaidForewarning.HoldToSighted); a burned or abandoned camp whose fighters are out says the party already sent still comes instead of promising no more raids; every \"day N\" in a letter is the 1-based day the player counts (Sim.GameDay); era halfway beats say half, more than half or nearly all by the actual count.",
+          "done": true
+        },
+        {
+          "id": "director.childpoints",
+          "label": "Raids are sized by the people who can fight back: a baby adds no threat points, a child's share rises from nothing at 3 to half at 13 and whole at 18, as in RimWorld Biotech (StorytellerUtility.PawnPointsFactorByAgeCurve; ChildRaidPointsTests). Before, every head counted in full, so with births following a season of food the same raids met fewer defenders.",
           "done": true
         }
       ],
