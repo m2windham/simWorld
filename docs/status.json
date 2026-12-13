@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 0,
+  "testsTotal": 5170,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2220,7 +2220,7 @@
         },
         {
           "id": "building.delivercheckorder",
-          "label": "A day of game time no longer costs more the longer blueprints wait on materials (backlog 120, DeliverCheckOrderTests): WorkGiver_ConstructDeliverResources asks whether there is anything to bring before GenConstruct.FirstBlockingPawn floods up to 1,024 cells either side of a wall, which it had asked of every blueprint on every job search. Same answer, same run (bench output byte-identical apart from timing); found with the opt-in Sim.TickProfiler (tools/bench --profile true).",
+          "label": "A day of game time no longer costs more the longer blueprints wait on materials (backlog 120, DeliverCheckOrderTests): WorkGiver_ConstructDeliverResources asks whether there is anything to bring before GenConstruct.FirstBlockingPawn floods up to 1,024 cells either side of a wall, which it had asked of every blueprint on every job search. Same answer, same run: hands-off seed 99 to day 390 printed byte-identical output apart from the profile table, and its tick cost at day 390 fell from 20.7 to 11.1 s per game day (the delivery scan 7.8 s to 0.13 s). Found with the opt-in Sim.TickProfiler (tools/bench --profile true).",
           "done": true
         },
         {
