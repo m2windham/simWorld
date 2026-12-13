@@ -113,6 +113,23 @@ namespace SimWorld.Tests.Research
         }
 
         [Fact]
+        public void The_pick_question_says_how_long_the_scholars_choice_takes_and_whether_the_age_needs_it()
+        {
+            // Onboarding blueprint C6: "Pit dwellings: about 1 day; needed to leave this age", on the chip itself.
+            StudyNextOver(10f);
+            GodViewSnapshot view = GodViewSnapshot.Capture(Find.TickManager.TicksGame);
+            Assert.True(view.Research.AwaitingResearchPick);
+            ResearchProjectOption chosen = view.Research.Projects.Single(p => p.DefName == view.Research.SuggestedProjectDefName);
+            Assert.NotNull(chosen.DaysLeftText);
+
+            PendingDecisionView row = view.PendingDecisions.Single(d => d.Kind == DecisionKind.Research);
+            Assert.Contains(chosen.Label + ", about " + chosen.DaysLeftText, row.Summary);
+            Assert.Equal(chosen.AgeWaitsOn, row.Summary.Contains("the age waits on it"));
+            Assert.Equal(!chosen.AgeWaitsOn && chosen.OnWayToNextAge, row.Summary.Contains("it leads to the next age"));
+            Assert.EndsWith("Pick another to change course.", row.Summary);
+        }
+
+        [Fact]
         public void The_pace_survives_a_save()
         {
             ResearchProjectDef next = StudyNextOver(3f);
