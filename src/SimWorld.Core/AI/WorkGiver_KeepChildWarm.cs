@@ -56,9 +56,18 @@ namespace SimWorld.AI
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false) =>
             thing is Pawn ? new Job(KeptCloseDefOf.KeepChildWarm, thing) : null;
 
-        /// <summary>Hungry or worse: a keeper eats before it settles down with a child.</summary>
+        /// <summary>
+        /// Hungry or worse with food to go and eat: a keeper eats before it settles down with a child. A keeper with
+        /// nothing to eat keeps the child warm hungry, as any parent in a famine would.
+        /// <para/>
+        /// Backlog 94 and 122: in the Dec 12 soak on seed 99 all three cold snaps that killed small children (12 on
+        /// militarist day 300, 5 babies on hands-off day 416, 24 on trader day 534) struck towns whose stores were
+        /// empty. Every adult was hungry, so every adult was skipped as a keeper, waiting to eat food that did not
+        /// exist, while the children froze.
+        /// </summary>
         private static bool Hungry(Pawn pawn) =>
-            pawn.needs?.food != null && pawn.needs.food.CurCategory != HungerCategory.Fed;
+            pawn.needs?.food != null && pawn.needs.food.CurCategory != HungerCategory.Fed
+            && JobGiver_GetFood.BestFoodFor(pawn) != null;
     }
 
     /// <summary>
