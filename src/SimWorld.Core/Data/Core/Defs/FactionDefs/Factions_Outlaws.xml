@@ -27,7 +27,6 @@
     <pawnSingular>outlaw</pawnSingular>
     <pawnsPlural>outlaws</pawnsPlural>
     <!-- A band in its first weeks has nothing worth the risk of robbing. SimWorld's own figure. -->
-    <earliestRaidDays>20</earliestRaidDays>
     <pawnGroupMakers>
       <li>
         <kindDef>Combat</kindDef>

@@ -101,7 +101,7 @@ namespace SimWorld.Tests.Director
             throw new InvalidOperationException("no day in a year free of a raid lull");
         }
 
-        private static float PastEarliest => Math.Max(OutlawBand.Def!.earliestRaidDays, Reavers.earliestRaidDays) + 1f;
+        private static float PastEarliest => Math.Max(OutlawBand.EarliestDay, Reavers.earliestRaidDays) + 1f;
 
         private static IncidentWorker_RaidEnemy Worker => (IncidentWorker_RaidEnemy)IncidentDefOf.RaidEnemy.Worker;
 
@@ -159,7 +159,7 @@ namespace SimWorld.Tests.Director
         public void Outlaws_do_not_come_to_a_town_in_its_first_days()
         {
             Pose pose = NewWorld("1");
-            ToDay(OutlawBand.Def!.earliestRaidDays - 1f);
+            ToDay(OutlawBand.EarliestDay - 1f);
             Assert.False(OutlawBand.CanCome(pose.Civ));
             Assert.False(CanFire(pose));
         }

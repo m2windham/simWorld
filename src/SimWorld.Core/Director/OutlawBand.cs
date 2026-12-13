@@ -40,6 +40,12 @@ namespace SimWorld.Director
         /// <c>OutlawBandTests</c> pins it as a band against an at-war town's raid rate, not the literal.</summary>
         public const float Chance = 0.4f;
 
+        /// <summary>No outlaws before this day: a band of the desperate goes after a town with something stored worth
+        /// taking, not a camp still clearing its first field. Kept here rather than as the faction's
+        /// <c>earliestRaidDays</c>, which gates when a people's raiders may be picked and which the storytellers'
+        /// own threat floors are checked against (FactionRaidRulesTests); outlaws are never picked that way.</summary>
+        public const int EarliestDay = 20;
+
         /// <summary>Outlaws field half what a people's war party would for the same town. SimWorld's own figure.</summary>
         public const float PointsFactor = 0.5f;
 
@@ -61,7 +67,7 @@ namespace SimWorld.Director
 
         /// <summary>
         /// Whether outlaws could come for <paramref name="target"/> now: the content ships them, there is a player
-        /// with people to rob, and the town is old enough to be worth it (<see cref="FactionDef.earliestRaidDays"/>).
+        /// with people to rob, and the town is old enough to be worth it (<see cref="EarliestDay"/>).
         /// Costs no random draw.
         /// </summary>
         public static bool CanCome(IIncidentTarget? target)
@@ -70,7 +76,7 @@ namespace SimWorld.Director
             if (def == null || target == null) return false;
             if (Find.FactionManager?.OfPlayer == null) return false;
             if (!target.PlayerPawnsForStoryteller.Any(p => !p.Dead)) return false;
-            return GenDate.DaysPassedAt(Find.TickManager.TicksGame) >= def.earliestRaidDays;
+            return GenDate.DaysPassedAt(Find.TickManager.TicksGame) >= EarliestDay;
         }
 
         /// <summary>The outlaws, made and registered the first time they are wanted. Hostile to the player from the
