@@ -192,6 +192,7 @@ namespace SimWorld.Tests.Director
             Assert.Equal(before.settlementName, after.settlementName);
             Assert.Equal(before.side, after.side);
             Assert.Equal(before.toldSize, after.toldSize);
+            Assert.Equal(before.toldArriveTick, after.toldArriveTick);
             Assert.True(after.campaign);
             Assert.Equal(1, loaded.watch.WarningsSent);
         }
