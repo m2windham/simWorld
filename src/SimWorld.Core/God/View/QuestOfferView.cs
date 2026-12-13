@@ -23,9 +23,11 @@ namespace SimWorld.God.View
         internal QuestOfferView(
             string questName, string description, string sender, string? senderCivilizationId, DiplomaticStanding? senderStanding,
             int? senderGoodwill, string asks, int silverAsked, int? treasurySilver, string reward, string risk,
-            string ifRefused, int? ticksLeftToAnswer, bool? canPayNow = null)
+            string ifRefused, int? ticksLeftToAnswer, bool? canPayNow = null, int? daysOfFoodNow = null, int? daysOfFoodWithThem = null)
         {
             this.canPayNow = canPayNow;
+            DaysOfFoodNow = daysOfFoodNow;
+            DaysOfFoodWithThem = daysOfFoodWithThem;
             QuestName = questName;
             Description = description;
             Sender = sender;
@@ -99,6 +101,15 @@ namespace SimWorld.God.View
 
         private readonly bool? canPayNow;
 
+        /// <summary>For an offer of people to take in (refugees): whole days the town's food put by feeds its people
+        /// now. Null for any other offer, or with no town or nobody to feed. Beside <see cref="DaysOfFoodWithThem"/> it
+        /// answers "can we feed them?" the way <see cref="CanPayNow"/> answers "can we pay?" (backlog 123).</summary>
+        public int? DaysOfFoodNow { get; }
+
+        /// <summary>For an offer of people to take in: whole days the same food would feed everyone once they are
+        /// taken in. Null as <see cref="DaysOfFoodNow"/> is.</summary>
+        public int? DaysOfFoodWithThem { get; }
+
         internal static QuestOfferView Of(Quest quest)
         {
             Faction? sender = QuestOfferTerms.Sender(quest);
@@ -119,6 +130,17 @@ namespace SimWorld.God.View
             int silver = QuestOfferTerms.SilverDemanded(quest);
             World.Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
             bool? canPay = silver > 0 && treasury != null ? TributeBurden.Plan(treasury, silver).Covered : (bool?)null;
+            int? foodNow = null, foodWith = null;
+            QuestPart_Refugees? refugees = RefugeeTerms.Of(quest);
+            if (refugees != null)
+            {
+                (int now, int with) = RefugeeTerms.FoodDays(refugees);
+                if (now >= 0 && with >= 0)
+                {
+                    foodNow = now;
+                    foodWith = with;
+                }
+            }
             return new QuestOfferView(
                 quest.name,
                 QuestOfferText.Description(quest),
@@ -133,7 +155,9 @@ namespace SimWorld.God.View
                 QuestOfferTerms.RiskText(quest),
                 QuestOfferTerms.IfRefusedText(quest),
                 QuestOfferTerms.TicksLeftToAnswer(quest),
-                canPay);
+                canPay,
+                foodNow,
+                foodWith);
         }
     }
 }

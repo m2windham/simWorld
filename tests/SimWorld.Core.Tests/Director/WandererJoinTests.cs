@@ -104,6 +104,9 @@ namespace SimWorld.Tests.Director
             var settlement = new Settlement(WorldObjectDefOf.Settlement, tile, home, "Hearth", 0);
             world.worldObjects.Add(settlement);
             for (int i = 0; i < citizens; i++) settlement.AddCitizen(NewHuman("Resident" + i));
+            // Food put by, so a wanderer settles for certain (backlog 123: one weighs the stores first, and these
+            // tests are about the arrival, not that choice; WandererStoresTests pins the choice).
+            settlement.AddStore(DefDatabase<ThingDef>.GetNamed("MealSimple"), 100);
             return (world, settlement);
         }
 
@@ -253,6 +256,7 @@ namespace SimWorld.Tests.Director
 
             var settlement = new Settlement(WorldObjectDefOf.Settlement, tile, tribe, "Longhouse", 0);
             world.worldObjects.Add(settlement);
+            settlement.AddStore(DefDatabase<ThingDef>.GetNamed("MealSimple"), 200);
 
             var arrivals = new List<Pawn>();
             for (int i = 0; i < 12; i++)

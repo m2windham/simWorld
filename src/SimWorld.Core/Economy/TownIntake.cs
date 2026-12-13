@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+
+using SimWorld.AI;
+using SimWorld.Building;
+using SimWorld.Defs;
+using SimWorld.Things;
+using SimWorld.World;
+
+namespace SimWorld.Economy
+{
+    /// <summary>
+    /// <b>Whether a town can feed one more</b> (backlog 123): the food a town has put by, read once for every way a
+    /// stranger joins it. A wanderer reads it to decide whether to settle (<c>Director.IncidentWorker_WandererJoin</c>),
+    /// and a refugee offer reads it to say what taking them in costs (<c>Quests.RefugeeTerms</c>).
+    ///
+    /// <para/><b>The problem it solves.</b> Builder seed 99 sat in the Agrarian age from day 260 to day 505, held by
+    /// "Food in store for 10 days", while it grew from 54 to 74 people on births, wanderers and accepted refugees, with
+    /// 26 unhoused and 49 "stores nearly empty" letters: every newcomer ate the surplus the age was waiting on. In
+    /// RimWorld a wanderer joins whatever the larder holds, which is right for a colony of a dozen whose only threat is
+    /// the next raid; across the eras a town has to put food by before it can free hands for a smith or a scribe, and
+    /// a town that takes in everyone who knocks never does.
+    ///
+    /// <para/><b>Real-life analogue.</b> England's Settlement Act of 1662 let a parish send a newcomer back to his own
+    /// parish within forty days if he looked likely to fall on the poor rate, unless he could rent a tenement worth
+    /// ten pounds a year, while the same Act let labourers travel for the harvest with a certificate from home.
+    /// Medieval towns shut their gates to the country's hungry in dearth years, and welcomed hands in good ones. So a
+    /// stranger settles readily where food is put by, rarely where it is not, and a little more readily while a crop
+    /// stands in the fields and its harvest needs hands.
+    ///
+    /// <para/><b>Counted the way the Agrarian gate counts it</b> (<c>Research.EraCondition_FoodStores</c>): food on the
+    /// map and in the ledger, over what the town's people eat in a day at their own hunger rates. A town nobody has
+    /// opened has no map and is read off its ledger alone. No roll, no state: a reading.
+    /// </summary>
+    public static class TownIntake
+    {
+        /// <summary>Days of food put by at which a town welcomes every newcomer: the larder a town wants in hand
+        /// (<see cref="HuntingTuning.DaysOfFoodWanted"/>), the food economy's one statement of "enough for now".</summary>
+        public const float WelcomeDays = HuntingTuning.DaysOfFoodWanted;
+
+        /// <summary>The chance a wanderer still settles in a town with nothing put by and no crop standing: someone's
+        /// cousin, or a stranger who will not be moved on. Not sourced; tests pin that it is well under a third and
+        /// above nothing.</summary>
+        public const float BareStayChance = 0.1f;
+
+        /// <summary>The chance a wanderer settles in a town with nothing put by while a food crop stands in its fields:
+        /// the harvest will want hands. Not sourced; tests pin it between <see cref="BareStayChance"/> and certainty.</summary>
+        public const float FieldsStayChance = 0.35f;
+
+        /// <summary>Days the food <paramref name="town"/> has put by would feed its people and
+        /// <paramref name="extraAdults"/> newcomers more, each at an adult's day. Infinite with nobody to feed.</summary>
+        public static float DaysPutBy(Settlement town, int extraAdults = 0)
+        {
+            if (town == null) throw new ArgumentNullException(nameof(town));
+            Map.Map? map = town.InteriorMap;
+            float stock = map != null ? HuntingInitiative.NutritionAvailable(town, map) : LedgerNutrition(town);
+            float burn = HuntingInitiative.NutritionEatenPerDay(town, map)
+                + Math.Max(0, extraAdults) * HuntingTuning.NutritionPerEaterPerDay;
+            return burn > 0f ? stock / burn : float.PositiveInfinity;
+        }
+
+        /// <summary>Whether a food crop stands sown in one of <paramref name="town"/>'s growing zones: a harvest is
+        /// coming that will want hands. False for a town with no map, which has no fields to look at.</summary>
+        public static bool CropStanding(Settlement town)
+        {
+            if (town == null) throw new ArgumentNullException(nameof(town));
+            Map.Map? map = town.InteriorMap;
+            if (map == null) return false;
+            IReadOnlyList<Thing> plants = map.listerThings.ThingsInGroup(Map.ThingRequestGroup.Plant);
+            for (int i = 0; i < plants.Count; i++)
+            {
+                if (!(plants[i] is Plant plant) || !plant.Spawned) continue;
+                PlantProperties? props = plant.def.plant;
+                if (props == null || !props.SowableInGround || props.harvestedThingDef == null) continue;
+                if (!props.harvestedThingDef.IsNutritionGivingIngestible) continue;
+                if (map.zoneManager.ZoneAt(plant.Position) is Zone_Growing) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The chance a wanderer settles in <paramref name="town"/>: certain with <see cref="WelcomeDays"/> of food put
+        /// by, falling in proportion below it, and never under <see cref="FieldsStayChance"/> while a crop stands or
+        /// <see cref="BareStayChance"/> when none does.
+        /// </summary>
+        public static float WandererStayChance(Settlement town) =>
+            StayChance(DaysPutBy(town), CropStanding(town));
+
+        /// <summary><see cref="WandererStayChance"/> from its two readings, for tests and for a caller that already
+        /// has them.</summary>
+        public static float StayChance(float daysPutBy, bool cropStanding)
+        {
+            float floor = cropStanding ? FieldsStayChance : BareStayChance;
+            if (float.IsNaN(daysPutBy)) return floor;
+            float share = daysPutBy / WelcomeDays;
+            return Math.Clamp(share, floor, 1f);
+        }
+
+        private static float LedgerNutrition(Settlement town)
+        {
+            float held = 0f;
+            foreach (KeyValuePair<ThingDef, int> entry in town.Stores)
+            {
+                if (entry.Value <= 0 || !entry.Key.IsNutritionGivingIngestible) continue;
+                held += entry.Key.ingestible!.nutrition * entry.Value;
+            }
+            return held;
+        }
+    }
+}
