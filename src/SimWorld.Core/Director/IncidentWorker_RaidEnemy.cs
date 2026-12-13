@@ -76,6 +76,24 @@ namespace SimWorld.Director
         /// landing it, or null. A diagnostic like the other <c>Last*</c> members.</summary>
         public Faction? LastWarned { get; private set; }
 
+        /// <summary>Whether the most recent firing sent outlaws (<see cref="OutlawBand"/>) because no people could
+        /// raid. A diagnostic like the other <c>Last*</c> members.</summary>
+        public bool LastOutlaws { get; private set; }
+
+        /// <summary>Whether any people hostile to the player, able to raid yet, in reach and not sworn to peace exists:
+        /// the same test <see cref="ResolveFaction"/>'s draw applies, without the draw.</summary>
+        private static bool AnyRaiderInReach(IncidentParms parms)
+        {
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (player == null) return false;
+            foreach (Faction f in Find.FactionManager.GetFactions())
+            {
+                if (ReferenceEquals(f, player) || !f.HostileTo(player)) continue;
+                if (FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target) && !Sworn(f)) return true;
+            }
+            return false;
+        }
+
         /// <summary>The tactic the most recent successful firing picked.</summary>
         public RaidStrategyDef? LastRaidStrategy { get; private set; }
 
@@ -109,7 +127,8 @@ namespace SimWorld.Director
         protected override bool CanFireNowSub(IncidentParms parms) =>
             parms.points > 0f
             && (parms.forced || !InLull(parms.target))
-            && ResolveFaction(parms) != null;
+            && (ResolveFaction(parms) != null
+                || (!parms.forced && parms.faction == null && OutlawBand.CanCome(parms.target)));
 
         /// <summary>Whether any of the raid lulls holds for <paramref name="target"/> now.</summary>
         public static bool InLull(IIncidentTarget? target)
@@ -129,7 +148,23 @@ namespace SimWorld.Director
             LastKeptHome = null;
             LastDemanded = null;
             LastWarned = null;
+            LastOutlaws = false;
+            // No people can raid this town (every one in reach is sworn to peace, or none is hostile): outlaws may
+            // come instead (OutlawBand, backlog 127). The roll is made only here, so a town with an enemy in reach
+            // draws exactly as it did before.
+            if (unforced && !AnyRaiderInReach(parms) && OutlawBand.CanCome(parms.target))
+            {
+                if (!Rand.Chance(OutlawBand.Chance))
+                {
+                    LastKeptHome = faction;
+                    return false;
+                }
+                faction = OutlawBand.GetOrMake();
+                parms.points *= OutlawBand.PointsFactor;
+                LastOutlaws = true;
+            }
             if (faction == null) return false;
+            bool outlaws = OutlawBand.Is(faction);
             int now = Find.TickManager.TicksGame;
             RaidAftermath aftermath = Find.Storyteller.raidAftermath;
 
@@ -153,7 +188,7 @@ namespace SimWorld.Director
                 LastKeptHome = faction;
                 return false;
             }
-            if (parms.faction == null && Sworn(faction))
+            if (parms.faction == null && !outlaws && Sworn(faction))
             {
                 LastKeptHome = faction;
                 return false;
@@ -161,7 +196,7 @@ namespace SimWorld.Director
             // A raiding band that has not asked this year sends its demand instead of its war party, and raids only if
             // it is refused (Quests.BandTribute, backlog 74). A raid someone already aimed, a reprisal among them, is
             // not turned back into a demand.
-            if (parms.faction == null && Quests.BandTribute.TryDemand(faction, parms.points, out _))
+            if (parms.faction == null && !outlaws && Quests.BandTribute.TryDemand(faction, parms.points, out _))
             {
                 LastDemanded = faction;
                 return false;
@@ -188,6 +223,8 @@ namespace SimWorld.Director
             WarBand.HoldToBand(pawns, faction);
             // A war party that was seen coming arrives as large as it was seen, not as a fresh muster draws it (backlog 129).
             RaidForewarning.HoldToSighted(pawns, arriving);
+            // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).
+            if (outlaws) OutlawBand.HoldToBand(pawns, parms.target);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's

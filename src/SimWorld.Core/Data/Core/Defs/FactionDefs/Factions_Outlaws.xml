@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Outlaws (backlog 127). Not a people the player meets or treats with: deserters, exiles, broken men and the
+    hungry, who answer to no chief and keep no treaty. Hidden, so world generation and emergence never place
+    them, diplomacy never lists them and the ordinary raid draw never picks them; Director.OutlawBand creates
+    the one faction the first time it is needed and sends it only against a town no people can raid.
+
+    Real-world precedent: brigandage went on inside the most peaceful states (the latrones of the Pax Romana,
+    the outlaws of medieval forests, the highwaymen of early modern roads), and it grew with hard years and
+    with what a place had to steal. A treaty with every neighbour ends their war parties, not the bandits.
+  -->
+  <FactionDef>
+    <defName>Outlaws</defName>
+    <label>outlaws</label>
+    <techLevel>Neolithic</techLevel>
+    <hidden>true</hidden>
+    <permanentEnemy>true</permanentEnemy>
+    <canMakeRandomly>false</canMakeRandomly>
+    <requiredCountAtGameStart>0</requiredCountAtGameStart>
+    <maxCountAtGameStart>0</maxCountAtGameStart>
+    <newcomerWeight>0</newcomerWeight>
+    <humanlikeFaction>true</humanlikeFaction>
+    <!-- Never drawn by the ordinary raid draw (hidden factions are left out of it in any case). -->
+    <raidCommonality>0</raidCommonality>
+    <pawnSingular>outlaw</pawnSingular>
+    <pawnsPlural>outlaws</pawnsPlural>
+    <!-- A band in its first weeks has nothing worth the risk of robbing. SimWorld's own figure. -->
+    <earliestRaidDays>20</earliestRaidDays>
+    <pawnGroupMakers>
+      <li>
+        <kindDef>Combat</kindDef>
+        <options>
+          <li><kind>Raider_Melee</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Bow</kind><selectionWeight>1.5</selectionWeight></li>
+          <!-- Era kinds (PawnKinds_EraRaiders.xml): outlaws carry whatever arms the age has. -->
+          <li><kind>Raider_Spearman</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Bowman</kind><selectionWeight>1.5</selectionWeight></li>
+          <li><kind>Raider_Legionary</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Longbowman</kind><selectionWeight>1.5</selectionWeight></li>
+          <li><kind>Raider_ManAtArms</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Crossbowman</kind><selectionWeight>1.5</selectionWeight></li>
+          <li><kind>Raider_Rifleman</kind><selectionWeight>2.0</selectionWeight></li>
+        </options>
+      </li>
+    </pawnGroupMakers>
+  </FactionDef>
+
+</Defs>
