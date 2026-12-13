@@ -20,6 +20,14 @@ namespace SimWorld.Director
         public Faction? faction;
         public int sightedTick;
         public int arriveTick;
+
+        /// <summary>When the watch said they would come: the estimate the town was given, which <see cref="arriveTick"/>
+        /// (the true arrival) may beat or trail. 0 for a party saved before this was kept; read
+        /// <see cref="ToldArriveTick"/>.</summary>
+        public int toldArriveTick;
+
+        /// <summary>The arrival the town was told, falling back to the true one for a party saved before it was kept.</summary>
+        public int ToldArriveTick => toldArriveTick > 0 ? toldArriveTick : arriveTick;
         public int settlementTile = -1;
         public string settlementName = "";
 
@@ -41,6 +49,7 @@ namespace SimWorld.Director
             Scribe_References.Look(ref faction, "faction");
             Scribe_Values.Look(ref sightedTick, "sightedTick");
             Scribe_Values.Look(ref arriveTick, "arriveTick");
+            Scribe_Values.Look(ref toldArriveTick, "toldArriveTick");
             Scribe_Values.Look(ref settlementTile, "settlementTile", -1);
             Scribe_Values.Look(ref settlementName, "settlementName", "");
             Scribe_Values.Look(ref side, "side", -1);
@@ -289,6 +298,7 @@ namespace SimWorld.Director
                 faction = faction,
                 sightedTick = now,
                 arriveTick = now + Math.Max(GenDate.TicksPerHour, trueTicks),
+                toldArriveTick = now + Math.Max(GenDate.TicksPerHour, toldTicks),
                 settlementTile = settlement.tile,
                 settlementName = settlement.name ?? "",
                 side = side,
