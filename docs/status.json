@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 0,
+  "testsTotal": 5178,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1183,7 +1183,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/AI",
       "status": "verified",
-      "tests": 280,
+      "tests": 281,
       "items": [
         {
           "id": "ai.thinktree",
@@ -1383,6 +1383,11 @@
         {
           "id": "ai.raidwithdraw",
           "label": "A raid that has broken the town's resistance leaves (backlog 135): once nobody of a people hostile to the band stands to fight (a grown, armed or called-up defender on its feet and not falling back hurt) and the band has put somebody down, it holds a quarter of an hour and then withdraws in good order, driving off the herd as it goes, instead of holding the field until RimWorld's 10 to 15 hour give-up while hunting the sheltering children and hurt and keeping the town from its bleeding. The town is no longer under raid once it turns, so the hurt come out of cover to tend and carry the downed; the raid's account reads 'in and gone'. RaidResistance, Trigger_HeldFor (saved hold), LordJob_AssaultColony.TookTheField; RaidResistanceTests.",
+          "done": true
+        },
+        {
+          "id": "ai.childseekswarmth",
+          "label": "A small child on its feet goes in out of the cold a stage before a grown-up (backlog 122): JobGiver_SeekSafeTemperature.ShouldSeek sends a child under 13 with minor hypothermia or heatstroke to the nearest comfortable room, where a grown-up still waits for serious as in RimWorld. In a famine cold snap a starving three-year-old who could stand foraged and mined on open ground through the night, with nobody coming for it because only a downed child is a ward, and reached serious hypothermia by morning; it now comes in at about 0.25 and lives (CarriedInFromTheColdTests). The stage and the age are judgement, not RimWorld.",
           "done": true
         }
       ],
