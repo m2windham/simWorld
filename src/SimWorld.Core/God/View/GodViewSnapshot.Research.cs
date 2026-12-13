@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 using SimWorld.Research;
@@ -22,8 +23,13 @@ namespace SimWorld.God.View
         internal ResearchProjectOption(
             string defName, string label, string description, float cost, string? eraDefName,
             bool isCurrent, bool isFinished, bool canStartNow, float progressPercent,
-            IReadOnlyList<string> lockedBehind)
+            IReadOnlyList<string> lockedBehind, float? daysLeft = null, float pricedCost = 0f,
+            bool ageWaitsOn = false, bool onWayToNextAge = false)
         {
+            DaysLeft = daysLeft;
+            PricedCost = pricedCost > 0f ? pricedCost : cost;
+            AgeWaitsOn = ageWaitsOn;
+            OnWayToNextAge = onWayToNextAge;
             DefName = defName;
             Label = label;
             Description = description;
@@ -70,7 +76,39 @@ namespace SimWorld.God.View
         /// hidden prerequisite the tree does not draw — see the class doc.</summary>
         public IReadOnlyList<string> LockedBehind { get; }
 
-        internal static ResearchProjectOption For(ResearchProjectDef def, bool isCurrent)
+        /// <summary>
+        /// Days the rest of this project would take at the pace the town kept since its last finished project, at
+        /// this civilization's price for it (<see cref="ResearchManager.DaysToResearch"/>); null when it is finished
+        /// or the town has no pace yet to judge by. The engagement playtest's rusher picked a project "listed at
+        /// 250" as the cheapest, and it cost more than seven times that at the frontier (onboarding blueprint F2):
+        /// the tree's number is not what the town pays, and days are what a council weighs.
+        /// </summary>
+        public float? DaysLeft { get; }
+
+        /// <summary><see cref="DaysLeft"/> as "4 days", or null with none.</summary>
+        public string? DaysLeftText => DaysLeft.HasValue
+            ? GenDate.ToStringTicksToPeriod(Math.Max(1, (int)Math.Round(DaysLeft.Value * GenDate.TicksPerDay)))
+            : null;
+
+        /// <summary>The points this civilization pays for the whole project: <see cref="Cost"/> times its
+        /// <see cref="ResearchProjectDef.CostFactor"/> at the town's research level (the era's price included).
+        /// What to show before the town has a pace for <see cref="DaysLeft"/>.</summary>
+        public float PricedCost { get; }
+
+        /// <summary>The town's own age waits on this project: it is on the cheapest route to something an unmet
+        /// condition of the current age asks for (<see cref="ResearchAgenda.AsksOfTheAge"/>), the research a stall
+        /// letter names.</summary>
+        public bool AgeWaitsOn { get; }
+
+        /// <summary>The way into the next age goes through this project: its spine or what the spine needs first
+        /// (<see cref="ResearchAgenda.GateWork"/> of <see cref="EraPacing.FrontierEra"/>).</summary>
+        public bool OnWayToNextAge { get; }
+
+        internal static ResearchProjectOption For(ResearchProjectDef def, bool isCurrent) =>
+            For(def, isCurrent, null, null);
+
+        internal static ResearchProjectOption For(
+            ResearchProjectDef def, bool isCurrent, HashSet<ResearchProjectDef>? asks, HashSet<ResearchProjectDef>? gate)
         {
             var locked = new List<string>();
             if (!def.CanStartNow && !def.IsFinished && def.prerequisites != null)
@@ -82,9 +120,20 @@ namespace SimWorld.God.View
                 }
             }
 
+            ResearchManager manager = Find.ResearchManager;
+            float? days = null;
+            if (!def.IsFinished)
+            {
+                float d = manager.DaysToResearch(def);
+                if (!float.IsNaN(d) && !float.IsInfinity(d)) days = d;
+            }
+            float priced = def.baseCost * def.CostFactor(manager.ResearcherTechLevel);
+            bool open = !def.IsFinished;
+
             return new ResearchProjectOption(
                 def.defName, def.LabelCap, def.description ?? "", def.baseCost, def.era?.defName,
-                isCurrent, def.IsFinished, def.CanStartNow, def.ProgressPercent, locked);
+                isCurrent, def.IsFinished, def.CanStartNow, def.ProgressPercent, locked,
+                days, priced, open && asks != null && asks.Contains(def), open && gate != null && gate.Contains(def));
         }
     }
 
@@ -153,10 +202,12 @@ namespace SimWorld.God.View
 
             IReadOnlyList<ResearchProjectDef> all = manager.AllProjects;
             var projects = new List<ResearchProjectOption>(all.Count);
+            HashSet<ResearchProjectDef> asks = ResearchAgenda.AsksOfTheAge();
+            HashSet<ResearchProjectDef> gate = ResearchAgenda.GateWork(EraPacing.FrontierEra());
             for (int i = 0; i < all.Count; i++)
             {
                 ResearchProjectDef def = all[i];
-                projects.Add(ResearchProjectOption.For(def, def == current));
+                projects.Add(ResearchProjectOption.For(def, def == current, asks, gate));
             }
 
             int? pickLeft = null;
