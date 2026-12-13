@@ -1,8 +1,14 @@
+using System.Collections.Generic;
+using System.Linq;
+
+using SimWorld.God.View;
 using SimWorld.Sim;
 using SimWorld.Tests.Content;
 
 using Xunit;
 
+using EraDef = global::SimWorld.Research.EraDef;
+using EraPacing = global::SimWorld.Research.EraPacing;
 using ResearchAgenda = global::SimWorld.Research.ResearchAgenda;
 using ResearchManager = global::SimWorld.Research.ResearchManager;
 using ResearchPickTuning = global::SimWorld.Research.ResearchPickTuning;
@@ -42,6 +48,44 @@ namespace SimWorld.Tests.Research
             for (int i = 0; i < 100 && !Manager.IsFinished(current); i++) Manager.ResearchPerformed(left / 20f, null);
             Assert.True(Manager.IsFinished(current));
             return ResearchAgenda.NextProject()!;
+        }
+
+        [Fact]
+        public void The_view_shows_the_days_a_project_will_take_and_what_the_town_really_pays()
+        {
+            // Onboarding blueprint F2: the tree's number is not the town's price, so the view carries both the
+            // priced points and, once the town has a pace, the days.
+            ResearchProjectDef first = ResearchAgenda.EnsureProject()!;
+            GodViewSnapshot before = GodViewSnapshot.Capture(Find.TickManager.TicksGame);
+            ResearchProjectOption fresh = before.Research.Projects.Single(p => p.DefName == first.defName);
+            Assert.Null(fresh.DaysLeft);
+            Assert.Null(fresh.DaysLeftText);
+            Assert.Equal(first.baseCost * first.CostFactor(Manager.ResearcherTechLevel), fresh.PricedCost, 3);
+            Assert.True(fresh.PricedCost >= fresh.Cost);
+
+            ResearchProjectDef next = StudyNextOver(10f);
+            GodViewSnapshot after = GodViewSnapshot.Capture(Find.TickManager.TicksGame);
+            ResearchProjectOption shown = after.Research.Projects.Single(p => p.DefName == next.defName);
+            Assert.NotNull(shown.DaysLeft);
+            Assert.Equal(Manager.DaysToResearch(next), shown.DaysLeft!.Value, 3);
+            Assert.False(string.IsNullOrEmpty(shown.DaysLeftText));
+            Assert.All(after.Research.Projects.Where(p => p.IsFinished), p => Assert.Null(p.DaysLeft));
+        }
+
+        [Fact]
+        public void The_view_marks_what_the_way_into_the_next_age_goes_through()
+        {
+            EraDef? frontier = EraPacing.FrontierEra();
+            Assert.NotNull(frontier);
+            HashSet<ResearchProjectDef> gate = ResearchAgenda.GateWork(frontier);
+            Assert.NotEmpty(gate);
+            GodViewSnapshot view = GodViewSnapshot.Capture(Find.TickManager.TicksGame);
+            foreach (ResearchProjectOption p in view.Research.Projects)
+            {
+                bool inGate = gate.Any(g => g.defName == p.DefName);
+                Assert.Equal(inGate, p.OnWayToNextAge);
+                if (p.IsFinished) Assert.False(p.AgeWaitsOn);
+            }
         }
 
         [Fact]
