@@ -49,6 +49,48 @@ namespace SimWorld.Letters
         /// marked <see cref="alone"/>.</summary>
         public bool StandsAlone => alone || this is ChoiceLetter || (def != null && def.standsAlone);
 
+        /// <summary>How a letter about something the player was not watching opens ("Word reaches you late: a pack
+        /// of 4 wolves was driven mad at Oakvale."). Every late letter opens with exactly this, so the view can offer
+        /// the sentence without it (<see cref="BodyText"/>) when <see cref="reportedLate"/> says the host marks it.</summary>
+        public const string LatePrefix = "Word reaches you late: ";
+
+        /// <summary>The news reached the player after the fact: it happened at a settlement they were not watching
+        /// (a dispatch marked "delayed" in a paper). Set together with <see cref="LatePrefix"/> opening the text.</summary>
+        public bool reportedLate;
+
+        /// <summary>The def the letter is about, where it is about one: the disease, the animal kind, the raiders'
+        /// faction, the research project. Lets a host draw the subject's own picture. Null when there is none.</summary>
+        public string? subjectDefName;
+
+        /// <summary>The letter in a line, where its text is long: "7 raiders from the Ashfell". Null when the label
+        /// and text already say it.</summary>
+        public string? headline;
+
+        /// <summary>Why it happened, where the letter gives a reason as its last paragraph (a raid's
+        /// <c>RaidCause</c>): the same words the text ends with, kept apart so a host can put them a hover away.</summary>
+        public string? cause;
+
+        /// <summary>The text without the late opener (when <see cref="reportedLate"/>; the first letter after it is
+        /// raised) and without the closing <see cref="cause"/> paragraph: what happened, on its own.</summary>
+        public string BodyText
+        {
+            get
+            {
+                string body = text ?? "";
+                if (!string.IsNullOrEmpty(cause))
+                {
+                    string tail = "\n\n" + cause;
+                    if (body.EndsWith(tail, StringComparison.Ordinal)) body = body.Substring(0, body.Length - tail.Length);
+                }
+                if (reportedLate && body.StartsWith(LatePrefix, StringComparison.Ordinal))
+                {
+                    body = body.Substring(LatePrefix.Length);
+                    if (body.Length > 0) body = char.ToUpperInvariant(body[0]) + body.Substring(1);
+                }
+                return body;
+            }
+        }
+
         /// <summary>False for a letter that should notify (RimWorld: play its sound) without ever appearing in the stack.</summary>
         public virtual bool CanShowInLetterStack => true;
 
@@ -72,6 +114,10 @@ namespace SimWorld.Letters
             Scribe_Values.Look(ref arrivalTick, "arrivalTick");
             Scribe_Values.Look(ref letterID, "letterID", "");
             Scribe_Values.Look(ref alone, "alone");
+            Scribe_Values.Look(ref reportedLate, "reportedLate");
+            Scribe_Values.Look(ref subjectDefName, "subjectDefName");
+            Scribe_Values.Look(ref headline, "headline");
+            Scribe_Values.Look(ref cause, "cause");
             List<string>? targets = lookTargets;
             Scribe_Collections.Look(ref targets, "lookTargets", LookMode.Value);
             lookTargets = targets;
