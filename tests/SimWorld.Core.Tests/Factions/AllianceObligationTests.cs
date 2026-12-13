@@ -458,6 +458,35 @@ namespace SimWorld.Tests.Factions
             Assert.True(AllianceObligation.Allied(pose.Player, ally));
         }
 
+        [Fact]
+        public void The_pending_letter_shows_an_answer_closed_with_its_reason_and_the_time_left_to_answer()
+        {
+            Pose pose = NewWorld();
+            Faction ally = Civilization(pose, "Allies");
+            Faction band = Band(pose);
+            Ally(pose, ally);
+            AllyCall call = Call(pose, ally, band);
+            int send = ChoiceIndex(call, AllyCallAnswer.SendFighters);
+            int refuse = ChoiceIndex(call, AllyCallAnswer.Refuse);
+
+            PendingLetterView open = Assert.Single(GodViewSnapshot.Capture().PendingLetters, l => l.LetterID == call.letterID);
+            Assert.All(open.Choices, c => Assert.True(c.CanChooseNow, c.Label + " was shown closed: " + c.Refusal));
+            Assert.Null(open.Quest);
+            Assert.Equal(call.deadlineTick - Find.TickManager.TicksGame, open.TicksLeftToAnswer);
+            Assert.NotNull(open.TimeLeftText);
+
+            foreach (Pawn p in PunitiveStrike.AbleFighters(pose.Home)) p.Suspended = true;
+            PendingLetterView after = Assert.Single(GodViewSnapshot.Capture().PendingLetters, l => l.LetterID == call.letterID);
+            PendingLetterChoiceView closed = after.Choices[send];
+            Assert.False(closed.CanChooseNow);
+
+            // The same words the command gives when the closed answer is pressed anyway.
+            GodCommandResult pressed = GodCommands.ResolveLetterChoice(call.letterID, send);
+            Assert.Equal(GodCommandOutcome.Refused, pressed.Outcome);
+            Assert.Contains(closed.Refusal!, pressed.Reason);
+            Assert.True(after.Choices[refuse].CanChooseNow);
+        }
+
         // ---- saves ----
 
         [Fact]
