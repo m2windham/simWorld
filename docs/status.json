@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5051,
+  "testsTotal": 5076,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1632,6 +1632,11 @@
           "id": "director.signs",
           "label": "Signs and visitors that do something (backlog 93, 108, 86): an eclipse frightens a people before Astronomy and makes them proud after; a visiting party from a people at peace brings goodwill and, where their age knows it, part of the current study; an omen is read from real signs (a death, hunger, low spirits) and stops once the Scientific method is learned; the first maddened pack's letter teaches what to do. Tests: EclipseAndVisitorsTests, OmenTests, ManhunterFirstLessonTests.",
           "done": true
+        },
+        {
+          "id": "director.lettershonest",
+          "label": "Letters say what happened (backlog 126, 129, 132): the year reckoning names a famine year by its hunger (\"the year 7 starved\", \"the hungry year\") and calls a year quiet only with no raid, death, hunger or empty stores; a forewarned war party arrives no larger than the band that was sighted (RaidForewarning.HoldToSighted); a burned or abandoned camp whose fighters are out says the party already sent still comes instead of promising no more raids; every \"day N\" in a letter is the 1-based day the player counts (Sim.GameDay); era halfway beats say half, more than half or nearly all by the actual count.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2083,6 +2088,11 @@
         {
           "id": "economy.borderfriction",
           "label": "Border friction (BorderFriction, backlog 102/112): close neighbours that compete for land drift toward bad blood unless kept up with trade, gifts or a pact; the player is warned twice, offered a payment for the harm, and an untended neighbour turns hostile and raids. Before this, a solo start saw no raid for 200 to 380 days because early neighbours only ever grew friendlier (BorderFrictionTests). Friction alone stops at the raiding line, and a town quarrels with two neighbours at once, a war taking a place.",
+          "done": true
+        },
+        {
+          "id": "economy.hungerletters",
+          "label": "The food recovery letter and close call read the actual hunger (backlog 131): how many went hungry at the worst, how many are still weak, and lives lost; \"came through without going hungry\" only when nobody did, and no close call for a want that killed.",
           "done": true
         }
       ],
@@ -2933,6 +2943,11 @@
         {
           "id": "conditions.season",
           "label": "Heat waves and cold snaps keep RimWorld 1.0's timing (early-heat lane; josh-m/RW-Decompile and RimWorld-zh/RimWorld-Core): 1.5 to 3.5 days (was 2 to 8), 30 days between (was 15), only when the season's mean is 20 or more (heat) or between 0 and 15 (cold), the offset ramping over 12,000 ticks at each end, and none before day 5. Not ported: baseChance 3 and 2 (0.5 here), the daily Perlin variation, the season phase and afternoon sun peak, and RimWorld's cooler latitude curve.",
+          "done": true
+        },
+        {
+          "id": "conditions.harmwarning",
+          "label": "A cold snap or heat wave that is killing says so while it lasts (WeatherHarmWatch, backlog 128): once an hour it counts our people at the serious stage of hypothermia or heatstroke and the first time there are any sends one warning with their names, how many are small children or babies and how many can no longer stand; its end letter and the season's dispatch name the dead it saw die of exposure and how many were children. simWorld's own: RimWorld leaves this to its hypothermia alert.",
           "done": true
         }
       ],

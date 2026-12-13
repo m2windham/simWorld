@@ -146,7 +146,8 @@ namespace SimWorld.Tests.Quests
             Assert.Contains(BandName, receipt.text, StringComparison.Ordinal);
             Assert.Contains("silver", receipt.text, StringComparison.Ordinal);
             Assert.Contains("Oakmere's stores", receipt.text, StringComparison.Ordinal);
-            Assert.Contains("day " + GenDate.DaysPassedAt(band.TruceUntilWith(player)), receipt.text, StringComparison.Ordinal);
+            // Days are named as the player counts them, from day 1 (backlog 132).
+            Assert.Contains("day " + GameDay.Number(band.TruceUntilWith(player)), receipt.text, StringComparison.Ordinal);
             Assert.Contains("payment 1 of the " + Faction.TributesToSettle, receipt.text, StringComparison.Ordinal);
             Assert.DoesNotContain(Find.LetterStack.LettersListForReading, l => l.text.Contains("The threat passes", StringComparison.Ordinal));
         }

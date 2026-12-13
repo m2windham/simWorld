@@ -89,6 +89,7 @@ namespace SimWorld.Economy
             Game? game = Find.CurrentGame;
             if (game == null) return;
             IReadOnlyList<Settlement> towns = game.CivilizationTarget.Settlements;
+            int hungry = 0;
             for (int i = 0; i < towns.Count; i++)
             {
                 Map.Map? map = towns[i].InteriorMap;
@@ -96,7 +97,10 @@ namespace SimWorld.Economy
                 // The reckoning first: a short harvest found today keeps the day's recovery out of the letters.
                 HarvestReckoning.RunDay(towns[i], map);
                 RunDay(towns[i], map);
+                hungry += Hungry(towns[i]);
             }
+            // The year's own count of its hunger, so its letter cannot call a famine year quiet (backlog 126).
+            Find.Storyteller?.yearReckoning.NoteHunger(hungry);
         }
 
         /// <summary>What one day's reading found, for tests and for the reckoning.</summary>
@@ -209,6 +213,8 @@ namespace SimWorld.Economy
             Reading r = Read(settlement, map, entry);
             if (r.BurnPerDay <= 0f) return r;
             int now = Find.TickManager.TicksGame;
+            int hungry = Hungry(settlement);
+            if (entry.warned && hungry > entry.mostHungry) entry.mostHungry = hungry;
 
             if (r.Short)
             {
@@ -236,6 +242,8 @@ namespace SimWorld.Economy
                 if (!entry.warned)
                 {
                     entry.warned = true;
+                    entry.mostHungry = hungry;
+                    entry.hungerDeathsAtWarn = HungerDeaths();
                     if (entry.lastWarnTick != now)
                     {
                         // Short again within the cooldown of the last warning: the earlier letter still stands.
@@ -254,11 +262,13 @@ namespace SimWorld.Economy
             entry.safeDays = r.Holds ? entry.safeDays + 1 : 0;
             if (entry.safeDays < FoodForecastTuning.RecoveryDays) return r;
 
-            SendRecovery(settlement, map, r, entry);
+            SendRecovery(settlement, map, r, entry, hungry);
             entry.warned = false;
             entry.safeDays = 0;
             entry.lowestDaysOfFood = float.MaxValue;
             entry.lowestTick = -1;
+            entry.mostHungry = 0;
+            entry.hungerDeathsAtWarn = -1;
             return r;
         }
 
@@ -333,9 +343,18 @@ namespace SimWorld.Economy
             return r.DaysLeft < lastDaysLeft ? "The stores are still falling, faster than they were. " : "The stores are still falling. ";
         }
 
-        private static void SendRecovery(Settlement settlement, Map.Map map, Reading r, FoodWatch.Entry entry)
+        /// <summary>
+        /// The letter that the stores hold again, true to what the want cost (backlog 131). The stores can hold while
+        /// people are still weak from the weeks before, and a town can come through a hungry gap with its dead: the
+        /// recovery says so, and the chronicle's close call says "came through without going hungry" only when nobody
+        /// did. Before, handsoff-99 day 330 read "came through without going hungry" with sixteen malnourished in the
+        /// week of the low point. A town that buried people of hunger had no close call; its dead are its record.
+        /// </summary>
+        private static void SendRecovery(Settlement settlement, Map.Map map, Reading r, FoodWatch.Entry entry, int hungryNow)
         {
             ThingDef? crop = FarmingInitiative.CropFor(map);
+            int starved = entry.hungerDeathsAtWarn < 0 ? 0 : Math.Max(0, HungerDeaths() - entry.hungerDeathsAtWarn);
+            int mostHungry = Math.Max(entry.mostHungry, hungryNow);
             string holds = r.FallPerDay <= 0f
                 ? "the stores are no longer falling"
                 : r.BarelyFalling ? "the stores have all but stopped falling"
@@ -343,19 +362,70 @@ namespace SimWorld.Economy
             string text = "Recovery: the stores at " + settlement.name + " hold to the harvest. They stand at "
                 + Days(r.DaysOfFood) + " of food, " + holds
                 + (float.IsInfinity(r.DaysToHarvest) ? "." : ", and " + HarvestCalendar.CropWord(crop) + " is " + AboutDays(r.DaysToHarvest) + " off.");
+            text += HungerCost(starved, mostHungry, hungryNow);
             // The near harvest is safe, but if the reckoning has just said the winter is not, a cheerful letter
             // beside it would read as a contradiction: the chronicle keeps the recovery instead.
             bool shortToday = entry.shortReckoningTick >= 0 && Find.TickManager.TicksGame - entry.shortReckoningTick < GenDate.TicksPerDay;
-            if (!shortToday) Find.LetterStack?.ReceiveLetter("The stores will hold: " + settlement.name, text, LetterDefOf.PositiveEvent);
+            string label = starved > 0 ? "The stores hold again: " : "The stores will hold: ";
+            LetterDef kind = starved > 0 || hungryNow > 0 ? LetterDefOf.NeutralEvent : LetterDefOf.PositiveEvent;
+            if (!shortToday) Find.LetterStack?.ReceiveLetter(label + settlement.name, text, kind);
             Find.Storyteller?.RecordChronicle("Recovery: the stores at " + settlement.name + " hold to the harvest.");
 
-            if (entry.lowestTick >= 0 && entry.lowestDaysOfFood <= FoodForecastTuning.CloseCallDays)
+            if (starved == 0 && entry.lowestTick >= 0 && entry.lowestDaysOfFood <= FoodForecastTuning.CloseCallDays)
             {
-                int day = entry.lowestTick / GenDate.TicksPerDay;
-                SimWorld.Director.CloseCalls.Note("FewestDaysOfFood", -entry.lowestDaysOfFood, settlement.name + " was down to " + Days(entry.lowestDaysOfFood)
-                    + " of food on day " + Int(day) + ", and came through without going hungry.");
+                SimWorld.Director.CloseCalls.Note("FewestDaysOfFood", -entry.lowestDaysOfFood,
+                    CloseCallText(settlement.name, entry.lowestDaysOfFood, entry.lowestTick, mostHungry));
             }
         }
+
+        /// <summary>What the want cost, after the recovery's first sentences: "" when nobody went hungry.</summary>
+        internal static string HungerCost(int starved, int mostHungry, int hungryNow)
+        {
+            var text = new StringBuilder();
+            if (starved > 0)
+            {
+                text.Append(" The hunger cost the town ").Append(starved == 1 ? "one life" : Int(starved) + " lives").Append(" before the stores came back.");
+            }
+            else if (mostHungry > 0)
+            {
+                text.Append(" At the worst ").Append(People(mostHungry)).Append(" went hungry, and nobody starved.");
+            }
+            if (hungryNow > 0)
+            {
+                text.Append(' ').Append(Capitalised(People(hungryNow))).Append(hungryNow == 1 ? " is" : " are")
+                    .Append(" still weak with hunger, and will take some days to mend.");
+            }
+            return text.ToString();
+        }
+
+        /// <summary>The close call's line: "came through without going hungry" only when nobody did.</summary>
+        internal static string CloseCallText(string town, float lowestDaysOfFood, int lowestTick, int mostHungry) =>
+            town + " was down to " + Days(lowestDaysOfFood) + " of food on day " + SimWorld.Sim.GameDay.Of(lowestTick)
+            + (mostHungry > 0
+                ? "; at the worst " + People(mostHungry) + " went hungry, but nobody starved."
+                : ", and came through without going hungry.");
+
+        private static string People(int n) => n == 1 ? "one of our people" : Int(n) + " of our people";
+
+        private static string Capitalised(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+        /// <summary>The town's living people who are going hungry: malnourished, at any stage.</summary>
+        public static int Hungry(Settlement settlement)
+        {
+            Health.HediffDef? malnutrition = Health.HediffDefOf.Malnutrition;
+            if (malnutrition == null) return 0;
+            int n = 0;
+            IReadOnlyList<Pawns.Pawn> citizens = settlement.Citizens;
+            for (int i = 0; i < citizens.Count; i++)
+            {
+                Pawns.Pawn p = citizens[i];
+                if (p != null && !p.Dead && p.health?.hediffSet?.GetFirstHediffOfDef(malnutrition) != null) n++;
+            }
+            return n;
+        }
+
+        /// <summary>Our people dead of hunger, as the death ledger has counted them.</summary>
+        public static int HungerDeaths() => Find.Storyteller?.deaths.DiedOf(Health.HediffDefOf.Malnutrition?.defName) ?? 0;
 
         /// <summary>
         /// The remedies a town in want can reach for now, in words: the food edicts its era allows (with a note

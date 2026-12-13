@@ -74,7 +74,7 @@ namespace SimWorld.Director
             if (string.IsNullOrEmpty(source)) return null;
             IncidentDef? def = DefDatabase<IncidentDef>.GetNamedSilentFail(source!);
             string label = def?.label ?? source!;
-            int day = GenDate.DaysPassedAt(FiringTick(source!));
+            int day = GameDay.Number(FiringTick(source!));
             string band = BandOf(source!, pawn, killer);
 
             if (IsRaid(source!, label))

@@ -230,7 +230,7 @@ namespace SimWorld.Factions
         }
 
         /// <summary>"day 71", counting the first day as day 1.</summary>
-        public static string DayOf(int tick) => "day " + (GenDate.DaysPassedAt(tick) + 1).ToString(CultureInfo.InvariantCulture);
+        public static string DayOf(int tick) => "day " + GameDay.Of(tick);
 
         /// <summary>
         /// The clause <see cref="Director.RaidCause.WhyHostile"/> adds: " They owe us blood: they killed Grimshaw and

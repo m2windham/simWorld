@@ -49,6 +49,11 @@ namespace SimWorld.Director
         private float foodDaysAtStart = -1f;
         private string eraAtStart = "";
 
+        /// <summary>Most of our people going hungry on any day of the year (<see cref="NoteHunger"/>), and deaths of hunger
+        /// on the ledger when it began (-1 unknown, read as none since) (backlog 126).</summary>
+        private int mostHungry;
+        private int hungerDeathsAtStart = -1;
+
         /// <summary>Which year of the settlement is running, counted from 1.</summary>
         public int YearNumber => yearNumber;
 
@@ -61,6 +66,13 @@ namespace SimWorld.Director
             begun = true;
             yearStartTick = now;
             TakeReadings();
+        }
+
+        /// <summary>The day's count of our people going hungry (<see cref="Economy.FoodForecast.Tick"/>): the year keeps
+        /// its worst.</summary>
+        public void NoteHunger(int hungry)
+        {
+            if (hungry > mostHungry) mostHungry = hungry;
         }
 
         /// <summary>One research project finished; <paramref name="notable"/> when it opened something.</summary>
@@ -86,7 +98,9 @@ namespace SimWorld.Director
         private void Close(int now)
         {
             Readings end = Readings.Now();
-            string name = NameOfYear(Find.Storyteller.Moments, yearStartTick, now, deaths, raids);
+            int starved = Starved();
+            string name = NameOfYear(Find.Storyteller.Moments, yearStartTick, now, deaths, raids, starved, mostHungry,
+                end.People, end.FoodDays);
             string label = "Year " + N(yearNumber) + ": " + name;
             string text = Text(end);
             // No chronicle line of its own: the curator would mark the first as a moment, and a quiet next
@@ -97,6 +111,8 @@ namespace SimWorld.Director
             yearStartTick = now;
             births = deaths = newcomers = raids = discoveryCount = 0;
             notableDiscoveries.Clear();
+            mostHungry = 0;
+            hungerDeathsAtStart = Economy.FoodForecast.HungerDeaths();
             peopleAtStart = end.People;
             foodDaysAtStart = end.FoodDays;
             eraAtStart = end.Era;
@@ -105,6 +121,7 @@ namespace SimWorld.Director
         private void TakeReadings()
         {
             Readings r = Readings.Now();
+            hungerDeathsAtStart = Economy.FoodForecast.HungerDeaths();
             peopleAtStart = r.People;
             foodDaysAtStart = r.FoodDays;
             eraAtStart = r.Era;
@@ -124,6 +141,9 @@ namespace SimWorld.Director
             parts.Add(people);
 
             parts.Add(raids == 0 ? "No raiders came." : N(raids) + (raids == 1 ? " raid came." : " raids came."));
+
+            string? hunger = HungerSentence(Starved(), mostHungry);
+            if (hunger != null) parts.Add(hunger);
 
             if (discoveryCount > 0)
             {
@@ -150,15 +170,46 @@ namespace SimWorld.Director
             return string.Join(" ", parts);
         }
 
+        /// <summary>Our people dead of hunger since the year began.</summary>
+        private int Starved() => hungerDeathsAtStart < 0 ? 0 : Math.Max(0, Economy.FoodForecast.HungerDeaths() - hungerDeathsAtStart);
+
+        /// <summary>"Hunger: at the worst 30 of our people went hungry, and 7 starved to death.", or null in a year
+        /// nobody went hungry.</summary>
+        public static string? HungerSentence(int starved, int mostHungry)
+        {
+            if (starved <= 0 && mostHungry <= 0) return null;
+            string s = "Hunger: ";
+            if (mostHungry > 0) s += "at the worst " + N(mostHungry) + (mostHungry == 1 ? " of our people went hungry" : " of our people went hungry");
+            if (starved > 0) s += (mostHungry > 0 ? ", and " : "") + (starved == 1 ? "one starved to death" : N(starved) + " starved to death");
+            return s + ".";
+        }
+
+        /// <summary>A year in which this many of the people went hungry at once is remembered for it: a fifth of them,
+        /// and never fewer than three. Judgement; a test pins only that a famine outranks the first of an ordinary thing
+        /// and that one hungry child does not name a year.</summary>
+        public static bool HungryYear(int mostHungry, int people) =>
+            mostHungry >= Math.Max(3, (int)Math.Ceiling(0.2f * Math.Max(0, people)));
+
         private static string Days(float days) =>
             days.ToString("0", CultureInfo.InvariantCulture) + (Math.Round(days) == 1 ? " day" : " days");
 
         private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>The year's name: "the year 4 died in one day", "the year the Bronze age began", or, with no
-        /// moment, by its losses, its raids, or "a quiet year".</summary>
-        public static string NameOfYear(IReadOnlyList<ChronicleEntry> moments, int fromTick, int toTick, int deaths, int raids)
+        /// <summary>
+        /// The year's name: "the year 4 died in one day", "the year the Bronze age began", "the year 7 starved", or, with
+        /// no moment, by its losses, its raids, its want, or "a quiet year" (backlog 126).
+        ///
+        /// <para/><b>Quiet means quiet.</b> "Year 10: a quiet year" was written over a year that ended with the stores at
+        /// nothing and thirty of forty-five people starving (hands-off seed 99). A winter count names a year of hunger
+        /// by its hunger ("the winter they ate the horses"): people starving to death outranks every moment but a day of
+        /// many deaths, a hungry year outranks a single named death and every ordinary first, and a year is quiet only
+        /// with no raid, no death, nobody hungry and something in store at its end.
+        /// </summary>
+        public static string NameOfYear(IReadOnlyList<ChronicleEntry> moments, int fromTick, int toTick, int deaths, int raids,
+            int starved = 0, int mostHungry = 0, int people = 0, float foodDaysAtEnd = -1f)
         {
+            int hungerScore = starved >= 2 ? 950 : HungryYear(mostHungry, people) || starved == 1 ? 650 : int.MinValue;
+            string hungerName = starved >= 2 ? "the year " + N(starved) + " starved" : "the hungry year";
             ChronicleEntry? best = null;
             int bestScore = int.MinValue;
             for (int i = 0; i < moments.Count; i++)
@@ -172,9 +223,14 @@ namespace SimWorld.Director
                     bestScore = score;
                 }
             }
+            if (hungerScore > bestScore) return hungerName;
             if (best != null) return Phrase(best);
             if (deaths >= 2) return "the year we lost " + N(deaths);
             if (raids >= 2) return "the year of " + N(raids) + " raids";
+            if (mostHungry > 0) return "the hungry year";
+            if (raids == 1) return "the year raiders came";
+            if (deaths == 1) return "the year we lost one";
+            if (foodDaysAtEnd >= 0f && foodDaysAtEnd < 1f) return "a lean year";
             return "a quiet year";
         }
 
@@ -279,6 +335,8 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref peopleAtStart, "peopleAtStart", -1);
             Scribe_Values.Look(ref foodDaysAtStart, "foodDaysAtStart", -1f);
             Scribe_Values.Look(ref eraAtStart, "eraAtStart", "");
+            Scribe_Values.Look(ref mostHungry, "mostHungry");
+            Scribe_Values.Look(ref hungerDeathsAtStart, "hungerDeathsAtStart", -1);
             eraAtStart ??= "";
         }
 

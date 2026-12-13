@@ -186,6 +186,8 @@ namespace SimWorld.Director
             List<Pawn> pawns = PawnGroupMakerUtility.GeneratePawns(groupParms);
             // A war party is the raiders' own fighting men, however rich the town they come for (WarBand, backlog 68).
             WarBand.HoldToBand(pawns, faction);
+            // A war party that was seen coming arrives as large as it was seen, not as a fresh muster draws it (backlog 129).
+            RaidForewarning.HoldToSighted(pawns, arriving);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's

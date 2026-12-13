@@ -237,7 +237,7 @@ namespace SimWorld.Director
             {
                 Find.LetterStack?.ReceiveLetter("Raiders gone from " + home.name,
                     who + " lost too many of their fighters in raids to hold their camp at " + home.name
-                    + ". The survivors have scattered, and no more raids will come from there.",
+                    + ". " + RaidForewarning.NoMoreRaidsLine("The survivors have scattered", RaidForewarning.WarPartyOut(faction)),
                     LetterDefOf.PositiveEvent);
             }
         }
