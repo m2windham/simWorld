@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5068,
+  "testsTotal": 5076,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2500,7 +2500,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Pawns — Family · FamilyManager · Pawn_RelationsTracker · DemographyTuning · Pawn_TierTracker · MigrationManager · MigrationTuning · ChildbirthRisk",
       "status": "verified",
-      "tests": 61,
+      "tests": 69,
       "items": [
         {
           "id": "demography.households",
@@ -2565,6 +2565,11 @@
         {
           "id": "demography.ourchronicle",
           "label": "Other peoples' weddings, births, stillbirths and old-age deaths stay out of our chronicle and its tallies (backlog 100, 104; OtherPeoplesFamiliesTests).",
+          "done": true
+        },
+        {
+          "id": "demography.wellfed",
+          "label": "Births follow how fed a couple has been over the last season (Need_Food.WellFedShare), not how full they are at the tick of the yearly roll (backlog 134; WellFedBirthTests).",
           "done": true
         }
       ],

@@ -364,9 +364,7 @@ namespace SimWorld.Pawns
                 if (!EligibleForBirth(a) || !EligibleForBirth(b)) continue;
                 if (Find.TickManager.TicksGame - family.lastBirthTick < DemographyTuning.MinBirthIntervalTicks) continue;
 
-                float mood = AverageMood(a, b);
-                bool foodSecure = MinFoodLevel(a, b) >= DemographyTuning.FoodSecurityThreshold;
-                float chance = ComputeBirthChance(mood, foodSecure);
+                float chance = BirthChanceFor(a, b);
                 if (!Rand.Chance(chance)) continue;
 
                 // What can go wrong at a birth (backlog 20; ChildbirthRisk has the record behind the numbers).
@@ -521,9 +519,15 @@ namespace SimWorld.Pawns
 
         private static float MoodLevel(Pawn p) => p.needs?.mood?.CurLevelPercentage ?? 0.5f;
 
-        private static float MinFoodLevel(Pawn a, Pawn b) => Math.Min(FoodLevel(a), FoodLevel(b));
+        /// <summary>
+        /// A couple's chance at the birth roll, from their mood now and how well the weaker-fed of the two has
+        /// eaten over the last season (<see cref="Needs.Need_Food.WellFedShare"/>), not how full they happen to
+        /// be at the tick of the roll (backlog 134). Internal so a test can read it for a given pair.
+        /// </summary>
+        internal static float BirthChanceFor(Pawn a, Pawn b) =>
+            ComputeBirthChance(AverageMood(a, b), Math.Min(WellFedShare(a), WellFedShare(b)));
 
-        private static float FoodLevel(Pawn p) => p.needs?.food?.CurLevelPercentage ?? 1f;
+        private static float WellFedShare(Pawn p) => p.needs?.food?.WellFedShare ?? 1f;
 
         /// <summary>
         /// The birth-probability formula, shaped after Epoch's own (base × mood × food-security ×
@@ -533,9 +537,19 @@ namespace SimWorld.Pawns
         /// base chance rather than zero — mood discourages, it does not sterilize. Internal (not private) so
         /// it is directly testable without needing two fully-fledged married pawns.
         /// </summary>
-        internal static float ComputeBirthChance(float averageMood, bool foodSecure)
+        internal static float ComputeBirthChance(float averageMood, bool foodSecure) =>
+            ComputeBirthChance(averageMood, foodSecure ? 1f : 0f);
+
+        /// <summary>
+        /// The same formula, graded by <paramref name="wellFedShare"/> (0-1): the share of the last season the
+        /// couple ate enough. A whole season fed is the full chance; a whole season of famine is
+        /// <see cref="DemographyTuning.FoodInsecureBirthFactor"/> of it; a hungry month in between lands in
+        /// between, as conceptions do in a hard year (backlog 134).
+        /// </summary>
+        internal static float ComputeBirthChance(float averageMood, float wellFedShare)
         {
-            float foodFactor = foodSecure ? 1f : DemographyTuning.FoodInsecureBirthFactor;
+            float fed = Math.Clamp(wellFedShare, 0f, 1f);
+            float foodFactor = DemographyTuning.FoodInsecureBirthFactor + (1f - DemographyTuning.FoodInsecureBirthFactor) * fed;
             return DemographyTuning.BaseBirthChancePerInterval * (0.5f + averageMood) * foodFactor;
         }
 
