@@ -33,6 +33,11 @@ namespace SimWorld.Crafting
     /// With neither, the answer is wood as before: there is nothing better to wait on. Benches only: what a house's
     /// door or bed is made of belongs to the dwelling planner, which has its own answer for treeless land.
     ///
+    /// <para/><b>The research bench is one</b> (backlog 115). On seed 99 its blueprint waited on logs from day 1, so
+    /// the first age learned nothing at a bench for 190 days and its house plan stayed out of reach. A band on a
+    /// treeless steppe lays its tools out on a hide by the fire; the bench takes hides (Leathery) the town holds to
+    /// spare, which a band that hunts has within days.
+    ///
     /// <para/>No draw; ties go by defName.
     /// </summary>
     public static class ObtainableStuff
@@ -99,9 +104,12 @@ namespace SimWorld.Crafting
             return have - WoodStock.SitesLack(map, wood) >= def.CostListCountFor(wood, wood);
         }
 
-        /// <summary>A building with a bill-giving comp: a work bench.</summary>
+        /// <summary>A building with a bill-giving comp, or the research bench: a work bench. The research bench
+        /// gives no bills, but it is the one place research is done, and a town whose bench waits on wood that cannot
+        /// come learns nothing at all (backlog 115).</summary>
         public static bool IsWorkBench(ThingDef def)
         {
+            if (def != null && def.MadeFromStuff && ReferenceEquals(def, Research.ResearchWorkDefOf.ResearchBench)) return true;
             if (def?.comps == null || !def.MadeFromStuff) return false;
             for (int i = 0; i < def.comps.Count; i++)
             {
