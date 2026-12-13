@@ -281,6 +281,8 @@ namespace SimWorld.Tests.Quests
             Assert.True(after.CanPayNow);
             Assert.Equal(before.TicksLeftToAnswer - GenDate.TicksPerHour, after.TicksLeftToAnswer);
             Assert.Equal(quest.ticksUntilAcceptanceExpiry - GenDate.TicksPerHour, after.TicksLeftToAnswer);
+            // The letter's own clock is the offer's, so a host reading either never shows two times.
+            Assert.Equal(after.TicksLeftToAnswer, PendingFor(letter).TicksLeftToAnswer);
         }
 
         [Fact]
@@ -303,6 +305,8 @@ namespace SimWorld.Tests.Quests
             Find.LetterStack.ReceiveLetter(new ChoiceLetter { def = LetterDefOf.AcceptQuest, label = "Question", text = "Yes?" });
             PendingLetterView pending = Assert.Single(GodViewSnapshot.Capture().PendingLetters);
             Assert.Null(pending.Quest);
+            Assert.Null(pending.TicksLeftToAnswer);
+            Assert.Null(pending.TimeLeftText);
         }
 
         // ---- persistence ----
