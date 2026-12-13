@@ -47,7 +47,9 @@ namespace SimWorld.Quests
         {
             string name = demander.name.Length > 0 ? demander.name : "The demander";
             string what = outcome.HandedOverText.Length > 0
-                ? outcome.HandedOverText + " (" + Num(outcome.HandedOver) + " silver's worth)"
+                ? (TributeBurden.Overshoots(outcome.Demanded, outcome.HandedOver)
+                    ? TributeBurden.ReceiptText(outcome.HandedOverText, outcome.Demanded, outcome.HandedOver)
+                    : outcome.HandedOverText + " (" + Num(outcome.HandedOver) + " silver's worth)")
                 : Num(outcome.HandedOver) + " silver's worth";
             string from = outcome.Recipient.Length > 0 ? Possessive(outcome.Recipient) + " stores" : "the stores";
             string text = "Tribute paid to " + name + ": " + what + " left " + from + ".";

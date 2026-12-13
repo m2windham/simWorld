@@ -23,8 +23,9 @@ namespace SimWorld.God.View
         internal QuestOfferView(
             string questName, string description, string sender, string? senderCivilizationId, DiplomaticStanding? senderStanding,
             int? senderGoodwill, string asks, int silverAsked, int? treasurySilver, string reward, string risk,
-            string ifRefused, int? ticksLeftToAnswer)
+            string ifRefused, int? ticksLeftToAnswer, bool? canPayNow = null)
         {
+            this.canPayNow = canPayNow;
             QuestName = questName;
             Description = description;
             Sender = sender;
@@ -90,8 +91,13 @@ namespace SimWorld.God.View
         public string? TimeLeftText => TicksLeftToAnswer.HasValue ? GenDate.ToStringTicksToPeriod(TicksLeftToAnswer.Value) : null;
 
         /// <summary>Whether the treasury could hand over what is asked for now; null when nothing is asked or there is
-        /// no treasury to read.</summary>
-        public bool? CanPayNow => SilverAsked > 0 && TreasurySilver.HasValue ? TreasurySilver.Value >= SilverAsked : (bool?)null;
+        /// no treasury to read. Read by the plan the hand-over itself runs (<see cref="TributeBurden.Plan"/>), so a yes
+        /// here is a payment that goes through (backlog 130).</summary>
+        public bool? CanPayNow => SilverAsked > 0 && TreasurySilver.HasValue
+            ? canPayNow ?? TreasurySilver.Value >= SilverAsked
+            : (bool?)null;
+
+        private readonly bool? canPayNow;
 
         internal static QuestOfferView Of(Quest quest)
         {
@@ -111,6 +117,8 @@ namespace SimWorld.God.View
             }
 
             int silver = QuestOfferTerms.SilverDemanded(quest);
+            World.Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);
+            bool? canPay = silver > 0 && treasury != null ? TributeBurden.Plan(treasury, silver).Covered : (bool?)null;
             return new QuestOfferView(
                 quest.name,
                 QuestOfferText.Description(quest),
@@ -124,7 +132,8 @@ namespace SimWorld.God.View
                 QuestOfferText.RewardLine(quest),
                 QuestOfferTerms.RiskText(quest),
                 QuestOfferTerms.IfRefusedText(quest),
-                QuestOfferTerms.TicksLeftToAnswer(quest));
+                QuestOfferTerms.TicksLeftToAnswer(quest),
+                canPay);
         }
     }
 }

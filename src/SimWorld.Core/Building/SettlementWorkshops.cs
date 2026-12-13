@@ -5,6 +5,7 @@ using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Map;
 using SimWorld.Pawns;
+using SimWorld.Sim;
 using SimWorld.Things;
 using SimWorld.World;
 
@@ -26,6 +27,8 @@ namespace SimWorld.Building
     /// nobody lacks anything from would hold no bill (<see cref="OutfittingInitiative"/> never queues a zero
     /// target), and with no tailor's table standing no cotton field is sown either, so this is the gate that
     /// starts the clothing chain.</item>
+    /// <item>any of them, once the age the town is in asks for one to stand (<see cref="AgeAsksFor"/>: the Bronze
+    /// age's smithy).</item>
     /// </list>
     /// One of each, like the stonecutter, for the same reason: the bench is not the bottleneck. (The stove
     /// was one of each too until a town of sixty showed its kitchen was: <c>CookingTuning.StovesWanted</c>.)
@@ -153,7 +156,7 @@ namespace SimWorld.Building
                 citizens ??= OutfittingInitiative.CitizensOn(map);
                 if (OutfittingInitiative.Lacking(recipe, citizens) > 0) wanted.Add(recipe);
             }
-            if (wanted.Count == 0) return;
+            if (wanted.Count == 0 && !AgeAsksFor(bench)) return;
 
             List<IntVec3> material = MaterialCells(map, t => t.def.category == ThingCategory.Item && TakesAny(wanted, t.def));
             IReadOnlyList<Zone> zones = map.zoneManager.AllZones;
@@ -166,6 +169,28 @@ namespace SimWorld.Building
                 }
             }
             Place(map, site, bench, blueprintDef, material);
+        }
+
+        /// <summary>
+        /// Whether the age the civilization is in asks for <paramref name="bench"/> to stand and none does yet
+        /// (backlog 114): the Bronze age asks for a smithy. A town that has learned to cast bronze sets up a smith
+        /// because the age's work is metal; it does not wait for somebody to go without a knife first. Without this,
+        /// seed 99 sat in the Bronze age from day 143 with "none is planned" until a citizen happened to lack a tool.
+        /// </summary>
+        internal static bool AgeAsksFor(ThingDef bench)
+        {
+            Research.ResearchManager? research = Find.ResearchManager;
+            Research.EraDef? era = research?.CurrentEra;
+            if (era == null || research!.NextEra == null) return false;
+            for (int i = 0; i < era.conditions.Count; i++)
+            {
+                if (era.conditions[i] is Research.EraCondition_Building b && b.things.Contains(bench)
+                    && b.Current(Research.EraConditionContext.Now()) < b.Target)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool TakesAny(List<RecipeDef> recipes, ThingDef def)
@@ -210,7 +235,7 @@ namespace SimWorld.Building
             if (!placed && material.Count > 0) placed = TryNear(map, bench, material[0], reach, out cell);
             if (!placed) return;
             var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
-            blueprint.stuffToUse = GenStuff.AffordableStuffFor(map, bench); // wood first, else what is on hand
+            blueprint.stuffToUse = GenStuff.AffordableStuffFor(map, bench); // wood first, else what is on hand or can be got
             GenSpawn.Spawn(blueprint, cell, map);
         }
 

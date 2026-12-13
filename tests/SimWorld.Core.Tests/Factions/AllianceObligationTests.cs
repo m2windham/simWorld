@@ -246,6 +246,8 @@ namespace SimWorld.Tests.Factions
             Assert.Contains(call.fighters + " fighter", text);
             Assert.Contains("days away in all", text);
             Assert.Contains(call.lieuValue + " silver's worth", text);
+            // What would go is named before the answer (backlog 130): here, coin.
+            Assert.Contains(call.lieuValue + " silver's worth from our stores (as they stand now, " + call.lieuValue + " silver)", text);
             Assert.Contains(AllianceObligation.GoodwillForRefusal + " goodwill", text);
             Assert.Contains("the alliance ends", text);
             Assert.Contains("silence as a refusal", text);

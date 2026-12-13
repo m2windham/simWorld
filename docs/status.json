@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5084,
+  "testsTotal": 5100,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1818,6 +1818,11 @@
           "id": "crafting.robesunderarmour",
           "label": "No robe for somebody a hide coat is coming for (backlog item 38): on four 360-day runs the tailors sewed 19 to 35 robes per town at forty hides each and the citizens shed 25 to 32 sound robes for hide coats. ClothesUnderArmour reads the armoury's own plan and count. Pinned by ClothesUnderArmourTests.",
           "done": true
+        },
+        {
+          "id": "crafting.obtainablestuff",
+          "label": "A work bench is laid in what the town can get (backlog 125): when nothing it can be made of lies on the map and no wood can come (none loose or banked, and the standing trees already owed to other sites), GenStuff.AffordableStuffFor lays it in a stuff the ledger holds to spare, else in blocks a standing stonecutter's table can cut from chunks on the map or banked, instead of wood forever; the stalled-site re-plan re-lays a waiting bench the same way. Seed 99's smithy waited on wood from day 220 to 900. Doors and beds are left to the dwelling planner. Pinned by ObtainableStuffTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2319,6 +2324,11 @@
           "done": true
         },
         {
+          "id": "building.workshops.agesmithy",
+          "label": "The age's own asks place its bench (backlog 114, smithy half): SettlementWorkshops raises a smithy once the age the town is in asks for one to stand, not only once a citizen lacks a tool; seed 99 sat in the Bronze age from day 143 with none planned. Casting bronze when nothing calls for it is still open. Pinned by ObtainableStuffTests.",
+          "done": true
+        },
+        {
           "id": "building.temperature.bodyheat",
           "label": "Bodies warm the room they are in (BodyHeat, SimWorld's own; RimWorld has none): six people asleep in a small hut keep it about 5 C above a frost, one person in a big hall barely warms it, and nobody warms a room already past comfortable. Before it, seed 99's cold snaps left small children in roofed rooms at -2 to -7 C while the air outside was -1 C (backlog 94 and 122). Pooled 600-day check over six seeds with the season-long birth roll in: town size, births, deaths, food and era pace within noise, hours babies spent cold down from 1.7% to 0.1% (BodyHeatTests).",
           "done": true
@@ -2497,6 +2507,11 @@
         {
           "id": "quests.ransom",
           "label": "Ransom choice letter (Quest_Ransom): a citizen seized outside town, held for a named price; refused, the captive is most likely sold on, may escape, or comes home years later (RansomTests).",
+          "done": true
+        },
+        {
+          "id": "quests.paymentsums",
+          "label": "Ransom and tribute sums (backlog 130): every offer that asks silver's worth says, as the stores stand, what would go (silver, or goods by name and amount, the town's food last) or that the stores cannot cover it, read off TributeBurden.Plan, the plan the hand-over takes. Goods are chosen to come close to the sum (coin, then the dearest goods that fit, the last sliver in the cheapest unit that covers it, or one dear good when it comes closer); a hand-over that runs well past the sum for want of anything smaller says so. QuestAcceptRefusal names why a ransom or border price cannot be accepted now, by the same test; the letter command refuses such an answer with that reason (GodCommands.ChoiceRefusal), so a host shows it closed before it is pressed. Pinned by RansomSumsTests and TributeBurdenTests.",
           "done": true
         }
       ],

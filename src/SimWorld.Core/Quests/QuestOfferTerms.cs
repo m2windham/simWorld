@@ -150,7 +150,7 @@ namespace SimWorld.Quests
             int after = TicksAfterAcceptance(quest, demand);
             if (after > 0) text += ", handed over " + GenDate.ToStringTicksToPeriod(after) + " after you accept";
             else if (after == 0) text += ", handed over when you accept";
-            return text;
+            return RansomTerms.WithPreview(text, silver);
         }
 
         /// <summary>

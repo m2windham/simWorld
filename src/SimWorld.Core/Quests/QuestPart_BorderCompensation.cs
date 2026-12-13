@@ -125,7 +125,7 @@ namespace SimWorld.Quests
                 if (rec.warned > 1) rec.warned = 1;
             }
             paid = true;
-            handedOver = handOver.Description;
+            handedOver = TributeBurden.ReceiptText(handOver.Description, price, handOver.Total);
             Find.Storyteller.RecordChronicle(ChroniclePrefix + "paid " + neighbourName + " " + handedOver + " for the harm done.");
             Find.LetterStack.ReceiveLetter("Harm paid for: " + neighbourName,
                 "Handed over " + handedOver + " to " + neighbourName + " for the harm done between our peoples. They hold us at "
@@ -151,7 +151,8 @@ namespace SimWorld.Quests
         int IQuestOfferTermsPart.OfferSilverAsked => price;
 
         string IQuestOfferTermsPart.OfferAsksText =>
-            Num(price) + " silver's worth in silver or goods from your stores, handed to " + neighbourName + " when you accept";
+            RansomTerms.WithPreview(Num(price) + " silver's worth in silver or goods from your stores, handed to " + neighbourName
+                + " when you accept", price);
 
         string IQuestOfferTermsPart.OfferRewardText
         {
