@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5083,
+  "testsTotal": 5084,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2501,7 +2501,7 @@
         },
         {
           "id": "quests.paymentsums",
-          "label": "Ransom and tribute sums (backlog 130): every offer that asks silver's worth says, as the stores stand, what would go (silver, or goods by name and amount, the town's food last) or that the stores cannot cover it, read off TributeBurden.Plan, the plan the hand-over takes. Goods are chosen to come close to the sum (coin, then the dearest goods that fit, the last sliver in the cheapest unit that covers it, or one dear good when it comes closer); a hand-over that runs well past the sum for want of anything smaller says so. QuestAcceptRefusal names why a ransom or border price cannot be accepted now, by the same test; wiring it into the letter command is with the owner of GodCommands.Letters.cs. Pinned by RansomSumsTests and TributeBurdenTests.",
+          "label": "Ransom and tribute sums (backlog 130): every offer that asks silver's worth says, as the stores stand, what would go (silver, or goods by name and amount, the town's food last) or that the stores cannot cover it, read off TributeBurden.Plan, the plan the hand-over takes. Goods are chosen to come close to the sum (coin, then the dearest goods that fit, the last sliver in the cheapest unit that covers it, or one dear good when it comes closer); a hand-over that runs well past the sum for want of anything smaller says so. QuestAcceptRefusal names why a ransom or border price cannot be accepted now, by the same test; the letter command refuses such an answer with that reason (GodCommands.ChoiceRefusal), so a host shows it closed before it is pressed. Pinned by RansomSumsTests and TributeBurdenTests.",
           "done": true
         }
       ],

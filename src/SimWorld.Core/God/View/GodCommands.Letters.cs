@@ -114,6 +114,9 @@ namespace SimWorld.God.View
             return picked.kind switch
             {
                 LetterChoiceKind.AcceptQuest when letter.quest == null => "the quest it would accept is gone",
+                // A ransom or a border price is handed over the moment it is accepted, so an answer the stores cannot
+                // cover cannot be carried out, by the same test the hand-over runs (backlog 130).
+                LetterChoiceKind.AcceptQuest when Quests.QuestAcceptRefusal.For(letter.quest) != null => Quests.QuestAcceptRefusal.For(letter.quest),
                 LetterChoiceKind.Dismiss => null,
                 LetterChoiceKind.AllyCall => Factions.AllianceObligation.LetterAnswerRefusal(letter.letterID, choiceIndex),
                 _ when picked.action == null => "its consequence did not survive a save and load",

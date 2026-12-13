@@ -99,6 +99,33 @@ namespace SimWorld.Tests.Quests
         }
 
         [Fact]
+        public void The_letter_command_refuses_a_ransom_the_stores_cannot_cover_and_says_why()
+        {
+            foreach (int delta in new[] { -1, 0 })
+            {
+                (ChoicePose pose, Quest quest, QuestPart_Ransom part) = Taken();
+                pose.Home.AddStore(Silver, part.ransom + delta);
+                ChoiceLetter letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>().Single(l => ReferenceEquals(l.quest, quest));
+                int accept = letter.choices.FindIndex(c => c.kind == LetterChoiceKind.AcceptQuest);
+                Assert.True(accept >= 0);
+
+                GodCommandResult result = GodCommands.ResolveLetterChoice(letter.letterID, accept);
+                if (delta < 0)
+                {
+                    Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
+                    Assert.Contains("the " + part.ransom + " that must be handed over when you accept", result.Reason);
+                    Assert.False(part.paid);
+                    Assert.Equal(QuestState.NotYetAccepted, quest.State);
+                }
+                else
+                {
+                    Assert.Equal(GodCommandOutcome.Done, result.Outcome);
+                    Assert.True(part.paid);
+                }
+            }
+        }
+
+        [Fact]
         public void A_tribute_or_an_offer_that_asks_nothing_on_acceptance_is_never_refused_here()
         {
             (ChoicePose pose, Quest quest, _) = Taken();
