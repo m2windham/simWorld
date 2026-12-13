@@ -38,8 +38,9 @@ namespace SimWorld.Crafting
         /// The stuff a settlement's planner builds <paramref name="def"/> from on <paramref name="map"/>: its
         /// <see cref="DefaultStuffFor"/> when a whole one's worth of that lies on the map, else the first other
         /// stuff it can be made of that does (the default chain's order, then load order), else the default
-        /// anyway, so a settlement short of everything still asks for wood and goes to chop it. Null when the
-        /// def is not made from stuff.
+        /// anyway, so a settlement short of everything still asks for wood and goes to chop it, unless it is a work
+        /// bench and no wood can come, when it is laid in what the town can get (<see cref="ObtainableStuff"/>).
+        /// Null when the def is not made from stuff.
         /// <para/>
         /// Not a RimWorld method: RimWorld's player picks the stuff in the architect menu, which offers only
         /// stuffs the map holds some of. A settlement here places its own blueprints, so it needs the same
@@ -63,7 +64,8 @@ namespace SimWorld.Crafting
             {
                 if (CanMake(all[i], def) && HasOnMap(map, def, all[i])) return all[i];
             }
-            return fallback;
+            // A bench on a map with no wood to come is laid in what the town can get instead (backlog 125).
+            return ObtainableStuff.InsteadOf(map, def, fallback) ?? fallback;
         }
 
         /// <summary>
