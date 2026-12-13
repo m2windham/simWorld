@@ -168,9 +168,7 @@ namespace SimWorld.God.View
                 string? label = research.SuggestedProjectDefName == null
                     ? null
                     : Find.ResearchManager.GetProject(research.SuggestedProjectDefName)?.LabelCap;
-                string gist = label == null
-                    ? "Choose what the scholars study next."
-                    : "The scholars have chosen " + label + ". Pick another to change course.";
+                string gist = ResearchPickGist(research, label);
                 rows.Add(new PendingDecisionView(
                     DecisionKind.Research, "Pick the next research", gist, research.ResearchPickTicksLeft,
                     null, null, null, null, research.SuggestedProjectDefName));
@@ -275,6 +273,28 @@ namespace SimWorld.God.View
         }
 
         /// <summary>"Agrarian age", and "Bronze age" rather than "Bronze age age".</summary>
+        /// <summary>
+        /// The research pick's one line: what the scholars took, how long it takes at their pace and whether the age
+        /// needs it, so the question can be answered from the chip (onboarding blueprint C6: "Pit dwellings: about
+        /// 1 day; needed to leave this age"). A council asks how long a study takes before it commits.
+        /// </summary>
+        internal static string ResearchPickGist(ResearchOverview research, string? label)
+        {
+            if (label == null) return "Choose what the scholars study next.";
+            ResearchProjectOption? option = null;
+            IReadOnlyList<ResearchProjectOption> projects = research.Projects;
+            for (int i = 0; i < projects.Count; i++)
+            {
+                if (projects[i].DefName == research.SuggestedProjectDefName) { option = projects[i]; break; }
+            }
+
+            string chosen = "The scholars have chosen " + label;
+            if (option?.DaysLeftText != null) chosen += ", about " + option.DaysLeftText;
+            if (option != null && option.AgeWaitsOn) chosen += "; the age waits on it";
+            else if (option != null && option.OnWayToNextAge) chosen += "; it leads to the next age";
+            return chosen + ". Pick another to change course.";
+        }
+
         private static string AgeOf(string? eraLabel)
         {
             string label = eraLabel ?? "new";
