@@ -1813,6 +1813,11 @@
           "id": "crafting.robesunderarmour",
           "label": "No robe for somebody a hide coat is coming for (backlog item 38): on four 360-day runs the tailors sewed 19 to 35 robes per town at forty hides each and the citizens shed 25 to 32 sound robes for hide coats. ClothesUnderArmour reads the armoury's own plan and count. Pinned by ClothesUnderArmourTests.",
           "done": true
+        },
+        {
+          "id": "crafting.obtainablestuff",
+          "label": "A work bench is laid in what the town can get (backlog 125): when nothing it can be made of lies on the map and no wood can come (none loose or banked, and the standing trees already owed to other sites), GenStuff.AffordableStuffFor lays it in a stuff the ledger holds to spare, else in blocks a standing stonecutter's table can cut from chunks on the map or banked, instead of wood forever; the stalled-site re-plan re-lays a waiting bench the same way. Seed 99's smithy waited on wood from day 220 to 900. Doors and beds are left to the dwelling planner. Pinned by ObtainableStuffTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2312,6 +2317,11 @@
           "id": "building.graves.apart",
           "label": "Graves and the dump never go on ground the compound keeps (work yard, street, house plots): the dead are buried apart from where people work (backlog 77)",
           "done": true
+        },
+        {
+          "id": "building.workshops.agesmithy",
+          "label": "The age's own asks place its bench (backlog 114, smithy half): SettlementWorkshops raises a smithy once the age the town is in asks for one to stand, not only once a citizen lacks a tool; seed 99 sat in the Bronze age from day 143 with none planned. Casting bronze when nothing calls for it is still open. Pinned by ObtainableStuffTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2487,6 +2497,11 @@
         {
           "id": "quests.ransom",
           "label": "Ransom choice letter (Quest_Ransom): a citizen seized outside town, held for a named price; refused, the captive is most likely sold on, may escape, or comes home years later (RansomTests).",
+          "done": true
+        },
+        {
+          "id": "quests.paymentsums",
+          "label": "Ransom and tribute sums (backlog 130): every offer that asks silver's worth says, as the stores stand, what would go (silver, or goods by name and amount, the town's food last) or that the stores cannot cover it, read off TributeBurden.Plan, the plan the hand-over takes. Goods are chosen to come close to the sum (coin, then the dearest goods that fit, the last sliver in the cheapest unit that covers it, or one dear good when it comes closer); a hand-over that runs well past the sum for want of anything smaller says so. QuestAcceptRefusal names why a ransom or border price cannot be accepted now, by the same test; wiring it into the letter command is with the owner of GodCommands.Letters.cs. Pinned by RansomSumsTests and TributeBurdenTests.",
           "done": true
         }
       ],
