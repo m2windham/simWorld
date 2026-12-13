@@ -198,7 +198,8 @@ namespace SimWorld.Bench.Suites
                                 + " outdoor " + interior.outdoorTemperature.ToString("0", CultureInfo.InvariantCulture)
                                 + (interior.roofGrid.Roofed(p.Position) ? " roofed" : " open")
                                 + (p.Downed ? " downed" : "")
-                                + " job " + (p.jobs?.curJob?.def.defName ?? "-"));
+                                + " job " + (p.jobs?.curJob?.def.defName ?? "-")
+                                + (h.def == Health.TemperatureDefOf.Hypothermia && p.ageTracker.AgeBiologicalYears < 13 ? KeeperDetail(p, interior) : ""));
                         }
                     }
                 }
@@ -382,6 +383,32 @@ namespace SimWorld.Bench.Suites
         /// <summary>Why a starving citizen has not eaten: their age and life stage, the food lying on their map, how
         /// much of it they could walk to and claim, and what the food-finder would hand them right now. Bench-only
         /// diagnosis for backlog items 98 and 106 (starving beside full stores).</summary>
+        /// <summary>For a cold child (backlog 94/122): how warm being kept close makes it, its bed, and each parent
+        /// or household member on the map: on foot or down, hungry or fed, the cold insulation they wear, what they
+        /// are doing and how far away they are.</summary>
+        private static string KeeperDetail(Pawn child, Map.Map map)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(" kept ").Append(AI.KeptCloseUtility.WarmthFromKeeper(child).ToString("0", CultureInfo.InvariantCulture));
+            sb.Append(" bed ").Append(AI.RestUtility.CurrentBed(child) != null ? "yes" : "no");
+            sb.Append(" kin [");
+            bool first = true;
+            foreach (Pawn k in map.mapPawns.AllPawnsSpawned)
+            {
+                if (ReferenceEquals(k, child) || k.Dead || k.ageTracker == null || k.ageTracker.AgeBiologicalYears < AI.KeptCloseUtility.KeeperMinAgeYears) continue;
+                if (!AI.KeptCloseUtility.IsKin(k, child)) continue;
+                if (!first) sb.Append("; ");
+                first = false;
+                sb.Append(k.Label)
+                    .Append(k.Downed ? " down" : "")
+                    .Append(' ').Append(k.needs?.food?.CurCategory.ToString() ?? "-")
+                    .Append(" ins ").Append(AI.KeptCloseUtility.WornColdInsulation(k).ToString("0", CultureInfo.InvariantCulture))
+                    .Append(' ').Append(k.jobs?.curJob?.def.defName ?? "-")
+                    .Append(" dist ").Append(((int)(k.Position - child.Position).LengthHorizontal).ToString(CultureInfo.InvariantCulture));
+            }
+            return sb.Append(']').ToString();
+        }
+
         private static string StarvingDetail(Pawn p, Map.Map map)
         {
             float onMap = 0f, reachable = 0f;
