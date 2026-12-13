@@ -40,6 +40,15 @@ namespace SimWorld.Letters
         /// nowhere in particular (an era reached, a quest offered).</summary>
         public EventLocation? location;
 
+        /// <summary>Set on one letter that must be read on its own though its kind may be grouped: a raid's account,
+        /// sent as a plain good or bad event, is the story of a threat (see <see cref="StandsAlone"/>).</summary>
+        public bool alone;
+
+        /// <summary>Whether this letter is never grouped with others, by the core's burst fold or by the host's
+        /// card fold: a decision, a letter of a kind that stands alone (<see cref="LetterDef.standsAlone"/>), or one
+        /// marked <see cref="alone"/>.</summary>
+        public bool StandsAlone => alone || this is ChoiceLetter || (def != null && def.standsAlone);
+
         /// <summary>False for a letter that should notify (RimWorld: play its sound) without ever appearing in the stack.</summary>
         public virtual bool CanShowInLetterStack => true;
 
@@ -62,6 +71,7 @@ namespace SimWorld.Letters
             Scribe_Values.Look(ref text, "text", "");
             Scribe_Values.Look(ref arrivalTick, "arrivalTick");
             Scribe_Values.Look(ref letterID, "letterID", "");
+            Scribe_Values.Look(ref alone, "alone");
             List<string>? targets = lookTargets;
             Scribe_Collections.Look(ref targets, "lookTargets", LookMode.Value);
             lookTargets = targets;

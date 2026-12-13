@@ -14,6 +14,7 @@
     <defName>EndlessAgeOpened</defName>
     <label>a new age</label>
     <description>The civilization has opened an age past the end of the authored era ladder.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
 </Defs>

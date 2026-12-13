@@ -14,8 +14,9 @@ namespace SimWorld.God.View
         internal LetterView(
             string letterID, string defName, string label, string text, int arrivalTick,
             IReadOnlyList<int> lookTargetThingIds, bool isChoice, EventLocationView? location,
-            IReadOnlyList<LookTargetNow> lookTargetsNow)
+            IReadOnlyList<LookTargetNow> lookTargetsNow, string? foldKind = null)
         {
+            FoldKind = foldKind;
             Location = location;
             LookTargetsNow = lookTargetsNow;
             LetterID = letterID;
@@ -65,6 +66,16 @@ namespace SimWorld.God.View
         /// taken; empty when nobody the letter is about is on a map.</summary>
         public IReadOnlyList<LookTargetNow> LookTargetsNow { get; }
 
+        /// <summary>
+        /// The kind of news this is, for drawing letters of one kind on one card ("4 caravans this season"): the
+        /// title before its first colon ("Caravan: Red Tribe" is <c>Caravan</c>, "Research finished: Fire" is
+        /// <c>Research finished</c>). Null for a letter that must be read on its own: a decision, a threat, a
+        /// death, an era turn, a season's or year's report, an era milestone or stall, a raid's account. The core's
+        /// own burst fold goes by the same rule (<c>Letters.LetterFoldDef.FoldKindOf</c>), so a host that groups by
+        /// this never hides what the core would not.
+        /// </summary>
+        public string? FoldKind { get; }
+
         internal static List<LetterView> On(Letters.LetterStack stack)
         {
             IReadOnlyList<Letters.Letter> letters = stack.LettersListForReading;
@@ -95,7 +106,8 @@ namespace SimWorld.God.View
                     ids[i],
                     l is Letters.ChoiceLetter,
                     EventLocationView.Of(l.location),
-                    here));
+                    here,
+                    Letters.LetterFoldDef.FoldKindOf(l)));
             }
             return views;
         }
