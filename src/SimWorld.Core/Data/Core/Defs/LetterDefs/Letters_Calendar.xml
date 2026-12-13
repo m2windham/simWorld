@@ -10,12 +10,14 @@
     <defName>SeasonDispatch</defName>
     <label>season dispatch</label>
     <description>What a season brought: routine discoveries, weather that passed, and the season's tally.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
     <defName>YearReckoning</defName>
     <label>year's reckoning</label>
     <description>The year named after what it will be remembered for, with its tally against the year before.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
