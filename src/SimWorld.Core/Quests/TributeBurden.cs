@@ -357,7 +357,7 @@ namespace SimWorld.Quests
         {
             Silver = 0;
             GoodsValue = 0;
-            Description = "";
+            description = "";
             Asked = asked;
             Covered = false;
             goods = null;
@@ -367,7 +367,7 @@ namespace SimWorld.Quests
         {
             Silver = silver;
             GoodsValue = goodsValue;
-            Description = description;
+            this.description = description;
             Asked = asked;
             Covered = silver + goodsValue > 0;
             this.goods = goods;
@@ -398,7 +398,9 @@ namespace SimWorld.Quests
         /// (<see cref="TributeBurden.Overshoots"/>).</summary>
         public bool OverpaidForWantOfSmaller => Covered && TributeBurden.Overshoots(Asked, Total);
 
+        private readonly string? description;
+
         /// <summary>"120 silver, 40 rice, 6 cloth and 2 other goods", or "" when nothing was handed over.</summary>
-        public string Description { get; }
+        public string Description => description ?? "";
     }
 }

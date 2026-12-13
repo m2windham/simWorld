@@ -129,7 +129,8 @@ namespace SimWorld.Tests.Quests
 
             Assert.StartsWith("From: " + RivalName + ".", letter.text);
             Assert.Contains("Asks: " + silver + " silver's worth in silver or goods from your stores, handed over "
-                + GenDate.ToStringTicksToPeriod(DelayBefore(quest, demand)) + " after you accept.", letter.text);
+                + GenDate.ToStringTicksToPeriod(DelayBefore(quest, demand)) + " after you accept; as your stores stand now, that would be "
+                + silver + " silver.", letter.text);
             int drop = -(int)demand.goodwillOnRefusal;
             Assert.Contains("Risk: if your stores are short when it falls due, none is paid and the same happens as if you had refused.", letter.text);
             Assert.Contains("If you refuse: goodwill with " + RivalName + " falls by " + drop, letter.text);
