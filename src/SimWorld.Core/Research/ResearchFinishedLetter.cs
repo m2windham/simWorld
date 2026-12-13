@@ -60,7 +60,8 @@ namespace SimWorld.Research
             {
                 text += " " + EraLine(finishedEra);
             }
-            Find.LetterStack.ReceiveLetter(LabelPrefix + name, text, ResearchLetterDefOf.ResearchFinished);
+            Letters.Letter? letter = Find.LetterStack.ReceiveLetter(LabelPrefix + name, text, ResearchLetterDefOf.ResearchFinished);
+            if (letter != null) letter.subjectDefName = project.defName;
         }
 
         /// <summary>What <paramref name="project"/> put in reach just now: every def naming it whose research is

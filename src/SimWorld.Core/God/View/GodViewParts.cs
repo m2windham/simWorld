@@ -224,6 +224,70 @@ namespace SimWorld.God.View
         Cooldown,
     }
 
+    /// <summary>What kind of lever an edict's line describes, so a host can draw one mark per kind.</summary>
+    public enum EdictEffectKind
+    {
+        /// <summary>Work it puts first (<see cref="EdictEffect.DefName"/> is the first WorkTypeDef).</summary>
+        Work,
+        /// <summary>What it builds first (the first ThingDef).</summary>
+        Build,
+        /// <summary>Lean rations.</summary>
+        Rations,
+        /// <summary>A day of rest.</summary>
+        Rest,
+        /// <summary>A stat it moves (<see cref="EdictEffect.Value"/> is the change in percent, the StatDef named).</summary>
+        Stat,
+        /// <summary>Children are spared it.</summary>
+        SparesChildren,
+        /// <summary>The research it turns to (the ResearchProjectDef).</summary>
+        ResearchFocus,
+        /// <summary>Its mood while in force (<see cref="EdictEffect.Value"/> is the mood, the ThoughtDef named).</summary>
+        Mood,
+        /// <summary>Its cost growing the longer it stands (<see cref="EdictEffect.Value"/> is the last factor).</summary>
+        Wear,
+        /// <summary>The mood it leaves when it runs its course.</summary>
+        Afterward,
+        /// <summary>How long it stands (<see cref="EdictEffect.Value"/> in days).</summary>
+        Duration,
+        /// <summary>How long it rests after (<see cref="EdictEffect.Value"/> in days).</summary>
+        Cooldown,
+        /// <summary>The seat it needs (the OfficeDef).</summary>
+        Office,
+    }
+
+    /// <summary>One line of what an edict does, as data beside its words (text cleanup round 2): what kind of lever,
+    /// which way it cuts for the town, its figure and the def it names. Built in the same place as the words
+    /// (<see cref="EdictOption.EffectLinesOf"/>), so the two never describe different mechanisms.</summary>
+    public sealed class EdictEffect
+    {
+        internal EdictEffect(string text, EdictEffectKind kind, EffectSide side, float? value, string? defName)
+        {
+            Text = text;
+            Kind = kind;
+            Side = side;
+            Value = value;
+            DefName = defName;
+        }
+
+        /// <summary>The line in the player's words, the same string <see cref="EdictOption.Effects"/> carries.</summary>
+        public string Text { get; }
+
+        public EdictEffectKind Kind { get; }
+
+        /// <summary>Whether it helps or hurts the town: a mood or a stat by its sign (a stat where lower is better the
+        /// other way round, <see cref="StatDef.higherIsBetter"/>), a cost that grows always a cost, the rest neutral
+        /// (rations and a rest day cut both ways).</summary>
+        public EffectSide Side { get; }
+
+        /// <summary>The line's figure where it has one: percent for a stat, mood points, days, a factor. Null
+        /// otherwise.</summary>
+        public float? Value { get; }
+
+        /// <summary>The def the line names (work type, thing, stat, research project, thought, office), for a mark;
+        /// null when it names none.</summary>
+        public string? DefName { get; }
+    }
+
     /// <summary>
     /// One edict as the view needs it: what it is, whether it is in force, and — when it is not issuable —
     /// which of the reasons applies and how to say so.
@@ -269,6 +333,7 @@ namespace SimWorld.God.View
             InForceDays = days >= 0 ? days : (int?)null;
             float mood = def != null ? MoodOf(def.moodThought) : 0f;
             MoodCostNow = def != null && isActive && mood < 0f ? mood * EdictWear.Factor(def) : mood;
+            if (def != null) EffectLines = EffectLinesOf(def);
         }
 
         /// <summary>Whole days an issued edict has stood since it was issued; null when it is not issued.</summary>
@@ -320,17 +385,33 @@ namespace SimWorld.God.View
         /// </summary>
         public IReadOnlyList<string> Effects { get; }
 
+        /// <summary><see cref="Effects"/> line for line, each with what kind of lever it is, which way it cuts for
+        /// the town, its figure where it has one and the def it names, so a host can ink gains and costs and draw a
+        /// mark per kind without a second description of the mechanism (text cleanup round 2).</summary>
+        public IReadOnlyList<EdictEffect> EffectLines { get; private set; } = Array.Empty<EdictEffect>();
+
         /// <summary>The <see cref="Effects"/> lines for <paramref name="def"/>.</summary>
         internal static List<string> EffectsOf(EdictDef def)
         {
-            var lines = new List<string>();
+            List<EdictEffect> effects = EffectLinesOf(def);
+            var lines = new List<string>(effects.Count);
+            for (int i = 0; i < effects.Count; i++) lines.Add(effects[i].Text);
+            return lines;
+        }
+
+        /// <summary>The <see cref="EffectLines"/> for <paramref name="def"/>: the one place the lines are built.</summary>
+        internal static List<EdictEffect> EffectLinesOf(EdictDef def)
+        {
+            var lines = new List<EdictEffect>();
             if (def.prioritizedWork.Count > 0)
             {
                 var work = new List<string>(def.prioritizedWork.Count);
+                string handle = def.prioritizedWork[0].defName;
                 if (def.exclusiveWork)
                 {
                     for (int i = 0; i < def.prioritizedWork.Count; i++) work.Add(def.prioritizedWork[i].gerundLabel ?? def.prioritizedWork[i].defName);
-                    lines.Add("Every able hand turns to " + string.Join(" and ", work) + " before anything else.");
+                    lines.Add(new EdictEffect("Every able hand turns to " + string.Join(" and ", work) + " before anything else.",
+                        EdictEffectKind.Work, EffectSide.Neutral, null, handle));
                 }
                 else
                 {
@@ -338,49 +419,71 @@ namespace SimWorld.God.View
                     // "constructing come before other work." (the host lane's reading of the edict drawer).
                     for (int i = 0; i < def.prioritizedWork.Count; i++) work.Add(def.prioritizedWork[i].label ?? def.prioritizedWork[i].defName);
                     string first = string.Join(" and ", work);
-                    lines.Add(char.ToUpperInvariant(first[0]) + first.Substring(1) + (work.Count == 1 ? " comes" : " come") + " before other work.");
+                    lines.Add(new EdictEffect(char.ToUpperInvariant(first[0]) + first.Substring(1) + (work.Count == 1 ? " comes" : " come") + " before other work.",
+                        EdictEffectKind.Work, EffectSide.Neutral, null, handle));
                 }
             }
             if (def.prioritizedConstruction.Count > 0)
             {
                 var things = new List<string>(def.prioritizedConstruction.Count);
                 for (int i = 0; i < def.prioritizedConstruction.Count; i++) things.Add(def.prioritizedConstruction[i].label ?? def.prioritizedConstruction[i].defName);
-                lines.Add("The settlement builds " + string.Join(" and ", things) + " first.");
+                lines.Add(new EdictEffect("The settlement builds " + string.Join(" and ", things) + " first.",
+                    EdictEffectKind.Build, EffectSide.Neutral, null, def.prioritizedConstruction[0].defName));
             }
-            if (def.rationFood) lines.Add("People eat only once very hungry, so the stores last longer.");
-            if (def.restDay) lines.Add("No routine work: the day is given to rest and leisure. Emergencies are still answered.");
+            // Rations stretch the stores at the price of hunger, a rest day trades work for leisure: both ways at once.
+            if (def.rationFood)
+                lines.Add(new EdictEffect("People eat only once very hungry, so the stores last longer.", EdictEffectKind.Rations, EffectSide.Neutral, null, null));
+            if (def.restDay)
+                lines.Add(new EdictEffect("No routine work: the day is given to rest and leisure. Emergencies are still answered.", EdictEffectKind.Rest, EffectSide.Neutral, null, null));
             // A stat it moves, in the stat's own words: "Research speed +25%." Factors read as the change they make;
             // offsets are on fractional stats (the breakdown threshold is a share of mood), so they read as points.
             for (int i = 0; i < def.statFactors.Count; i++)
             {
                 StatModifier m = def.statFactors[i];
-                if (m.stat != null) lines.Add(StatLine(m.stat, (m.value - 1f) * 100f));
+                if (m.stat != null) lines.Add(StatEffect(m.stat, (m.value - 1f) * 100f));
             }
             for (int i = 0; i < def.statOffsets.Count; i++)
             {
                 StatModifier m = def.statOffsets[i];
-                if (m.stat != null) lines.Add(StatLine(m.stat, m.value * 100f));
+                if (m.stat != null) lines.Add(StatEffect(m.stat, m.value * 100f));
             }
-            if (def.workerClass == typeof(EdictWorker_ExemptMinors)) lines.Add("Children are spared it.");
-            if (def.researchFocus != null) lines.Add("Research turns to " + def.researchFocus.LabelCap + ".");
+            if (def.workerClass == typeof(EdictWorker_ExemptMinors))
+                lines.Add(new EdictEffect("Children are spared it.", EdictEffectKind.SparesChildren, EffectSide.Gain, null, null));
+            if (def.researchFocus != null)
+                lines.Add(new EdictEffect("Research turns to " + def.researchFocus.LabelCap + ".", EdictEffectKind.ResearchFocus, EffectSide.Neutral, null, def.researchFocus.defName));
             float moodWhile = MoodOf(def.moodThought);
-            if (moodWhile != 0f) lines.Add("Mood " + Signed(moodWhile) + " while in force.");
+            if (moodWhile != 0f)
+                lines.Add(new EdictEffect("Mood " + Signed(moodWhile) + " while in force.", EdictEffectKind.Mood, SideOf(moodWhile), moodWhile, def.moodThought?.defName));
             if (moodWhile < 0f && EdictWear.Wears(def))
             {
-                lines.Add("The cost grows the longer it stands: x" + EdictWear.FirstWearFactor.ToString("0.#", CultureInfo.InvariantCulture)
+                lines.Add(new EdictEffect("The cost grows the longer it stands: x" + EdictWear.FirstWearFactor.ToString("0.#", CultureInfo.InvariantCulture)
                     + " after " + Days(EdictWear.FirstWearDays) + ", x" + EdictWear.SecondWearFactor.ToString("0.#", CultureInfo.InvariantCulture)
-                    + " after " + Days(EdictWear.SecondWearDays) + ".");
+                    + " after " + Days(EdictWear.SecondWearDays) + ".",
+                    EdictEffectKind.Wear, EffectSide.Cost, EdictWear.SecondWearFactor, null));
             }
             if (def.completedThought != null)
             {
-                lines.Add("When it runs its course: mood " + Signed(MoodOf(def.completedThought)) + " for " +
-                          def.completedThought.durationDays + " days.");
+                float after = MoodOf(def.completedThought);
+                lines.Add(new EdictEffect("When it runs its course: mood " + Signed(after) + " for " + def.completedThought.durationDays + " days.",
+                    EdictEffectKind.Afterward, SideOf(after), after, def.completedThought.defName));
             }
-            if (def.durationDays > 0f) lines.Add("Lasts " + Days(def.durationDays) + ".");
-            if (def.cooldownDays > 0f) lines.Add("Can be issued again " + Days(def.cooldownDays) + " after it ends.");
-            if (def.requiredOffice != null) lines.Add("Needs a seated " + def.requiredOffice.role.LabelCap + ".");
+            if (def.durationDays > 0f)
+                lines.Add(new EdictEffect("Lasts " + Days(def.durationDays) + ".", EdictEffectKind.Duration, EffectSide.Neutral, def.durationDays, null));
+            if (def.cooldownDays > 0f)
+                lines.Add(new EdictEffect("Can be issued again " + Days(def.cooldownDays) + " after it ends.", EdictEffectKind.Cooldown, EffectSide.Neutral, def.cooldownDays, null));
+            if (def.requiredOffice != null)
+                lines.Add(new EdictEffect("Needs a seated " + def.requiredOffice.role.LabelCap + ".", EdictEffectKind.Office, EffectSide.Neutral, null, def.requiredOffice.defName));
             return lines;
         }
+
+        private static EdictEffect StatEffect(StatDef stat, float percent)
+        {
+            float rounded = (float)System.Math.Round(percent);
+            EffectSide side = rounded == 0f ? EffectSide.Neutral : (rounded > 0f) == stat.higherIsBetter ? EffectSide.Gain : EffectSide.Cost;
+            return new EdictEffect(StatLine(stat, percent), EdictEffectKind.Stat, side, rounded, stat.defName);
+        }
+
+        private static EffectSide SideOf(float mood) => mood > 0f ? EffectSide.Gain : mood < 0f ? EffectSide.Cost : EffectSide.Neutral;
 
         internal static string StatLine(StatDef stat, float percent)
         {
@@ -581,6 +684,38 @@ namespace SimWorld.God.View
         /// </summary>
         public string? Reason { get; private set; }
 
+        /// <summary>
+        /// What kind of line this is, as the moment curator files it (<c>MomentCurator.CategoryForFreeform</c>):
+        /// for a line a system wrote in its own words, the words before its first colon ("Birth", "Edict issued",
+        /// "Treaty signed"); "Death" for a death; the incident's defName for an incident. A host can draw a mark per
+        /// category in place of the prefix. Text keeps the prefix, which the curator and the bench read.
+        /// </summary>
+        public string Category { get; private set; } = "";
+
+        /// <summary><see cref="Text"/> without its "Category: " prefix, for a host that shows the category as a mark:
+        /// "Ada joins family 3." for "Birth: Ada joins family 3.". Equal to <see cref="Text"/> when the line has no
+        /// prefix or the category is not written in it.</summary>
+        public string Detail { get; private set; } = "";
+
+        /// <summary>Category and detail of <paramref name="text"/> for a line of <paramref name="kind"/>.</summary>
+        internal static (string Category, string Detail) Split(string text, ChronicleKind kind, string? incidentDefName)
+        {
+            text ??= "";
+            string category = kind == ChronicleKind.Death
+                ? "Death"
+                : kind == ChronicleKind.Incident && !string.IsNullOrEmpty(incidentDefName)
+                    ? incidentDefName!
+                    : Director.MomentCurator.CategoryForFreeform(text);
+            // Only the category's own prefix comes off: an incident or a death whose words happen to hold a colon
+            // keeps them whole.
+            int colon = text.IndexOf(':');
+            bool prefixed = colon > 0 && colon + 1 < text.Length
+                && string.Equals(text.Substring(0, colon).Trim(), category, StringComparison.Ordinal);
+            string detail = prefixed ? text.Substring(colon + 1).Trim() : text;
+            if (detail.Length == 0) detail = text;
+            return (category, detail);
+        }
+
         /// <summary>The last <paramref name="count"/> entries, oldest first.</summary>
         internal static List<ChronicleLine> TailOf(IReadOnlyList<ChronicleEntry> entries, int count)
         {
@@ -611,7 +746,15 @@ namespace SimWorld.God.View
                 e.deathCause, involved, EventLocationView.Of(e.location))
             {
                 Reason = string.IsNullOrEmpty(e.reason) ? null : e.reason,
-            };
+            }.WithCategory();
+        }
+
+        private ChronicleLine WithCategory()
+        {
+            (string category, string detail) = Split(Text, Kind, IncidentDefName);
+            Category = category;
+            Detail = detail;
+            return this;
         }
 
         private static string Describe(ChronicleEntry entry)
