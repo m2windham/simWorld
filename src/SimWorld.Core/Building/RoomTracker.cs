@@ -239,6 +239,9 @@ namespace SimWorld.Building
             {
                 heatPushers[i].PushHeat(this);
             }
+
+            // People and animals warm the room they are in (backlog 94 and 122).
+            BodyHeat.Tick(map);
         }
 
         /// <summary>RimWorld's outdoor difference, counted five times over beyond 100 degrees.</summary>
