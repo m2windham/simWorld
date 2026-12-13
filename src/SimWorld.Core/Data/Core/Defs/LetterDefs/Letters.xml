@@ -12,12 +12,14 @@
     <defName>ThreatBig</defName>
     <label>threat</label>
     <description>A major danger has arrived.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
     <defName>ThreatSmall</defName>
     <label>minor threat</label>
     <description>A minor danger has arrived.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
@@ -42,12 +44,14 @@
     <defName>Death</defName>
     <label>death</label>
     <description>Someone has died.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
     <defName>EraReached</defName>
     <label>a new era</label>
     <description>The civilization has entered a new age.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
@@ -55,6 +59,7 @@
     <label>quest offer</label>
     <description>A quest is offered and awaits a decision.</description>
     <letterClass>SimWorld.Letters.ChoiceLetter</letterClass>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
 </Defs>

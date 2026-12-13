@@ -62,7 +62,21 @@ namespace SimWorld.Letters
             if (letter == null || letter.def == null) return false;
             if (letter.GetType() != typeof(StandardLetter)) return false;
             if (letter.def.letterClass != typeof(StandardLetter)) return false;
+            if (letter.StandsAlone) return false;
             return !NeverFold.Contains(letter.def.defName);
+        }
+
+        /// <summary>
+        /// The kind of news <paramref name="letter"/> is, for grouping letters of one kind on one card: its title
+        /// before the first colon, as <see cref="Prefix"/> reads it ("Caravan: Red Tribe" is "Caravan"); null for a
+        /// letter that stands alone (<see cref="Letter.StandsAlone"/>) or one of the kinds that can never fold.
+        /// </summary>
+        public static string? FoldKindOf(Letter letter)
+        {
+            if (letter == null || letter.StandsAlone) return null;
+            if (letter.def != null && NeverFold.Contains(letter.def.defName)) return null;
+            string prefix = Prefix(letter.label);
+            return prefix.Length == 0 ? null : prefix;
         }
 
         /// <summary>The part of a title before its first colon, trimmed: "Hiding away: Mara" gives "Hiding away".</summary>

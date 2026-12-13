@@ -221,14 +221,18 @@ namespace SimWorld.Director
             bool watched = Find.God.Attention.FocusedTile == settlement.tile;
             string text = watched
                 ? $"{wanderer.Label} has wandered in and asks to stay. {where} has a new citizen."
-                : $"Word reaches you late: {wanderer.Label} wandered into {where} and stayed.";
+                : Letters.Letter.LatePrefix + $"{wanderer.Label} wandered into {where} and stayed.";
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter(
                 "A wanderer joins: " + wanderer.Label,
                 text,
                 LetterDefOf.PositiveEvent,
                 new List<string> { wanderer.GetUniqueLoadID() });
-            if (letter != null) letter.location = location;
+            if (letter != null)
+            {
+                letter.location = location;
+                letter.reportedLate = !watched;
+            }
         }
 
         private static string PlaceLabel(Settlement settlement) =>

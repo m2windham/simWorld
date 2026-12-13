@@ -14,18 +14,21 @@
     <defName>EraMilestone</defName>
     <label>milestone</label>
     <description>The town has moved toward the next age: a first, a half or an ask met.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
     <defName>EraStall</defName>
     <label>the age waits</label>
     <description>One of the age's asks has stood still for half a year, and this is what it waits on.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
   <LetterDef>
     <defName>RivalEraNews</defName>
     <label>news from beyond</label>
     <description>The peoples beyond the town have entered an age it has not reached.</description>
+    <standsAlone>true</standsAlone>
   </LetterDef>
 
 </Defs>

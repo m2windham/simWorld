@@ -358,6 +358,8 @@ namespace SimWorld.Director
                 + a.raidersFell + " fell; we lost " + a.deadCount + ".");
             Letter? letter = Find.LetterStack?.ReceiveLetter("After the raid: " + Where(a), text, def);
             if (letter != null && a.tile >= 0) letter.location = new EventLocation(a.tile);
+            // A raid's account is the story of a threat: read on its own, never grouped with other news.
+            if (letter != null) letter.alone = true;
         }
 
         private static string Name(Faction? f) => f == null || string.IsNullOrEmpty(f.name) ? "the raiders" : f.name;
