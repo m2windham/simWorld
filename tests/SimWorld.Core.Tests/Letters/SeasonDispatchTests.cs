@@ -175,7 +175,10 @@ namespace SimWorld.Tests.Letters
             var old = new ChronicleEntry(5, "Worst day: 9 people died in a single day.", "", 9f) { isMoment = true };
             Assert.Equal("the year we lost 3", YearReckoning.NameOfYear(new[] { old }, 10, 100, 3, 0));
             Assert.Equal("the year of 4 raids", YearReckoning.NameOfYear(new ChronicleEntry[0], 10, 100, 0, 4));
-            Assert.Equal("a quiet year", YearReckoning.NameOfYear(new ChronicleEntry[0], 10, 100, 1, 1));
+            // A raid and a burial is not a quiet year (backlog 126): quiet is nothing at all.
+            Assert.Equal("the year raiders came", YearReckoning.NameOfYear(new ChronicleEntry[0], 10, 100, 1, 1));
+            Assert.Equal("the year we lost one", YearReckoning.NameOfYear(new ChronicleEntry[0], 10, 100, 1, 0));
+            Assert.Equal("a quiet year", YearReckoning.NameOfYear(new ChronicleEntry[0], 10, 100, 0, 0));
         }
 
         [Fact]

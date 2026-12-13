@@ -201,7 +201,7 @@ namespace SimWorld.Letters
         {
             int count = letters.Count;
             string countText = count.ToString(CultureInfo.InvariantCulture);
-            string day = (burstStartTick / GenDate.TicksPerDay).ToString(CultureInfo.InvariantCulture);
+            string day = GameDay.Of(burstStartTick);
             var text = new StringBuilder();
             text.Append(string.Format(CultureInfo.InvariantCulture, def.foldIntro, countText, day));
             var targets = new List<string>();
@@ -228,7 +228,7 @@ namespace SimWorld.Letters
         /// reads as itself with its day.</summary>
         private static string Item(Letter l)
         {
-            string day = (l.arrivalTick / GenDate.TicksPerDay).ToString(CultureInfo.InvariantCulture);
+            string day = GameDay.Of(l.arrivalTick);
             int colon = l.label.IndexOf(':');
             if (colon < 0) return l.label.Trim() + " (day " + day + ")";
             string kind = l.label.Substring(0, colon).Trim().ToLowerInvariant();

@@ -58,7 +58,7 @@ namespace SimWorld.Quests
             }
             if (truceUntilTick >= 0)
             {
-                text += " Their raiders stay away until day " + Num(GenDate.DaysPassedAt(truceUntilTick)) + ".";
+                text += " Their raiders stay away until day " + Num(GameDay.Number(truceUntilTick)) + ".";
             }
             string road = SettleProgress(demander, demander.tributesTaken, conditional: false);
             if (road.Length > 0) text += " " + Capitalised(road) + ".";

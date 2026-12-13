@@ -60,7 +60,7 @@ namespace SimWorld.Director
         public static bool NoteRaidHeld(string band, int raiders, int defenders, int ourDowned, int ourDead, int tick)
         {
             if (raiders <= 0 || defenders <= 0) return false;
-            string day = GenDate.DaysPassedAt(tick).ToString(CultureInfo.InvariantCulture);
+            string day = GameDay.Of(tick);
             string who = string.IsNullOrEmpty(band) ? "the raiders" : band;
 
             if (ourDead <= 1 && ourDowned * 2 >= defenders)

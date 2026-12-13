@@ -29,6 +29,10 @@ namespace SimWorld.Director
         /// <summary>The head count the scouts gave, which is an estimate, not the true count.</summary>
         public int toldSize;
 
+        /// <summary>The true head count of the band that was seen, which is the band that arrives
+        /// (<see cref="RaidForewarning.HoldToSighted"/>); 0 for a party saved before this was kept.</summary>
+        public int bandSize;
+
         /// <summary>A people at war with us on campaign, rather than a band out for plunder (<see cref="WarCampaign"/>).</summary>
         public bool campaign;
 
@@ -41,6 +45,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref settlementName, "settlementName", "");
             Scribe_Values.Look(ref side, "side", -1);
             Scribe_Values.Look(ref toldSize, "toldSize");
+            Scribe_Values.Look(ref bandSize, "bandSize");
             Scribe_Values.Look(ref campaign, "campaign");
         }
     }
@@ -131,6 +136,50 @@ namespace SimWorld.Director
             }
             return null;
         }
+
+        /// <summary>
+        /// The war party that arrives is the one that was seen (backlog 129). The raid is mustered afresh when the
+        /// queued incident fires, and a fresh muster drew 25 where the watch had seen 8 ("about 8, maybe more ... a band
+        /// of 25 raiders (the scouts said about 8)", militarist seed 101, day 151): scouts that are out by a factor of
+        /// three are not scouts. A band on the march does not triple; so the arriving muster is held to the head count
+        /// that was sighted. It can come in smaller (the fresh muster drew fewer), never larger. Returns how many were
+        /// sent home.
+        /// </summary>
+        public static int HoldToSighted(List<Pawn> pawns, PendingWarParty? arriving)
+        {
+            if (pawns == null) throw new ArgumentNullException(nameof(pawns));
+            if (arriving == null || arriving.bandSize <= 0 || pawns.Count <= arriving.bandSize) return 0;
+            int dropped = pawns.Count - arriving.bandSize;
+            pawns.RemoveRange(arriving.bandSize, dropped);
+            return dropped;
+        }
+
+        /// <summary>Whether <paramref name="faction"/> has fighters out against us now: a war party seen on the road,
+        /// or a raid of theirs still on one of our towns.</summary>
+        public static bool WarPartyOut(Faction? faction)
+        {
+            if (faction == null) return false;
+            RaidAftermath? aftermath = Find.Storyteller?.raidAftermath;
+            if (aftermath == null) return false;
+            if (aftermath.Forewarning.OnTheRoad(faction)) return true;
+            IReadOnlyList<RaidAccount> open = aftermath.Accounts.Open;
+            for (int i = 0; i < open.Count; i++)
+            {
+                if (ReferenceEquals(open[i].faction, faction)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// What a camp broken up means for the raids it sent (backlog 129). "No more raids will come from there" was
+        /// written the day after that camp's war party of 25 fell on the town: a party already on the march does not
+        /// turn round because its camp burned behind it. Nothing new can set out from a camp that is gone, which is the
+        /// honest promise; when fighters are out, the letter says they still are.
+        /// </summary>
+        public static string NoMoreRaidsLine(string scattered, bool partyOut) =>
+            partyOut
+                ? scattered + ", and no new war party will set out from there; but the fighters they had already sent against us were out when the camp fell, and fighters already out do not turn back for that."
+                : scattered + ", and no more raids will come from there.";
 
         /// <summary>Drops entries long past due (see <see cref="StaleAfterTicks"/>).</summary>
         public void ForgetStale(int now) => pending.RemoveAll(p => p.faction == null || now > p.arriveTick + StaleAfterTicks);
@@ -244,6 +293,7 @@ namespace SimWorld.Director
                 settlementName = settlement.name ?? "",
                 side = side,
                 toldSize = toldSize,
+                bandSize = bandSize,
                 campaign = campaign,
             };
             pending.Add(party);

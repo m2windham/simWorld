@@ -94,7 +94,7 @@ namespace SimWorld.Director
                     comebacks++;
                     if (living > peak) peak = living;
                     return "Comeback: your people are " + Num(living) + " again, as many as before the losses of day "
-                        + Num(GenDate.DaysPassedAt(fallTick)) + "; they had fallen to " + Num(low) + ".";
+                        + Num(GameDay.Number(fallTick)) + "; they had fallen to " + Num(low) + ".";
                 }
                 return null;
             }

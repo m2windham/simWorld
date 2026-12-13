@@ -21,6 +21,8 @@ namespace SimWorld.Research
 
             Find.Storyteller.RecordChronicle(ChronicleLine(from, to));
             Find.LetterStack.ReceiveLetter(LetterLabel(to), LetterText(from, to), LetterDefOf.EraReached);
+            // "First in the land" is told on the day of the turn, not at the next day's look (backlog item 132).
+            Find.God.EraGoals.NoteEraTurn();
         }
 
         /// <summary>

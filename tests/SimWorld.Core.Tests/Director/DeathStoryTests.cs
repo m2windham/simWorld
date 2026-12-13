@@ -53,26 +53,26 @@ namespace SimWorld.Tests.Director
             Hediff loss = HediffMaker.MakeHediff(HediffDefOf.BloodLoss, ivo);
             loss.sourceIncident = "RaidEnemy";
             string text = StorytellerDeathEvents.DeathLetterText(ivo, null, loss);
-            Assert.Contains("The wounds were taken in the raid of day 0.", text);
+            Assert.Contains("The wounds were taken in the raid of day 1.", text);
         }
 
         [Fact]
         public void The_third_death_of_a_day_turns_the_letters_into_one_casualty_list()
         {
             var dead = new List<Pawn> { Adult("Ivo", 34), Adult("Quill", 51), Adult("Tobin", 19), Adult("Wren", 40), Adult("Holt", 22) };
-            Assert.False(DeathCasualtyList.TakeIntoList(dead[0], "RaidEnemy", "the raid of day 0"));
-            Assert.False(DeathCasualtyList.TakeIntoList(dead[1], "RaidEnemy", "the raid of day 0"));
+            Assert.False(DeathCasualtyList.TakeIntoList(dead[0], "RaidEnemy", "the raid of day 1"));
+            Assert.False(DeathCasualtyList.TakeIntoList(dead[1], "RaidEnemy", "the raid of day 1"));
             for (int i = 2; i < dead.Count; i++)
-                Assert.True(DeathCasualtyList.TakeIntoList(dead[i], "RaidEnemy", "the raid of day 0"));
+                Assert.True(DeathCasualtyList.TakeIntoList(dead[i], "RaidEnemy", "the raid of day 1"));
 
             List<Letter> lists = Find.LetterStack.LettersListForReading.Where(l => l.label.StartsWith("Deaths:")).ToList();
             Letter list = Assert.Single(lists);
-            Assert.Equal("Deaths: the raid of day 0", list.label);
+            Assert.Equal("Deaths: the raid of day 1", list.label);
             // The three named are the eldest here (no office, no founder): Quill, Wren, Ivo; the rest counted.
-            Assert.StartsWith("Five of your people have died of the raid of day 0: Quill, 51; Wren, 40; Ivo, 34; and two more.", list.text);
+            Assert.StartsWith("Five of your people have died of the raid of day 1: Quill, 51; Wren, 40; Ivo, 34; and two more.", list.text);
 
             // Another occasion the same day is its own count.
-            Assert.False(DeathCasualtyList.TakeIntoList(Adult("Kel", 30), "ManhunterPack", "the attack of maddened beasts on day 0"));
+            Assert.False(DeathCasualtyList.TakeIntoList(Adult("Kel", 30), "ManhunterPack", "the attack of maddened beasts on day 1"));
         }
 
         [Fact]

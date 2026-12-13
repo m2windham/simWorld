@@ -68,7 +68,7 @@ namespace SimWorld.Pawns
 
         /// <summary>"on day 393", from a tick.</summary>
         internal static string WhenText(int tick) =>
-            "on day " + GenDate.DaysPassedAt(tick).ToString(CultureInfo.InvariantCulture);
+            "on day " + GameDay.Of(tick);
 
         public void ExposeData()
         {
