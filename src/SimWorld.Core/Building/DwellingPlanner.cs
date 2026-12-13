@@ -16,7 +16,8 @@ namespace SimWorld.Building
     /// the builders raise it through the same blueprints and frames as everything else.
     /// <para/>
     /// <b>New houses.</b> Once every citizen has a bed, built or planned, a household without a house gets one, in
-    /// the newest rung the civilization knows (<see cref="DwellingUtility.PreferredDwellingDef"/>), on the first
+    /// the newest rung the civilization knows (<see cref="DwellingUtility.PreferredDwellingDef"/>), or of that rung's
+    /// era the one whose materials the town can get (<see cref="DwellingMaterials.PlanToRaise"/>), on the first
     /// plot along the street (<see cref="SettlementCompound.DwellingPlots"/>) where the whole plan fits, with at
     /// most <see cref="DwellingTuning.MaxUnderway"/> houses going up at once. A rung learned later changes what is
     /// built next; nothing standing is rebuilt. When no plot on the street is left, the town opens a back street
@@ -44,11 +45,14 @@ namespace SimWorld.Building
 
             compound.EnsureDwellingIds();
             NoteCompletions(map, compound);
+            // A house stalled on a material the town cannot get is given up for a plan it can raise, and comes down
+            // with the rest (DwellingMaterials: a band without timber digs).
+            DwellingMaterials.GiveUpStalled(settlement, map);
             Demolish(map, compound);
             SortedDictionary<int, int> households = DwellingUtility.Households(settlement);
             int placed = Repair(map, households);
 
-            DwellingDef? def = DwellingUtility.PreferredDwellingDef();
+            DwellingDef? def = DwellingMaterials.PlanToRaise(map);
             if (def == null || !dormitoryCovered) return placed;
             (List<int> waiting, int spokenFor) = HouseholdsWaiting(map, households);
             while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && DwellingUtility.CountUnderway(map) < DwellingTuning.MaxUnderway)
@@ -290,7 +294,8 @@ namespace SimWorld.Building
                 dwellings.RemoveAt(i);
                 Dwelling? replacement = compound.DwellingById(d.replacedById);
                 if (replacement != null) replacement.replacesId = 0;
-                RenewalInitiative.Notify_DwellingDemolished(map, d);
+                // A house given up half-built (DwellingMaterials.GiveUpStalled) never stood: no "last one pulled down".
+                if (d.completedTick != Building.UnknownBuiltTick) RenewalInitiative.Notify_DwellingDemolished(map, d);
             }
         }
 

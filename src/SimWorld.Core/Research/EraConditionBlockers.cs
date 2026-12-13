@@ -47,7 +47,7 @@ namespace SimWorld.Research
                 EraCondition_Building b => ForBuilding(b, context),
                 EraCondition_Made m => ForMade(m, context),
                 EraCondition_PoweredDays => ForPower(context),
-                EraCondition_Housed => ForHoused(),
+                EraCondition_Housed => ForHoused(context),
                 EraCondition_FoodStores => FoodLever(),
                 _ => EraConditionBlocker.None,
             };
@@ -69,7 +69,7 @@ namespace SimWorld.Research
                 EraCondition_Building b => BuildingRoutes(b),
                 EraCondition_Made m => MadeRoutes(MakersOf(m)),
                 EraCondition_PoweredDays => PowerRoutes(PowerPlants()),
-                EraCondition_Housed => HouseRoutes(),
+                EraCondition_Housed => HouseRoutes(context),
                 _ => null,
             };
             ResearchWait? wait = routes == null ? null : Cheapest(routes);
@@ -382,24 +382,31 @@ namespace SimWorld.Research
         /// cause is labour, which has no single name, so only the lever is given: the edict that puts building
         /// first. Real-life analogue: a housing board reports "no approved design" or "builders on other work", and
         /// only the first is a blocker it can name.</summary>
-        private static EraConditionBlocker ForHoused()
+        private static EraConditionBlocker ForHoused(EraConditionContext context)
         {
             EraConditionBlocker lever = EdictLever("RaiseTheRoofs", "puts building first");
-            List<List<ResearchProjectDef>>? routes = HouseRoutes();
+            List<List<ResearchProjectDef>>? routes = HouseRoutes(context);
             ResearchWait? wait = routes == null ? null : Cheapest(routes);
             if (wait == null) return lever;
             return new EraConditionBlocker("no house can be raised yet: the first plan " + wait.Text(), null, "research:" + wait.Target.defName);
         }
 
-        /// <summary>The research routes to every house plan, or null once any plan is known.</summary>
-        private static List<List<ResearchProjectDef>>? HouseRoutes()
+        /// <summary>The research routes to the house plans the town could raise with what it can get, or null once any
+        /// plan is known. Of the plans, only those whose houses fall least short of the town's materials
+        /// (<see cref="DwellingMaterials.LeastShort"/>): on a nearly treeless map the pit house, whose banks are dug,
+        /// and not the windbreak hut, whose walls would wait on logs. Named by research cost alone, the first age's
+        /// stall letter on seed 99 pointed every played style at the hut, and the hut stalled (huts lane). With
+        /// everything in reach, every plan is in and the cheapest route is named, as before.</summary>
+        private static List<List<ResearchProjectDef>>? HouseRoutes(EraConditionContext context)
         {
-            var routes = new List<List<ResearchProjectDef>>();
+            var houses = new List<DwellingDef>();
             foreach (DwellingDef house in DefDatabase<DwellingDef>.AllDefs)
             {
                 if (house.IsResearchFinished) return null;
-                routes.Add(Route(house.researchPrerequisites));
+                houses.Add(house);
             }
+            var routes = new List<List<ResearchProjectDef>>();
+            foreach (DwellingDef house in DwellingMaterials.LeastShort(houses, context.Settlements)) routes.Add(Route(house.researchPrerequisites));
             return routes;
         }
 
