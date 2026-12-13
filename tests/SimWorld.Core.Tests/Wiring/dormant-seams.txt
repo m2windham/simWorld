@@ -51,7 +51,6 @@ content-silent SimWorld.Defs.ThingDef.terrainAffordanceNeeded | Content-side gap
 content-silent SimWorld.Director.IncidentDef.minPopulation | No shipped incident declares a population floor, so IncidentWorker's population gate never blocks a firing.
 content-silent SimWorld.Director.StorytellerCompProperties_OnOffCycle.acceptFractionByDaysPassedCurve | RimWorld's early-game ramp: no shipped storyteller comp declares the curve, so incident rates are flat from day one.
 content-silent SimWorld.Director.StorytellerCompProperties_OnOffCycle.incident | The "always fire exactly this def" shortcut; every shipped OnOffCycle comp picks by category instead.
-content-silent SimWorld.Factions.FactionDef.hidden | Blocked on faction content: the flag exists for scenario-only and placeholder factions and none of the four shipped factions is one.
 content-silent SimWorld.Health.BodyPartDef.conceptual | No shipped body part is conceptual (RimWorld uses it for parts like "torso core"); BodyDefs reads it when assembling a body and always sees false.
 content-silent SimWorld.Health.HediffDef.minSeverity | No shipped hediff declares a severity floor, so Hediff's clamp is always against zero.
 content-silent SimWorld.Health.HediffStage.hungerRateFactorOffset | Content-side gap: no shipped hediff stage changes hunger rate, so HediffSet's hunger aggregation only ever sums zeroes.

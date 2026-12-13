@@ -27,7 +27,7 @@ namespace SimWorld.Director
         /// <summary>Two sentences: why they are hostile, then what the raid's size answers to. Never empty.</summary>
         public static string Describe(Faction faction, IIncidentTarget? target)
         {
-            string hostile = WhyHostile(faction);
+            string hostile = OutlawBand.Is(faction) ? OutlawBand.Why : WhyHostile(faction);
             string? size = target == null ? null : WhySize(target);
             return size == null ? hostile : hostile + " " + size;
         }
