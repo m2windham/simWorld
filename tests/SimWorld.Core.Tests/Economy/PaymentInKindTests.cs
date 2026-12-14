@@ -233,32 +233,82 @@ namespace SimWorld.Tests.Economy
             Assert.Contains("not worth the carting", line);
         }
 
-        /// <summary>A neighbour next door takes the stone, at a discount, and the letter says the stone went cheap and
-        /// does not say anything was refused.</summary>
+        /// <summary>
+        /// A neighbour next door takes stone at a discount, and only as much as the carts that brought the grain carry
+        /// home. Before the cap, a town of five with 3,000 limestone blocks and nothing else bought fifteen days of grain
+        /// next door with 2,245 of them. Now the stone pays a little alongside the town's coin, and the letter says it
+        /// went cheap and that the seller would take no more than its carts could carry.
+        /// </summary>
         [Fact]
-        public void A_neighbour_next_door_takes_stone_at_a_discount_and_the_letter_says_it_went_cheap()
+        public void A_neighbour_next_door_takes_stone_only_as_far_as_its_grain_carts_carry_it_home_and_the_letter_says_so()
         {
-            (CoreWorld world, Settlement town) = PosedWorld();
+            ThingDef stone = Def("BlocksLimestone");
+            TradeRouteAccess near = Road(1f);
+
+            // The coin alone, in a twin world.
+            (CoreWorld twin, Settlement coinOnly) = PosedWorld();
             Learn("PackAnimals");
+            Settlement twinBarn = Add(twin, "Nextdoor", twin.grid.NeighborsOf(0)[0]);
+            twinBarn.AddStore(Rice, 200000);
+            coinOnly.AddStore(Silver, 100);
+            GrainShipment? coinLoad = GrainPurchase.Buy(coinOnly, twinBarn, near, near.PriceMultiplier, 5 * PersonDay);
+            Assert.NotNull(coinLoad);
+
+            Find.LetterStack = new LetterStack();
+            (CoreWorld world, Settlement town) = PosedWorld();
             Settlement barn = Add(world, "Nextdoor", world.grid.NeighborsOf(0)[0]);
             barn.AddStore(Rice, 200000);
-            ThingDef stone = Def("BlocksLimestone");
+            town.AddStore(Silver, 100);
             town.AddStore(stone, 3000);
-            TradeRouteAccess near = Road(1f);
 
             GrainShipment? sent = GrainPurchase.Buy(town, barn, near, near.PriceMultiplier, 5 * PersonDay);
 
             Assert.NotNull(sent);
             output.WriteLine(OrderLetter()!.text);
             int given = 3000 - town.StoreCountOf(stone);
-            Assert.True(given > 0);
+            float room = PaymentInKind.GrainCartRoom(sent!.Nutrition);
+            output.WriteLine("coin alone: " + F(coinLoad!.Nutrition / (5 * PersonDay)) + " days; with the stone: "
+                + F(sent.Nutrition / (5 * PersonDay)) + " days for " + given + " blocks (room for " + F(room / PaymentInKind.RoomPerUnit(stone)) + ")");
+            Assert.True(given > 0, "the stone bought nothing");
+            Assert.True(given * PaymentInKind.RoomPerUnit(stone) <= room + 0.001f, "more stone than the carts carry home");
+            Assert.True(given < 300, "a heap of stone went: " + given);
             Assert.Equal(given, barn.StoreCountOf(stone));
+            Assert.True(sent.Nutrition > coinLoad.Nutrition, "the stone bought nothing beyond the coin");
             // Credited at the seller's discounted price, not at what the stone would fetch at the door.
-            Assert.Equal(given * PaymentInKind.Price(stone, near), sent!.GoodsValue, 1);
-            Assert.True(sent.GoodsValue < given * TradeUtility.GetPricePlayerSell(stone) * 0.95f);
+            Assert.Equal(given * PaymentInKind.Price(stone, near), sent.GoodsValue, 1);
+            // Paid in full, and the coin went first.
+            Assert.Equal(0, town.StoreCountOf(Silver));
+            float cost = sent.Load.Sum(l => l.count * GrainPurchase.UnitPrice(l.def, near.PriceMultiplier));
+            Assert.True(sent.SilverPaid + sent.GoodsValue >= cost - 0.01f, "short-paid");
+
             string text = OrderLetter()!.text;
             Assert.Contains("took its limestone blocks at a deep discount, for the carting", text);
+            Assert.Contains("Nextdoor would take only as much of its limestone blocks as the carts that brought the grain could carry home", text);
             Assert.DoesNotContain("would not take", text);
+        }
+
+        /// <summary>Stone alone buys no grain from anybody, next door included: a back load is too little to pay for a
+        /// load on its own. The town keeps its stone and the forecast says why.</summary>
+        [Fact]
+        public void Stone_alone_buys_no_grain_even_next_door_and_the_forecast_says_the_carts_carry_too_little_of_it()
+        {
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Learn("PackAnimals");
+            Settlement barn = Add(world, "Nextdoor", world.grid.NeighborsOf(0)[0]);
+            barn.AddStore(Rice, 200000);
+            ThingDef stone = Def("BlocksLimestone");
+            Assert.True(PaymentInKind.NetShare(stone, TradeRouteUtility.Evaluate(world.grid, town.tile, barn.tile)) > 0f, "next door refuses stone");
+            town.AddStore(stone, 3000);
+
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Dearth(5)));
+            Assert.Equal(3000, town.StoreCountOf(stone));
+            Assert.Equal(0, barn.StoreCountOf(stone));
+            string? line = GrainPurchase.LeverLine(town, 5 * PersonDay);
+            output.WriteLine(line ?? "(null)");
+            Assert.NotNull(line);
+            Assert.Contains("no silver", line);
+            Assert.Contains("neighbours would take its limestone blocks only as far as the carts that bring the grain can carry them home", line);
+            Assert.Contains("too little to pay for grain on its own", line);
         }
 
         // ----- What the town keeps back -----

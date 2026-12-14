@@ -176,7 +176,7 @@ namespace SimWorld.Economy
             if (!Wants(reading)) return null;
             if (OnTheRoad(buyer.tile) != null) return null;
             if (!MetalImport.CanTrade()) return null;
-            if (Purse.Of(buyer, map).Value(AtTheDoor) <= 0f) return null;
+            if (Purse.Of(buyer, map).Value(AtTheDoor, 0f) <= 0f) return null;
             SimWorld.World.World? world = Find.World;
             if (world == null) return null;
 
@@ -393,6 +393,10 @@ namespace SimWorld.Economy
             public int Silver;
             public readonly List<(ThingDef def, int count, float value, bool kept)> Goods = new List<(ThingDef, int, float, bool)>();
             public float GoodsValue;
+
+            /// <summary>Bulky goods the seller would have taken more of, had the carts that brought the grain room to
+            /// carry them home (<see cref="PaymentInKind.GrainCartRoom"/>).</summary>
+            public readonly List<ThingDef> CartsFull = new List<ThingDef>();
         }
 
         /// <summary>One good the buyer can pay with: free to sell, or kept back for the town's own use
@@ -495,23 +499,50 @@ namespace SimWorld.Economy
                 return refused;
             }
 
-            public float GoodsLeft(TradeRouteAccess? route)
+            /// <summary>What the goods would fetch from a seller over <paramref name="route"/> whose carts have
+            /// <paramref name="room"/> to carry bulky goods home (<see cref="PaymentInKind.GrainCartRoom"/>): every good
+            /// that rides with the grain, and of the bulky ones as many as fit, in <see cref="Offered"/>'s order.</summary>
+            public float GoodsLeft(TradeRouteAccess? route, float room)
             {
                 float total = 0f;
-                foreach ((Good good, float price) in Offered(route)) total += good.Count * price;
+                foreach ((Good good, float price) in Offered(route))
+                {
+                    int n = good.Count;
+                    if (PaymentInKind.IsBulk(good.Def))
+                    {
+                        n = Math.Min(n, PaymentInKind.Fits(good.Def, room));
+                        room -= n * PaymentInKind.RoomPerUnit(good.Def);
+                    }
+                    total += n * price;
+                }
                 return total;
             }
 
-            public float Value(TradeRouteAccess? route) => silver + GoodsLeft(route);
+            public float Value(TradeRouteAccess? route, float room) => silver + GoodsLeft(route, room);
+
+            /// <summary>The bulky goods a seller over <paramref name="route"/> takes, but only as its carts' back load
+            /// allows, by defName.</summary>
+            public List<ThingDef> BackLoadOnly(TradeRouteAccess? route)
+            {
+                var bulk = new List<ThingDef>();
+                foreach ((Good good, float _) in Offered(route))
+                {
+                    if (PaymentInKind.IsBulk(good.Def) && !bulk.Contains(good.Def)) bulk.Add(good.Def);
+                }
+                return bulk;
+            }
 
             /// <summary>
             /// Pays <paramref name="cost"/> to a seller over <paramref name="route"/>: whole coins first, rounded up, as
             /// far as the silver goes; then goods for the rest, in <see cref="Offered"/>'s order, each as many as fit
             /// under what is still owed; and the last sliver with the cheapest single thing that covers it, out of the
             /// first tier (free, then kept) that has anything left, so the seller is never short and never handed a
-            /// thing worth far more than the sliver when a smaller one would do. Never pays more than it holds.
+            /// thing worth far more than the sliver when a smaller one would do. Never pays more than it holds. A bulky
+            /// good goes only as far as <paramref name="room"/>, the room left in the carts that brought the grain
+            /// (<see cref="PaymentInKind.GrainCartRoom"/>); where that stops it, the payment says so
+            /// (<see cref="Payment.CartsFull"/>).
             /// </summary>
-            public Payment Pay(float cost, TradeRouteAccess? route)
+            public Payment Pay(float cost, TradeRouteAccess? route, float room)
             {
                 var paid = new Payment();
                 if (cost <= 0f) return paid;
@@ -526,6 +557,16 @@ namespace SimWorld.Economy
                 {
                     if (owed <= Epsilon) break;
                     int n = Math.Min(good.Count, (int)Math.Floor((owed + Epsilon) / price));
+                    if (PaymentInKind.IsBulk(good.Def))
+                    {
+                        int fit = PaymentInKind.Fits(good.Def, room);
+                        if (fit < n)
+                        {
+                            n = fit;
+                            if (!paid.CartsFull.Contains(good.Def)) paid.CartsFull.Add(good.Def);
+                        }
+                        room -= Math.Max(0, n) * PaymentInKind.RoomPerUnit(good.Def);
+                    }
                     if (n <= 0) continue;
                     Take(paid, good, n, price);
                     owed -= n * price;
@@ -537,6 +578,7 @@ namespace SimWorld.Economy
                     foreach ((Good good, float price) in offered)
                     {
                         if (good.Count <= 0) continue;
+                        if (PaymentInKind.IsBulk(good.Def) && PaymentInKind.Fits(good.Def, room) < 1) continue;
                         tier ??= good.Kept;
                         if (good.Kept != tier) continue;
                         if (best == null) { best = (good, price); continue; }
@@ -547,6 +589,7 @@ namespace SimWorld.Economy
                     }
                     if (best == null) break;   // nothing left: the plan never asks for more than the purse holds
                     owed -= best.Value.price;
+                    if (PaymentInKind.IsBulk(best.Value.good.Def)) room -= PaymentInKind.RoomPerUnit(best.Value.good.Def);
                     Take(paid, best.Value.good, 1, best.Value.price);
                 }
                 return paid;
@@ -609,12 +652,13 @@ namespace SimWorld.Economy
             return TradeUtility.BaseMarketValue(def) > 0f;
         }
 
-        /// <summary>What <paramref name="buyer"/> could pay for grain with, in silver: its coin and what its goods
-        /// would fetch in kind from a seller on its own doorstep (<see cref="GoodsInKind(Settlement)"/>).</summary>
+        /// <summary>What <paramref name="buyer"/> could pay for grain with, in silver: its coin and what the goods
+        /// that ride home with the grain would fetch from a seller on its own doorstep. Bulky goods are left out: they
+        /// pay only as the carts' back load, which depends on the load (<see cref="PaymentInKind.GrainCartRoom"/>).</summary>
         public static float Means(Settlement buyer)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
-            return Purse.Of(buyer, buyer.InteriorMap).Value(AtTheDoor);
+            return Purse.Of(buyer, buyer.InteriorMap).Value(AtTheDoor, 0f);
         }
 
         private static Load PlanLoad(Settlement seller, float priceFactor, float wanted, float purse)
@@ -713,12 +757,24 @@ namespace SimWorld.Economy
             {
                 if (wanted - plan.Got <= 0f) break;
                 if (plan.Parts.Count > 0 && wanted - plan.Got < least) break;
-                float means = plan.Purse.Value(route);
+                float wantedHere = wanted - plan.Got;
+                // Bulky goods pay only as the back load of the carts that bring the grain, so what the town can pay
+                // depends on how much it buys: start from the room a whole load would leave, and shrink to fit. Bulk
+                // pays at most a twenty-fifth or so of a load, so two or three passes settle it.
+                float means = plan.Purse.Value(route, PaymentInKind.GrainCartRoom(wantedHere));
                 if (means <= 0f) { plan.ShortOfMeans = true; continue; }
-                Load load = PlanLoad(seller, priceFactor, wanted - plan.Got, means);
+                Load load = PlanLoad(seller, priceFactor, wantedHere, means);
+                for (int pass = 0; pass < 8; pass++)
+                {
+                    float can = plan.Purse.Value(route, PaymentInKind.GrainCartRoom(load.Nutrition));
+                    if (load.Cost <= can + Epsilon) break;
+                    load = PlanLoad(seller, priceFactor, wantedHere, can);
+                }
+                if (load.Cost > plan.Purse.Value(route, PaymentInKind.GrainCartRoom(load.Nutrition)) + Epsilon)
+                    load = PlanLoad(seller, priceFactor, wantedHere, plan.Purse.Value(route, 0f));
                 if (load.ShortOfMeans) plan.ShortOfMeans = true;
                 if (load.Nutrition <= 0f) continue;
-                load.Payment = plan.Purse.Pay(load.Cost, route);
+                load.Payment = plan.Purse.Pay(load.Cost, route, PaymentInKind.GrainCartRoom(load.Nutrition));
                 plan.Parts.Add((seller, route, load));
                 plan.Got += load.Nutrition;
             }
@@ -794,17 +850,23 @@ namespace SimWorld.Economy
             {
                 if (nearest == null || route.PriceMultiplier < nearest.Value.PriceMultiplier) nearest = route;
             }
-            if (purse.Value(nearest) <= 0f)
+            // Bulky goods pay only as the back load of the carts that bring the grain: never a load on their own, so
+            // they are not counted in what the town "has" and are named on their own.
+            List<ThingDef> backLoad = purse.BackLoadOnly(nearest);
+            if (purse.Value(nearest, 0f) <= 0f)
             {
-                // Nothing a neighbour would take: say so when it holds goods they refuse, or goods it keeps back.
+                // Nothing a neighbour would take on its own: say so when it holds goods they refuse or take only as
+                // a back load, or goods it keeps back.
                 if (sellers.Count == 0) return null;
                 string nothing = "The town has no silver";
                 List<ThingDef> refusedAll = RefusedByAll(purse, sellers.ConvertAll(s => s.route));
                 if (refusedAll.Count > 0) nothing += ", and no neighbour would take its " + DefNames(refusedAll) + ": not worth the carting";
-                if (purse.KeptHeld.Count > 0 && !purse.Extremity) nothing += KeptWords(purse.KeptHeld, refusedAll.Count > 0 ? ". It" : ", and it");
-                return refusedAll.Count > 0 || (purse.KeptHeld.Count > 0 && !purse.Extremity) ? nothing + "." : null;
+                if (backLoad.Count > 0)
+                    nothing += (refusedAll.Count > 0 ? ". Its" : ", and its") + BackLoadWords(backLoad) + ", too little to pay for grain on its own";
+                if (purse.KeptHeld.Count > 0 && !purse.Extremity) nothing += KeptWords(purse.KeptHeld, refusedAll.Count > 0 || backLoad.Count > 0 ? ". It" : ", and it");
+                return refusedAll.Count > 0 || backLoad.Count > 0 || (purse.KeptHeld.Count > 0 && !purse.Extremity) ? nothing + "." : null;
             }
-            string has = "The town has " + Holding(purse.SilverLeft, purse.GoodsLeft(nearest));
+            string has = "The town has " + Holding(purse.SilverLeft, purse.GoodsLeft(nearest, 0f));
             if (!MetalImport.CanTrade()) return has + ", but no pack animals to bring grain from its neighbours.";
             if (world == null) return null;
             if (sellers.Count == 0) return has + ", but no neighbour at peace with it and a road to it has grain to spare.";
@@ -818,6 +880,7 @@ namespace SimWorld.Economy
                         + " of the town's eating from its neighbours, too little to send carts for.";
                     List<ThingDef> refused = RefusedByAll(Purse.Of(buyer, map), sellers.ConvertAll(s => s.route));
                     if (refused.Count > 0) line += " No neighbour would take its " + DefNames(refused) + ": not worth the carting.";
+                    if (backLoad.Count > 0) line += " Its" + BackLoadWords(backLoad) + ".";
                     if (purse.KeptHeld.Count > 0 && !purse.Extremity) line += KeptWords(purse.KeptHeld, " It") + ".";
                     return line;
                 }
@@ -830,6 +893,12 @@ namespace SimWorld.Economy
         private static string KeptWords(List<(ThingDef def, int count)> kept, string lead) =>
             lead + " keeps back " + Counted(kept) + " for its own use, and parts with " + (kept.Count == 1 ? "it" : "them")
             + " only if its people are close to starving to death";
+
+        /// <summary>After "Its": " neighbours would take its limestone blocks only as far as the carts that bring the
+        /// grain can carry them home" (no closing stop).</summary>
+        private static string BackLoadWords(List<ThingDef> bulk) =>
+            " neighbours would take its " + DefNames(bulk) + " only as far as the carts that bring the grain can carry "
+            + (bulk.Count == 1 && !Label(bulk[0]).EndsWith("s", StringComparison.Ordinal) ? "it" : "them") + " home";
 
         /// <summary>The town's means in words: "332 silver", "332 silver and goods a neighbour would take for 95
         /// more", or "goods a neighbour would take for 95 silver".</summary>
@@ -909,9 +978,14 @@ namespace SimWorld.Economy
                 names.Add(seller.name);
             }
             var discounted = new List<ThingDef>();
+            var cartsFull = new List<ThingDef>();
             var keptGiven = new List<(ThingDef def, int count)>();
             foreach ((Settlement _, TradeRouteAccess route, Load load) in plan.Parts)
             {
+                foreach (ThingDef def in load.Payment.CartsFull)
+                {
+                    if (!cartsFull.Contains(def)) cartsFull.Add(def);
+                }
                 foreach ((ThingDef def, int count, float _, bool kept) in load.Payment.Goods)
                 {
                     if (kept) AddGood(keptGiven, def, count);
@@ -933,6 +1007,9 @@ namespace SimWorld.Economy
                 : (silver > 0 ? " Its silver did not cover it, so" : " It had no silver, so")
                     + " the sellers took goods in kind, at " + Int((int)Math.Round(goodsValue)) + " silver to them.";
             if (discounted.Count > 0) inKind += " They took its " + DefNames(discounted) + " at a deep discount, for the carting.";
+            if (cartsFull.Count > 0)
+                inKind += " " + (sent.Count == 1 ? sellers : "The sellers") + " would take only as much of its " + DefNames(cartsFull)
+                    + " as the carts that brought the grain could carry home.";
             if (refused.Count > 0) inKind += " " + (sent.Count == 1 ? sellers + " would not take" : "None of the sellers would take") + " its " + DefNames(refused) + ": not worth the carting.";
             if (keptGiven.Count > 0) inKind += " With its people close to starving to death, it gave up what it had kept back for its own use: " + Counted(keptGiven) + ".";
             string text = buyer.name + " has sent to " + sellers + " for grain, and paid " + paid

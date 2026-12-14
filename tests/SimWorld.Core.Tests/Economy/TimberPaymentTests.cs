@@ -23,6 +23,8 @@ namespace SimWorld.Tests.Economy
     /// Bronze lane: a town with no silver and no food to spare pays for ore in the timber it holds beyond what its
     /// woodpile is kept for (<see cref="TimberPayment"/>). Measured: seed 102's builder town bought nothing at its
     /// day-120 and day-150 caravans with 436 to 954 logs in its ledger, and its bronze stood at 40 of 50 for 87 days.
+    /// A log is worth to the ore seller what it is worth to a grain seller over the same road
+    /// (<see cref="PaymentInKind.Price"/>): its price less the carting near, nothing far off.
     /// Stateless: the ledgers on both sides are the record, and they round-trip with their settlements.
     /// </summary>
     public class TimberPaymentTests : ContentTestBase
@@ -33,14 +35,16 @@ namespace SimWorld.Tests.Economy
 
         private static ThingDef Wood => StuffDefOf.WoodLog;
 
+        private static ThingDef Silver => EconomyThingDefOf.Silver;
+
         private static void Learn(string project) =>
             Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed(project));
 
         private static CoreMap Plain() => new CoreMap(30, 30, SimWorld.Map.TerrainDefOf.Soil);
 
-        /// <summary>A forest world: our town on tile 0 with no silver, and a neighbour three steps off with
-        /// iron ore underfoot.</summary>
-        private static (CoreWorld World, Settlement Town, Settlement Mine) Posed()
+        /// <summary>A forest world: our town on tile 0 with no silver, and a neighbour <paramref name="hops"/> steps off
+        /// with iron ore underfoot (one step: near enough that a log is worth carting to it).</summary>
+        private static (CoreWorld World, Settlement Town, Settlement Mine) Posed(int hops = 1)
         {
             WorldGrid grid = WorldGrid.Generate(2);
             for (int i = 0; i < grid.TilesCount; i++)
@@ -52,7 +56,7 @@ namespace SimWorld.Tests.Economy
             Find.World = world;
             var town = new Settlement(WorldObjectDefOf.Settlement, 0, null, "Hartglen", 0);
             world.worldObjects.Add(town);
-            int far = FarTile(grid, 3);
+            int far = FarTile(grid, hops);
             grid.Tiles[far].deposits.Add(new TileDeposit(DepositDefOf.Ore, 0.6f));
             var mine = new Settlement(WorldObjectDefOf.Settlement, far, null, "Orehold", 0);
             world.worldObjects.Add(mine);
@@ -96,9 +100,72 @@ namespace SimWorld.Tests.Economy
             int paid = 2000 - town.StoreCountOf(Wood);
             Assert.True(paid > 0, "paid nothing");
             Assert.Equal(paid, mine.StoreCountOf(Wood));
-            // Paid for at no less than the plain buy price of the ore, not given away.
-            Assert.True(paid * TradeUtility.GetPricePlayerSell(Wood) >= bought.Value.Count * TradeUtility.GetPricePlayerBuy(bought.Value.Ore),
+            // Paid for at no less than the plain buy price of the ore, not given away, at the log's price less the
+            // carting to the mine: more logs than at the door.
+            TradeRouteAccess route = TradeRouteUtility.Evaluate(Find.World!.grid, town.tile, mine.tile);
+            float perLog = TimberPayment.PriceOver(route);
+            Assert.InRange(perLog, TradeUtility.GetPricePlayerSell(Wood) * PaymentInKindTuning.LeastNetShare, TradeUtility.GetPricePlayerSell(Wood) * 0.999f);
+            Assert.True(paid * perLog >= bought.Value.Count * TradeUtility.GetPricePlayerBuy(bought.Value.Ore),
                 "paid " + paid + " logs for " + bought.Value.Count + " ore");
+            float owed = bought.Value.Count * route.UnitCostFor(bought.Value.Ore) * Find.God.EraPaths.ImportCostFactor;
+            Assert.True(paid > (int)System.Math.Ceiling(owed / TradeUtility.GetPricePlayerSell(Wood)),
+                "the logs went at their price at the door, with no carting: " + paid + " for " + owed + " owed");
+            // The chronicle says what was paid, and that the wood went at a discount for the carting.
+            string line = Find.Storyteller.Chronicle.Select(e => e.incidentDefName).Single(l => l.StartsWith("Ore bought:", System.StringComparison.Ordinal));
+            Assert.Contains(paid + " wood", line);
+            Assert.Contains("took the wood at a discount, for the carting", line);
+        }
+
+        /// <summary>One rule for a log: what an ore seller gives for one over a road is what a grain seller over the
+        /// same road gives, full price at the door, less the carting farther off, nothing a day's road off.</summary>
+        [Fact]
+        public void A_log_is_worth_the_same_to_an_ore_seller_as_to_a_grain_seller_over_the_same_road()
+        {
+            float full = TradeUtility.GetPricePlayerSell(Wood);
+            float last = full + 1f;
+            for (float cost = 0f; cost <= 20f; cost += 0.5f)
+            {
+                var road = TradeRouteAccess.Connected(cost, 1f + cost * TradeRouteUtility.RoutePremiumPerMovementCost);
+                float log = TimberPayment.PriceOver(road);
+                Assert.Equal(PaymentInKind.Price(Wood, road), log, 4);
+                Assert.True(log <= last + 0.0001f, "dearer farther off at " + cost);
+                last = log;
+            }
+            Assert.Equal(full, TimberPayment.PriceOver(TradeRouteAccess.Connected(0f, 1f)), 4);
+            Assert.Equal(0f, last);
+            Assert.Equal(0f, TimberPayment.PriceOver(null));
+        }
+
+        /// <summary>Overland, timber stayed local: an ore seller too far off for a log to be worth the carting takes
+        /// none, the town keeps its logs, and with nothing else to pay it buys nothing.</summary>
+        [Fact]
+        public void An_ore_seller_too_far_off_takes_no_timber_and_the_town_keeps_its_logs()
+        {
+            int hops = 1;
+            CoreWorld world;
+            Settlement town, mine;
+            while (true)
+            {
+                (world, town, mine) = Posed(hops);
+                if (TimberPayment.PriceOver(TradeRouteUtility.Evaluate(world.grid, town.tile, mine.tile)) <= 0f) break;
+                Assert.True(++hops < 12, "no tile too far for a log");
+            }
+            CoreMap map = Plain();
+            town.AddStore(Wood, 2000);
+            Assert.Equal(2000, TimberPayment.Spare(town, map));
+
+            Assert.Null(MetalImport.TryImport(town, map));
+            Assert.Equal(2000, town.StoreCountOf(Wood));
+            Assert.Equal(0, mine.StoreCountOf(Wood));
+
+            // A little silver buys what it buys, and the line says the wood was not wanted.
+            town.AddStore(Silver, 5);
+            (ThingDef Ore, int Count)? bought = MetalImport.TryImport(town, map);
+            Assert.NotNull(bought);
+            Assert.Equal(2000, town.StoreCountOf(Wood));
+            string line = Find.Storyteller.Chronicle.Select(e => e.incidentDefName).Single(l => l.StartsWith("Ore bought:", System.StringComparison.Ordinal));
+            Assert.Contains("paying 5 silver.", line);
+            Assert.Contains("would not take the town's spare wood: not worth the carting that far", line);
         }
 
         [Fact]
@@ -131,7 +198,7 @@ namespace SimWorld.Tests.Economy
             (CoreWorld _, Settlement town, Settlement _) = Posed();
             town.AddStore(Wood, 2000);
             Assert.Equal(0, TimberPayment.Spare(town, null));
-            Assert.Equal(0f, TimberPayment.SpareValue(town, null));
+            Assert.Equal(0f, TimberPayment.SpareValue(town, null, TradeRouteAccess.Connected(0f, 1f)));
         }
 
         [Fact]

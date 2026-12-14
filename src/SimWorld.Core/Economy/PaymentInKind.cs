@@ -44,6 +44,21 @@ namespace SimWorld.Economy
     /// paths do to the cost of a haul (<see cref="God.EraPaths.ImportCostFactor"/>): the canals that made coal worth
     /// moving are what let a neighbour take it.
     ///
+    /// <para/><b>How much of it the seller takes: the back load.</b> A grain seller takes a bulky good only as far as
+    /// the carts that brought the grain can carry it home (<see cref="GrainCartRoom"/>, <see cref="RoomPerUnit"/>,
+    /// <see cref="Fits"/>). A farming village does not send a second train of carts for a famine town's stone; it
+    /// loads what its own empty carts will hold, as much as its own building or a sale on will use. Bulk being what
+    /// it is, a cart of grain comes home with a twenty-fifth of its worth in stone, so stone pays a little toward a
+    /// load and never for a load on its own (2,245 limestone blocks bought fifteen days of grain for five people from
+    /// a neighbour next door before this cap; they now buy a few silver's worth alongside the town's coin).
+    ///
+    /// <para/><b>One price for a log.</b> The same <see cref="Price"/> values the timber a town pays a neighbour for
+    /// ore (<see cref="TimberPayment"/>), over the same road: overland, timber stayed local, and a log a day off is
+    /// worth nothing to a buyer who must cart it. There the buyer's own pack train carries the logs out, so no back
+    /// load caps it; the carting is charged in the price. A caravan at the town's gate
+    /// (<see cref="CaravanOreTrade"/>) has no road to cart them down and takes them at its own price, up to its pack
+    /// room.
+    ///
     /// <para/><b>What the buyer keeps back.</b> A town in dearth sells what it can spare and keeps what its next step
     /// needs (<see cref="KeptBack"/>): the store of metal it keeps in use and in hand (<see cref="MetalStore"/>), the
     /// metal its age asks for in the making (the prospectors' reserve of every input to a smelting it knows,
@@ -134,6 +149,42 @@ namespace SimWorld.Economy
             float carting = Math.Max(0f, route.Value.PriceMultiplier - 1f) * bulk * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
             float net = 1f - carting;
             return net >= PaymentInKindTuning.LeastNetShare - 0.0001f ? net : 0f;
+        }
+
+        /// <summary>
+        /// The cart room one <paramref name="def"/> takes, in silver's worth of grain: its market value times its bulk
+        /// against grain (<see cref="BulkOf"/>, never under grain's own 1). A cart that holds a hundred silver of grain
+        /// holds a hundred of this. The game carries no weights, so room is reckoned from what
+        /// <see cref="CartageDef.bulk"/> already says: carting a silver's worth of building stone costs what carting
+        /// twenty-five silver's worth of grain does, because the stone fills twenty-five times the cart.
+        /// </summary>
+        public static float RoomPerUnit(ThingDef def)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            return TradeUtility.BaseMarketValue(def) * Math.Max(1f, BulkOf(def));
+        }
+
+        /// <summary>The cart room, in silver's worth of grain (<see cref="RoomPerUnit"/>), of the carts that bring
+        /// <paramref name="nutrition"/> of grain: the subsistence grain's market value for that much nutrition. Food is
+        /// near enough the same weight for its nutrition whatever it is, so the grain stands for all of it. 0 with no
+        /// grain known.</summary>
+        public static float GrainCartRoom(float nutrition)
+        {
+            if (nutrition <= 0f) return 0f;
+            ThingDef? grain = SettlementSubsistence.SubsistenceFoodDef();
+            if (grain?.ingestible == null || grain.ingestible.nutrition <= 0f) return 0f;
+            return nutrition / grain.ingestible.nutrition * TradeUtility.BaseMarketValue(grain);
+        }
+
+        /// <summary>How many <paramref name="def"/> fit in <paramref name="room"/> of cart room
+        /// (<see cref="RoomPerUnit"/>).</summary>
+        public static int Fits(ThingDef def, float room)
+        {
+            if (room <= 0f) return 0;
+            float per = RoomPerUnit(def);
+            if (per <= 0f || float.IsPositiveInfinity(room)) return int.MaxValue;
+            double fit = Math.Floor(room / per + 0.0001);
+            return fit >= int.MaxValue ? int.MaxValue : (int)fit;
         }
 
         /// <summary>
