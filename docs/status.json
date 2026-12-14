@@ -2374,6 +2374,21 @@
           "done": true
         },
         {
+          "id": "building.normalsurplus",
+          "label": "The food field is sown for a normal surplus over what the ground really grows (food99 lane; FarmingInitiative.FieldCellsWantedFor): break-even on the year's realised growth per cell (the crop's nominal yield times the field's fertility, the mean daylight and the year's temperature share) times FarmingTuning.NormalSurplus 1.5, William Allan's 'normal surplus' of subsistence farmers. The old field was three times the nominal break-even, which daylight 0.5 and gravel 0.7 ate down to about 1.05 on builder seed 99, so the stores never rose past five days and the first drought emptied them (FarmingNormalSurplusTests).",
+          "done": true
+        },
+        {
+          "id": "building.fallow.drought",
+          "label": "A drought in force raises the store a town waits on before it sows again (FarmingInitiative.DaysOfFoodWantedNow passes the map's growth factor to HarvestCalendar.DaysToHarvestAfterNextGap): a crop sown in a drought ripens late, so the larder has to carry the town longer (FarmingNormalSurplusTests).",
+          "done": true
+        },
+        {
+          "id": "building.yieldground",
+          "label": "The food field gives ground to a tree farm or herb plot that has none left (FarmingInitiative.YieldGroundToOtherCrops, every tenth farming pass): when a crop field is short of what it wants and no cell on the map would take its crop, cells off the food field's far edge are given, alone for a crop that stands anywhere and with their neighbours for a tree. On builder seed 99 the food field held all the desert's gravel by day 60, the tree farm never had a cell and the first age's housing ask stalled at 15% for want of wooden beds (FoodFieldYieldsGroundTests).",
+          "done": true
+        },
+        {
           "id": "building.ringrefill",
           "label": "A ring wall brought down by anything is planned again where it stood (SettlementCompound.CountFree counts the gap); an earthquake also lays its own rebuild blueprint. The 'walls erode' reading in era-arc.md counted factionless ruin walls, which nobody repairs or rebuilds, as RimWorld does not; the arc suite now counts them apart. Pinned by SettlementCompoundTests.A_ring_wall_destroyed_by_anything_is_laid_out_again_where_it_stood.",
           "done": true
@@ -2720,6 +2735,11 @@
         {
           "id": "demography.intake",
           "label": "A town at empty stores turns strangers away (backlog 123; Economy.TownIntake): a wanderer settles for certain with 4 days of food put by, falling in proportion below it to 10% with nothing put by (35% while a food crop stands sown in a field), and otherwise passes through, chronicled, with a letter when the town is watched. A refugee offer counts the food the town really has put by (map and ledger; it read the ledger alone and told a mapped town 0 days), says how many days of it the newcomers cost and when that leaves the town short of the larder it wants, and lays both numbers on QuestOfferView (DaysOfFoodNow, DaysOfFoodWithThem); taking them in is never refused. The bench's played styles take refugees in only when the stores with them still hold 4 days. Tests: WandererStoresTests, RefugeeStoresTests.",
+          "done": true
+        },
+        {
+          "id": "demography.famineintake",
+          "label": "Nobody settles in a starving town (food99 lane; TownIntake.Starving): while any citizen is starving a wanderer passes through whatever the stores read, and the letter says the people there are going without food. Ireland and Finland in their famines lost people to the road; none came to stay. On builder seed 99 wanderers kept joining through the famine from day 175 (WandererFamineTests).",
           "done": true
         },
         {
