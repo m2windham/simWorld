@@ -37,7 +37,7 @@ namespace SimWorld.Economy
 
     /// <summary>
     /// Trade for ore: a town short of an ore it knows how to smelt sends a caravan to the nearest settlement it is
-    /// not at war with that has ore, and buys a load, paying in silver and then in surplus food (Doug's rule for
+    /// not at war with that has ore, and buys a load, paying in silver, then in surplus food, then in spare timber (Doug's rule for
     /// the metal lane: "Trade, Discovery Mining, etc. Normal aspects of receiving metal").
     /// <para/>
     /// <b>Why.</b> A map's ore is what map generation placed, and a town on a plain has none at all. Prospecting
@@ -134,8 +134,9 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// Buys up to <paramref name="wanted"/> of <paramref name="ore"/> at <paramref name="unitCost"/> silver each,
-        /// paying from <paramref name="buyer"/>'s silver and then its food above
-        /// <see cref="MetalImportTuning.FoodReserveDays"/> of eating, sold at <see cref="TradeUtility.GetPricePlayerSell"/>.
+        /// paying from <paramref name="buyer"/>'s silver, then its food above
+        /// <see cref="MetalImportTuning.FoodReserveDays"/> of eating, then its spare timber (<see cref="TimberPayment"/>),
+        /// each sold at <see cref="TradeUtility.GetPricePlayerSell"/>.
         /// The payment goes into <paramref name="supplier"/>'s ledger; the ore comes out of it as far as it holds
         /// any and out of its ground for the rest. Returns the units bought.
         /// </summary>
@@ -145,7 +146,7 @@ namespace SimWorld.Economy
             if (supplier == null) throw new ArgumentNullException(nameof(supplier));
             if (wanted <= 0 || unitCost <= 0f) return 0;
 
-            float purse = buyer.StoreCountOf(EconomyThingDefOf.Silver) + SurplusFoodValue(buyer, map);
+            float purse = Purse(buyer, map);
             int units = wanted * unitCost <= purse ? wanted : Math.Min(wanted, (int)Math.Floor(purse / unitCost));
             if (units <= 0) return 0;
 
@@ -157,7 +158,8 @@ namespace SimWorld.Economy
                 supplier.AddStore(EconomyThingDefOf.Silver, silver);
                 owed -= silver;
             }
-            if (owed > 0f) PayInFood(buyer, supplier, owed, map);
+            if (owed > 0f) owed = PayInFood(buyer, supplier, owed, map);
+            if (owed > 0f) TimberPayment.Pay(buyer, supplier, owed, map);
 
             int fromStores = Math.Min(units, supplier.StoreCountOf(ore));
             if (fromStores > 0) supplier.AddStore(ore, -fromStores);
@@ -213,7 +215,16 @@ namespace SimWorld.Economy
             return value;
         }
 
-        private static void PayInFood(Settlement buyer, Settlement supplier, float owed, Map.Map? map)
+        /// <summary>What <paramref name="settlement"/> can pay a neighbour for ore: its silver, its food above its
+        /// reserve (<see cref="SurplusFoodValue"/>), and its timber beyond what its woodpile is kept for
+        /// (<see cref="TimberPayment"/>), paid in that order.</summary>
+        public static float Purse(Settlement settlement, Map.Map? map)
+        {
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            return settlement.StoreCountOf(EconomyThingDefOf.Silver) + SurplusFoodValue(settlement, map) + TimberPayment.SpareValue(settlement, map);
+        }
+
+        private static float PayInFood(Settlement buyer, Settlement supplier, float owed, Map.Map? map)
         {
             float spare = SpareNutrition(buyer, map);
             foreach ((ThingDef food, int count) in FoodsByDefName(buyer))
@@ -229,6 +240,7 @@ namespace SimWorld.Economy
                 owed -= units * price;
                 spare -= units * nutrition;
             }
+            return owed;
         }
 
         internal static List<(ThingDef, int)> FoodsByDefName(Settlement settlement)

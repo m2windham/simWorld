@@ -219,8 +219,8 @@ namespace SimWorld.Research
         /// <summary>
         /// The ore line: "no tin or copper ore lies within the town's reach to make it from", or "too little" when some
         /// is held short of a batch; then, where the town sends caravans for ore (<see cref="Economy.MetalImport"/>)
-        /// and a neighbour has it to sell, whether the town can pay for a batch's worth with its silver and the food
-        /// above what its fields must hold, which is how it pays. Before Pack animals research, the research that
+        /// and a neighbour has it to sell, whether the town can pay for a batch's worth with its silver, the food
+        /// above what its fields must hold and its spare timber, which is how it pays (<see cref="Economy.MetalImport.Purse"/>). Before Pack animals research, the research that
         /// lets it send caravans is the lever.
         /// </summary>
         private static EraConditionBlocker OreBlocker(List<ThingDef> ores, EraConditionContext context)
@@ -251,7 +251,7 @@ namespace SimWorld.Research
             {
                 World.Settlement town = context.Settlements[s];
                 Map.Map map = town.InteriorMap!;
-                float purse = town.StoreCountOf(Economy.EconomyThingDefOf.Silver) + Economy.MetalImport.SurplusFoodValue(town, map);
+                float purse = Economy.MetalImport.Purse(town, map);
                 for (int i = 0; i < ores.Count; i++)
                 {
                     if (Economy.MetalImport.CheapestSupplier(grid, town, ores[i], out Economy.TradeRouteAccess route) == null) continue;
@@ -260,7 +260,7 @@ namespace SimWorld.Research
                     if (purse >= unit * BatchOf(ores[i])) affordable = true;
                 }
             }
-            if (sold && !affordable) text += ", and the town has no silver or food to spare to buy a batch from its neighbours";
+            if (sold && !affordable) text += ", and the town has no silver, food or timber to spare to buy a batch from its neighbours";
             else if (!sold) text += ", and no town within trading reach has it to sell";
             return new EraConditionBlocker(text, null, "ore");
         }

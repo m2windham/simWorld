@@ -217,9 +217,10 @@ namespace SimWorld.Tests.Crafting
             world.worldObjects.Add(new Settlement(WorldObjectDefOf.Settlement, next, null, "Orehold", 0));
             Assert.NotNull(MetalImport.CheapestSupplier(world.grid, town, Def("CopperOre"), out _));
             foreach ((ThingDef food, int _) in MetalImport.FoodsByDefName(town)) town.SetStoreCount(food, 0);
+            town.SetStoreCount(StuffDefOf.WoodLog, 0);
             EraConditionBlocker broke = EraConditionBlockers.Explain(FiftyBronze(), EraConditionContext.Now());
             Assert.Equal("ore", broke.Key);
-            Assert.EndsWith("and the town has no silver or food to spare to buy a batch from its neighbours", broke.Blocker);
+            Assert.EndsWith("and the town has no silver, food or timber to spare to buy a batch from its neighbours", broke.Blocker);
 
             // Silver enough for a batch: the purchase is the town's to make, and the line no longer says it cannot pay.
             town.AddStore(EconomyThingDefOf.Silver, 5000);
