@@ -595,8 +595,9 @@ namespace SimWorld.Crafting
 
         /// <summary>
         /// Units of metal the settlement wants smelted, by metal: <see cref="WeaponStuffWanted"/>'s blades plus the
-        /// armoury's bows, guns and armour (<see cref="Armoury.MetalWanted"/>), less what of each already lies on
-        /// the map. The demand <see cref="SmeltingInitiative"/> works back from, and what a wall may not take.
+        /// armoury's bows, guns and armour (<see cref="Armoury.MetalWanted"/>), the building sites' fittings
+        /// (<see cref="ConstructionMetalWanted"/>) and the town's own store (<see cref="MetalStore"/>), less what of
+        /// each already lies on the map. The demand <see cref="SmeltingInitiative"/> works back from, and what a wall may not take.
         /// Before the armoury's half was counted, a bill for plate or a rifle stood for years at a smithy with no
         /// furnace on the map (era-arc §13).
         /// </summary>
@@ -609,6 +610,10 @@ namespace SimWorld.Crafting
                 gross[kv.Key] = (gross.TryGetValue(kv.Key, out int n) ? n : 0) + kv.Value;
             }
             foreach (KeyValuePair<ThingDef, int> kv in ConstructionMetalWanted(map))
+            {
+                gross[kv.Key] = (gross.TryGetValue(kv.Key, out int n) ? n : 0) + kv.Value;
+            }
+            foreach (KeyValuePair<ThingDef, int> kv in MetalStore.WantedBeforeMap(map))
             {
                 gross[kv.Key] = (gross.TryGetValue(kv.Key, out int n) ? n : 0) + kv.Value;
             }
@@ -717,7 +722,8 @@ namespace SimWorld.Crafting
         /// <summary>
         /// The metal <paramref name="def"/> (a wall or a door) should be built of on <paramref name="map"/>, or
         /// null to leave the caller's choice alone. The shared hook "best wall stuff for this era": the toughest
-        /// Metallic stuff the def can be made of that the settlement holds a whole one's worth of to spare — after
+        /// Metallic stuff the def can be made of that the settlement holds a whole one's worth of to spare, over its
+        /// own store of the metal (<see cref="MetalStore"/>, so the store is not melted into doors) — after
         /// what its smithies want (<see cref="MetalWanted"/>, blades and armoury both, is a deficit, so any of that metal on the map
         /// is spoken for while it is positive) and what other blueprints and frames already wait on. A wall takes
         /// only bulk metal (<c>stuffProps.commonality</c> 1 or more, RimWorld's own reading of a bulk material:
@@ -740,7 +746,7 @@ namespace SimWorld.Crafting
                 if (isWall && stuff.stuffProps.commonality < 1f) continue;
                 if (smithyWants.TryGetValue(stuff, out int stillShort) && stillShort > 0) continue;
                 if (FeedsStandingSmelting(map, stuff)) continue;
-                if (Spare(map, stuff) < def.CostListCountFor(stuff, stuff)) continue;
+                if (Spare(map, stuff) - MetalStore.Target(map, stuff) < def.CostListCountFor(stuff, stuff)) continue;
                 if (best == null || Toughness(stuff) > Toughness(best)
                     || (Toughness(stuff) == Toughness(best) && string.CompareOrdinal(stuff.defName, best.defName) < 0))
                 {
