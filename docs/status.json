@@ -2385,7 +2385,7 @@
         },
         {
           "id": "building.yieldground",
-          "label": "The food field gives ground to a tree farm or herb plot that has none left (FarmingInitiative.YieldGroundToOtherCrops, every tenth farming pass): when a crop field is short of what it wants and no cell on the map would take its crop, cells off the food field's far edge are given, alone for a crop that stands anywhere and with their neighbours for a tree. On builder seed 99 the food field held all the desert's gravel by day 60, the tree farm never had a cell and the first age's housing ask stalled at 15% for want of wooden beds (FoodFieldYieldsGroundTests).",
+          "label": "The food field gives ground to a tree farm or herb plot that has none left (FarmingInitiative.YieldGroundToOtherCrops, every tenth farming pass): when a crop field is short of what it wants and no cell on the map would take its crop, cells off the food field's far edge are given, alone for a crop that stands anywhere and with their neighbours for a tree. Only out of its surplus: never while the town is short of food, and never below its break-even ground plus half its normal-surplus margin (FoodFieldKeeps); uncapped, a Classical town's wood want took the field from 1,204 cells to 611 and starved it. On builder seed 99 the food field held all the desert's gravel by day 60, the tree farm never had a cell and the first age's housing ask stalled at 15% for want of wooden beds (FoodFieldYieldsGroundTests).",
           "done": true
         },
         {
