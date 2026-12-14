@@ -33,7 +33,9 @@ namespace SimWorld.Farming
             {
                 CropDemandDef def = defs[d];
                 if (def.crop?.plant == null || !def.crop.IsResearchFinished) continue;
+                long tpw = Sim.TickProfiler.Begin();
                 int wanted = def.Worker.CellsWanted(map, settlement);
+                if (tpw != 0L) Sim.TickProfiler.End("crops/CellsWanted/" + def.defName, tpw);
                 Zone_Growing? field = FieldOf(map, def.fieldLabel);
                 if (wanted <= 0)
                 {
@@ -50,7 +52,9 @@ namespace SimWorld.Farming
                 field.allowSow = true;
                 if (field.CellCount < wanted)
                 {
+                    long tpg = Sim.TickProfiler.Begin();
                     Grow(map, field, def, Math.Min(wanted - field.CellCount, FarmingTuning.MaxCellsPerPass));
+                    Sim.TickProfiler.End("crops/Grow", tpg);
                 }
             }
         }
@@ -88,7 +92,12 @@ namespace SimWorld.Farming
                 if (map.zoneManager.AddCell(field, candidate)) added++;
             }
 
-            if (added < budget) GrowBeyondRadialReach(map, field, def, seed, band, budget - added);
+            if (added < budget)
+            {
+                long tpb = Sim.TickProfiler.Begin();
+                GrowBeyondRadialReach(map, field, def, seed, band, budget - added);
+                Sim.TickProfiler.End("crops/Grow/beyond", tpb);
+            }
         }
 
         /// <summary>

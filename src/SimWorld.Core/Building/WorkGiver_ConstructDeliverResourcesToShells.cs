@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 using SimWorld.Map;
 using SimWorld.Pawns;
@@ -24,12 +25,14 @@ namespace SimWorld.Building
             Map.Map? map = pawn.Map;
             if (map == null) yield break;
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
+            long tq = Sim.TickProfiler.Begin();
+            Sim.TickProfiler.End("shells/dwellings", tq, dwellings.Count);
             for (int i = 0; i < dwellings.Count; i++)
             {
-                foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 _) in dwellings[i].Parts)
+                IntVec3[] cells = ShellCells(dwellings[i]);
+                for (int c = 0; c < cells.Length; c++)
                 {
-                    if (kind == DwellingPartKind.Bed) continue;
-                    IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(cell);
+                    IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(cells[c]);
                     for (int t = 0; t < here.Count; t++)
                     {
                         if (here[t] is Blueprint || here[t] is Frame) yield return here[t];
@@ -37,5 +40,53 @@ namespace SimWorld.Building
                 }
             }
         }
+
+        /// <summary>
+        /// The cells of <paramref name="dwelling"/>'s walls and door, in the order <see cref="Dwelling.Parts"/> gives
+        /// them: the parts with the beds left out.
+        /// <para/>
+        /// Kept per house rather than read from <see cref="Dwelling.Parts"/> on every job search (backlog 120). That walk
+        /// visits every cell of the plan, floor included, and counts the plan's bed spots again for each house, for
+        /// every house in the town, every time a builder looks for work; a late town of twenty houses paid it some eight
+        /// thousand times a game day, for a handful of blueprints. The cells depend on the plan, the footprint and the
+        /// facing alone (a house's beds, which do change, are not among them), so the list is rebuilt only when one of
+        /// those three is no longer what it was built from, and the walk above yields exactly what it yielded before.
+        /// </summary>
+        internal static IntVec3[] ShellCells(Dwelling dwelling)
+        {
+            if (Shells.TryGetValue(dwelling, out ShellPlan? plan)
+                && ReferenceEquals(plan.Def, dwelling.def) && plan.Footprint.Equals(dwelling.footprint) && plan.Rot == dwelling.rot)
+            {
+                return plan.Cells;
+            }
+            var cells = new List<IntVec3>();
+            foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 _) in dwelling.Parts)
+            {
+                if (kind != DwellingPartKind.Bed) cells.Add(cell);
+            }
+            plan = new ShellPlan(dwelling.def, dwelling.footprint, dwelling.rot, cells.ToArray());
+            Shells.AddOrUpdate(dwelling, plan);
+            return plan.Cells;
+        }
+
+        /// <summary>What <see cref="ShellCells"/> was built from, and the cells. Held weakly by the house, so a house
+        /// struck off the plan takes its entry with it; nothing here is saved or read by anything but this giver.</summary>
+        private sealed class ShellPlan
+        {
+            public readonly DwellingDef Def;
+            public readonly CellRect Footprint;
+            public readonly Rot4 Rot;
+            public readonly IntVec3[] Cells;
+
+            public ShellPlan(DwellingDef def, CellRect footprint, Rot4 rot, IntVec3[] cells)
+            {
+                Def = def;
+                Footprint = footprint;
+                Rot = rot;
+                Cells = cells;
+            }
+        }
+
+        private static readonly ConditionalWeakTable<Dwelling, ShellPlan> Shells = new ConditionalWeakTable<Dwelling, ShellPlan>();
     }
 }

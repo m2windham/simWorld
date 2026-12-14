@@ -541,7 +541,12 @@ namespace SimWorld.Building
                 if (map.zoneManager.AddCell(field, candidate)) added++;
             }
 
-            if (added < budget) GrowFieldBeyondRadialReach(map, field, crop, seed, band, budget - added);
+            if (added < budget)
+            {
+                long tpb = Sim.TickProfiler.Begin();
+                GrowFieldBeyondRadialReach(map, field, crop, seed, band, budget - added);
+                Sim.TickProfiler.End("farming/GrowField/beyond", tpb);
+            }
         }
 
         /// <summary>
@@ -607,14 +612,21 @@ namespace SimWorld.Building
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             if (crop?.plant == null) return false;
-            if (!GenGrid.InBounds(cell, map) || !GenGrid.Standable(cell, map)) return false;
+            if (!GenGrid.InBounds(cell, map)) return false;
+
+            // The ground first (backlog 120). Every test here is a read with no side effect and the answer is their
+            // conjunction, so the order changes nothing but the cost; the soil is one lookup and turns most of a poor
+            // map away, where standing room walks the things on the cell. The food field and the crop fields ask this
+            // of every cell of the map on a pass where the spiral has run dry, and on a map with nowhere left to sow
+            // that pass came every few hours for the rest of the game.
+            TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
+            if (terrain.IsWater) return false;
+            if (!(terrain.fertility >= crop.plant.sowMinFertility)) return false; // as written before: NaN sows nothing
+
             if (map.zoneManager.ZoneAt(cell) != null) return false;
             if (map.roofGrid.Roofed(cell)) return false;
             if (map.edificeGrid[cell] != null) return false;
-
-            TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
-            if (terrain.IsWater) return false;
-            return terrain.fertility >= crop.plant.sowMinFertility;
+            return GenGrid.Standable(cell, map);
         }
     }
 }

@@ -56,12 +56,21 @@ namespace SimWorld.AI
             // brought to safety, as RimWorld moves a baby out of a crib whose room is too cold.
             // So is anybody downed in a home the cold has got into (exposure4 lane): BedFor then finds a bed out of
             // the cold, or none and there is no job.
-            if (patient.InBed() && Building.DwellingUtility.IsOwnHomeBed(patient, patient.CurrentBed()!)
+            long tp = Sim.TickProfiler.Begin();
+            bool settled = patient.InBed() && Building.DwellingUtility.IsOwnHomeBed(patient, patient.CurrentBed()!)
                 && !BabySafetyUtility.NeedsMovingForTemperature(patient)
-                && (BabySafetyUtility.IsBabyOnMap(patient) || RestUtility.IsSafeTemperatureBed(patient, patient.CurrentBed()!))) return false;
+                && (BabySafetyUtility.IsBabyOnMap(patient) || RestUtility.IsSafeTemperatureBed(patient, patient.CurrentBed()!));
+            Sim.TickProfiler.End(settled ? "rescue/settledYes" : "rescue/settledNo", tp);
+            if (settled) return false;
             if (!DoctorUtility.IsCaredForBy(pawn, patient)) return false;
-            if (BedFor(patient, pawn) == null) return false;
-            if (!Reachability.CanReach(pawn, patient, PathEndMode)) return false;
+            tp = Sim.TickProfiler.Begin();
+            Thing? bed = BedFor(patient, pawn);
+            Sim.TickProfiler.End(bed == null ? "rescue/bedNull" : "rescue/bedFound", tp);
+            if (bed == null) return false;
+            tp = Sim.TickProfiler.Begin();
+            bool reach = Reachability.CanReach(pawn, patient, PathEndMode);
+            Sim.TickProfiler.End("rescue/reach", tp);
+            if (!reach) return false;
             return pawn.Map!.reservationManager.CanReserve(pawn, patient);
         }
 

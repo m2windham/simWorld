@@ -50,14 +50,22 @@ namespace SimWorld.MapGen
 
         /// <summary>Open, unroofed, fertile-enough ground holding nothing at all. A tree does not share its
         /// cell: it is pass-through-only, so an item or a building under one would be unreachable.</summary>
-        public static bool CanGrowTreeAt(Map.Map map, IntVec3 c)
+        public static bool CanGrowTreeAt(Map.Map map, IntVec3 c) =>
+            IsOpenForTreeAt(map, c) && GroundTakesTree(map.terrainGrid.TerrainAt(c));
+
+        /// <summary>The half of <see cref="CanGrowTreeAt"/> that changes as the town lives on the ground: no roof, no
+        /// building, nothing lying or standing there.</summary>
+        public static bool IsOpenForTreeAt(Map.Map map, IntVec3 c)
         {
             if (map.roofGrid.Roofed(c)) return false;
             if (map.edificeGrid[c] != null) return false;
-            if (map.thingGrid.ThingsListAt(c).Count > 0) return false;
-            TerrainDef terrain = map.terrainGrid.TerrainAt(c);
-            return !terrain.IsWater && terrain.passability != Traversability.Impassable && terrain.fertility >= MinFertility;
+            return map.thingGrid.ThingsListAt(c).Count == 0;
         }
+
+        /// <summary>The half of <see cref="CanGrowTreeAt"/> the ground decides alone: dry, passable and fertile enough.
+        /// It changes only when the terrain does.</summary>
+        public static bool GroundTakesTree(TerrainDef terrain) =>
+            !terrain.IsWater && terrain.passability != Traversability.Impassable && terrain.fertility >= MinFertility;
     }
 
     /// <summary>

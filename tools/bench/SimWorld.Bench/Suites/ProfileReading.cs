@@ -31,7 +31,7 @@ namespace SimWorld.Bench.Suites
             "FactionManager", "LetterStack", "QuestManager", "Autosave",
         };
 
-        private const int Rows = 45;
+        private const int Rows = 200;
 
         public static void Print(int days, Game game, SimWorld.World.Settlement settlement)
         {

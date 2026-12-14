@@ -283,10 +283,17 @@ namespace SimWorld.Building
             int desired = DesiredTreeCount(map, tile);
             int component = map.reachability.ComponentAt(cell);
             if (desired <= 0 || component < 0) return 0f;
+            // The cells counted are those TreeTuning.CanGrowTreeAt takes, as before; only the ground's half of that
+            // question is answered once and kept until the terrain changes (backlog 120: the whole map was walked on
+            // every call, a rare tick per town for the rest of the game, though the fertile ground on it never moved).
+            // Counts are sums, so walking the kept cells gives the same two numbers.
             int ground = 0, mapGround = 0;
-            foreach (IntVec3 c in map.AllCells)
+            int[] fertile = TreeGround(map);
+            CellIndices indices = map.cellIndices;
+            for (int k = 0; k < fertile.Length; k++)
             {
-                if (!TreeTuning.CanGrowTreeAt(map, c)) continue;
+                IntVec3 c = indices.IndexToCell(fertile[k]);
+                if (!TreeTuning.IsOpenForTreeAt(map, c)) continue;
                 mapGround++;
                 if (map.reachability.ComponentAt(c) == component) ground++;
             }
@@ -296,6 +303,34 @@ namespace SimWorld.Building
             float landsHere = ground / cells * (1f - (float)System.Math.Pow(1f - mapShare, MaxCellTriesPerSpawn)) / mapShare;
             return desired / biome.wildPlantRegrowDays * landsHere;
         }
+
+        /// <summary>Every cell of <paramref name="map"/> whose ground would take a tree (<see cref="TreeTuning.GroundTakesTree"/>),
+        /// by index in map order, rebuilt when the terrain grid has changed since (<see cref="TerrainGrid.Version"/>).</summary>
+        internal static int[] TreeGround(Map.Map map)
+        {
+            TreeGroundCells kept = treeGroundCells.GetOrCreateValue(map);
+            TerrainGrid terrain = map.terrainGrid;
+            if (kept.cells != null && ReferenceEquals(kept.grid, terrain) && kept.version == terrain.Version) return kept.cells;
+            var cells = new List<int>();
+            int n = map.cellIndices.NumGridCells;
+            for (int i = 0; i < n; i++)
+            {
+                if (TreeTuning.GroundTakesTree(terrain.TerrainAt(i))) cells.Add(i);
+            }
+            kept.cells = cells.ToArray();
+            kept.grid = terrain;
+            kept.version = terrain.Version;
+            return kept.cells;
+        }
+
+        private sealed class TreeGroundCells
+        {
+            public int[]? cells;
+            public TerrainGrid? grid;
+            public int version;
+        }
+
+        private static readonly ConditionalWeakTable<Map.Map, TreeGroundCells> treeGroundCells = new ConditionalWeakTable<Map.Map, TreeGroundCells>();
 
         /// <summary>
         /// How many wild plants this map's tile supports, from the same density formula

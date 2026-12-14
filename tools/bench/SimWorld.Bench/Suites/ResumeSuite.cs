@@ -58,6 +58,10 @@ namespace SimWorld.Bench.Suites
             int quakesBefore = Fired(game, "Earthquake");
             bool forced = false, frosted = false;
             int end = Find.TickManager.TicksGame + opt.Days * GenDate.TicksPerDay;
+            // --profile: the same tick table the arc prints (backlog 120), over the resumed days, so a late-game cost can be
+            // read from a save in minutes. Read-only, as there.
+            TickProfiler.Enabled = opt.Profile;
+            TickProfiler.Reset();
             while (Find.TickManager.TicksGame < end)
             {
                 game.TickManager.DoSingleTick();
@@ -88,6 +92,7 @@ namespace SimWorld.Bench.Suites
                 if (now % (6 * GenDate.TicksPerHour) == 0) Console.WriteLine(Warmth(home, map));
                 if (now % GenDate.TicksPerDay == 0) { Console.WriteLine(OpenHouses(map)); Console.WriteLine(Wood(map)); }
             }
+            if (opt.Profile) ProfileReading.Print(opt.Days, game, home);
         }
 
         /// <summary>Every lived-in or planned house that is not whole: what of it is missing, and what stands on each

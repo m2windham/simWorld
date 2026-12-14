@@ -60,11 +60,23 @@ namespace SimWorld.Farming
             ThingDef? wood = plant?.harvestedThingDef;
             if (settlement == null || plant == null || wood == null || plant.harvestYield <= 0) return 0;
             IntVec3? band = BandCell(settlement, map);
-            if (band == null || !AnyoneCanSow(map, def.crop)) return 0;
+            long tq = Sim.TickProfiler.Begin();
+            bool anyone = band != null && AnyoneCanSow(map, def.crop);
+            Sim.TickProfiler.End("wood/anyone", tq);
+            if (band == null || !anyone) return 0;
 
-            float deficit = WoodWantedPerDay(map, wood) - WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value) * plant.harvestYield;
+            tq = Sim.TickProfiler.Begin();
+            float wantedPerDay = WoodWantedPerDay(map, wood);
+            Sim.TickProfiler.End("wood/wanted", tq);
+            tq = Sim.TickProfiler.Begin();
+            float regrown = WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value);
+            Sim.TickProfiler.End("wood/regrown", tq);
+            float deficit = wantedPerDay - regrown * plant.harvestYield;
             if (deficit <= 0f) return 0;
-            if (WoodInHand(settlement, map, wood, band.Value) >= deficit * GenDate.DaysPerYear) return 0;
+            tq = Sim.TickProfiler.Begin();
+            float inHand = WoodInHand(settlement, map, wood, band.Value);
+            Sim.TickProfiler.End("wood/inhand", tq);
+            if (inHand >= deficit * GenDate.DaysPerYear) return 0;
             return (int)Math.Ceiling(deficit * plant.growDays / plant.harvestYield);
         }
 
