@@ -159,12 +159,18 @@ namespace SimWorld.AI
         /// costly ground draws exactly as it always did.</summary>
         private const int StrictTries = MaxTries / 2;
 
+        /// <summary>Whether a small child in a frost wanders only in air it can bear (<see cref="ChildColdPlay"/>).
+        /// True for an idle wander; false where running anywhere at all is the point
+        /// (<see cref="JobGiver_RunRandom"/>, a child on fire).</summary>
+        protected virtual bool KeepsChildrenInFromTheCold => true;
+
         protected override Job? TryGiveJob(Pawn pawn)
         {
             Map.Map? map = pawn.Map;
             if (map == null) return null;
             int count = GenRadial.NumCellsInRadius(WanderRadius);
             if (count <= 1) return null;
+            float coldest = KeepsChildrenInFromTheCold ? ChildColdPlay.ColdestPlayAir(pawn) : ChildColdWork.NoLimit;
 
             for (int i = 0; i < MaxTries; i++)
             {
@@ -177,9 +183,14 @@ namespace SimWorld.AI
                 // about (JobGiver_RunRandom), out of a fire instead of into it. The later tries drop the
                 // test, as RimWorld's do, so a pawn ringed by fire still moves. Recalled, not sourced.
                 if (i < StrictTries && map.pathGrid.PerceivedPathCostAt(candidate) > MaxPerceivedPathCostToWander) continue;
+                // A small child kept in from a frost wanders indoors (ChildColdPlay); everybody else passes.
+                if (ChildColdPlay.TooColdToPlayAt(map, candidate, coldest)) continue;
                 if (!Reachability.CanReach(pawn, candidate, PathEndMode.OnCell)) continue;
                 return new Job(JobDefOf.GotoWander, candidate);
             }
+            // Only frost round it: pace the warm room it is in, or go in to the nearest one. Draws nothing for
+            // anybody the cold does not keep in, so their wander is exactly as it was.
+            if (ChildColdPlay.TryFindWarmCell(pawn, coldest, out IntVec3 warm)) return new Job(JobDefOf.GotoWander, warm);
             return null;
         }
     }

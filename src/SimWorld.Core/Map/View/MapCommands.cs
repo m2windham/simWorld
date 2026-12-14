@@ -239,6 +239,8 @@ namespace SimWorld.Map.View
 
             var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
             blueprint.stuffToUse = stuff;
+            // A stuff the player named is theirs: the settlement's own material passes leave it alone.
+            blueprint.stuffChosenByPlayer = stuff != null;
             GenSpawn.Spawn(blueprint, cell, map, rot);
             return MapCommandResult.Done("Blueprint for " + entityDef.LabelCap + " placed.");
         }

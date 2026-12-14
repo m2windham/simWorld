@@ -50,18 +50,24 @@ namespace SimWorld.Building
     public static class RenewalInitiative
     {
         /// <summary>The daily pass; self-gates on <see cref="RenewalTuning.PassIntervalTicks"/>. Homes first, then
-        /// the settlement's standing walls (<see cref="MaterialLadder.UpgradeStanding"/>), both under the same waits.
+        /// the settlement's standing walls (<see cref="MaterialLadder.UpgradeStanding"/>), both under the same waits,
+        /// then its hide-flap doors (<see cref="MaterialLadder.ReplaceMakeshiftDoors"/>), which go ahead while food is
+        /// short.
         /// Returns the house it set out to replace, or null.</summary>
         public static Dwelling? TickSettlement(Settlement settlement, Map.Map map)
         {
             if (Find.TickManager.TicksGame % RenewalTuning.PassIntervalTicks != 0) return null;
             Dwelling? renewed = TryRenewOne(settlement, map);
-            if (WaitReason(settlement, map) == null)
+            string? wait = WaitReason(settlement, map);
+            int budget = RenewalTuning.MaxUnderway(LivingCitizens(settlement));
+            if (wait == null)
             {
-                int budget = RenewalTuning.MaxUnderway(LivingCitizens(settlement));
                 StructureRenewal.Renew(map, budget, settlement);
                 MaterialLadder.UpgradeStanding(map, budget);
             }
+            // A plank door for a hide flap (hide doors lane) waits on raiders and on beds, not on food: it is an
+            // hour's work and a few logs nobody eats, and a lean town hangs its doors before the cold all the same.
+            if (wait == null || wait == FoodShort) MaterialLadder.ReplaceMakeshiftDoors(map, budget);
             return renewed;
         }
 
@@ -146,6 +152,9 @@ namespace SimWorld.Building
         /// the renewal adds beds to a crowded household (<see cref="AddsBeds"/>); stores, benches and walls wait.</summary>
         public const string BedsShort = "not everyone has a bed";
 
+        /// <summary><see cref="WaitReason"/> when the stores hold too few days of food.</summary>
+        public const string FoodShort = "food is short";
+
         /// <summary>Why renewal is waiting, or null when it may go ahead (§7.4). With <see cref="BedsShort"/> only the
         /// homes that add beds go ahead.</summary>
         public static string? WaitReason(Settlement settlement, Map.Map map)
@@ -153,7 +162,7 @@ namespace SimWorld.Building
             int citizens = LivingCitizens(settlement);
             if (citizens == 0) return "nobody lives here";
             if (map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed).Count < citizens) return BedsShort;
-            if (FoodDays(settlement, map, citizens) < FoodDaysWanted()) return "food is short";
+            if (FoodDays(settlement, map, citizens) < FoodDaysWanted()) return FoodShort;
             if (HostilesOnMap(settlement, map)) return "enemies are on the map";
             return null;
         }

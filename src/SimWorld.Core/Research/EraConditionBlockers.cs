@@ -145,26 +145,140 @@ namespace SimWorld.Research
 
             ThingDef thing = condition.things[0];
             string label = thing.label ?? thing.defName;
-            for (int s = 0; s < context.Settlements.Count; s++)
+            bool ordered = false;
+            for (int s = 0; s < context.Settlements.Count && !ordered; s++)
             {
                 Map.Map map = context.Settlements[s].InteriorMap!;
                 foreach (RecipeDef step in SmeltingInitiative.Plan(map).Keys)
                 {
-                    // The furnaces have a standing order for it: the work is under way.
-                    if (Makes(step, condition.things)) return EraConditionBlocker.None;
+                    // The furnaces have a standing order for it.
+                    if (Makes(step, condition.things)) ordered = true;
                 }
             }
 
+            // Ore before the order: a furnace's bill stands as long as anything wants the metal, and with nine copper
+            // ore in the ledger and a batch taking twenty-five it stood from day 95 to day 180 on seed 102 while the
+            // line read "40 made so far" and named nothing (bronze lane). The work is under way only if a batch can
+            // be made: from what is held, or from a vein a miner can reach.
             List<ThingDef> ores = RawInputs(makers);
-            if (ores.Count > 0 && !AnyReachable(ores, context))
-            {
-                return new EraConditionBlocker(
-                    "no " + Join(ores, " or ") + " lies within the town's reach to make it from", null, "ore");
-            }
+            if (ores.Count > 0 && !AnyBatchInReach(makers, context)) return OreBlocker(ores, context);
+            if (ordered) return EraConditionBlocker.None;
 
             return new EraConditionBlocker(
-                "nothing calls for " + label + ": it is " + condition.verb + " only when arms, armour or a building need it, and none does now",
+                "nothing calls for " + label + ": it is " + condition.verb + " for arms, armour, buildings and the town's own store of it, and none wants more now",
                 UseLever(thing), "demand");
+        }
+
+        /// <summary>Whether some settlement could work one batch of one of <paramref name="makers"/> now or from a
+        /// vein in reach (<see cref="Startable"/>).</summary>
+        private static bool AnyBatchInReach(List<RecipeDef> makers, EraConditionContext context)
+        {
+            for (int s = 0; s < context.Settlements.Count; s++)
+            {
+                Map.Map map = context.Settlements[s].InteriorMap!;
+                for (int r = 0; r < makers.Count; r++)
+                {
+                    if (makers[r].AvailableNow && Startable(map, makers[r], MaterialLadder.ChainDepth)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether one batch of <paramref name="recipe"/> could be worked: each fixed input held, on the map and in the
+        /// ledger, in a batch's worth, or dug from a vein a miner can reach, or smelted in turn by a researched recipe
+        /// that is itself startable. <see cref="MaterialLadder.CanGet"/> counts a single unit as a supply, which is
+        /// right for a bill to stand and wrong for saying the work goes on.
+        /// </summary>
+        private static bool Startable(Map.Map map, RecipeDef recipe, int depth)
+        {
+            if (depth <= 0 || recipe.ingredients == null) return false;
+            World.Settlement? settlement = AI.HuntingInitiative.SettlementFor(map);
+            IReadOnlyList<RecipeDef> all = DefDatabase<RecipeDef>.AllDefsListForReading;
+            for (int g = 0; g < recipe.ingredients.Count; g++)
+            {
+                ThingDef? input = Guild.FixedDefOf(recipe.ingredients[g]);
+                if (input == null) return false;
+                int per = (int)Math.Ceiling(recipe.ingredients[g].count);
+                if (MaterialLadder.OnMap(map, input) + (settlement?.StoreCountOf(input) ?? 0) >= per) continue;
+                if (MaterialLadder.HasReachableVein(map, input)) continue;
+                bool smelted = false;
+                for (int r = 0; r < all.Count && !smelted; r++)
+                {
+                    if (all[r].AvailableNow && MaterialLadder.IsMetallurgy(all[r]) && MaterialLadder.ProductCount(all[r], input) > 0
+                        && Startable(map, all[r], depth - 1))
+                    {
+                        smelted = true;
+                    }
+                }
+                if (!smelted) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The ore line: "no tin or copper ore lies within the town's reach to make it from", or "too little" when some
+        /// is held short of a batch; then, where the town sends caravans for ore (<see cref="Economy.MetalImport"/>)
+        /// and a neighbour has it to sell, whether the town can pay for a batch's worth with its silver, the food
+        /// above what its fields must hold and its spare timber, which is how it pays (<see cref="Economy.MetalImport.Purse"/>). Before Pack animals research, the research that
+        /// lets it send caravans is the lever.
+        /// </summary>
+        private static EraConditionBlocker OreBlocker(List<ThingDef> ores, EraConditionContext context)
+        {
+            bool someHeld = false;
+            for (int s = 0; s < context.Settlements.Count && !someHeld; s++)
+            {
+                Map.Map map = context.Settlements[s].InteriorMap!;
+                for (int i = 0; i < ores.Count; i++)
+                {
+                    if (MaterialLadder.OnMap(map, ores[i]) + context.Settlements[s].StoreCountOf(ores[i]) > 0) someHeld = true;
+                }
+            }
+            string text = someHeld
+                ? "too little " + Join(ores, " or ") + " lies within the town's reach to make a batch of it"
+                : "no " + Join(ores, " or ") + " lies within the town's reach to make it from";
+
+            if (!Economy.MetalImport.CanTrade())
+            {
+                ResearchProjectDef? packAnimals = DefDatabase<ResearchProjectDef>.GetNamedSilentFail("PackAnimals");
+                string? lever = packAnimals == null ? null : packAnimals.LabelCap + " research lets the town send caravans for it";
+                return new EraConditionBlocker(text, lever, "ore");
+            }
+
+            bool sold = false, affordable = false;
+            World.WorldGrid? grid = Find.World?.grid;
+            for (int s = 0; grid != null && s < context.Settlements.Count; s++)
+            {
+                World.Settlement town = context.Settlements[s];
+                Map.Map map = town.InteriorMap!;
+                float purse = Economy.MetalImport.Purse(town, map);
+                for (int i = 0; i < ores.Count; i++)
+                {
+                    if (Economy.MetalImport.CheapestSupplier(grid, town, ores[i], out Economy.TradeRouteAccess route) == null) continue;
+                    sold = true;
+                    float unit = route.UnitCostFor(ores[i]) * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
+                    if (purse >= unit * BatchOf(ores[i])) affordable = true;
+                }
+            }
+            if (sold && !affordable) text += ", and the town has no silver, food or timber to spare to buy a batch from its neighbours";
+            else if (!sold) text += ", and no town within trading reach has it to sell";
+            return new EraConditionBlocker(text, null, "ore");
+        }
+
+        /// <summary>The fewest units of <paramref name="ore"/> a researched recipe takes in one batch.</summary>
+        private static int BatchOf(ThingDef ore)
+        {
+            int batch = int.MaxValue;
+            IReadOnlyList<RecipeDef> all = DefDatabase<RecipeDef>.AllDefsListForReading;
+            for (int r = 0; r < all.Count; r++)
+            {
+                if (!all[r].AvailableNow || !MaterialLadder.IsMetallurgy(all[r]) || all[r].ingredients == null) continue;
+                foreach (IngredientCount ingredient in all[r].ingredients!)
+                {
+                    if (ReferenceEquals(Guild.FixedDefOf(ingredient), ore)) batch = Math.Min(batch, (int)Math.Ceiling(ingredient.count));
+                }
+            }
+            return batch == int.MaxValue ? 1 : batch;
         }
 
         private static bool Makes(RecipeDef recipe, List<ThingDef> things)
@@ -236,28 +350,12 @@ namespace SimWorld.Research
             return raw;
         }
 
-        private static bool AnyReachable(List<ThingDef> ores, EraConditionContext context)
-        {
-            for (int s = 0; s < context.Settlements.Count; s++)
-            {
-                Map.Map map = context.Settlements[s].InteriorMap!;
-                for (int i = 0; i < ores.Count; i++)
-                {
-                    if (MaterialLadder.HasReachableVein(map, ores[i]) || MaterialLadder.OnMap(map, ores[i]) > 0
-                        || context.Settlements[s].StoreCountOf(ores[i]) > 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         /// <summary>
         /// What would give the town a use for <paramref name="thing"/>: the cheapest research that opens arms or
         /// armour made of it, or else a researched building whose cost asks for it. The town makes metal only for
-        /// what needs it (<see cref="MaterialLadder.MetalWanted"/>), so a new use is the lever that starts the
-        /// furnace, and the player holds both: the research focus, and an order to build.
+        /// what needs it and for its own store (<see cref="MaterialLadder.MetalWanted"/>, <see cref="MetalStore"/>), so
+        /// once the store is full a new use is the lever that starts the furnace again, and the player holds both: the
+        /// research focus, and an order to build.
         /// </summary>
         private static string? UseLever(ThingDef thing)
         {

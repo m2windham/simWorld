@@ -30,6 +30,9 @@ namespace SimWorld.Economy
         private List<int> foodCounts = new List<int>();
         private float fromSurplus;
         private int silverPaid;
+        private List<ThingDef> goodsDefs = new List<ThingDef>();
+        private List<int> goodsCounts = new List<int>();
+        private float goodsValue;
         private int orderTick;
         private int arrivalTick;
         private bool delivered;
@@ -69,6 +72,38 @@ namespace SimWorld.Economy
 
         /// <summary>Silver the buyer paid, at the order.</summary>
         public int SilverPaid => silverPaid;
+
+        /// <summary>Goods the buyer paid in kind when its silver did not cover the load, by kind
+        /// (<see cref="GrainPurchase"/>: a council short of coin sold its goods to the seller).</summary>
+        public IEnumerable<(ThingDef def, int count)> GoodsPaid
+        {
+            get
+            {
+                for (int i = 0; i < goodsDefs.Count && i < goodsCounts.Count; i++)
+                {
+                    if (goodsCounts[i] > 0) yield return (goodsDefs[i], goodsCounts[i]);
+                }
+            }
+        }
+
+        /// <summary>What the seller took <see cref="GoodsPaid"/> for, in silver: its own buy price for them.</summary>
+        public float GoodsValue => goodsValue;
+
+        /// <summary>Records <paramref name="count"/> of <paramref name="def"/> paid in kind, worth
+        /// <paramref name="value"/> silver to the seller.</summary>
+        public void AddGoodsPaid(ThingDef def, int count, float value)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            if (count <= 0) return;
+            int i = goodsDefs.IndexOf(def);
+            if (i >= 0) goodsCounts[i] += count;
+            else
+            {
+                goodsDefs.Add(def);
+                goodsCounts.Add(count);
+            }
+            goodsValue += Math.Max(0f, value);
+        }
 
         /// <summary>Nutrition of this load the seller's fields grew for it beyond its own eating (as against grain
         /// out of its barns): what counts against its <see cref="GrainPurchase.SurplusForSale"/> in the window.</summary>
@@ -141,6 +176,15 @@ namespace SimWorld.Economy
             while (foodCounts.Count > foodDefs.Count) foodCounts.RemoveAt(foodCounts.Count - 1);
             Scribe_Values.Look(ref fromSurplus, "fromSurplus");
             Scribe_Values.Look(ref silverPaid, "silverPaid");
+            List<ThingDef>? gDefs = goodsDefs;
+            Scribe_Collections.Look(ref gDefs, "goodsDefs", LookMode.Def);
+            goodsDefs = gDefs ?? new List<ThingDef>();
+            List<int>? gCounts = goodsCounts;
+            Scribe_Collections.Look(ref gCounts, "goodsCounts", LookMode.Value);
+            goodsCounts = gCounts ?? new List<int>();
+            while (goodsDefs.Count > goodsCounts.Count) goodsDefs.RemoveAt(goodsDefs.Count - 1);
+            while (goodsCounts.Count > goodsDefs.Count) goodsCounts.RemoveAt(goodsCounts.Count - 1);
+            Scribe_Values.Look(ref goodsValue, "goodsValue");
             Scribe_Values.Look(ref orderTick, "orderTick");
             Scribe_Values.Look(ref arrivalTick, "arrivalTick");
             Scribe_Values.Look(ref delivered, "delivered");

@@ -29,6 +29,11 @@ namespace SimWorld.Building
         /// <c>GodCommands.SetHeritage</c>.</summary>
         public bool isHeritage;
 
+        /// <summary>The player chose what this was built of (<see cref="Blueprint.stuffChosenByPlayer"/>): the
+        /// settlement does not rebuild it in another stuff of its own accord
+        /// (<see cref="Crafting.MaterialLadder.ReplaceMakeshiftDoors"/>).</summary>
+        public bool stuffChosenByPlayer;
+
         public override void SpawnSetup(Map.Map map, bool respawningAfterLoad)
         {
             if (!respawningAfterLoad && builtTick == UnknownBuiltTick) builtTick = Find.TickManager.TicksGame;
@@ -40,6 +45,7 @@ namespace SimWorld.Building
             base.ExposeData();
             Scribe_Values.Look(ref builtTick, "builtTick", UnknownBuiltTick);
             Scribe_Values.Look(ref isHeritage, "isHeritage", false);
+            Scribe_Values.Look(ref stuffChosenByPlayer, "stuffChosenByPlayer", false);
         }
     }
 }

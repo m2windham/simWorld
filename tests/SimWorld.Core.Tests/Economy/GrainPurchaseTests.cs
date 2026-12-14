@@ -121,9 +121,11 @@ namespace SimWorld.Tests.Economy
             Assert.Equal(paid, barn.StoreCountOf(Silver));
             int units = sent!.Load.Single().count;
             Assert.Equal(20000 - units, barn.StoreCountOf(Rice));
-            // Dearer than the plain buy price over the same road would be.
+            // Dearer than grain's ordinary market price over the same road would be: the dearth premium is paid
+            // (GrainDearthPriceTests pins that a passing trader's markup is not paid on top of it).
             TradeRouteAccess route = TradeRouteUtility.Evaluate(world.grid, town.tile, barn.tile);
-            Assert.True(paid > 1.1f * units * route.UnitCostFor(Rice), "paid " + paid + " for " + units + ": no dearer than an ordinary buy");
+            Assert.True(paid > 1.2f * units * TradeUtility.BaseMarketValue(Rice) * route.PriceMultiplier,
+                "paid " + paid + " for " + units + ": no dearer than the ordinary market price");
             // Not here yet: nothing in the buyer's stores until the carts come.
             Assert.Equal(0f, StoredNutrition(town));
             Assert.True(sent.ArrivalTick - sent.OrderTick >= GenDate.TicksPerDay, "the carts take at least a day");
