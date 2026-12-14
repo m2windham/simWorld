@@ -811,7 +811,8 @@ namespace SimWorld.Crafting
         /// Re-plans not-yet-started wall and door blueprints in <see cref="BestBuildingMetal"/>, when the
         /// settlement has a metal to spare and the blueprint asked for wood. A blueprint holds no material
         /// (delivery makes it a frame first), so changing its stuff costs nothing; a blueprint already in a metal,
-        /// or in stone, is left alone. Returns how many changed. This is how the shared hook reaches the walls and
+        /// or in stone, or in a stuff the player named (<see cref="Blueprint.stuffChosenByPlayer"/>), is left alone.
+        /// Returns how many changed. This is how the shared hook reaches the walls and
         /// doors the construction initiative and the dwellings plan, without editing either.
         /// </summary>
         public static int UpgradeBlueprints(Map.Map map)
@@ -822,6 +823,8 @@ namespace SimWorld.Crafting
             for (int i = 0; i < blueprints.Count; i++)
             {
                 if (!(blueprints[i] is Blueprint bp) || !bp.Spawned) continue;
+                // The stuff the player named is the player's (hide doors lane).
+                if (bp.stuffChosenByPlayer) continue;
                 ThingDef entity = bp.EntityToBuild;
                 if (!ReferenceEquals(entity, ConstructionThingDefOf.Wall) && !ReferenceEquals(entity, MaterialLadderDefOf.Door)) continue;
                 ThingDef? current = bp.stuffToUse ?? GenStuff.DefaultStuffFor(entity);
