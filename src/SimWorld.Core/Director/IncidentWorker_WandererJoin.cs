@@ -152,14 +152,18 @@ namespace SimWorld.Director
             // and bread, found the stores bare and went on, as a parish moved on a stranger likely to fall on its
             // poor rate. It still happened, so the refire timer is spent and the chronicle keeps it.
             float daysPutBy = Economy.TownIntake.DaysPutBy(settlement);
-            // A foraging band in the first age takes them in as it always did; the stores rule starts with farming.
-            float stayChance = Economy.TownIntake.ForagersShare()
+            // Nobody settles where people are starving, in any age (TownIntake.Starving). Otherwise a foraging band in
+            // the first age takes them in as it always did; the stores rule starts with farming.
+            bool starving = Economy.TownIntake.Starving(settlement);
+            float stayChance = starving
+                ? 0f
+                : Economy.TownIntake.ForagersShare()
                 ? 1f
                 : Economy.TownIntake.StayChance(daysPutBy, Economy.TownIntake.CropStanding(settlement));
             LastStayChance = stayChance;
             if (stayRoll >= stayChance)
             {
-                PassThrough(settlement, daysPutBy, parms);
+                PassThrough(settlement, daysPutBy, starving, parms);
                 return true;
             }
 
@@ -273,7 +277,7 @@ namespace SimWorld.Director
         /// who walked on from a town nobody has open is not news anyone could act on. The letter says why, in the
         /// town's own days of food, so an empty granary reads as the reason the town is not growing.
         /// </summary>
-        private void PassThrough(Settlement settlement, float daysPutBy, IncidentParms parms)
+        private void PassThrough(Settlement settlement, float daysPutBy, bool starving, IncidentParms parms)
         {
             PassedThrough++;
             string where = PlaceLabel(settlement);
@@ -282,13 +286,17 @@ namespace SimWorld.Director
                 : ((int)daysPutBy).ToString(CultureInfo.InvariantCulture) + (daysPutBy < 2f ? " day" : " days") + " of food put by";
             parms.location = new Letters.EventLocation(settlement.tile);
             Find.Storyteller.RecordChronicle(
-                "Wanderer: a stranger passed through " + where + " and did not stay, with " + stores + ".").location = parms.location;
+                "Wanderer: a stranger passed through " + where + " and did not stay, with "
+                    + (starving ? "its people starving" : stores) + ".").location = parms.location;
 
             if (Find.God.Attention.FocusedTile != settlement.tile) return;
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter(
                 "A wanderer moves on",
-                $"A wanderer asked after work and bread at {where}, found {stores} and went on down the road. "
-                    + "Strangers settle where food is put by.",
+                starving
+                    ? $"A wanderer asked after work and bread at {where}, found people there going without food altogether "
+                        + "and went on down the road. Nobody settles in a hungry town."
+                    : $"A wanderer asked after work and bread at {where}, found {stores} and went on down the road. "
+                        + "Strangers settle where food is put by.",
                 LetterDefOf.NeutralEvent);
             if (letter != null) letter.location = parms.location;
         }

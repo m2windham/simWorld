@@ -59,13 +59,41 @@ namespace SimWorld.Building
         /// break-even figure grows slower than that figure assumed and the settlement starves while standing
         /// in its own crop. Also covers what the harvest loses to
         /// <c>Director.DifficultyUtility.CropYieldFactor</c> and to a plant cut before it was ripe.
+        /// <para/>No longer what the food field is sized by: <see cref="FarmingInitiative.FieldCellsWantedFor"/> now
+        /// counts the light, the soil and the seasons outright and sows <see cref="NormalSurplus"/> over them. Kept as
+        /// the off-map towns' yield ratio (<c>Economy.SettlementSubsistenceTuning.YieldRatio</c>) and the founding
+        /// test's growing-season need (<c>Sim.Game.FoundingGrowingDaysNeeded</c>), which read it as "a field
+        /// yields this many times its nominal break-even", the same figure on ordinary soil.
         /// </summary>
         public const float FieldSizeMargin = 3f;
 
         /// <summary>
-        /// The most a short growing period may enlarge the field over <see cref="FieldSizeMargin"/>: the margin
-        /// is divided by the share of the year the tile grows in (<see cref="FarmingInitiative.GrowingShareOfYear(Map.Map)"/>),
-        /// and that share is floored at one over this, so a tile that grows for a twelfth or none does not
+        /// How much more than the town eats its field is sown to bring in, in an ordinary year, once the
+        /// ground, the light and the seasons it actually grows under are counted
+        /// (<see cref="FarmingInitiative.RealisedGrowthShare(Map.Map, ThingDef)"/>): half again.
+        /// <para/>
+        /// <b>Real-life analogue.</b> William Allan's "normal surplus" (<i>The African Husbandman</i>, 1965):
+        /// subsistence cultivators everywhere planted more than an average year needs, because the bad year comes
+        /// and a field sown for exactly the mouths starves them in it. A drought that takes a third to a half of
+        /// the crop then still leaves a field of this size near what the town eats, and the store carries the rest.
+        /// <para/>
+        /// It replaces <see cref="FieldSizeMargin"/> as the field's multiplier, because that margin was over the
+        /// crop's growth on perfect ground in full sun, and every bit of it went to what the light and the soil
+        /// take: a plant grows by day only (about half the rate), so on ordinary soil the old field brought in
+        /// half again over the mouths, and on gravel (fertility 0.7) barely what they ate. Measured on seed 99,
+        /// builder, a hot dry gravel plain: the field brought in about 44 nutrition a day against 41.6 eaten, the
+        /// store never rose above five days, and the first drought emptied it for the rest of the run. On
+        /// ordinary soil in a land that grows all year this gives the field the old margin gave; on poorer
+        /// ground or a shorter season it gives the field the ground actually needs. Unsourced as a figure; pinned
+        /// by <c>FarmingNormalSurplusTests</c> as "the field out-grows the mouths by about this much whatever the
+        /// soil", never as the literal.
+        /// </summary>
+        public const float NormalSurplus = 1.5f;
+
+        /// <summary>
+        /// The most a short growing period may enlarge the field: the field is divided by the share of the year
+        /// the tile grows in (<see cref="FarmingInitiative.YearTemperatureShare"/>; before it,
+        /// <see cref="FarmingInitiative.GrowingShareOfYear(Map.Map)"/>), and that share is floored at one over this, so a tile that grows for a twelfth or none does not
         /// want an unbounded field. Unsourced (a RimWorld player sizes fields by eye); pinned by
         /// <c>FarmingSeasonTests</c> as "a shorter growing period wants a bigger field, and not an unbounded one".
         /// </summary>
@@ -325,8 +353,9 @@ namespace SimWorld.Building
         }
 
         /// <summary>
-        /// Cells of field this settlement wants: enough that the crop's own yield per cell per day covers
-        /// what its eaters burn per day, times <see cref="FarmingTuning.FieldSizeMargin"/>. Zero when there
+        /// Cells of field this settlement wants: enough that what a cell of the crop really yields a day, on this
+        /// ground, in this light and these seasons (<see cref="RealisedGrowthShare"/>), covers what its eaters burn
+        /// per day, times <see cref="FarmingTuning.NormalSurplus"/>. Zero when there
         /// is nobody to feed or no crop worth sowing — a settlement with no mouths does not farm.
         /// </summary>
         public static int FieldCellsWantedFor(Settlement? settlement, Map.Map map)
@@ -345,10 +374,49 @@ namespace SimWorld.Building
             if (wantedInHand <= 0f) return 0;
             float burnedPerDay = wantedInHand / HuntingTuning.DaysOfFoodWanted;
 
-            int breakEven = (int)Math.Ceiling(burnedPerDay / perCellPerDay);
+            // What a cell really brings in a day, the year round: the crop's rate on perfect ground in full sun,
+            // times the share of that its ground, its daylight and its seasons allow (RealisedGrowthShare).
+            float realisedPerCellPerDay = perCellPerDay * RealisedGrowthShare(map, crop);
+            if (realisedPerCellPerDay <= 0f) return 0;
+            int breakEven = (int)Math.Ceiling(burnedPerDay / realisedPerCellPerDay);
             // The era's path can keep more ground under the plough, or less (EraPathDef.fieldSizeFactor).
-            return (int)Math.Ceiling(breakEven * FarmingTuning.FieldSizeMargin / GrowingShareOfYear(map)
-                * Find.God.EraPaths.FieldSizeFactor);
+            return (int)Math.Ceiling(breakEven * FarmingTuning.NormalSurplus * Find.God.EraPaths.FieldSizeFactor);
+        }
+
+        /// <summary>
+        /// The share of <paramref name="crop"/>'s growth on perfect ground in full sun that its field on
+        /// <paramref name="map"/> really makes, averaged over the year: the field's mean fertility
+        /// (<see cref="HarvestCalendar.FieldFertility"/>) × the day's light averaged over twenty-four hours
+        /// (<see cref="HarvestCalendar.MeanDaylight"/>; a plant grows by day only) × the temperature factor
+        /// averaged over the twelve twelfths at their seasonal means (<see cref="YearTemperatureShare"/>). The
+        /// same product <see cref="Plant.TickLong"/> grows by and <see cref="HarvestCalendar"/> forecasts with, so
+        /// the field is sized by the growth the harvest will actually see. Weather (a drought, a heat wave) is
+        /// left out: it is what <see cref="FarmingTuning.NormalSurplus"/> is there for.
+        /// </summary>
+        public static float RealisedGrowthShare(Map.Map map, ThingDef crop)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            if (crop == null) throw new ArgumentNullException(nameof(crop));
+            return HarvestCalendar.FieldFertility(map, crop) * HarvestCalendar.MeanDaylight
+                * YearTemperatureShare(Weather.MapClimate.TryResolve(map));
+        }
+
+        /// <summary>
+        /// The temperature growth factor (<see cref="PlantUtility.GrowthRateFactor_Temperature"/>) averaged over the
+        /// year's twelfths at their seasonal means, floored at 1 / <see cref="FarmingTuning.MaxColdFieldFactor"/> as
+        /// <see cref="GrowingShareOfYear(Weather.MapClimate)"/> is, so a tile that barely grows does not want an
+        /// unbounded field. 1 with no climate (no world tile). Where <see cref="GrowingShareOfYear(Weather.MapClimate)"/>
+        /// counts a twelfth as growing or not, this counts how fast: a cool spring grows, slowly.
+        /// </summary>
+        public static float YearTemperatureShare(Weather.MapClimate? climate)
+        {
+            if (climate == null) return 1f;
+            float sum = 0f;
+            for (int t = 0; t < GenDate.TwelfthsPerYear; t++)
+            {
+                sum += PlantUtility.GrowthRateFactor_Temperature(Weather.TwelfthUtility.AverageTemperatureForTwelfth(climate, t));
+            }
+            return Math.Max(sum / GenDate.TwelfthsPerYear, 1f / FarmingTuning.MaxColdFieldFactor);
         }
 
         /// <summary>
