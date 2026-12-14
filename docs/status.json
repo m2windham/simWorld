@@ -2239,6 +2239,11 @@
           "done": true
         },
         {
+          "id": "building.scancosts",
+          "label": "Three more job searches that cost more the later the game (backlog 120), cheaper with the same answers: the shells walk keeps each house's list of shell cells until the house is moved, turned or replaced (ScanCostTests); the field searches walk only ground fertile enough for the crop, kept until the terrain changes (TerrainGrid.Version), and test the cheap conditions of CanSowIn first; the woodlot's regrowth count walks only tree-bearing ground; the rescue scan gathers only the downed; and a cold baby's search for a safe bed (BabySafetyUtility.SafeBedFor) asks each house's warmth and the baby's comfort once per search instead of once per bed (RescueScanTests, BabyBedSearchScanTests). Hands-off seed 99 resumed at day 360 printed byte-identical output for 3 and 20 days, and the 420-day arc of seed 99 was identical outside its timing. At day 360 hands-off: tick 13.7 to 11.6 s per game day; rescue scan 2.14 to 0.98 s, FarmingInitiative 1.29 to 0.60 s, shells 0.28 to 0.11 s.",
+          "done": true
+        },
+        {
           "id": "building.storagecapacity",
           "label": "A later store holds more than an earlier one (StorageStacks stat, Stats_Storage.xml: the hut's 3 stacks up to the automated depot's 40, each form holding more per unit of material). The storage need on a map is counted in stacks against what the stores standing hold (StorageHutNeed.TargetOn), new stores go up in the era's own form, and StructureRenewal renews old stores only while the era's stores hold less than the stock and one store more, taking the spare old ones down. Translation: every form used to count as one hut, so a town kept about forty and renewed every one of them each era (seed 201: 107 of 109 by day 600). The map-less path still builds and counts huts",
           "done": true

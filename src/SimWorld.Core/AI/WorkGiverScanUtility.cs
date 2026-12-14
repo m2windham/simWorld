@@ -70,7 +70,6 @@ namespace SimWorld.AI
             List<long> order = buffers.order;
             try
             {
-                long tpc = SimWorld.Sim.TickProfiler.Begin();
                 foreach (Thing t in scanner.PotentialWorkThingsGlobal(pawn))
                 {
                     if (!t.Spawned || t.Map != map) continue;
@@ -78,7 +77,6 @@ namespace SimWorld.AI
                     order.Add((distSq << 32) | (uint)candidates.Count);
                     candidates.Add(t);
                 }
-                if (tpc != 0L) SimWorld.Sim.TickProfiler.End(SimWorld.Sim.TickProfiler.TypeKey("scan/collect/", scanner.GetType()), tpc);
                 // Nearest first without sorting what the walk never reaches. Most scans take one of the first few
                 // candidates, and a wood-short settlement offers every grown tree on the map: sorting all of them for
                 // every job search was a tenth of a Bronze-age town's tick (tools/bench --suite tickcost). So the

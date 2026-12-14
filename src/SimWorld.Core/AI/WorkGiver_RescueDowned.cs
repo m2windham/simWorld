@@ -65,21 +65,12 @@ namespace SimWorld.AI
             // brought to safety, as RimWorld moves a baby out of a crib whose room is too cold.
             // So is anybody downed in a home the cold has got into (exposure4 lane): BedFor then finds a bed out of
             // the cold, or none and there is no job.
-            long tp = Sim.TickProfiler.Begin();
-            bool settled = patient.InBed() && Building.DwellingUtility.IsOwnHomeBed(patient, patient.CurrentBed()!)
+            if (patient.InBed() && Building.DwellingUtility.IsOwnHomeBed(patient, patient.CurrentBed()!)
                 && !BabySafetyUtility.NeedsMovingForTemperature(patient)
-                && (BabySafetyUtility.IsBabyOnMap(patient) || RestUtility.IsSafeTemperatureBed(patient, patient.CurrentBed()!));
-            Sim.TickProfiler.End(settled ? "rescue/settledYes" : "rescue/settledNo", tp);
-            if (settled) return false;
+                && (BabySafetyUtility.IsBabyOnMap(patient) || RestUtility.IsSafeTemperatureBed(patient, patient.CurrentBed()!))) return false;
             if (!DoctorUtility.IsCaredForBy(pawn, patient)) return false;
-            tp = Sim.TickProfiler.Begin();
-            Thing? bed = BedFor(patient, pawn);
-            Sim.TickProfiler.End(bed == null ? "rescue/bedNull" : "rescue/bedFound", tp);
-            if (bed == null) return false;
-            tp = Sim.TickProfiler.Begin();
-            bool reach = Reachability.CanReach(pawn, patient, PathEndMode);
-            Sim.TickProfiler.End("rescue/reach", tp);
-            if (!reach) return false;
+            if (BedFor(patient, pawn) == null) return false;
+            if (!Reachability.CanReach(pawn, patient, PathEndMode)) return false;
             return pawn.Map!.reservationManager.CanReserve(pawn, patient);
         }
 
@@ -113,37 +104,21 @@ namespace SimWorld.AI
         /// </summary>
         internal static Thing? BedFor(Pawn patient, Pawn rescuer)
         {
-            long tq = Sim.TickProfiler.Begin(); // TEMP-B120
             Thing? home = Building.DwellingUtility.FindDwellingBedFor(patient, rescuer);
-            Sim.TickProfiler.End("bed/dwellingBedFor", tq); // TEMP-B120
             if (!BabySafetyUtility.IsBabyOnMap(patient)) return PatientBedFor(patient, rescuer, home);
 
-            long tn = Sim.TickProfiler.Begin(); // TEMP-B120
-            bool homeSafe = home != null && BabySafetyUtility.IsSafeBedFor(patient, home);
-            Sim.TickProfiler.End("bed/baby/homeSafe", tn); // TEMP-B120
-            if (homeSafe) return home;
-            tn = Sim.TickProfiler.Begin(); // TEMP-B120
-            bool needs = BabySafetyUtility.NeedsMovingForTemperature(patient);
-            Sim.TickProfiler.End(needs ? "bed/baby/needsYes" : "bed/baby/needsNo", tn); // TEMP-B120
-            if (needs)
+            if (home != null && BabySafetyUtility.IsSafeBedFor(patient, home)) return home;
+            if (BabySafetyUtility.NeedsMovingForTemperature(patient))
             {
                 // A safe bed; failing that, the warmest place there is (warmth lane). A cold baby already in a bed is
                 // never carried somewhere no warmer, home included: that was the shuffle between unsafe beds.
-                long tw = Sim.TickProfiler.Begin(); // TEMP-B120
-                Thing? warmer = BabySafetyUtility.SafeBedFor(patient, rescuer);
-                Sim.TickProfiler.End(warmer == null ? "bed/baby/safeNull" : "bed/baby/safeFound", tw); // TEMP-B120
-                tw = Sim.TickProfiler.Begin(); // TEMP-B120
-                warmer ??= BabySafetyUtility.WarmestBedFor(patient, rescuer);
-                Sim.TickProfiler.End("bed/baby/warmest", tw); // TEMP-B120
+                Thing? warmer = BabySafetyUtility.SafeBedFor(patient, rescuer) ?? BabySafetyUtility.WarmestBedFor(patient, rescuer);
                 if (warmer != null || patient.InBed()) return warmer;
             }
             else if (patient.InBed())
             {
                 // Safe where it lies; brought back from a neighbour's house once its family's side is fit for it again.
-                long th = Sim.TickProfiler.Begin(); // TEMP-B120
-                Thing? hc = BabySafetyUtility.HomecomingBedFor(patient, rescuer);
-                Sim.TickProfiler.End("bed/baby/homecoming", th); // TEMP-B120
-                return hc;
+                return BabySafetyUtility.HomecomingBedFor(patient, rescuer);
             }
             // Off the ground: a bed at home, or, with none, the nearest that is nobody's, as before.
             return home ?? RestUtility.FindBedFor(patient, rescuer);

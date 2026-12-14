@@ -541,12 +541,7 @@ namespace SimWorld.Building
                 if (map.zoneManager.AddCell(field, candidate)) added++;
             }
 
-            if (added < budget)
-            {
-                long tpb = Sim.TickProfiler.Begin();
-                GrowFieldBeyondRadialReach(map, field, crop, seed, band, budget - added);
-                Sim.TickProfiler.End("farming/GrowField/beyond", tpb);
-            }
+            if (added < budget) GrowFieldBeyondRadialReach(map, field, crop, seed, band, budget - added);
         }
 
         /// <summary>

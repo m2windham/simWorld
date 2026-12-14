@@ -25,8 +25,6 @@ namespace SimWorld.Building
             Map.Map? map = pawn.Map;
             if (map == null) yield break;
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
-            long tq = Sim.TickProfiler.Begin();
-            Sim.TickProfiler.End("shells/dwellings", tq, dwellings.Count);
             for (int i = 0; i < dwellings.Count; i++)
             {
                 IntVec3[] cells = ShellCells(dwellings[i]);
