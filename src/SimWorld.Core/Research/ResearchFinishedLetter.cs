@@ -48,7 +48,7 @@ namespace SimWorld.Research
             Find.Storyteller.yearReckoning.NoteDiscovery(name, notable);
             if (!notable)
             {
-                Find.Storyteller.seasonDispatch.NoteDiscovery(name);
+                Find.Storyteller.seasonDispatch.NoteDiscovery(name, NoteFor(project));
                 return;
             }
 
@@ -89,6 +89,65 @@ namespace SimWorld.Research
                 else if (unlockable is RecipeDef recipe)
                 {
                     if (!recipe.AvailableNow) continue;
+                    string label = recipe.label ?? recipe.defName;
+                    if (seen.Add(label)) works.Add(label);
+                }
+            }
+        }
+
+        /// <summary>
+        /// What <paramref name="project"/>, finished and opening nothing at once, does, for the season's dispatch
+        /// (<see cref="DiscoveryNote"/>). Read off the project and nothing else, in this order:
+        /// <list type="bullet">
+        /// <item>it names a building, item, house plan or recipe of its own that still waits on other learning:
+        /// a step toward that (<see cref="DiscoveryKind.Step"/>), naming it;</item>
+        /// <item>otherwise its age's learning is not complete without it (on the age's spine, or every project of an
+        /// age that has no spine): it counts toward that age (<see cref="DiscoveryKind.Age"/>);</item>
+        /// <item>otherwise it opens nothing to build or make, now or later (<see cref="DiscoveryKind.Nothing"/>).</item>
+        /// </list>
+        /// Most of the tree is in the last two: a project with no building, recipe or plan of its own is a rung of its
+        /// age's learning or a leaf. The dispatch used to promise each of them a later unlock ("yet"); a letter that
+        /// says what does not happen is worse than one that says less.
+        /// </summary>
+        public static DiscoveryNote NoteFor(ResearchProjectDef project)
+        {
+            var things = new List<string>();
+            var works = new List<string>();
+            WaitingOnMore(project, things, works);
+            if (things.Count + works.Count > 0) return DiscoveryNote.StepToward(things, works);
+            EraDef? era = project.era;
+            if (era != null && !era.IsComplete)
+            {
+                IReadOnlyList<ResearchProjectDef> spine = era.SpineProjects;
+                bool needed = spine.Count == 0;
+                for (int i = 0; !needed && i < spine.Count; i++) needed = spine[i] == project;
+                if (needed) return DiscoveryNote.CountsToward(AgeOf(era));
+            }
+            return DiscoveryNote.OpensNothing;
+        }
+
+        /// <summary>What names <paramref name="project"/> among its research and still waits on other learning:
+        /// the other half of <see cref="OpensNow"/>.</summary>
+        public static void WaitingOnMore(ResearchProjectDef project, List<string> things, List<string> works)
+        {
+            var seen = new HashSet<string>();
+            foreach (IResearchUnlockable unlockable in project.UnlockedDefs)
+            {
+                if (unlockable is ThingDef thing)
+                {
+                    if (thing.IsResearchFinished) continue;
+                    string label = thing.label ?? thing.defName;
+                    if (seen.Add(label)) things.Add(label);
+                }
+                else if (unlockable is SimWorld.Building.DwellingDef dwelling)
+                {
+                    if (dwelling.IsResearchFinished) continue;
+                    string label = dwelling.label ?? dwelling.defName;
+                    if (seen.Add(label)) things.Add(label);
+                }
+                else if (unlockable is RecipeDef recipe)
+                {
+                    if (recipe.AvailableNow) continue;
                     string label = recipe.label ?? recipe.defName;
                     if (seen.Add(label)) works.Add(label);
                 }

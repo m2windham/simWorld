@@ -30,8 +30,9 @@ namespace SimWorld.Crafting
     /// <item>stone blocks a stonecutter's table standing on the map can cut from chunks lying there or banked
     /// (<see cref="StonecutterInitiative"/> keeps the bills), the stone with the most to spare first.</item>
     /// </list>
-    /// With neither, the answer is wood as before: there is nothing better to wait on. Benches only: what a house's
-    /// door or bed is made of belongs to the dwelling planner, which has its own answer for treeless land.
+    /// With neither, the answer is wood as before: there is nothing better to wait on. A house's bed is the dwelling
+    /// planner's (<see cref="Building.HideBedding"/>). A door has no list above: when its wood cannot come it is hung
+    /// in a hide or a mat the town holds (<see cref="MakeshiftStuff"/>, backlog 113), and otherwise waits on wood.
     ///
     /// <para/><b>The research bench is one</b> (backlog 115). On seed 99 its blueprint waited on logs from day 1, so
     /// the first age learned nothing at a bench for 190 days and its house plan stayed out of reach. A band on a
@@ -44,14 +45,20 @@ namespace SimWorld.Crafting
     {
         /// <summary>
         /// The stuff <paramref name="def"/> should be laid in instead of <paramref name="fallback"/> on
-        /// <paramref name="map"/>, or null to keep the fallback: when <paramref name="def"/> is not a work bench,
-        /// the fallback is not wood, or the wood can still come (<see cref="WoodCanCome"/>).
+        /// <paramref name="map"/>, or null to keep the fallback: when <paramref name="def"/> is neither a work bench
+        /// nor a def with a makeshift stuff (a door, <see cref="MakeshiftStuff"/>), the fallback is not wood, or the
+        /// wood can still come (<see cref="WoodCanCome"/>). A door takes only its makeshift stuff the town holds
+        /// (<see cref="MakeshiftStuff.HeldFor"/>).
         /// </summary>
         public static ThingDef? InsteadOf(Map.Map map, ThingDef def, ThingDef fallback)
         {
             if (map == null || def == null || fallback == null) return null;
-            if (!ReferenceEquals(fallback, StuffDefOf.WoodLog) || !IsWorkBench(def)) return null;
+            if (!ReferenceEquals(fallback, StuffDefOf.WoodLog)) return null;
+            bool bench = IsWorkBench(def);
+            if (!bench && !MakeshiftStuff.HasAny(def)) return null;
             if (WoodCanCome(map, def)) return null;
+            // A door is hung in a hide or a mat the town holds (backlog 113); a bench goes on below.
+            if (!bench) return MakeshiftStuff.HeldFor(map, def);
 
             Settlement? settlement = AI.HuntingInitiative.SettlementFor(map);
             int need = def.costStuffCount;

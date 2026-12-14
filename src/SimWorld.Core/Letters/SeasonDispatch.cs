@@ -11,7 +11,7 @@ namespace SimWorld.Letters
     /// <summary>
     /// What a season brought, in one letter at the season's turn (simWorld's own; RimWorld sends a letter per
     /// event and has no digest). Routine news that would otherwise be a letter of its own collects here: a
-    /// research project that opens nothing the town can use yet (<see cref="Research.ResearchFinishedLetter"/>)
+    /// research project that opens nothing the town can use at once (<see cref="Research.ResearchFinishedLetter"/>)
     /// and a spell of weather that ended without costing anything (<see cref="Conditions.GameCondition.End"/>).
     /// The season's tally (born, died, newcomers, raids met) is read off the chronicle, never kept twice.
     ///
@@ -41,11 +41,17 @@ namespace SimWorld.Letters
         private int raids;
 
         private List<string> discoveries = new List<string>();
+
+        /// <summary>What each of <see cref="discoveries"/> does, by index (<see cref="DiscoveryNote"/>).</summary>
+        private List<DiscoveryNote> discoveryNotes = new List<DiscoveryNote>();
         private List<string> weather = new List<string>();
         private List<string> deadlyWeather = new List<string>();
 
         /// <summary>Research finished this season that opened nothing on its own, by label.</summary>
         public IReadOnlyList<string> Discoveries => discoveries;
+
+        /// <summary>What each of <see cref="Discoveries"/> does, in the same order.</summary>
+        public IReadOnlyList<DiscoveryNote> DiscoveryNotes => discoveryNotes;
 
         /// <summary>Weather that ended this season without a letter of its own.</summary>
         public IReadOnlyList<string> Weather => weather;
@@ -53,10 +59,17 @@ namespace SimWorld.Letters
         /// <summary>Weather that ended this season having killed some of our people, each with its dead.</summary>
         public IReadOnlyList<string> DeadlyWeather => deadlyWeather;
 
-        /// <summary>A project that opened nothing the town can use yet; it goes in this season's dispatch.</summary>
-        public void NoteDiscovery(string label)
+        /// <summary>A project that opened nothing the town can use at once; it goes in this season's dispatch,
+        /// claiming nothing about what it does.</summary>
+        public void NoteDiscovery(string label) => NoteDiscovery(label, DiscoveryNote.None);
+
+        /// <summary>A project that opened nothing the town can use at once, with what it does
+        /// (<see cref="Research.ResearchFinishedLetter.NoteFor"/>): the dispatch says that and no more.</summary>
+        public void NoteDiscovery(string label, DiscoveryNote note)
         {
-            if (!string.IsNullOrEmpty(label)) discoveries.Add(label);
+            if (string.IsNullOrEmpty(label)) return;
+            discoveries.Add(label);
+            discoveryNotes.Add(note);
         }
 
         /// <summary>A spell of weather that ended and cost nothing worth its own letter ("a heat wave of 3 days").</summary>
@@ -104,6 +117,7 @@ namespace SimWorld.Letters
             deathsAtSeasonStart = storyteller.deaths.Total;
             births = newcomers = raids = 0;
             discoveries.Clear();
+            discoveryNotes.Clear();
             weather.Clear();
             deadlyWeather.Clear();
         }
@@ -141,7 +155,7 @@ namespace SimWorld.Letters
 
         private Letter? SendDispatch(Season ended, int yearNumber, SeasonTally tally)
         {
-            string? text = DispatchText(discoveries, weather, tally, deadlyWeather);
+            string? text = DispatchText(discoveries, weather, tally, deadlyWeather, discoveryNotes);
             if (text == null) return null;
             string label = SeasonName(ended) + " dispatch, year " + yearNumber.ToString(CultureInfo.InvariantCulture);
             return Find.LetterStack?.ReceiveLetter(label, text, CalendarLetterDefOf.SeasonDispatch);
@@ -150,16 +164,12 @@ namespace SimWorld.Letters
         /// <summary>The dispatch's text, or null when the season held nothing to tell. Tally first, so a reader
         /// who stops after one line knows how the season went.</summary>
         public static string? DispatchText(IReadOnlyList<string> discoveries, IReadOnlyList<string> weather, SeasonTally tally,
-            IReadOnlyList<string>? deadlyWeather = null)
+            IReadOnlyList<string>? deadlyWeather = null, IReadOnlyList<DiscoveryNote>? notes = null)
         {
             var parts = new List<string>();
             string? count = tally.Sentence();
             if (count != null) parts.Add(count);
-            if (discoveries.Count > 0)
-            {
-                parts.Add("The scholars worked out " + ListOf(discoveries, 4)
-                    + (discoveries.Count == 1 ? ", which opens nothing new to build or make yet." : ", none of which opens anything new to build or make yet."));
-            }
+            if (discoveries.Count > 0) parts.Add(DiscoveriesText(discoveries, notes));
             // Weather that killed is told with its dead, and only the rest is said to have done no lasting harm.
             bool deadly = deadlyWeather != null && deadlyWeather.Count > 0;
             if (deadly)
@@ -174,6 +184,101 @@ namespace SimWorld.Letters
             }
             if (parts.Count == 0) return null;
             return string.Join(" ", parts);
+        }
+
+        /// <summary>
+        /// The season's learning, saying of each project only what it does (<see cref="DiscoveryNote"/>):
+        /// "The scholars worked out Hunting and Storytelling, which counted toward the learning of the Sticks and
+        /// stones age." A project is said to be a step toward something only when it names that thing itself and the
+        /// thing still waited on other learning when it finished; one that opens nothing ever is said to open nothing,
+        /// with no "yet"; one whose note is not known is named and nothing more. What a step or an age's learning
+        /// was is told in the past, because the season may have moved past it by the time the dispatch is read (the
+        /// age's learning completed, the thing opened by a later project, each with its own letter). The old line promised every one of them a later
+        /// unlock ("opens nothing new to build or make yet"), and most never had one (backlog 124).
+        /// </summary>
+        public static string DiscoveriesText(IReadOnlyList<string> discoveries, IReadOnlyList<DiscoveryNote>? notes)
+        {
+            var steps = new List<string>();
+            var stepThings = new List<string>();
+            var stepWorks = new List<string>();
+            var ages = new List<string>();
+            var byAge = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var nothing = new List<string>();
+            int unknown = 0;
+            for (int i = 0; i < discoveries.Count; i++)
+            {
+                DiscoveryNote note = notes != null && i < notes.Count ? notes[i] : DiscoveryNote.None;
+                string name = discoveries[i];
+                switch (note.Kind)
+                {
+                    case DiscoveryKind.Step:
+                        steps.Add(name);
+                        foreach (string t in note.Things) if (!stepThings.Contains(t)) stepThings.Add(t);
+                        foreach (string w in note.Works) if (!stepWorks.Contains(w)) stepWorks.Add(w);
+                        break;
+                    case DiscoveryKind.Age when note.Detail.Length > 0:
+                        if (!byAge.TryGetValue(note.Detail, out List<string>? names))
+                        {
+                            names = new List<string>();
+                            byAge[note.Detail] = names;
+                            ages.Add(note.Detail);
+                        }
+                        names.Add(name);
+                        break;
+                    case DiscoveryKind.Nothing:
+                        nothing.Add(name);
+                        break;
+                    default:
+                        unknown++;
+                        break;
+                }
+            }
+
+            string lead = "The scholars worked out " + ListOf(discoveries, 4);
+            bool oneKind = unknown == 0
+                && (steps.Count == discoveries.Count || nothing.Count == discoveries.Count
+                    || (ages.Count == 1 && byAge[ages[0]].Count == discoveries.Count));
+            if (oneKind)
+            {
+                int n = discoveries.Count;
+                if (steps.Count == n) return lead + (n == 1 ? ", a step toward " : ", steps toward ") + Targets(stepThings, stepWorks) + ".";
+                if (nothing.Count == n) return lead + (n == 1 ? ", which opens nothing new to build or make." : ", none of which opens anything new to build or make.");
+                return lead + ", which counted toward the learning of the " + ages[0] + ".";
+            }
+
+            var sentences = new List<string> { lead + "." };
+            if (steps.Count > 0)
+            {
+                sentences.Add(ListOf(steps, 3) + (steps.Count == 1 ? " was a step toward " : " were steps toward ")
+                    + Targets(stepThings, stepWorks) + ".");
+            }
+            if (ages.Count > 0)
+            {
+                var clauses = new List<string>(ages.Count);
+                for (int i = 0; i < ages.Count; i++)
+                {
+                    List<string> names = byAge[ages[i]];
+                    clauses.Add(ListOf(names, 3) + " counted toward the learning of the " + ages[i]);
+                }
+                sentences.Add(string.Join("; ", clauses) + ".");
+            }
+            if (nothing.Count > 0)
+            {
+                sentences.Add(ListOf(nothing, 3) + (nothing.Count == 1 ? " opens" : " open") + " nothing new to build or make.");
+            }
+            return string.Join(" ", sentences);
+        }
+
+        /// <summary>"the kiln and loom", "new work (tailor a shirt)". Told in the past ("was a step toward"), as
+        /// every line of the dispatch is: a thing the step went toward may have opened later in the same season, with
+        /// its own letter, and a present-tense "still waits on more learning" would then be false by the time the
+        /// dispatch is read.</summary>
+        private static string Targets(List<string> things, List<string> works)
+        {
+            var bits = new List<string>(2);
+            if (things.Count > 0) bits.Add("the " + ListOf(things, 3));
+            if (works.Count > 0) bits.Add("new work (" + ListOf(works, 2) + ")");
+            return string.Join(" and ", bits);
         }
 
         /// <summary>"a, b and c", or "a, b, c, d and 3 more" past <paramref name="max"/>.</summary>
@@ -241,6 +346,22 @@ namespace SimWorld.Letters
             List<string>? d = discoveries;
             Scribe_Collections.Look(ref d, "discoveries", LookMode.Value);
             discoveries = d ?? new List<string>();
+            // What each discovery does, as two lists by index. Absent from a save made before they were kept: every
+            // discovery is then named and nothing is claimed about it.
+            List<string>? kinds = Scribe.mode == LoadSaveMode.Saving ? discoveryNotes.ConvertAll(n => n.KindKey) : null;
+            List<string>? details = Scribe.mode == LoadSaveMode.Saving ? discoveryNotes.ConvertAll(n => n.Detail) : null;
+            Scribe_Collections.Look(ref kinds, "discoveryKinds", LookMode.Value);
+            Scribe_Collections.Look(ref details, "discoveryDetails", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                discoveryNotes = new List<DiscoveryNote>(discoveries.Count);
+                for (int i = 0; i < discoveries.Count; i++)
+                {
+                    string? kind = kinds != null && i < kinds.Count ? kinds[i] : null;
+                    string? detail = details != null && i < details.Count ? details[i] : null;
+                    discoveryNotes.Add(DiscoveryNote.FromSaved(kind, detail));
+                }
+            }
             List<string>? w = weather;
             Scribe_Collections.Look(ref w, "weather", LookMode.Value);
             weather = w ?? new List<string>();

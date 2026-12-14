@@ -20,6 +20,15 @@ namespace SimWorld.Research
         private bool currentChosenByPlayer;
         private int pickOpenUntilTick = -1;
 
+        /// <summary>The project a research focus named that could not be started when it was named, which
+        /// <see cref="currentProj"/> works toward one prerequisite at a time (<see cref="FocusOn"/>); null when
+        /// the focus could be studied straight away, or when there is none.</summary>
+        private ResearchProjectDef? focusGoal;
+
+        /// <summary>Whether <see cref="focusGoal"/> is the player's own pick rather than an edict's: every step on
+        /// the way to it is then theirs too (<see cref="CurrentChosenByPlayer"/>).</summary>
+        private bool focusGoalByPlayer;
+
         /// <summary>The tick the last project finished (a scenario's grant included), or -1 before any has: the
         /// start of the span <see cref="pointsSinceFinish"/> was earned over. Lane L7.</summary>
         private int lastFinishTick = -1;
@@ -70,8 +79,9 @@ namespace SimWorld.Research
         /// </summary>
         public event Action<EraDef?, EraDef>? EraReached;
 
-        /// <summary>The project being studied. Setting it directly (the agenda, an edict's focus) marks it as not
-        /// the player's own pick; <see cref="SetProjectByPlayer"/> is the player's route.</summary>
+        /// <summary>The project being studied. Setting it directly (the agenda) marks it as not the player's own
+        /// pick and drops any goal it was a step toward; <see cref="SetProjectByPlayer"/> is the player's route and
+        /// <see cref="FocusOn"/> a focus's.</summary>
         public ResearchProjectDef? CurrentProj
         {
             get => currentProj;
@@ -79,7 +89,53 @@ namespace SimWorld.Research
             {
                 currentProj = value;
                 currentChosenByPlayer = false;
+                focusGoal = null;
+                focusGoalByPlayer = false;
             }
+        }
+
+        /// <summary>
+        /// The project a research focus named and the town is still learning its way to, while
+        /// <see cref="CurrentProj"/> is one of the prerequisites it needs first; null when the focus is being
+        /// studied itself, or when there is no such goal. See <see cref="FocusOn"/>.
+        /// </summary>
+        public ResearchProjectDef? FocusGoal => focusGoal;
+
+        /// <summary>
+        /// Points the town's study at <paramref name="goal"/>, routed through what it needs first: the goal itself
+        /// when it can be started now, otherwise the first step on the way to it (<see cref="ResearchRoute.NextStepToward"/>),
+        /// with the goal kept so that each finished step is followed by the next and the goal comes last. Progress on
+        /// whatever was current before is kept, as it always is. Returns the project now being studied, or null when
+        /// the goal is already finished or nothing on its way can be started (nothing then changes).
+        /// <para/>
+        /// Real learning runs this way: a band told to build pit houses learns to work timber first. The order is
+        /// never refused, only taken in the order it can be carried out (<c>GodManager.Activate</c> for an edict's
+        /// focus, <c>GodCommands.SetResearchProject</c> for the player's own pick).
+        /// </summary>
+        public ResearchProjectDef? FocusOn(ResearchProjectDef goal, bool byPlayer)
+        {
+            if (goal == null) throw new ArgumentNullException(nameof(goal));
+            ResearchProjectDef? step = ResearchRoute.NextStepToward(goal);
+            if (step == null) return null;
+            currentProj = step;
+            currentChosenByPlayer = byPlayer;
+            focusGoal = step == goal ? null : goal;
+            focusGoalByPlayer = focusGoal != null && byPlayer;
+            if (byPlayer) pickOpenUntilTick = -1;
+            return step;
+        }
+
+        /// <summary>After <see cref="currentProj"/> has been cleared by a finish: the next step toward
+        /// <see cref="focusGoal"/>, or the goal itself, when there is one left. False (and the goal dropped) when
+        /// the goal is done or nothing on its way can be started, so the agenda picks up as before.</summary>
+        private bool ContinueTowardFocus()
+        {
+            if (focusGoal == null) return false;
+            ResearchProjectDef goal = focusGoal;
+            bool byPlayer = focusGoalByPlayer;
+            focusGoal = null;
+            focusGoalByPlayer = false;
+            return currentProj == null && FocusOn(goal, byPlayer) != null;
         }
 
         /// <summary>Whether <see cref="CurrentProj"/> is one the player named (<c>GodCommands.SetResearchProject</c>),
@@ -98,7 +154,19 @@ namespace SimWorld.Research
         /// pick window. Validation is the caller's (<c>GodCommands.SetResearchProject</c>).</summary>
         public void SetProjectByPlayer(ResearchProjectDef def)
         {
-            currentProj = def ?? throw new ArgumentNullException(nameof(def));
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            // Confirming the step already being studied keeps the goal it leads to, which becomes the player's;
+            // naming anything else replaces the goal with the new pick.
+            if (def != currentProj || focusGoal == null)
+            {
+                focusGoal = null;
+                focusGoalByPlayer = false;
+            }
+            else
+            {
+                focusGoalByPlayer = true;
+            }
+            currentProj = def;
             currentChosenByPlayer = true;
             pickOpenUntilTick = -1;
         }
@@ -197,13 +265,17 @@ namespace SimWorld.Research
                 currentProj = null;
                 currentChosenByPlayer = false;
             }
+            // A step toward a focus's goal: the next step, or the goal, follows at once. The goal was the player's
+            // (or an edict's) decision, so there is no pick to put to them.
+            bool continuing = wasCurrent && ContinueTowardFocus();
+            if (focusGoal != null && IsFinished(focusGoal)) focusGoal = null;
             Notify_ResearchProjectFinished(def);
             ProjectFinished?.Invoke(def);
             bool eraTurned = TryAdvanceEra() || CurrentEra != eraBefore;
             // After the era check, so a crossing is announced against the authored ladder before anything is
             // minted past its end (research.endless).
             EnsureSomethingToResearch();
-            if (wasCurrent && PickWorthAsking(eraTurned))
+            if (wasCurrent && !continuing && PickWorthAsking(eraTurned))
             {
                 pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
             }
@@ -404,7 +476,13 @@ namespace SimWorld.Research
         {
             if (def == null) throw new ArgumentNullException(nameof(def));
             progress[def] = def.baseCost;
-            if (currentProj == def) currentProj = null;
+            if (currentProj == def)
+            {
+                currentProj = null;
+                currentChosenByPlayer = false;
+                ContinueTowardFocus();
+            }
+            if (focusGoal != null && IsFinished(focusGoal)) focusGoal = null;
             AdvanceEraForSetup();
             AdvanceTechLevelToEra();
         }
@@ -518,6 +596,9 @@ namespace SimWorld.Research
             // Absent from a save made before the pick was tracked: nobody's pick, no window open.
             Scribe_Values.Look(ref currentChosenByPlayer, "currentChosenByPlayer", false);
             Scribe_Values.Look(ref pickOpenUntilTick, "pickOpenUntilTick", -1);
+            // Absent from a save made before a focus could be routed: no goal, the current project stands alone.
+            ExposeProjectRef(ref focusGoal, "focusGoal");
+            Scribe_Values.Look(ref focusGoalByPlayer, "focusGoalByPlayer", false);
             // Absent from a save made before the pace was kept: no pace, so the next pick is asked.
             Scribe_Values.Look(ref lastFinishTick, "lastFinishTick", -1);
             Scribe_Values.Look(ref pointsSinceFinish, "pointsSinceFinish", 0f);

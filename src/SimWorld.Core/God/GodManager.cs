@@ -208,8 +208,8 @@ namespace SimWorld.God
 
         /// <summary>
         /// Activates <paramref name="def"/>: refuses per <see cref="CanActivate"/>, otherwise applies its
-        /// declarative fields (sets <see cref="EdictDef.researchFocus"/> as the current project, when it isn't
-        /// already finished), calls its worker's <see cref="EdictWorker.Notify_Activated"/>, and records the
+        /// declarative fields (points research at <see cref="EdictDef.researchFocus"/>, when it isn't already
+        /// finished, through whatever it still needs first: <see cref="ResearchManager.FocusOn"/>), calls its worker's <see cref="EdictWorker.Notify_Activated"/>, and records the
         /// Chronicle line. The think-tree push (<see cref="EdictDef.prioritizedWork"/>) and the mood
         /// consequence (<see cref="EdictDef.moodThought"/>) need no activation-time step at all — both read
         /// <see cref="IsActive"/> live (<c>SimWorld.AI.JobGiver_Edicts</c> and
@@ -231,9 +231,12 @@ namespace SimWorld.God
             issuedAtTick[def.defName] = Find.TickManager.TicksGame;
             RebuildInForce();
 
+            // Routed through what the focus needs first (ResearchManager.FocusOn): "raise the roofs" names Pit
+            // dwellings, and a band that has not learned Woodworking learns that first rather than framing houses
+            // it cannot yet shape the timber for.
             if (def.researchFocus != null && !Find.ResearchManager.IsFinished(def.researchFocus))
             {
-                Find.ResearchManager.CurrentProj = def.researchFocus;
+                Find.ResearchManager.FocusOn(def.researchFocus, byPlayer: false);
             }
 
             def.Worker.Notify_Activated();

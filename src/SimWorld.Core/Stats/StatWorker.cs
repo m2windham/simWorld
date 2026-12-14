@@ -100,6 +100,8 @@ namespace SimWorld.Stats
                 if (num > 0f)
                 {
                     num *= stuffProps.statFactors.GetStatFactorFromList(stat);
+                    // A door hung as a hide flap is a worse door (backlog 113).
+                    num *= MakeshiftStuff.StatFactor(req.Def, req.StuffDef, stat);
                 }
                 num += stuffProps.statOffsets.GetStatOffsetFromList(stat);
             }

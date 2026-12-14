@@ -53,12 +53,26 @@
     </statBases>
     <!-- Made from stuff, as RimWorld's Door is; the categories are the Wall's. costStuffCount 4 is a simWorld
          rate; RimWorld 25 (recalled from its Buildings_Structure.xml, not checked against the file from here).
-         4 is what the door cost before it was made from stuff: see the Bed below for why these rates. -->
+         4 is what the door cost before it was made from stuff: see the Bed below for why these rates.
+         Leathery and Fabric (backlog 113): not RimWorld's. A hide flap or a woven mat, what real pit houses, earth
+         lodges and the tents of peoples without timber hung in their doorways. Makeshift: a settlement hangs one only
+         when no wood can come to the door (Crafting.MakeshiftStuff); on a map with trees to fell its doors stay wood.
+         makeshiftStatFactors: a flap stops the wind, not a raider. 0.25 is not sourced (a wooden door has 0.65 of
+         the def's hit points, by wood's own factor); the tests pin a hide door below a wooden one, not this value. -->
     <stuffCategories>
       <li>Metallic</li>
       <li>Woody</li>
       <li>Stony</li>
+      <li>Leathery</li>
+      <li>Fabric</li>
     </stuffCategories>
+    <makeshiftStuffCategories>
+      <li>Leathery</li>
+      <li>Fabric</li>
+    </makeshiftStuffCategories>
+    <makeshiftStatFactors>
+      <MaxHitPoints>0.25</MaxHitPoints>
+    </makeshiftStatFactors>
     <costStuffCount>4</costStuffCount>
   </ThingDef>
 

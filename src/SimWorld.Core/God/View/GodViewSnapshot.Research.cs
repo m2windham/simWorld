@@ -63,9 +63,10 @@ namespace SimWorld.God.View
 
         public bool IsFinished { get; }
 
-        /// <summary>Not finished, and every visible and hidden prerequisite is — the same test
-        /// <see cref="GodCommands.SetResearchProject"/> refuses against, so a view can never offer a pick the
-        /// command would then refuse.</summary>
+        /// <summary>Not finished, and every visible and hidden prerequisite is: it would be studied the moment it
+        /// is named. A project that is not finished but cannot start now can still be named
+        /// (<see cref="GodCommands.SetResearchProject"/>): the scholars then learn what it is
+        /// <see cref="LockedBehind"/> first and come to it after (<see cref="ResearchOverview.FocusGoalDefName"/>).</summary>
         public bool CanStartNow { get; }
 
         /// <summary>0-1, meaningless past 1 (see <see cref="ResearchManager.ProgressPercent"/>).</summary>
@@ -147,8 +148,10 @@ namespace SimWorld.God.View
         internal ResearchOverview(
             string? currentProjectDefName, float currentProjectProgressPercent,
             IReadOnlyList<ResearchProjectOption> projects,
-            bool chosenByPlayer, int? researchPickTicksLeft, string? suggestedProjectDefName)
+            bool chosenByPlayer, int? researchPickTicksLeft, string? suggestedProjectDefName,
+            string? focusGoalDefName = null)
         {
+            FocusGoalDefName = focusGoalDefName;
             CurrentProjectDefName = currentProjectDefName;
             CurrentProjectProgressPercent = currentProjectProgressPercent;
             Projects = projects;
@@ -163,6 +166,11 @@ namespace SimWorld.God.View
 
         /// <summary>0-1, or 0 when nothing is current.</summary>
         public float CurrentProjectProgressPercent { get; }
+
+        /// <summary>The project a research focus named that the current one is a step toward
+        /// (<see cref="ResearchManager.FocusGoal"/>): "Pit dwellings" while the scholars learn the Woodworking it needs
+        /// first. Null when the current project is the focus itself, or there is none.</summary>
+        public string? FocusGoalDefName { get; }
 
         /// <summary>Every loaded project — current, available, finished, and locked alike — so a host can
         /// draw the whole tree from one read rather than asking three different questions.</summary>
@@ -221,7 +229,7 @@ namespace SimWorld.God.View
 
             return new ResearchOverview(
                 current?.defName, current == null ? 0f : manager.ProgressPercent(current), projects,
-                manager.CurrentChosenByPlayer, pickLeft, suggested);
+                manager.CurrentChosenByPlayer, pickLeft, suggested, manager.FocusGoal?.defName);
         }
     }
 

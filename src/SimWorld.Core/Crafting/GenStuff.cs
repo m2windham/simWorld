@@ -39,7 +39,8 @@ namespace SimWorld.Crafting
         /// <see cref="DefaultStuffFor"/> when a whole one's worth of that lies on the map, else the first other
         /// stuff it can be made of that does (the default chain's order, then load order), else the default
         /// anyway, so a settlement short of everything still asks for wood and goes to chop it, unless it is a work
-        /// bench and no wood can come, when it is laid in what the town can get (<see cref="ObtainableStuff"/>).
+        /// bench or has a makeshift stuff and no wood can come, when it is laid in what the town can get
+        /// (<see cref="ObtainableStuff"/>, <see cref="MakeshiftStuff"/>). A makeshift stuff is taken only then.
         /// Null when the def is not made from stuff.
         /// <para/>
         /// Not a RimWorld method: RimWorld's player picks the stuff in the architect menu, which offers only
@@ -55,16 +56,19 @@ namespace SimWorld.Crafting
             if (HasOnMap(map, def, fallback)) return fallback;
 
             ThingDef[] chain = { StuffDefOf.WoodLog, StuffDefOf.Steel, StuffDefOf.BlocksGranite, StuffDefOf.Cloth };
+            // A makeshift stuff (a door's hide flap) is never taken while anything better can be: only below, when
+            // no wood can come (backlog 113, MakeshiftStuff).
             foreach (ThingDef stuff in chain)
             {
-                if (CanMake(stuff, def) && HasOnMap(map, def, stuff)) return stuff;
+                if (CanMake(stuff, def) && !MakeshiftStuff.IsMakeshift(stuff, def) && HasOnMap(map, def, stuff)) return stuff;
             }
             IReadOnlyList<ThingDef> all = DefDatabase<ThingDef>.AllDefsListForReading;
             for (int i = 0; i < all.Count; i++)
             {
-                if (CanMake(all[i], def) && HasOnMap(map, def, all[i])) return all[i];
+                if (CanMake(all[i], def) && !MakeshiftStuff.IsMakeshift(all[i], def) && HasOnMap(map, def, all[i])) return all[i];
             }
-            // A bench on a map with no wood to come is laid in what the town can get instead (backlog 125).
+            // A bench on a map with no wood to come is laid in what the town can get instead (backlog 125), and a
+            // door hung in the hides or mats the town holds (backlog 113).
             return ObtainableStuff.InsteadOf(map, def, fallback) ?? fallback;
         }
 

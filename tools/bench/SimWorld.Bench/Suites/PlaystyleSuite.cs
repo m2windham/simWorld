@@ -236,6 +236,13 @@ namespace SimWorld.Bench.Suites
                     profiledFrom = day;
                 }
                 SimWorld.Sim.TickProfiler.End("bench/day", benchDay);
+                // --save-at, as the arc does: the game at the end of that day, for --suite resume (a late-game profile from
+                // a save, backlog 120). Saving reads the game and changes nothing in it.
+                if (opt.SaveAtDay > 0 && day == opt.SaveAtDay && opt.SavePath != null)
+                {
+                    Scribe.SaveToFile(game, "game", opt.SavePath);
+                    Console.WriteLine("saved day " + day + " to " + opt.SavePath);
+                }
                 if (pop == 0)
                 {
                     Console.WriteLine("t d" + day + " EXTINCT: the settlement is gone.");

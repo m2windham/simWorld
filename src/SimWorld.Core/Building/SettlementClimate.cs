@@ -258,11 +258,27 @@ namespace SimWorld.Building
         /// hard frost (exposure4 lane: given that promise, two babies with no house were carried there at -20 C outside
         /// and froze at 5 C indoors). A dormitory bed is safe when its air is, as RimWorld judges every bed.
         /// </summary>
-        public static bool WillWarm(Map.Map map, Thing bed)
+        public static bool WillWarm(Map.Map map, Thing bed) => WillWarm(map, bed, DwellingUtility.DwellingOfBed(bed), null);
+
+        /// <summary>
+        /// <see cref="WillWarm(Map.Map, Thing)"/> for a bed whose house the caller has already found
+        /// (<see cref="DwellingUtility.DwellingOfBed"/>), remembering in <paramref name="houses"/> what it learns of each
+        /// house: whether it is finished, and if so whether it warms its beds, which is the same for every bed in it. A
+        /// search over every bed on the map asks about the same few houses again and again with nothing changing
+        /// between the asks, so the answer is the one the bed-by-bed asks give (backlog 120: a cold baby's search for a
+        /// safe bed walked every part of every house once per bed, on every carer's every job search). Value null:
+        /// unfinished, and decided room by room. Only for the length of one search.
+        /// </summary>
+        internal static bool WillWarm(Map.Map map, Thing bed, Dwelling? house, Dictionary<Dwelling, bool?>? houses)
         {
-            Dwelling? house = DwellingUtility.DwellingOfBed(bed);
             if (house == null || house.beingDemolished || house.householdId == Pawn_RelationsTracker.None) return false;
-            if (house.IsComplete(map)) return HasFueledHearth(map, house) || SettlementPower.HeatsHouse(map, house);
+            bool? whole;
+            if (houses == null || !houses.TryGetValue(house, out whole))
+            {
+                whole = house.IsComplete(map) ? HasFueledHearth(map, house) || SettlementPower.HeatsHouse(map, house) : (bool?)null;
+                houses?.Add(house, whole);
+            }
+            if (whole.HasValue) return whole.Value;
             // A damaged house warms a bed only in a sealed room with a fuelled hearth of its own (TendDamaged).
             RoomGroup? room = map.roomTracker.RoomAt(AI.BedUtility.GetSleepingSlotPos(bed))?.Group;
             return room != null && !room.UsesOutdoorTemperature && HasFueledHearth(map, house, room);

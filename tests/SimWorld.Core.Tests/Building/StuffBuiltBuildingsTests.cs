@@ -42,7 +42,8 @@ namespace SimWorld.Tests.Building
             Assert.True(def.MadeFromStuff, defName + " is made from stuff");
             Assert.True(def.costStuffCount > 0, defName + " has a stuff cost");
             foreach (ThingDef stuff in new[] { Wood, Steel, Granite }) Assert.True(GenStuff.CanMake(stuff, def));
-            Assert.False(GenStuff.CanMake(Def("Cloth"), def));
+            // Cloth is never a building's stuff, but as a door's woven mat where no wood can come (backlog 113).
+            Assert.True(!GenStuff.CanMake(Def("Cloth"), def) || MakeshiftStuff.IsMakeshift(Def("Cloth"), def));
 
             // Nothing but its stuff: the old costList wood is gone, so a granite one costs no wood at all.
             Assert.Equal(new[] { (Wood, def.costStuffCount) }, def.CostListAdjusted(null).Select(e => (e.thingDef, e.count)));

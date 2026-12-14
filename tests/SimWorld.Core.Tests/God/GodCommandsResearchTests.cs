@@ -89,19 +89,22 @@ namespace SimWorld.Tests.God
         }
 
         [Fact]
-        public void Refuses_a_project_whose_prerequisites_are_genuinely_unmet()
+        public void A_project_whose_prerequisites_are_unmet_is_routed_through_them_not_refused()
         {
-            // Agriculture (Agrarian) requires StoneTools (SticksAndStones), unfinished on a fresh civilization
-            // — CanStartNow decides this, not GodCommands re-deriving prerequisite logic of its own.
+            // Agriculture (Agrarian) requires StoneTools (SticksAndStones), unfinished on a fresh civilization.
+            // Naming it is honoured the way real learning runs: the scholars learn Stone tools first, with
+            // Agriculture kept as the goal (ResearchManager.FocusOn); which step comes first is ResearchRoute's,
+            // not re-derived here. It used to be refused as "locked behind Stone tools".
             ResearchProjectDef agriculture = Project("Agriculture");
             Assert.False(agriculture.CanStartNow);
 
             GodCommandResult result = GodCommands.SetResearchProject("Agriculture");
 
-            Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
-            Assert.Contains("locked behind", result.Reason);
+            Assert.Equal(GodCommandOutcome.Done, result.Outcome);
             Assert.Contains("Stone tools", result.Reason);
-            Assert.Null(Find.ResearchManager.CurrentProj);
+            Assert.Equal(Project("StoneTools"), Find.ResearchManager.CurrentProj);
+            Assert.Equal(agriculture, Find.ResearchManager.FocusGoal);
+            Assert.True(Find.ResearchManager.CurrentChosenByPlayer);
         }
 
         [Fact]
@@ -319,19 +322,30 @@ namespace SimWorld.Tests.God
         public void The_research_overview_agrees_with_the_command_about_what_can_be_set()
         {
             // The view can never offer a pick the command would then refuse, the same guarantee GodViewTests
-            // pins between EdictOption.Availability and GodManager.CanActivate.
+            // pins between EdictOption.Availability and GodManager.CanActivate. Only a finished project is
+            // refused; one that cannot start now is studied by way of what it needs, and for every project in the
+            // shipped tree there is such a way from a fresh band.
             ResearchOverview overview = GodViewSnapshot.Capture().Research;
 
             foreach (ResearchProjectOption option in overview.Projects)
             {
                 GodCommandResult result = GodCommands.SetResearchProject(option.DefName);
+                if (option.IsFinished)
+                {
+                    Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
+                    continue;
+                }
+                Assert.True(result.Outcome == GodCommandOutcome.Done || result.Outcome == GodCommandOutcome.NoChange,
+                    option.DefName + ": " + result.Reason);
+                ResearchProjectDef current = Assert.IsType<ResearchProjectDef>(Find.ResearchManager.CurrentProj);
+                Assert.True(current.CanStartNow, option.DefName + " routed to " + current.defName);
                 if (option.CanStartNow)
                 {
-                    Assert.True(result.Outcome == GodCommandOutcome.Done || result.Outcome == GodCommandOutcome.NoChange);
+                    Assert.Equal(option.DefName, current.defName);
                 }
                 else
                 {
-                    Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
+                    Assert.Equal(option.DefName, Find.ResearchManager.FocusGoal?.defName);
                 }
             }
         }
