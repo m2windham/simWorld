@@ -213,6 +213,206 @@ namespace SimWorld.Tests.AI
             Assert.Contains("needs doing", mild);
         }
 
+        // ---- play: the same rule for recreation and the idle wander (ChildColdPlay) ----
+
+        private static JoyGiver Giver(string defName) => DefDatabase<JoyGiverDef>.GetNamed(defName).Worker;
+
+        /// <summary>Inside the house, or in its doorway: a door has no air of its own and is read, as a wall is,
+        /// from the warm room beside it (<see cref="ChildColdWork.AirAtWorkPlace"/>).</summary>
+        private static bool Indoors(IntVec3 cell) => House.ContractedBy(1).Contains(cell) || cell == DoorCell;
+
+        /// <summary>A 40 by 40 map in a frost, with a warm house on it.</summary>
+        private static CoreMap WarmHouseInFrost(Pawn probe, out Room room)
+        {
+            var map = new CoreMap(40, 40, SimWorld.Map.TerrainDefOf.Soil);
+            map.outdoorTemperature = Frost(probe);
+            room = BuildHouse(map);
+            room.Group.temperature = Mild(probe);
+            return map;
+        }
+
+        private static Pawn SixYearOld()
+        {
+            Pawn probe = NewHuman("Probe");
+            probe.ageTracker.DebugSetAge(6f);
+            return probe;
+        }
+
+        /// <summary>
+        /// Before: a child kept off outdoor work still went for its walks across the frozen yard, as the adult
+        /// beside it does (the walk picks any cell within twenty, and a small house is a sliver of that). After:
+        /// every walk the child takes in a frost ends indoors, and the adult's do not change.
+        /// </summary>
+        [Fact]
+        public void In_a_frost_a_child_walks_about_indoors_and_an_adult_still_walks_out()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn child = Spawn(map, new IntVec3(12, 0, 12), "Child", 6f);
+            Pawn adult = Spawn(map, new IntVec3(14, 0, 14), "Adult", 30f);
+            JoyGiver walk = Giver("GoForWalk");
+
+            int childOut = 0, adultOut = 0, childWalks = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                Job? c = walk.TryGiveJob(child);
+                if (c != null)
+                {
+                    childWalks++;
+                    if (!Indoors(c.targetA.Cell)) childOut++;
+                }
+                Job? a = walk.TryGiveJob(adult);
+                if (a != null && !Indoors(a.targetA.Cell)) adultOut++;
+            }
+            Assert.Equal(40, childWalks);
+            Assert.Equal(0, childOut);
+            Assert.True(adultOut > 20, "the adult walked out only " + adultOut + " times of 40");
+        }
+
+        [Fact]
+        public void In_a_frost_a_child_does_not_lie_out_under_the_sky_but_an_adult_does()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn child = Spawn(map, new IntVec3(12, 0, 12), "Child", 6f);
+            Pawn adult = Spawn(map, new IntVec3(14, 0, 14), "Adult", 30f);
+            JoyGiver sky = Giver("Skygaze");
+
+            for (int i = 0; i < 10; i++) Assert.Null(sky.TryGiveJob(child));
+            int adultJobs = 0;
+            for (int i = 0; i < 10; i++) if (sky.TryGiveJob(adult) != null) adultJobs++;
+            Assert.True(adultJobs > 0);
+        }
+
+        /// <summary>The nearest grown-up is out in the yard beyond the wall; the child sits with the one by the fire.</summary>
+        [Fact]
+        public void In_a_frost_a_child_sits_with_somebody_indoors_not_with_whoever_is_nearest_outside()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn child = Spawn(map, new IntVec3(11, 0, 11), "Child", 6f);
+            Pawn yard = Spawn(map, new IntVec3(11, 0, 8), "Yard", 30f);
+            Pawn hearth = Spawn(map, new IntVec3(15, 0, 15), "Hearth", 30f);
+            JoyGiver social = Giver("SocialRelax");
+
+            // Mild: the nearest grown-up, the one in the yard, as before.
+            map.outdoorTemperature = Mild(probe);
+            Assert.Same(yard, social.TryGiveJob(child)?.targetA.Thing);
+
+            map.outdoorTemperature = Frost(probe);
+            int sat = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                Job? job = social.TryGiveJob(child);
+                if (job == null) continue;
+                sat++;
+                Assert.Same(hearth, job.targetA.Thing);
+                Assert.True(Indoors(job.targetB.Cell));
+            }
+            Assert.True(sat > 0);
+        }
+
+        [Fact]
+        public void In_a_frost_an_idle_child_wanders_indoors()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn child = Spawn(map, new IntVec3(12, 0, 12), "Child", 6f);
+            var wander = new JobGiver_WanderAnywhere();
+
+            int wanders = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                ThinkResult r = wander.TryIssueJobPackage(child);
+                if (!r.IsValid) continue;
+                wanders++;
+                Assert.True(Indoors(r.Job!.targetA.Cell), "wandered out to " + r.Job.targetA.Cell);
+            }
+            Assert.True(wanders > 30, "an indoor child found somewhere to wander only " + wanders + " times of 40");
+        }
+
+        /// <summary>A child caught outside when the frost comes is called in: its play and its wander head for the
+        /// warm house, not further into the cold.</summary>
+        [Fact]
+        public void A_child_out_in_the_frost_is_called_in_to_play()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn child = Spawn(map, new IntVec3(3, 0, 3), "Child", 6f);
+
+            Job? walk = Giver("GoForWalk").TryGiveJob(child);
+            Assert.NotNull(walk);
+            Assert.True(Indoors(walk!.targetA.Cell));
+            ThinkResult wander = new JobGiver_WanderAnywhere().TryIssueJobPackage(child);
+            Assert.True(wander.IsValid);
+            Assert.True(Indoors(wander.Job!.targetA.Cell));
+        }
+
+        /// <summary>The recreation tier itself, with nobody else about: a child kept in still gets its break, so
+        /// the need does not run down for the length of the cold spell.</summary>
+        [Fact]
+        public void A_child_kept_in_alone_still_gets_its_recreation_indoors()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn child = Spawn(map, new IntVec3(12, 0, 12), "Child", 6f);
+            Assert.NotNull(child.needs.joy);
+            child.needs.joy!.CurLevel = 0f;
+            var getJoy = new JobGiver_GetJoy();
+
+            for (int i = 0; i < 10; i++)
+            {
+                ThinkResult r = getJoy.TryIssueJobPackage(child);
+                Assert.True(r.IsValid);
+                Assert.True(Indoors(r.Job!.targetA.Cell));
+            }
+        }
+
+        /// <summary>With nowhere warm to be called in to, keeping the child from the cold would keep it from
+        /// everything and spare it nothing: it plays as before.</summary>
+        [Fact]
+        public void With_no_warm_shelter_a_child_still_plays()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = OpenYard(Frost(probe));
+            Pawn child = Spawn(map, new IntVec3(12, 0, 12), "Child", 6f);
+
+            Assert.True(ChildColdWork.KeptInFromTheCold(child));
+            Assert.Equal(ChildColdWork.NoLimit, ChildColdPlay.ColdestPlayAir(child));
+            Assert.NotNull(Giver("GoForWalk").TryGiveJob(child));
+        }
+
+        /// <summary>A child dressed for the weather plays out: the safe minimum counts what it wears.</summary>
+        [Fact]
+        public void A_child_in_a_parka_plays_out_in_a_frost_that_keeps_a_bare_child_in()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn bare = Spawn(map, new IntVec3(12, 0, 12), "Bare", 6f);
+            Pawn dressed = Spawn(map, new IntVec3(14, 0, 14), "Dressed", 6f);
+            dressed.apparel.Wear((ThingWithComps)ThingMaker.MakeThing(Def("Apparel_Parka"), Def("Cloth")));
+
+            Assert.True(ChildColdPlay.ColdestPlayAir(dressed) < map.outdoorTemperature);
+            Assert.True(ChildColdPlay.ColdestPlayAir(bare) > map.outdoorTemperature);
+            int dressedOut = 0;
+            JoyGiver walk = Giver("GoForWalk");
+            for (int i = 0; i < 20; i++)
+            {
+                Job? j = walk.TryGiveJob(dressed);
+                if (j != null && !Indoors(j.targetA.Cell)) dressedOut++;
+            }
+            Assert.True(dressedOut > 10, "the dressed child walked out only " + dressedOut + " times of 20");
+        }
+
+        [Fact]
+        public void A_teenager_still_walks_out_in_the_frost()
+        {
+            Pawn probe = SixYearOld();
+            CoreMap map = WarmHouseInFrost(probe, out _);
+            Pawn teen = Spawn(map, new IntVec3(12, 0, 12), "Teen", 15f);
+            Assert.Equal(ChildColdWork.NoLimit, ChildColdPlay.ColdestPlayAir(teen));
+        }
+
         private sealed class OneThingScanner : WorkGiver_Scanner
         {
             public Thing? Offered;
