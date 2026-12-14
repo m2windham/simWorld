@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Irrigated ground (irrig lane): sand that a dug channel waters (Farming.IrrigationWorks). RimWorld has no
+    irrigation; this is the port's answer to the Agrarian research Irrigation ("Channeled water turns dry ground
+    into farmland"), which before this lane unlocked nothing.
+
+    Real-world blueprint: the farmers of Mesopotamia, Egypt and the Indus made dry ground farmland by leading water
+    to it, and the land they watered lay beside the channels and went back to desert when the water stopped. Desert
+    sand bears almost nothing because it is dry, not because it is barren.
+
+    Fertility 0.8 is this port's own and NOT sourced. What is argued is the ordering: above dry stony ground (0.7,
+    which gets no water here), below river soil (1.0), because sand holds water and dung poorly against silt. Tests
+    pin "sand < irrigated ground < soil" and "the crops can be sown in it", not 0.8.
+
+    underTerrain names the ground it is made from and goes back to when no channel waters it
+    (IrrigationWorks.Water reads it both ways). Not layerable: nothing is laid over it that should remember it.
+  -->
+
+  <TerrainDef>
+    <defName>IrrigatedSand</defName>
+    <label>irrigated ground</label>
+    <description>Sand watered from a dug channel. It bears crops while the channel carries water, and dries back to sand when it stops.</description>
+    <pathCost>0</pathCost>
+    <fertility>0.8</fertility>
+    <underTerrain>Sand</underTerrain>
+    <affordances>
+      <li>Light</li>
+      <li>Medium</li>
+      <li>Heavy</li>
+      <li>GrowSoil</li>
+      <li>Diggable</li>
+    </affordances>
+  </TerrainDef>
+
+</Defs>

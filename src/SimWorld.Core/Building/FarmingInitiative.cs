@@ -226,6 +226,10 @@ namespace SimWorld.Building
             prof = Sim.TickProfiler.Begin();
             int wanted = FieldCellsWantedFor(settlement, map);
             Sim.TickProfiler.End("farming/FieldCellsWantedFor", prof);
+            // Irrigation (once an hour): water what the channels reach, and dig more while the field is short of ground.
+            prof = Sim.TickProfiler.Begin();
+            Farming.IrrigationWorks.TickPass(map, settlement, wanted);
+            Sim.TickProfiler.End("farming/Irrigation", prof);
             if (wanted <= 0) return;
 
             // An edict breaking new ground (Break the sod) sizes the field up and sows it whatever the store holds.
