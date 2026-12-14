@@ -211,6 +211,28 @@ namespace SimWorld.Tests.Economy
             Assert.Contains("not worth the carting", text);
         }
 
+        /// <summary>Day 179 as it should have gone: a town with no silver and only stone buys nothing from a neighbour too
+        /// far off to want it, keeps its stone, and the forecast says why.</summary>
+        [Fact]
+        public void A_town_with_only_stone_buys_nothing_from_afar_and_the_forecast_says_its_stone_is_not_worth_the_carting()
+        {
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Learn("PackAnimals");
+            Settlement barn = Add(world, "Whitemoor", TooFarForStone(world, 0));
+            barn.AddStore(Rice, 200000);
+            town.AddStore(Def("BlocksLimestone"), 200);
+            town.AddStore(Def("BlocksSandstone"), 200);
+
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Dearth(42)));
+            Assert.Equal(200, town.StoreCountOf(Def("BlocksLimestone")));
+            Assert.Equal(0, barn.StoreCountOf(Def("BlocksSandstone")));
+            string? line = GrainPurchase.LeverLine(town, 42 * PersonDay);
+            output.WriteLine(line ?? "(null)");
+            Assert.NotNull(line);
+            Assert.Contains("no neighbour would take its limestone blocks and sandstone blocks", line);
+            Assert.Contains("not worth the carting", line);
+        }
+
         /// <summary>A neighbour next door takes the stone, at a discount, and the letter says the stone went cheap and
         /// does not say anything was refused.</summary>
         [Fact]

@@ -794,7 +794,16 @@ namespace SimWorld.Economy
             {
                 if (nearest == null || route.PriceMultiplier < nearest.Value.PriceMultiplier) nearest = route;
             }
-            if (purse.Value(nearest) <= 0f) return null;
+            if (purse.Value(nearest) <= 0f)
+            {
+                // Nothing a neighbour would take: say so when it holds goods they refuse, or goods it keeps back.
+                if (sellers.Count == 0) return null;
+                string nothing = "The town has no silver";
+                List<ThingDef> refusedAll = RefusedByAll(purse, sellers.ConvertAll(s => s.route));
+                if (refusedAll.Count > 0) nothing += ", and no neighbour would take its " + DefNames(refusedAll) + ": not worth the carting";
+                if (purse.KeptHeld.Count > 0 && !purse.Extremity) nothing += KeptWords(purse.KeptHeld, refusedAll.Count > 0 ? ". It" : ", and it");
+                return refusedAll.Count > 0 || (purse.KeptHeld.Count > 0 && !purse.Extremity) ? nothing + "." : null;
+            }
             string has = "The town has " + Holding(purse.SilverLeft, purse.GoodsLeft(nearest));
             if (!MetalImport.CanTrade()) return has + ", but no pack animals to bring grain from its neighbours.";
             if (world == null) return null;
@@ -809,16 +818,18 @@ namespace SimWorld.Economy
                         + " of the town's eating from its neighbours, too little to send carts for.";
                     List<ThingDef> refused = RefusedByAll(Purse.Of(buyer, map), sellers.ConvertAll(s => s.route));
                     if (refused.Count > 0) line += " No neighbour would take its " + DefNames(refused) + ": not worth the carting.";
-                    if (purse.KeptHeld.Count > 0 && !purse.Extremity)
-                    {
-                        line += " It keeps back " + Counted(purse.KeptHeld) + " for its own use, and parts with "
-                            + (purse.KeptHeld.Count == 1 ? "it" : "them") + " only if its people are close to starving to death.";
-                    }
+                    if (purse.KeptHeld.Count > 0 && !purse.Extremity) line += KeptWords(purse.KeptHeld, " It") + ".";
                     return line;
                 }
             }
             return null;
         }
+
+        /// <summary>What the town keeps back, after <paramref name="lead"/>: " It keeps back 5 tin for its own use, and
+        /// parts with it only if its people are close to starving to death" (no closing stop).</summary>
+        private static string KeptWords(List<(ThingDef def, int count)> kept, string lead) =>
+            lead + " keeps back " + Counted(kept) + " for its own use, and parts with " + (kept.Count == 1 ? "it" : "them")
+            + " only if its people are close to starving to death";
 
         /// <summary>The town's means in words: "332 silver", "332 silver and goods a neighbour would take for 95
         /// more", or "goods a neighbour would take for 95 silver".</summary>
