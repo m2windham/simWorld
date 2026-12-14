@@ -103,8 +103,8 @@ namespace SimWorld.God
         /// </summary>
         public Offices.OfficeDef? requiredOffice;
 
-        /// <summary>Set as <see cref="Research.ResearchManager.CurrentProj"/> on activation, when not already
-        /// finished. Optional: not every edict directs research.</summary>
+        /// <summary>Studied from activation on, when not already finished, through whatever it still needs first
+        /// (<see cref="Research.ResearchManager.FocusOn"/>). Optional: not every edict directs research.</summary>
         public ResearchProjectDef? researchFocus;
 
         /// <summary>Runtime worker; defaults to the base class, which does only the declarative work described

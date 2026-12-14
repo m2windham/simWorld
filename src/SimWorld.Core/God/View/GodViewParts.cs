@@ -399,6 +399,21 @@ namespace SimWorld.God.View
             return lines;
         }
 
+        /// <summary>"Research turns to Pit dwellings.", or, while it still needs something first, "Research turns to
+        /// Pit dwellings, starting with Woodworking, which it needs first.": what <see cref="GodManager.Activate"/>
+        /// will do (<see cref="Research.ResearchManager.FocusOn"/>), so the line never promises the goal is studied
+        /// first when it cannot be.</summary>
+        internal static string ResearchFocusLine(Research.ResearchProjectDef focus)
+        {
+            string line = "Research turns to " + focus.LabelCap;
+            if (!focus.IsFinished && !focus.CanStartNow)
+            {
+                Research.ResearchProjectDef? step = Research.ResearchRoute.NextStepToward(focus);
+                if (step != null) line += ", starting with " + step.LabelCap + ", which it needs first";
+            }
+            return line + ".";
+        }
+
         /// <summary>The <see cref="EffectLines"/> for <paramref name="def"/>: the one place the lines are built.</summary>
         internal static List<EdictEffect> EffectLinesOf(EdictDef def)
         {
@@ -450,7 +465,7 @@ namespace SimWorld.God.View
             if (def.workerClass == typeof(EdictWorker_ExemptMinors))
                 lines.Add(new EdictEffect("Children are spared it.", EdictEffectKind.SparesChildren, EffectSide.Gain, null, null));
             if (def.researchFocus != null)
-                lines.Add(new EdictEffect("Research turns to " + def.researchFocus.LabelCap + ".", EdictEffectKind.ResearchFocus, EffectSide.Neutral, null, def.researchFocus.defName));
+                lines.Add(new EdictEffect(ResearchFocusLine(def.researchFocus), EdictEffectKind.ResearchFocus, EffectSide.Neutral, null, def.researchFocus.defName));
             float moodWhile = MoodOf(def.moodThought);
             if (moodWhile != 0f)
                 lines.Add(new EdictEffect("Mood " + Signed(moodWhile) + " while in force.", EdictEffectKind.Mood, SideOf(moodWhile), moodWhile, def.moodThought?.defName));
