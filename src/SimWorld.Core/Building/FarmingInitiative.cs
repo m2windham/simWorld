@@ -100,6 +100,13 @@ namespace SimWorld.Building
         public const float MaxColdFieldFactor = 3f;
 
         /// <summary>
+        /// Passes of <see cref="IntervalTicks"/> between two looks at whether the food field must give ground to a
+        /// crop field that has none (<see cref="FarmingInitiative.YieldGroundToOtherCrops"/>): ten, a few times a
+        /// day. A woodlot or a cotton plot is not urgent by the hour, and the look reads each crop's demand again.
+        /// </summary>
+        public const int YieldGroundEveryPasses = 10;
+
+        /// <summary>
         /// How far past its own size an edict that breaks ground (<c>EdictDef.fieldSizeFactor</c>) breaks it by
         /// the time it lapses, as a multiple of that size (see <c>FarmingInitiative.EdictBreakAllowance</c>).
         /// Unsourced (RimWorld has no edicts): twice the edict's field, pinned by
@@ -198,6 +205,13 @@ namespace SimWorld.Building
             // Non-food crops (cotton for cloth, ...) keep fields of their own, each sized by its CropDemandDef.
             prof = Sim.TickProfiler.Begin();
             Farming.CropDemandFields.Run(map, settlement);
+            // Where the food field already holds every cell those crops could take, it gives them the ground they
+            // are short of, and they claim it at once, before the food field's own pass below can take it back.
+            if (Find.TickManager.TicksGame % (FarmingTuning.IntervalTicks * FarmingTuning.YieldGroundEveryPasses) == 0
+                && YieldGroundToOtherCrops(map, settlement) > 0)
+            {
+                Farming.CropDemandFields.Run(map, settlement);
+            }
             Sim.TickProfiler.End("farming/CropDemandFields", prof);
             prof = Sim.TickProfiler.Begin();
             int wanted = FieldCellsWantedFor(settlement, map);
@@ -252,6 +266,111 @@ namespace SimWorld.Building
             {
                 GrowField(map, field, crop, Math.Min(allowed - field.CellCount, FarmingTuning.MaxCellsPerPass));
             }
+        }
+
+        /// <summary>
+        /// Gives the other crop fields (<see cref="Farming.CropDemandDef"/>: the tree farm, cotton, comfrey) ground out
+        /// of the food field when they are short of what they want and no ground of their own is left on the map. The
+        /// cells nearest the food field's far edge go first. Returns how many cells the other fields can now take.
+        /// <para/>
+        /// <b>Why.</b> The food field grows first and wherever it can; on a map with little arable ground it takes all
+        /// of it before a tree farm is wanted, and nothing ever gave any back. Measured on builder seed 99, a desert
+        /// with 1,355 cells of gravel and the rest sand: sown for its normal surplus the food field held 1,205 of them
+        /// by day 60, the tree farm (wanted from day 1) never had a cell, no wood was ever grown, three wooden beds
+        /// waited for wood for a hundred and twenty days, and the houses they stood in never finished, so the first
+        /// age's ask of roofs stalled at 15%. A real village turned a strip of its grain land into a woodlot or a flax
+        /// plot when it needed one; the food field gives a few cells of its surplus the same way.
+        /// <para/>
+        /// A cell is given only when the crop could stand there once it is (<see cref="CanSowIn"/> and the crop's own
+        /// <see cref="Farming.CropDemandWorker.AllowsCell"/>, which for trees wants its eight neighbours clear): the
+        /// cell leaves the food field alone when that is enough, and with its food-field neighbours when the crop wants
+        /// room around it, all going back if that is still not enough. Neighbours left bare are the food field's again
+        /// on its next pass. Never the field's first cell,
+        /// which its growth spirals from.
+        /// </summary>
+        public static int YieldGroundToOtherCrops(Map.Map map, Settlement? settlement)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            Zone_Growing? food = FieldOf(map);
+            if (food == null || food.CellCount <= 1) return 0;
+
+            var defs = new List<Farming.CropDemandDef>(DefDatabase<Farming.CropDemandDef>.AllDefsListForReading);
+            defs.Sort((a, b) => string.CompareOrdinal(a.defName, b.defName));
+            int given = 0;
+            for (int d = 0; d < defs.Count; d++)
+            {
+                Farming.CropDemandDef def = defs[d];
+                ThingDef crop = def.crop;
+                if (crop?.plant == null || !crop.IsResearchFinished) continue;
+                int wanted = def.Worker.CellsWanted(map, settlement);
+                Zone_Growing? field = Farming.CropDemandFields.FieldOf(map, def.fieldLabel);
+                int shortBy = wanted - (field?.CellCount ?? 0);
+                if (shortBy <= 0 || AnyGroundFor(map, def)) continue;
+                given += GiveGround(map, food, def, shortBy);
+            }
+            return given;
+        }
+
+        /// <summary>Whether any cell outside every zone would take <paramref name="def"/>'s crop now.</summary>
+        private static bool AnyGroundFor(Map.Map map, Farming.CropDemandDef def)
+        {
+            int[] ground = SowableGround(map, def.crop);
+            for (int k = 0; k < ground.Length; k++)
+            {
+                IntVec3 cell = map.cellIndices.IndexToCell(ground[k]);
+                if (!CanSowIn(map, cell, def.crop)) continue;
+                if (map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(cell))) continue;
+                if (def.Worker.AllowsCell(map, cell)) return true;
+            }
+            return false;
+        }
+
+        private static int GiveGround(Map.Map map, Zone_Growing food, Farming.CropDemandDef def, int cells)
+        {
+            IntVec3 first = food.Cells[0];
+            IntVec3? band = SettlementReach.BandCell(map);
+            int given = 0;
+            int tries = Math.Max(16, cells * 4);
+            var taken = new List<IntVec3>(9);
+            // From the far edge in: the cells added last lie furthest from where the field began.
+            var order = new List<IntVec3>(food.Cells);
+            for (int i = order.Count - 1; i > 0 && given < cells && tries > 0; i--)
+            {
+                IntVec3 c = order[i];
+                if (!ReferenceEquals(map.zoneManager.ZoneAt(c), food)) continue; // given already, with a neighbour
+                if (!(map.terrainGrid.TerrainAt(c).fertility >= def.crop.plant!.sowMinFertility)) continue;
+                tries--;
+
+                // The cell alone first; with its food-field neighbours only for a crop that wants room around it.
+                taken.Clear();
+                taken.Add(c);
+                if (TryGive(map, food, def, band, taken)) { given++; continue; }
+                bool touchesFirst = false;
+                foreach (IntVec3 n in GenAdj.CellsAdjacent8Way(c))
+                {
+                    if (!GenGrid.InBounds(n, map) || !ReferenceEquals(map.zoneManager.ZoneAt(n), food)) continue;
+                    if (n == first) touchesFirst = true;
+                    taken.Add(n);
+                }
+                if (touchesFirst || taken.Count == 1) continue;
+                if (TryGive(map, food, def, band, taken)) given++;
+            }
+            return given;
+        }
+
+        /// <summary>Takes <paramref name="taken"/> out of the food field and keeps them out if the first of them
+        /// would then take <paramref name="def"/>'s crop; otherwise puts them all back. Whether it kept them.</summary>
+        private static bool TryGive(Map.Map map, Zone_Growing food, Farming.CropDemandDef def, IntVec3? band, List<IntVec3> taken)
+        {
+            IntVec3 c = taken[0];
+            for (int t = 0; t < taken.Count; t++) map.zoneManager.RemoveCell(food, taken[t]);
+            bool fits = CanSowIn(map, c, def.crop)
+                && SettlementReach.CanReach(map, band, c)
+                && !(map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(c)))
+                && def.Worker.AllowsCell(map, c);
+            if (fits) return true;
+            for (int t = 0; t < taken.Count; t++) map.zoneManager.AddCell(food, taken[t]);
+            return false;
         }
 
         /// <summary>
