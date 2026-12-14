@@ -234,5 +234,91 @@ namespace SimWorld.Tests.Building
                 if (crop.plant != null) Assert.True(yes > 0 && no > 0, name + ": " + yes + " yes, " + no + " no");
             }
         }
+
+        // ----------------------------------------------------------------------------------------------------------
+        // Ground kept until the terrain changes: the fields' walk of the map, and the wild's count of tree ground.
+        // ----------------------------------------------------------------------------------------------------------
+
+        /// <summary>The kept list holds exactly the cells whose ground alone would take the crop, so every cell the old
+        /// whole-map walk could have found is on it and nothing it walks is new.</summary>
+        private static void AssertSowableGroundIsTheGround(CoreMap map, ThingDef crop)
+        {
+            var kept = new HashSet<int>(FarmingInitiative.SowableGround(map, crop));
+            for (int i = 0; i < map.cellIndices.NumGridCells; i++)
+            {
+                IntVec3 c = map.cellIndices.IndexToCell(i);
+                TerrainDef ground = map.terrainGrid.TerrainAt(c);
+                Assert.Equal(!ground.IsWater && ground.fertility >= crop.plant!.sowMinFertility, kept.Contains(i));
+                if (FarmingInitiative.CanSowIn(map, c, crop)) Assert.Contains(i, kept);
+            }
+        }
+
+        [Fact]
+        public void The_sowable_ground_is_every_cell_a_crop_could_take_and_follows_the_terrain()
+        {
+            CoreMap map = Farmland();
+            ThingDef rice = Def("Plant_Rice");
+            ThingDef poplar = Def("Plant_TreePoplar");
+            AssertSowableGroundIsTheGround(map, rice);
+            AssertSowableGroundIsTheGround(map, poplar);
+
+            // Sand made rich, soil flooded, and a floor's under layer lifted: the next reading follows each of them.
+            var sand = new IntVec3(4, 0, 15);
+            var soil = new IntVec3(14, 0, 15);
+            Assert.DoesNotContain(map.cellIndices.CellToIndex(sand), FarmingInitiative.SowableGround(map, poplar));
+            map.terrainGrid.SetTerrain(sand, DefDatabase<TerrainDef>.GetNamed("SoilRich"));
+            map.terrainGrid.SetTerrain(soil, TerrainDefOf.WaterShallow);
+            AssertSowableGroundIsTheGround(map, rice);
+            AssertSowableGroundIsTheGround(map, poplar);
+            Assert.Contains(map.cellIndices.CellToIndex(sand), FarmingInitiative.SowableGround(map, poplar));
+            map.terrainGrid.RemoveTopLayer(soil);
+            AssertSowableGroundIsTheGround(map, rice);
+        }
+
+        /// <summary>TreesRegrownPerDayNear's two counts as the old walk of every cell made them.</summary>
+        private static (int MapGround, int Ground) OldTreeGround(CoreMap map, int component)
+        {
+            int ground = 0, mapGround = 0;
+            foreach (IntVec3 c in map.AllCells)
+            {
+                if (!global::SimWorld.MapGen.TreeTuning.CanGrowTreeAt(map, c)) continue;
+                mapGround++;
+                if (map.reachability.ComponentAt(c) == component) ground++;
+            }
+            return (mapGround, ground);
+        }
+
+        private static (int MapGround, int Ground) NewTreeGround(CoreMap map, int component)
+        {
+            int ground = 0, mapGround = 0;
+            foreach (int i in WildPlantSpawner.TreeGround(map))
+            {
+                IntVec3 c = map.cellIndices.IndexToCell(i);
+                if (!global::SimWorld.MapGen.TreeTuning.IsOpenForTreeAt(map, c)) continue;
+                mapGround++;
+                if (map.reachability.ComponentAt(c) == component) ground++;
+            }
+            return (mapGround, ground);
+        }
+
+        [Fact]
+        public void The_wild_counts_the_same_tree_ground_and_follows_the_terrain()
+        {
+            CoreMap map = Farmland();
+            // A wall across the rich strip cuts part of it off, so the reachable count differs from the map's.
+            for (int z = 0; z < 24; z++) GenSpawn.Spawn(ThingMaker.MakeThing(ShelterThingDefOf.WallEarth), new IntVec3(19, 0, z), map);
+            int component = map.reachability.ComponentAt(new IntVec3(12, 0, 20));
+
+            (int MapGround, int Ground) old = OldTreeGround(map, component);
+            Assert.True(old.MapGround > old.Ground && old.Ground > 0, "the scene has tree ground on both sides of the wall");
+            Assert.Equal(old, NewTreeGround(map, component));
+
+            // Ground that changes under the kept list, and things that come and go on it.
+            map.terrainGrid.SetTerrain(new IntVec3(7, 0, 20), DefDatabase<TerrainDef>.GetNamed("SoilRich"));
+            map.terrainGrid.SetTerrain(new IntVec3(14, 0, 20), TerrainDefOf.Sand);
+            GenSpawn.Spawn(ThingMaker.MakeThing(Def("WoodLog")), new IntVec3(15, 0, 21), map);
+            map.roofGrid.SetRoof(new IntVec3(16, 0, 21), RoofDefOf.RoofConstructed);
+            Assert.Equal(OldTreeGround(map, component), NewTreeGround(map, component));
+        }
     }
 }

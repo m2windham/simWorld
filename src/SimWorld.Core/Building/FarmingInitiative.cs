@@ -566,15 +566,15 @@ namespace SimWorld.Building
             Map.Map map, Zone_Growing field, ThingDef crop, IntVec3 seed, IntVec3? band, int budget)
         {
             var candidates = new List<(int distSq, IntVec3 cell)>();
-            for (int x = 0; x < map.Size.x; x++)
+            // Only ground fertile enough for the crop can pass CanSowIn, and that ground is kept until the terrain
+            // changes (SowableGround, backlog 120); the candidates are the same cells, sorted below the same way.
+            int[] ground = SowableGround(map, crop);
+            for (int k = 0; k < ground.Length; k++)
             {
-                for (int z = 0; z < map.Size.z; z++)
-                {
-                    var cell = new IntVec3(x, 0, z);
-                    if (!CanSowIn(map, cell, crop)) continue;
-                    if (map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(cell))) continue;
-                    candidates.Add(((cell - seed).LengthHorizontalSquared, cell));
-                }
+                IntVec3 cell = map.cellIndices.IndexToCell(ground[k]);
+                if (!CanSowIn(map, cell, crop)) continue;
+                if (map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(cell))) continue;
+                candidates.Add(((cell - seed).LengthHorizontalSquared, cell));
             }
             // Nearest first; ties by position, so the field is a pure function of the map (no Rand draw).
             candidates.Sort((a, b) => a.distSq != b.distSq ? a.distSq.CompareTo(b.distSq)
@@ -588,6 +588,53 @@ namespace SimWorld.Building
                 if (map.zoneManager.AddCell(field, cell)) added++;
             }
         }
+
+        /// <summary>
+        /// Every cell of <paramref name="map"/> whose ground alone would let <paramref name="crop"/> be sown there: not
+        /// water, and at least the crop's <see cref="PlantProperties.sowMinFertility"/>. A superset of the cells
+        /// <see cref="CanSowIn"/> takes, by index in map order, so a walk of the whole map for sowable cells need only
+        /// walk these.
+        /// <para/>
+        /// Backlog 120. The food field and the crop fields walked every cell of the map, on every pass the spiral came up
+        /// short, which on a town that has sown all the ground it can reach is every pass for the rest of the game; and on
+        /// a poor map nearly all of those cells are sand or rock that no pass will ever sow. The ground changes only when
+        /// the terrain does, so the list is kept per fertility threshold until <see cref="TerrainGrid.Version"/> moves.
+        /// </summary>
+        public static int[] SowableGround(Map.Map map, ThingDef crop)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            if (crop?.plant == null) return Array.Empty<int>();
+            float min = crop.plant.sowMinFertility;
+            SowableGroundCells kept = sowableGround.GetOrCreateValue(map);
+            TerrainGrid terrain = map.terrainGrid;
+            if (!ReferenceEquals(kept.grid, terrain) || kept.version != terrain.Version)
+            {
+                kept.byMinFertility.Clear();
+                kept.grid = terrain;
+                kept.version = terrain.Version;
+            }
+            if (kept.byMinFertility.TryGetValue(min, out int[]? cells)) return cells;
+            var found = new List<int>();
+            int n = map.cellIndices.NumGridCells;
+            for (int i = 0; i < n; i++)
+            {
+                TerrainDef ground = terrain.TerrainAt(i);
+                if (!ground.IsWater && ground.fertility >= min) found.Add(i);
+            }
+            cells = found.ToArray();
+            kept.byMinFertility[min] = cells;
+            return cells;
+        }
+
+        private sealed class SowableGroundCells
+        {
+            public TerrainGrid? grid;
+            public int version;
+            public readonly Dictionary<float, int[]> byMinFertility = new Dictionary<float, int[]>();
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Map.Map, SowableGroundCells> sowableGround =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Map.Map, SowableGroundCells>();
 
         /// <summary>Where a settlement with no field yet starts one: the first citizen standing on the map,
         /// falling back to the map's middle. Not a random cell — a field the town has to cross the map to

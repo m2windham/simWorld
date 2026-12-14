@@ -119,15 +119,15 @@ namespace SimWorld.Farming
             ThingDef crop = def.crop;
             SettlementCompound? compound = map.settlementCompound;
             var candidates = new List<(int distSq, IntVec3 cell)>();
-            for (int x = 0; x < map.Size.x; x++)
+            // The cells fertile enough for the crop, kept until the terrain changes (backlog 120), not the whole map:
+            // nothing else can pass CanSowIn, and the sort below orders them the same way whichever way they came.
+            int[] ground = FarmingInitiative.SowableGround(map, crop);
+            for (int k = 0; k < ground.Length; k++)
             {
-                for (int z = 0; z < map.Size.z; z++)
-                {
-                    var cell = new IntVec3(x, 0, z);
-                    if (!FarmingInitiative.CanSowIn(map, cell, crop)) continue;
-                    if (compound != null && compound.Reserves(CellRect.SingleCell(cell))) continue;
-                    candidates.Add(((cell - seed).LengthHorizontalSquared, cell));
-                }
+                IntVec3 cell = map.cellIndices.IndexToCell(ground[k]);
+                if (!FarmingInitiative.CanSowIn(map, cell, crop)) continue;
+                if (compound != null && compound.Reserves(CellRect.SingleCell(cell))) continue;
+                candidates.Add(((cell - seed).LengthHorizontalSquared, cell));
             }
             // Nearest first; ties by position, so the field is a pure function of the map (no Rand draw).
             candidates.Sort((a, b) => a.distSq != b.distSq ? a.distSq.CompareTo(b.distSq)
