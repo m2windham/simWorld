@@ -152,7 +152,10 @@ namespace SimWorld.Director
             // and bread, found the stores bare and went on, as a parish moved on a stranger likely to fall on its
             // poor rate. It still happened, so the refire timer is spent and the chronicle keeps it.
             float daysPutBy = Economy.TownIntake.DaysPutBy(settlement);
-            float stayChance = Economy.TownIntake.StayChance(daysPutBy, Economy.TownIntake.CropStanding(settlement));
+            // A foraging band in the first age takes them in as it always did; the stores rule starts with farming.
+            float stayChance = Economy.TownIntake.ForagersShare()
+                ? 1f
+                : Economy.TownIntake.StayChance(daysPutBy, Economy.TownIntake.CropStanding(settlement));
             LastStayChance = stayChance;
             if (stayRoll >= stayChance)
             {

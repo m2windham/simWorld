@@ -8,6 +8,7 @@ using SimWorld.Factions;
 using SimWorld.Letters;
 using SimWorld.Map;
 using SimWorld.Pawns;
+using SimWorld.Research;
 using SimWorld.Sim;
 using SimWorld.Tests.Content;
 using SimWorld.Things;
@@ -47,8 +48,24 @@ namespace SimWorld.Tests.Director
 
         private static ThingDef Meal => DefDatabase<ThingDef>.GetNamed("MealSimple");
 
-        private (CoreWorld world, Settlement town) Town(string seed, int citizens, int meals)
+        private static void SeedForSetup(ResearchProjectDef project)
         {
+            if (project.IsFinished) return;
+            if (project.prerequisites != null) foreach (ResearchProjectDef p in project.prerequisites) SeedForSetup(p);
+            if (project.hiddenPrerequisites != null) foreach (ResearchProjectDef p in project.hiddenPrerequisites) SeedForSetup(p);
+            Find.ResearchManager.SetProjectFinishedForSetup(project);
+        }
+
+        /// <summary>History begins in the Agrarian age: the stores rule is a farming town's rule.</summary>
+        private static void FarmingTown()
+        {
+            foreach (ResearchProjectDef p in DefDatabase<EraDef>.GetNamed("SticksAndStones").Projects) SeedForSetup(p);
+            Assert.False(TownIntake.ForagersShare(), "the town is past the first age");
+        }
+
+        private (CoreWorld world, Settlement town) Town(string seed, int citizens, int meals, bool farming = true)
+        {
+            if (farming) FarmingTown();
             CoreWorld world = WorldGenerator.GenerateWorld(
                 seed, 0.3f, OverallRainfall.Normal, OverallTemperature.Normal,
                 OverallPopulation.Normal, "IntakeWorld", 2, soloStart: true);
@@ -98,6 +115,25 @@ namespace SimWorld.Tests.Director
             Assert.True(fields < 1f, "but a harvest to come is not food put by");
             Assert.True(TownIntake.StayChance(TownIntake.WelcomeDays / 2f, false) > bare);
             Assert.True(TownIntake.StayChance(TownIntake.WelcomeDays / 2f, false) < 1f);
+        }
+
+        /// <summary>
+        /// A foraging band in the first age takes every wanderer in, nothing put by or not: foragers share the day's
+        /// take rather than store it, so the larder says nothing about one more mouth. Without this a new game's
+        /// first wanderer, against a fifth of a day put by, walked on nine times in ten.
+        /// </summary>
+        [Fact]
+        public void A_foraging_band_takes_every_wanderer_in_whatever_it_has_put_by()
+        {
+            (_, Settlement town) = Town("intake-band", 6, 0, farming: false);
+            Assert.True(TownIntake.ForagersShare());
+            Assert.Equal(1f, TownIntake.WandererStayChance(town));
+            int passedBefore = Worker.PassedThrough;
+
+            int joined = Fire(town, 10);
+
+            Assert.Equal(10, joined);
+            Assert.Equal(passedBefore, Worker.PassedThrough);
         }
 
         /// <summary>The backlog's town: nothing put by. Before backlog 123 every one of these settled.</summary>

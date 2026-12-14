@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using SimWorld.AI;
 using SimWorld.Building;
 using SimWorld.Defs;
+using SimWorld.Sim;
 using SimWorld.Things;
 using SimWorld.World;
 
@@ -84,7 +85,21 @@ namespace SimWorld.Economy
         /// <see cref="BareStayChance"/> when none does.
         /// </summary>
         public static float WandererStayChance(Settlement town) =>
-            StayChance(DaysPutBy(town), CropStanding(town));
+            ForagersShare() ? 1f : StayChance(DaysPutBy(town), CropStanding(town));
+
+        /// <summary>
+        /// True while the town is still a foraging band (the first age, era order 0): it takes in whoever comes, as
+        /// it always did, and the stores rule starts with farming. Foragers share what the day brings and put little
+        /// by, so an empty larder says nothing about whether one more can eat; the !Kung and the Hadza took kin and
+        /// strangers into camp on the same footing. The stores rule is a farming town's rule, where food is a year's
+        /// harvest held against the next. Without this a new game's first wanderer, at tick 2000 against a fifth of a
+        /// day put by, walked on nine times in ten.
+        /// </summary>
+        public static bool ForagersShare()
+        {
+            Research.EraDef? era = Find.ResearchManager.CurrentEra;
+            return era == null || era.order < 1;
+        }
 
         /// <summary><see cref="WandererStayChance"/> from its two readings, for tests and for a caller that already
         /// has them.</summary>
