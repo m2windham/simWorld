@@ -33,11 +33,14 @@ namespace SimWorld.Economy
         public const float MaxOrderDays = GenDate.DaysPerYear;
 
         /// <summary>
-        /// The dearth price: how much over an ordinary buy price grain costs when it is bought because a town is
-        /// starving. Not sourced as one figure. English wheat in the dearth years of the 1590s and 1630s ran at
-        /// about half again to twice its ordinary price, and a council buying in a hurry paid the top of the
-        /// market; this sits inside that band. The tests pin only that a dearth purchase costs more silver per
-        /// unit of food than the same grain bought over the same road from a visiting trader would.
+        /// The dearth price: how much over grain's ordinary market price (its market value) it costs when it is
+        /// bought because a town is starving. Not sourced as one figure. English wheat in the dearth years of the
+        /// 1590s and 1630s ran at about half again to twice its ordinary price, and a council buying in a hurry
+        /// paid the top of the market; this sits inside that band. It is the seller's whole margin: a council
+        /// bought wholesale at the neighbour's market, so the passing trader's retail markup
+        /// (<see cref="TradeUtility.BuyPriceFactor"/>) is not stacked on it, and the carriage is the route's own
+        /// premium (<see cref="GrainPurchase.UnitPrice"/>). The tests pin that a dearth purchase costs more than
+        /// grain's ordinary market price over the same road, and less than a trader's markup with the dearth on top.
         /// </summary>
         public const float DearthPriceFactor = 1.5f;
 
@@ -51,9 +54,15 @@ namespace SimWorld.Economy
         /// passed since each sale.</summary>
         public const float SellingWindowDays = GenDate.DaysPerQuadrum;
 
-        /// <summary>The least a load is worth sending for, in days of the buying town's eating. Under this the
-        /// silver buys less than a day, the carts would cost more than they carry, and nothing is sent.</summary>
-        public const float MinLoadDays = 1f;
+        /// <summary>
+        /// The least a load is worth sending for, in days of the buying town's eating: half a day, a sack or two a
+        /// household. A council in dearth bought what it could afford, and the carriage is already in the price of
+        /// every unit (the route premium), so this is not a minimum order; it only keeps a town from sending carts,
+        /// and a letter, for the last few coins in its chest. Judgement, not sourced. It was a whole day, which
+        /// shut out the very towns this is for: at the dearth price a town of 58 with 702 silver (Dec 12 soak, seed
+        /// 99) and one of 39 with 332 (Dec 14, seed 99) could each buy most of a day and bought nothing.
+        /// </summary>
+        public const float MinLoadDays = 0.5f;
 
         /// <summary>The shortest a purchase takes, buying to bread: a day, for word to go next door and the carts
         /// to be loaded, even from a town on the same tile.</summary>
@@ -63,7 +72,7 @@ namespace SimWorld.Economy
     /// <summary>
     /// <b>A town in dearth buys grain from its neighbours</b> (backlog 122). Once a day, a town of the player's
     /// whose stores are nearly empty and still short (<see cref="FoodForecast.Reading.Short"/> under
-    /// <see cref="GrainPurchaseTuning.OrderBelowDays"/>) and which has silver sends to the settlements at peace with
+    /// <see cref="GrainPurchaseTuning.OrderBelowDays"/>) and which has silver or goods to pay with sends to the settlements at peace with
     /// it that have grain to spare, cheapest road first, for enough to see it to the next harvest
     /// (<see cref="DaysWanted"/>), pays at a dearth price, and the grain comes in when each seller's carts have made
     /// the round trip (<see cref="GrainShipment"/>). One order on the road at a time; when it is all in and the town
@@ -75,9 +84,20 @@ namespace SimWorld.Economy
     /// people each, none named), so no neighbour ever had grain to sell; it now counts everyone who farms its land
     /// (<see cref="FarmersEatPerDay"/>). (2) Only the cheapest neighbour was asked, so a small one capped the load;
     /// an order now goes on to the next. (3) An order asked for a flat season whatever the harvest; it now asks
-    /// to the harvest. What still bounds it is the honest part: the silver (grain at the dearth price over a road
-    /// runs about 11 to 14 silver a unit of nutrition, near 20 silver a person a day, so 3,000 silver feeds sixty
-    /// people for two or three days), and what the neighbours' land grows over their own eating.
+    /// to the harvest. What still bounds it is the honest part: what the town can pay, and what the neighbours'
+    /// land grows over their own eating.
+    ///
+    /// <para/><b>Why a poor town still bought nothing (second follow-up, Dec 14).</b> A town of 58 with 702 silver
+    /// (seed 99, Dec 12) and one of 39 with 332 and under 500 in all (seed 99 builder, Dec 14, at no food from day
+    /// 150) bought nothing. (1) The price counted the seller's margin twice: a passing trader's retail markup
+    /// (x1.4) with the dearth premium (x1.5) on top, about 17 to 21 silver a person a day; a council bought at the
+    /// neighbour's market at the dearth price and paid the carriage, now about 12 to 15 (<see cref="UnitPrice"/>).
+    /// (2) A town short of coin paid in nothing else; councils sold or pledged plate and goods, and a neighbour took
+    /// goods in kind, so the town's stored goods now pay where its silver runs out, at what the seller gives for
+    /// them (<see cref="GoodsInKind"/>). (3) An order under a whole day of the town's eating was not sent, though a
+    /// council bought what it could afford; the floor is now half a day, there only so the last coins in a chest
+    /// do not send carts (<see cref="GrainPurchaseTuning.MinLoadDays"/>). With all three, those two towns buy most
+    /// of a day: a near-miss bridged, not a famine ended. A town's silver is still the hard limit, as it was.
     ///
     /// <para/><b>Why.</b> In the Dec 12 soak a militarist town on seed 99 sat at no food from about day 250 with
     /// 702 silver in its chest, and a trader town at day 360 with 3,000: nothing in the game let a town spend
@@ -96,12 +116,12 @@ namespace SimWorld.Economy
     /// because the town was hungry and had the means, not because a king told it to; this game's towns already
     /// hunt, sow and send for ore (<see cref="MetalImport"/>) on their own. What is the player's stays the
     /// player's: making peace opens a seller (a town at war, or hostile, sells nothing), and the silver spent on
-    /// grain is silver not spent on anything else. The forecast letter says which of those stands in the way.
+    /// grain is silver (and goods) not spent on anything else. The forecast letter says which of those stands in the way.
     ///
     /// <para/><b>Nothing from nothing.</b> Every unit delivered is grain a neighbour held above its own reserve
     /// (debited from its ledger at the sale) or grew above its own eating (<see cref="SurplusForSale"/>, read off
     /// the same land model that feeds it, <see cref="SettlementSubsistence.NutritionPerDay"/>), and every unit is
-    /// paid for in silver that moves into the seller's ledger.
+    /// paid for in silver, or goods in kind, that move out of the buyer's ledger into the seller's.
     ///
     /// <para/><b>No roll.</b> The seller is the cheapest road, ties to the lower tile; the load is arithmetic.
     /// </summary>
@@ -137,7 +157,7 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// One day for one town, after its forecast <paramref name="reading"/>: sends for grain when the town is in
-        /// dearth, has silver and nothing on the road, to as many neighbours as it takes, cheapest first, to see it
+        /// dearth, has silver or goods to pay with and nothing on the road, to as many neighbours as it takes, cheapest first, to see it
         /// to the harvest (<see cref="DaysWanted"/>). Returns the cheapest seller's load, or null when none was sent.
         /// </summary>
         public static GrainShipment? TryOrder(Settlement buyer, Map.Map map, FoodForecast.Reading reading)
@@ -147,8 +167,7 @@ namespace SimWorld.Economy
             if (!Wants(reading)) return null;
             if (OnTheRoad(buyer.tile) != null) return null;
             if (!MetalImport.CanTrade()) return null;
-            int silver = buyer.StoreCountOf(EconomyThingDefOf.Silver);
-            if (silver <= 0) return null;
+            if (Means(buyer) <= 0f) return null;
             SimWorld.World.World? world = Find.World;
             if (world == null) return null;
 
@@ -300,12 +319,25 @@ namespace SimWorld.Economy
             return found;
         }
 
-        /// <summary>Silver one unit of <paramref name="food"/> costs a starving town over a road and a trust tier
-        /// whose price factors multiply to <paramref name="priceFactor"/>: the ordinary buy price, the dearth
-        /// premium, and what the era's paths do to the cost of a haul (<see cref="God.EraPaths.ImportCostFactor"/>).</summary>
+        /// <summary>
+        /// Silver one unit of <paramref name="food"/> costs a starving town over a road and a trust tier whose price
+        /// factors multiply to <paramref name="priceFactor"/>: grain's ordinary market price, the dearth premium,
+        /// the carriage (the route premium inside <paramref name="priceFactor"/>), and what the era's paths do to the
+        /// cost of a haul (<see cref="God.EraPaths.ImportCostFactor"/>).
+        ///
+        /// <para/><b>Why not the trader's buy price (Dec 14).</b> It was <see cref="TradeUtility.GetPricePlayerBuy"/>
+        /// times the dearth premium: RimWorld's markup for a colony buying retail from a passing merchant (x1.4), with
+        /// the dearth (x1.5) on top. A council buying wholesale at a neighbour's market paid that market's dearth
+        /// price and the carriage, not a merchant's margin as well, so the seller's margin was counted twice. A
+        /// person's day of grain at the dearth price came to about 17 to 21 silver; it is now about 12 to 15
+        /// (rice: 5 silver a unit of nutrition at market value, 1.6 a person a day, so 8 at the ordinary price,
+        /// before the road). Against what a day's work makes in this game (a felled tree is some 27 logs, about 32
+        /// silver, and a woodcutter fells several a day), that stands about where it stood in history: a labourer's
+        /// day's wage bought a week of bread corn in an ordinary year and three or four days in a dearth.
+        /// </summary>
         public static float UnitPrice(ThingDef food, float priceFactor) =>
-            TradeUtility.GetPricePlayerBuy(food, PriceType.Normal, priceFactor) * GrainPurchaseTuning.DearthPriceFactor
-            * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
+            TradeUtility.BaseMarketValue(food) * priceFactor
+            * GrainPurchaseTuning.DearthPriceFactor * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
 
         /// <summary>Ticks from paying to the grain coming in: the carts' round trip over the route, at a caravan's
         /// own pace (<see cref="CaravanTicksPerMoveUtility.DefaultTicksPerMove"/> per unit of movement cost), and
@@ -315,9 +347,9 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// Buys a load for <paramref name="buyer"/> from <paramref name="seller"/>: as much of a
-        /// <see cref="GrainPurchaseTuning.LoadDays"/> load as the seller can spare and the buyer's silver pays for,
-        /// out of the seller's own stored food first and then its land's surplus. Pays at once; the load comes in
-        /// <see cref="TravelTicks"/> later. Null when the silver buys less than
+        /// <see cref="GrainPurchaseTuning.LoadDays"/> load as the seller can spare and the buyer's silver and goods
+        /// pay for, out of the seller's own stored food first and then its land's surplus. Pays at once; the load
+        /// comes in <see cref="TravelTicks"/> later. Null when what the buyer can pay buys less than
         /// <see cref="GrainPurchaseTuning.MinLoadDays"/> of food.
         /// </summary>
         public static GrainShipment? Buy(Settlement buyer, Settlement seller, TradeRouteAccess route, float priceFactor, float burnPerDay)
@@ -334,16 +366,157 @@ namespace SimWorld.Economy
         }
 
         /// <summary>One seller's part of an order, planned and not yet paid: what it sells, out of its barns and then
-        /// its land's surplus, up to <paramref name="wanted"/> nutrition and as far as <paramref name="purse"/> goes.</summary>
+        /// its land's surplus, up to <paramref name="wanted"/> nutrition and as far as <paramref name="purse"/> goes,
+        /// and what the buyer will hand over for it.</summary>
         private sealed class Load
         {
             public readonly List<(ThingDef def, int count, bool fromStores)> Items = new List<(ThingDef, int, bool)>();
             public float Cost;
             public float Nutrition;
             public float FromSurplus;
+            public Payment Payment = Payment.Nothing;
+        }
 
-            /// <summary>Silver this load takes out of the chest: whole coins, rounded up.</summary>
-            public int Silver => (int)Math.Ceiling(Cost);
+        /// <summary>What the buyer hands one seller: silver, and goods in kind when the silver runs out.</summary>
+        private sealed class Payment
+        {
+            public static readonly Payment Nothing = new Payment();
+
+            public int Silver;
+            public readonly List<(ThingDef def, int count)> Goods = new List<(ThingDef, int)>();
+            public float GoodsValue;
+        }
+
+        /// <summary>
+        /// What a town in dearth can pay with, as it stands before anything moves: its silver, then its goods in kind
+        /// (<see cref="GoodsInKind"/>) at what the seller gives for them. Planning pays out of this copy, so the plan
+        /// and the payment are the same arithmetic.
+        /// </summary>
+        private sealed class Purse
+        {
+            private int silver;
+            private readonly List<(ThingDef def, int count, float price)> goods;
+
+            private Purse(int silver, List<(ThingDef def, int count, float price)> goods)
+            {
+                this.silver = silver;
+                this.goods = goods;
+            }
+
+            public static Purse Of(Settlement buyer) => new Purse(Math.Max(0, buyer.StoreCountOf(EconomyThingDefOf.Silver)), GoodsInKind(buyer));
+
+            public int SilverLeft => silver;
+
+            public float GoodsLeft
+            {
+                get
+                {
+                    float total = 0f;
+                    foreach ((ThingDef _, int count, float price) in goods) total += count * price;
+                    return total;
+                }
+            }
+
+            public float Value => silver + GoodsLeft;
+
+            /// <summary>
+            /// Pays <paramref name="cost"/>: whole coins first, rounded up, as far as the silver goes; then goods for
+            /// the rest, the dearest that fit under what is still owed first (plate and valuables before bulk), and the
+            /// last sliver with the cheapest single thing that covers it, so the seller is never short and never handed
+            /// a thing worth far more than the sliver when a smaller one would do. Never pays more than it holds.
+            /// </summary>
+            public Payment Pay(float cost)
+            {
+                var paid = new Payment();
+                if (cost <= 0f) return paid;
+                int coins = Math.Min(silver, (int)Math.Ceiling(cost - Epsilon));
+                silver -= coins;
+                paid.Silver = coins;
+                float owed = cost - coins;
+                if (owed <= Epsilon) return paid;
+
+                for (int i = 0; i < goods.Count && owed > Epsilon; i++)
+                {
+                    (ThingDef def, int count, float price) = goods[i];
+                    int n = Math.Min(count, (int)Math.Floor((owed + Epsilon) / price));
+                    if (n <= 0) continue;
+                    Take(paid, i, n);
+                    owed -= n * price;
+                }
+                while (owed > Epsilon)
+                {
+                    int best = -1;
+                    for (int i = 0; i < goods.Count; i++)
+                    {
+                        if (goods[i].count <= 0) continue;
+                        bool covers = goods[i].price >= owed - Epsilon;
+                        if (best < 0) { best = i; continue; }
+                        bool bestCovers = goods[best].price >= owed - Epsilon;
+                        if (covers && (!bestCovers || goods[i].price < goods[best].price)) best = i;
+                        else if (!covers && !bestCovers && goods[i].price > goods[best].price) best = i;
+                    }
+                    if (best < 0) break;   // nothing left: the plan never asks for more than the purse holds
+                    owed -= goods[best].price;
+                    Take(paid, best, 1);
+                }
+                return paid;
+            }
+
+            private void Take(Payment paid, int index, int n)
+            {
+                (ThingDef def, int count, float price) = goods[index];
+                goods[index] = (def, count - n, price);
+                paid.GoodsValue += n * price;
+                for (int j = 0; j < paid.Goods.Count; j++)
+                {
+                    if (!ReferenceEquals(paid.Goods[j].def, def)) continue;
+                    paid.Goods[j] = (def, paid.Goods[j].count + n);
+                    return;
+                }
+                paid.Goods.Add((def, n));
+            }
+        }
+
+        private const float Epsilon = 0.0001f;
+
+        /// <summary>
+        /// The goods <paramref name="buyer"/> can hand a seller in kind when its silver runs short, out of its own
+        /// stores (<see cref="Settlement.Stores"/>, where a town's goods rest once they are in its stockpiles, the
+        /// same treasury a tribute or a raid takes from): every good with a market value but silver (paid as coin),
+        /// food (what it is buying) and medicine (famine brings fever, and no council sold its physic for bread). Each
+        /// at what the seller gives for it (<see cref="TradeUtility.GetPricePlayerSell"/>: under its value, as goods
+        /// sold in a hurry fetched), the dearest unit first, ties by defName.
+        /// </summary>
+        public static List<(ThingDef def, int count, float price)> GoodsInKind(Settlement buyer)
+        {
+            if (buyer == null) throw new ArgumentNullException(nameof(buyer));
+            var goods = new List<(ThingDef def, int count, float price)>();
+            foreach (KeyValuePair<ThingDef, int> entry in buyer.Stores)
+            {
+                if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
+                float price = TradeUtility.GetPricePlayerSell(entry.Key);
+                if (price > 0f) goods.Add((entry.Key, entry.Value, price));
+            }
+            goods.Sort((a, b) => a.price != b.price ? b.price.CompareTo(a.price) : string.CompareOrdinal(a.def.defName, b.def.defName));
+            return goods;
+        }
+
+        /// <summary>Whether a seller of grain takes <paramref name="def"/> in kind: see <see cref="GoodsInKind"/>.</summary>
+        public static bool TakenInKind(ThingDef def)
+        {
+            if (def == null) return false;
+            if (ReferenceEquals(def, EconomyThingDefOf.Silver)) return false;
+            if (def.IsNutritionGivingIngestible || def.IsMedicine) return false;
+            if (SimWorld.Things.CorpseDefGenerator.IsCorpseDef(def)) return false;
+            return TradeUtility.BaseMarketValue(def) > 0f;
+        }
+
+        /// <summary>What <paramref name="buyer"/> could pay for grain with, in silver: its coin and what its goods
+        /// would fetch in kind (<see cref="GoodsInKind"/>).</summary>
+        public static float Means(Settlement buyer)
+        {
+            if (buyer == null) throw new ArgumentNullException(nameof(buyer));
+            return Purse.Of(buyer).Value;
         }
 
         private static Load PlanLoad(Settlement seller, float priceFactor, float wanted, float purse)
@@ -387,16 +560,24 @@ namespace SimWorld.Economy
             return load;
         }
 
-        /// <summary>Pays for a planned load and puts it on the road.</summary>
+        /// <summary>Pays for a planned load, as planned, and puts it on the road.</summary>
         private static GrainShipment Commit(Settlement buyer, Settlement seller, TradeRouteAccess route, Load load)
         {
             int now = Find.TickManager.TicksGame;
-            int silver = Math.Min(buyer.StoreCountOf(EconomyThingDefOf.Silver), load.Silver);
+            int silver = Math.Min(buyer.StoreCountOf(EconomyThingDefOf.Silver), load.Payment.Silver);
             buyer.AddStore(EconomyThingDefOf.Silver, -silver);
             seller.AddStore(EconomyThingDefOf.Silver, silver);
 
             var shipment = new GrainShipment(GrainWorldObjectDefOf.GrainShipment, buyer.tile, buyer.faction, seller,
                 now, now + TravelTicks(route), silver, load.FromSurplus);
+            foreach ((ThingDef def, int count) in load.Payment.Goods)
+            {
+                int n = Math.Min(buyer.StoreCountOf(def), count);
+                if (n <= 0) continue;
+                buyer.AddStore(def, -n);
+                seller.AddStore(def, n);
+                shipment.AddGoodsPaid(def, n, n * TradeUtility.GetPricePlayerSell(def));
+            }
             foreach ((ThingDef def, int count, bool fromStores) in load.Items)
             {
                 if (fromStores) seller.AddStore(def, -count);
@@ -407,27 +588,39 @@ namespace SimWorld.Economy
         }
 
         /// <summary>
-        /// An order across <paramref name="sellers"/>, cheapest first: up to <paramref name="wanted"/> nutrition as
-        /// far as the buyer's silver goes, a remainder under <paramref name="least"/> not sent for once some has
-        /// been bought. Planned in full before a coin moves, and nothing is bought when the whole order comes to less
-        /// than <paramref name="least"/>.
+        /// An order across <paramref name="sellers"/>, cheapest first, planned and not paid: up to
+        /// <paramref name="wanted"/> nutrition as far as the buyer's silver and then its goods go, a remainder under
+        /// <paramref name="least"/> not sent for once some has been bought. Moves nothing.
+        /// </summary>
+        private static List<(Settlement seller, TradeRouteAccess route, Load load)> PlanOrder(Settlement buyer,
+            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least, out float got)
+        {
+            var planned = new List<(Settlement seller, TradeRouteAccess route, Load load)>();
+            Purse purse = Purse.Of(buyer);
+            got = 0f;
+            foreach ((Settlement seller, TradeRouteAccess route, float priceFactor) in sellers)
+            {
+                float means = purse.Value;
+                if (means <= 0f || wanted - got <= 0f) break;
+                if (planned.Count > 0 && wanted - got < least) break;
+                Load load = PlanLoad(seller, priceFactor, wanted - got, means);
+                if (load.Nutrition <= 0f) continue;
+                load.Payment = purse.Pay(load.Cost);
+                planned.Add((seller, route, load));
+                got += load.Nutrition;
+            }
+            return planned;
+        }
+
+        /// <summary>
+        /// Plans an order (<see cref="PlanOrder"/>) and, when it comes to at least <paramref name="least"/>, pays for
+        /// every part of it and puts it on the road. Planned in full before a coin moves, and nothing is bought when
+        /// the whole order comes to less than <paramref name="least"/>.
         /// </summary>
         private static List<(Settlement seller, GrainShipment load)> Order(Settlement buyer,
             List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least)
         {
-            var planned = new List<(Settlement seller, TradeRouteAccess route, Load load)>();
-            float purse = buyer.StoreCountOf(EconomyThingDefOf.Silver);
-            float got = 0f;
-            foreach ((Settlement seller, TradeRouteAccess route, float priceFactor) in sellers)
-            {
-                if (purse <= 0f || wanted - got <= 0f) break;
-                if (planned.Count > 0 && wanted - got < least) break;
-                Load load = PlanLoad(seller, priceFactor, wanted - got, purse);
-                if (load.Nutrition <= 0f) continue;
-                planned.Add((seller, route, load));
-                got += load.Nutrition;
-                purse -= load.Silver;
-            }
+            List<(Settlement seller, TradeRouteAccess route, Load load)> planned = PlanOrder(buyer, sellers, wanted, least, out float got);
             var sent = new List<(Settlement seller, GrainShipment load)>();
             if (got <= 0f || got < least) return sent;
             foreach ((Settlement seller, TradeRouteAccess route, Load load) in planned) sent.Add((seller, Commit(buyer, seller, route, load)));
@@ -435,9 +628,9 @@ namespace SimWorld.Economy
         }
 
         /// <summary>
-        /// The forecast's lever line for grain, true to today: a load on the road and when it is due; or why none
-        /// can be sent (no silver, no neighbour at peace with grain to spare, no pack animals to haul it). Null when
-        /// there is nothing to say.
+        /// The forecast's lever line for grain, true to today: a load on the road, what it was paid with and when it
+        /// is due; or why none can be sent (no pack animals to haul it, no neighbour at peace with grain to spare, or
+        /// too little silver and goods to buy a load worth the carts). Null when there is nothing to say.
         /// </summary>
         public static string? LeverLine(Settlement buyer, float burnPerDay)
         {
@@ -447,26 +640,84 @@ namespace SimWorld.Economy
             {
                 float nutrition = 0f;
                 int next = int.MaxValue;
+                int silverPaid = 0;
+                var goodsPaid = new List<(ThingDef def, int count)>();
                 var from = new List<string>();
                 foreach (GrainShipment c in coming)
                 {
                     nutrition += c.Nutrition;
                     next = Math.Min(next, c.ArrivalTick);
+                    silverPaid += c.SilverPaid;
+                    foreach ((ThingDef def, int count) in c.GoodsPaid) AddGood(goodsPaid, def, count);
                     if (!from.Contains(c.SupplierName)) from.Add(c.SupplierName);
                 }
                 string due = FoodForecast.AboutDays(Math.Max(0, next - Find.TickManager.TicksGame) / (float)GenDate.TicksPerDay);
-                return "Grain bought from " + Names(from) + " (" + FoodForecast.Days(burnPerDay > 0f ? nutrition / burnPerDay : 0f)
+                string paid = PaidWith(silverPaid, goodsPaid);
+                return "Grain bought from " + Names(from) + (paid.Length > 0 ? " for " + paid : "")
+                    + " (" + FoodForecast.Days(burnPerDay > 0f ? nutrition / burnPerDay : 0f)
                     + " of food) comes in " + (coming.Count > 1 ? "from " + due + " on." : due + ".");
             }
-            int silver = buyer.StoreCountOf(EconomyThingDefOf.Silver);
-            if (silver <= 0) return null;
-            if (!MetalImport.CanTrade()) return "The town has " + Int(silver) + " silver, but no pack animals to bring grain from its neighbours.";
+            Purse purse = Purse.Of(buyer);
+            if (purse.Value <= 0f) return null;
+            string has = "The town has " + Holding(purse.SilverLeft, purse.GoodsLeft);
+            if (!MetalImport.CanTrade()) return has + ", but no pack animals to bring grain from its neighbours.";
             SimWorld.World.World? world = Find.World;
-            if (world != null && CheapestSeller(world, buyer, out _, out _) == null)
+            if (world == null) return null;
+            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers = SellersByPrice(world, buyer);
+            if (sellers.Count == 0) return has + ", but no neighbour at peace with it and a road to it has grain to spare.";
+            if (burnPerDay > 0f)
             {
-                return "The town has " + Int(silver) + " silver, but no neighbour at peace with it and a road to it has grain to spare.";
+                float least = burnPerDay * GrainPurchaseTuning.MinLoadDays;
+                PlanOrder(buyer, sellers, least, least, out float got);
+                if (got < least)
+                {
+                    return has + ", but at the dearth price that buys less than " + LeastWords()
+                        + " of the town's eating from its neighbours, too little to send carts for.";
+                }
             }
             return null;
+        }
+
+        /// <summary>The town's means in words: "332 silver", "332 silver and goods a neighbour would take for 95
+        /// more", or "goods a neighbour would take for 95 silver".</summary>
+        private static string Holding(int silver, float goodsValue)
+        {
+            int goods = (int)Math.Floor(goodsValue);
+            if (goods <= 0) return Int(silver) + " silver";
+            if (silver <= 0) return "goods a neighbour would take for " + Int(goods) + " silver";
+            return Int(silver) + " silver and goods a neighbour would take for " + Int(goods) + " more";
+        }
+
+        private static string LeastWords() =>
+            GrainPurchaseTuning.MinLoadDays == 0.5f ? "half a day" : FoodForecast.Days(GrainPurchaseTuning.MinLoadDays);
+
+        private static void AddGood(List<(ThingDef def, int count)> goods, ThingDef def, int count)
+        {
+            for (int i = 0; i < goods.Count; i++)
+            {
+                if (!ReferenceEquals(goods[i].def, def)) continue;
+                goods[i] = (def, goods[i].count + count);
+                return;
+            }
+            goods.Add((def, count));
+        }
+
+        /// <summary>How many kinds of goods a line names before it counts the rest as "other goods".</summary>
+        private const int MaxGoodsNamed = 4;
+
+        /// <summary>What was handed over, in words: "332 silver", "332 silver, 40 cloth and 12 leather", "40 cloth and
+        /// 3 other goods". The goods by count, most first, ties by defName.</summary>
+        private static string PaidWith(int silver, List<(ThingDef def, int count)> goods)
+        {
+            var parts = new List<string>();
+            if (silver > 0) parts.Add(Int(silver) + " silver");
+            var sorted = new List<(ThingDef def, int count)>(goods);
+            sorted.Sort((a, b) => a.count != b.count ? b.count.CompareTo(a.count) : string.CompareOrdinal(a.def.defName, b.def.defName));
+            int shown = sorted.Count <= MaxGoodsNamed ? sorted.Count : MaxGoodsNamed - 1;
+            for (int i = 0; i < shown; i++) parts.Add(Int(sorted[i].count) + " " + (sorted[i].def.label ?? sorted[i].def.defName));
+            int more = sorted.Count - shown;
+            if (more > 0) parts.Add(Int(more) + (more == 1 ? " other good" : " other goods"));
+            return Names(parts);
         }
 
         // -----------------------------------------------------------------------------------------------
@@ -477,28 +728,36 @@ namespace SimWorld.Economy
         {
             float nutrition = 0f;
             int silver = 0;
+            float goodsValue = 0f;
+            var goods = new List<(ThingDef def, int count)>();
             int first = int.MaxValue, last = 0;
             var names = new List<string>();
             foreach ((Settlement seller, GrainShipment load) in sent)
             {
                 nutrition += load.Nutrition;
                 silver += load.SilverPaid;
+                goodsValue += load.GoodsValue;
+                foreach ((ThingDef def, int count) in load.GoodsPaid) AddGood(goods, def, count);
                 first = Math.Min(first, load.ArrivalTick - load.OrderTick);
                 last = Math.Max(last, load.ArrivalTick - load.OrderTick);
                 names.Add(seller.name);
             }
             string days = FoodForecast.Days(nutrition / burnPerDay);
             string sellers = Names(names);
+            string paid = PaidWith(silver, goods);
             string due = sent.Count == 1 || last - first < GenDate.TicksPerDay
                 ? "The carts are due in " + FoodForecast.AboutDays(last / (float)GenDate.TicksPerDay)
                 : "The first carts are due in " + FoodForecast.AboutDays(first / (float)GenDate.TicksPerDay)
                     + " and the last in " + FoodForecast.AboutDays(last / (float)GenDate.TicksPerDay);
-            string text = buyer.name + " has sent to " + sellers + " for grain, and paid " + Int(silver)
-                + " silver at the dearth price for " + days + " of food. " + due
+            string inKind = goods.Count == 0 ? ""
+                : (silver > 0 ? " Its silver did not cover it, so" : " It had no silver, so")
+                    + " the sellers took goods in kind, at " + Int((int)Math.Round(goodsValue)) + " silver to them.";
+            string text = buyer.name + " has sent to " + sellers + " for grain, and paid " + paid
+                + " at the dearth price for " + days + " of food." + inKind + " " + due
                 + ". Until they come, the town has only what it has.";
             Find.LetterStack?.ReceiveLetter("Grain bought: " + buyer.name, text, LetterDefOf.NeutralEvent);
             Find.Storyteller?.RecordChronicle("Dearth: " + buyer.name + " bought " + days + " of grain from " + sellers
-                + " for " + Int(silver) + " silver.");
+                + " for " + paid + ".");
         }
 
         private static string Names(List<string> names) =>
