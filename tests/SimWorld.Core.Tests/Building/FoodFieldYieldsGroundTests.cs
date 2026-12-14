@@ -41,7 +41,7 @@ namespace SimWorld.Tests.Building
             return map;
         }
 
-        private static Settlement Town(CoreMap map, int citizens)
+        private static Settlement Town(CoreMap map, int citizens, bool fed = true)
         {
             var settlement = new Settlement(WorldObjectDefOf.Settlement, 0, null, "Oasis", 0);
             for (int i = 0; i < citizens; i++)
@@ -51,6 +51,7 @@ namespace SimWorld.Tests.Building
                 GenSpawn.Spawn(p, new IntVec3(i, 0, 1), map);
                 p.skills!.GetSkill(SkillDefOf.Plants)!.Level = 10;
             }
+            if (!fed) return settlement;
             // Fed, so the comfrey field is wanted (it waits on food).
             ThingDef meal = Def("MealSimple");
             Thing food = ThingMaker.MakeThing(meal);
@@ -121,6 +122,41 @@ namespace SimWorld.Tests.Building
                     Assert.False(ReferenceEquals(map.zoneManager.ZoneAt(n), food), "a farm tree stands beside the food field");
                 }
             }
+        }
+
+        [Fact]
+        public void However_many_trees_the_town_wants_the_food_field_keeps_its_break_even_ground_and_part_of_its_margin()
+        {
+            CoreMap map = PatchMap(out CellRect patch);
+            Settlement town = Town(map, 4);
+            // A town burning a great deal of wood: the farm it wants is larger than the whole patch.
+            for (int i = 0; i < 12; i++) GenSpawn.Spawn(ThingMaker.MakeThing(Def("Campfire")), new IntVec3(1 + 3 * i, 0, 4), map);
+            CropDemandDef trees = DefDatabase<CropDemandDef>.GetNamed("TreesForWood");
+            Zone_Growing food = FoodFieldOver(map, patch);
+            int before = food.CellCount;
+            int keeps = FarmingInitiative.FoodFieldKeeps(town, map);
+            float breakEven = FarmingInitiative.FieldCellsWantedFor(town, map) / FarmingTuning.NormalSurplus;
+            Assert.True(keeps > breakEven, "the food field may give away its break-even ground");
+            Assert.True(trees.Worker.CellsWanted(map, town) > before - keeps, "the town does not want more trees than the field may spare");
+
+            int given = 0;
+            for (int pass = 0; pass < 5; pass++) given += FarmingInitiative.YieldGroundToOtherCrops(map, town);
+
+            Assert.InRange(given, 1, before - keeps);
+        }
+
+        [Fact]
+        public void A_town_short_of_food_gives_no_ground()
+        {
+            CoreMap map = PatchMap(out CellRect patch);
+            Settlement town = Town(map, 4, fed: false);
+            for (int i = 0; i < 3; i++) GenSpawn.Spawn(ThingMaker.MakeThing(Def("Campfire")), new IntVec3(4 + 3 * i, 0, 4), map);
+            Zone_Growing food = FoodFieldOver(map, patch);
+            int before = food.CellCount;
+            Assert.True(DefDatabase<CropDemandDef>.GetNamed("TreesForWood").Worker.CellsWanted(map, town) > 0);
+
+            Assert.Equal(0, FarmingInitiative.YieldGroundToOtherCrops(map, town));
+            Assert.Equal(before, food.CellCount);
         }
 
         [Fact]

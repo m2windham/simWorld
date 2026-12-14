@@ -107,6 +107,16 @@ namespace SimWorld.Building
         public const int YieldGroundEveryPasses = 10;
 
         /// <summary>
+        /// The share of the food field's <see cref="NormalSurplus"/> margin it may give to the other crop fields: half.
+        /// The food field never gives below its break-even ground plus half that margin, and gives nothing while the
+        /// town is short of food. Without the floor, a Classical town's wood want on builder seed 99 took the food
+        /// field from 1,204 cells to 611 in a hundred days and starved the town. Not sourced: a village kept its
+        /// woodlot and its flax out of the grain's spare, never out of the bread; tests pin "some, never the
+        /// break-even", not the half.
+        /// </summary>
+        public const float SurplusShareToOtherCrops = 0.5f;
+
+        /// <summary>
         /// How far past its own size an edict that breaks ground (<c>EdictDef.fieldSizeFactor</c>) breaks it by
         /// the time it lapses, as a multiple of that size (see <c>FarmingInitiative.EdictBreakAllowance</c>).
         /// Unsourced (RimWorld has no edicts): twice the edict's field, pinned by
@@ -281,6 +291,9 @@ namespace SimWorld.Building
         /// age's ask of roofs stalled at 15%. A real village turned a strip of its grain land into a woodlot or a flax
         /// plot when it needed one; the food field gives a few cells of its surplus the same way.
         /// <para/>
+        /// Only out of the food field's surplus: never while the town is short of food, and never below
+        /// <see cref="FoodFieldKeeps"/>, its break-even ground and half its margin.
+        /// <para/>
         /// A cell is given only when the crop could stand there once it is (<see cref="CanSowIn"/> and the crop's own
         /// <see cref="Farming.CropDemandWorker.AllowsCell"/>, which for trees wants its eight neighbours clear): the
         /// cell leaves the food field alone when that is enough, and with its food-field neighbours when the crop wants
@@ -293,6 +306,9 @@ namespace SimWorld.Building
             if (map == null) throw new ArgumentNullException(nameof(map));
             Zone_Growing? food = FieldOf(map);
             if (food == null || food.CellCount <= 1) return 0;
+            if (HuntingInitiative.ShortOfFood(settlement, map)) return 0;
+            int spare = food.CellCount - FoodFieldKeeps(settlement, map);
+            if (spare <= 0) return 0;
 
             var defs = new List<Farming.CropDemandDef>(DefDatabase<Farming.CropDemandDef>.AllDefsListForReading);
             defs.Sort((a, b) => string.CompareOrdinal(a.defName, b.defName));
@@ -306,9 +322,22 @@ namespace SimWorld.Building
                 Zone_Growing? field = Farming.CropDemandFields.FieldOf(map, def.fieldLabel);
                 int shortBy = wanted - (field?.CellCount ?? 0);
                 if (shortBy <= 0 || AnyGroundFor(map, def)) continue;
-                given += GiveGround(map, food, def, shortBy);
+                int now = GiveGround(map, food, def, Math.Min(shortBy, spare - given));
+                given += now;
+                if (given >= spare) break;
             }
             return given;
+        }
+
+        /// <summary>The cells the food field keeps whatever the other crops want: the ground that feeds the town at
+        /// break-even, plus the part of its <see cref="FarmingTuning.NormalSurplus"/> margin it does not give
+        /// (<see cref="FarmingTuning.SurplusShareToOtherCrops"/>).</summary>
+        public static int FoodFieldKeeps(Settlement? settlement, Map.Map map)
+        {
+            float wanted = FieldCellsWantedFor(settlement, map);
+            float surplus = FarmingTuning.NormalSurplus;
+            float keepShare = (1f + (surplus - 1f) * (1f - FarmingTuning.SurplusShareToOtherCrops)) / surplus;
+            return (int)Math.Ceiling(wanted * keepShare);
         }
 
         /// <summary>Whether any cell outside every zone would take <paramref name="def"/>'s crop now.</summary>
