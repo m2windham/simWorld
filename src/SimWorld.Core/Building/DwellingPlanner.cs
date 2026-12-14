@@ -19,7 +19,8 @@ namespace SimWorld.Building
     /// the newest rung the civilization knows (<see cref="DwellingUtility.PreferredDwellingDef"/>), or of that rung's
     /// era the one whose materials the town can get (<see cref="DwellingMaterials.PlanToRaise"/>), on the first
     /// plot along the street (<see cref="SettlementCompound.DwellingPlots"/>) where the whole plan fits, with at
-    /// most <see cref="DwellingTuning.MaxUnderway"/> houses going up at once. A rung learned later changes what is
+    /// most <see cref="DwellingTuning.MaxUnderway"/> houses going up at once, more when there are the builders and
+    /// the materials for them (<see cref="HouseRaising"/>). A rung learned later changes what is
     /// built next; nothing standing is rebuilt. When no plot on the street is left, the town opens a back street
     /// behind it (<see cref="TryOpenStreet"/>).
     /// <para/>
@@ -55,7 +56,8 @@ namespace SimWorld.Building
             DwellingDef? def = DwellingMaterials.PlanToRaise(map);
             if (def == null || !dormitoryCovered) return placed;
             (List<int> waiting, int spokenFor) = HouseholdsWaiting(map, households);
-            while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && DwellingUtility.CountUnderway(map) < DwellingTuning.MaxUnderway)
+            // Two at a time, more when the hands and the stuff are there (HouseRaising, backlog 115).
+            while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && HouseRaising.MayStartAnother(settlement, map, def))
             {
                 Dwelling? dwelling = TryFindPlot(map, compound, def) ?? TryOpenStreet(map, compound, def);
                 if (dwelling == null) break;

@@ -26,7 +26,9 @@ namespace SimWorld.Research
     {
         /// <summary>
         /// The era multiplier on <paramref name="project"/>'s cost: its own era's
-        /// <see cref="EraDef.researchCostFactor"/>, lowered for a town the world has outrun (<see cref="IdeasSpread"/>). A generated endless project carries no era
+        /// <see cref="EraDef.researchCostFactor"/>, lowered for a town the world has outrun (<see cref="IdeasSpread"/>) in the
+        /// age it lives in and the ones before it, never in an age ahead of its own (<see cref="IsAheadOfPractice"/>,
+        /// backlog 124). A generated endless project carries no era
         /// (<see cref="EndlessResearch"/>) but comes after the whole ladder, so it is priced at the last era's
         /// factor. Without that the tail would open cheaper than the era it follows. Any other project with no
         /// era is off the ladder and is not paced.
@@ -37,7 +39,11 @@ namespace SimWorld.Research
         /// <summary><see cref="CostFactorFor"/> before the era's path (<see cref="God.EraPathDef.researchCostFactor"/>).</summary>
         private static float EraCostFactorFor(ResearchProjectDef project)
         {
-            if (project.era != null) return IsMastered(project.era) ? 1f : IdeasSpread.CostFactor(project.era);
+            if (project.era != null)
+            {
+                if (IsMastered(project.era)) return 1f;
+                return IsAheadOfPractice(project.era) ? project.era.researchCostFactor : IdeasSpread.CostFactor(project.era);
+            }
             if (!EndlessResearch.IsGenerated(project)) return 1f;
             EraDef? last = null;
             IReadOnlyList<EraDef> eras = DefDatabase<EraDef>.AllDefsListForReading;
@@ -68,6 +74,27 @@ namespace SimWorld.Research
             // MasteredEra, which sorts the ladder on every read and this runs on every research tick.
             EraDef? current = Find.ResearchManager.CurrentEra;
             return current != null && era.order < current.order;
+        }
+
+        /// <summary>
+        /// True when <paramref name="era"/> lies past the era the town lives in (<see cref="ResearchManager.CurrentEra"/>).
+        /// Such learning is priced at its era's frontier factor however long the world has known it: ideas spread
+        /// (<see cref="IdeasSpread"/>) helps a town with the age it lives in and the ones before it, not the one ahead.
+        /// <para/><b>Why</b> (backlog item 124). On seed 99, a nearly treeless map, the towns sat in the Bronze age from
+        /// about day 143 to day 900 for want of a smithy. Once the world's clock left the Classical age (day 285) ideas
+        /// spread priced what was left of it down to RimWorld's rate within an era's length, so a town that had never
+        /// cast bronze learned aqueducts, theatre, taxation and water mills in a year (17 things in year 7 against 4 and
+        /// 5 the two years before), had all its learning to hand by day 450 to 480 and nothing to study for the rest of
+        /// the run. Real catching-up runs on practice: the late industrialisers took up the railway fast because they
+        /// already had the iron, the roads and the trades it plugged into, and a neighbour's craft is learned cheaply
+        /// only by people who can put it to use. A bronze-age people with no forge hears of iron and of law codes, and
+        /// learns them at the price of working them out. A town keeping pace with the world is never two ages behind
+        /// it, so ideas spread never reached the age ahead of it and nothing changes there (backlog 33, 66).
+        /// </summary>
+        public static bool IsAheadOfPractice(EraDef era)
+        {
+            EraDef? current = Find.ResearchManager.CurrentEra;
+            return current != null && era.order > current.order;
         }
 
         /// <summary>

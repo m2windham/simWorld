@@ -46,6 +46,13 @@ namespace SimWorld.Tests.Building
         private static void AssertUnderCap(CoreMap map) =>
             Assert.InRange(NeverFinished(map), 0, DwellingTuning.MaxUnderway);
 
+        /// <summary>The cap as it stands for <paramref name="settlement"/>'s builders on the map: two, or more where
+        /// the hands are there (<see cref="HouseRaising"/>, backlog 115).</summary>
+        private static int Cap(Settlement settlement, CoreMap map) => HouseRaising.MaxUnderway(HouseRaising.Builders(settlement, map));
+
+        private static void AssertUnderCap(Settlement settlement, CoreMap map) =>
+            Assert.InRange(NeverFinished(map), 0, Cap(settlement, map));
+
         /// <summary>Knocks one wall out of each of <paramref name="houses"/>, as a quake does.</summary>
         private static void Shake(CoreMap map, IEnumerable<Dwelling> houses)
         {
@@ -179,11 +186,13 @@ namespace SimWorld.Tests.Building
             (Settlement settlement, _) = Founded("underway-cap-renewal", 4);
             CoreMap map = settlement.InteriorMap!;
 
+            // New houses fill the cap: two, or more where the band's hands and stuff allow (backlog 115); either way
+            // the renewal waits behind them.
             DwellingPlanner.Plan(settlement, map, dormitoryCovered: true);
-            Assert.Equal(DwellingTuning.MaxUnderway, NeverFinished(map));
+            Assert.InRange(NeverFinished(map), DwellingTuning.MaxUnderway, Cap(settlement, map));
 
             Assert.Null(RenewalInitiative.TryRenewOne(settlement, map));
-            AssertUnderCap(map);
+            AssertUnderCap(settlement, map);
         }
 
         [Fact]
@@ -201,9 +210,9 @@ namespace SimWorld.Tests.Building
 
             // New houses for the households without one fill only what the replacement left of the cap.
             DwellingPlanner.Plan(settlement, map, dormitoryCovered: true);
-            Assert.Equal(DwellingTuning.MaxUnderway, NeverFinished(map));
+            Assert.InRange(NeverFinished(map), DwellingTuning.MaxUnderway, Cap(settlement, map));
             Assert.Null(RenewalInitiative.TryRenewOne(settlement, map));
-            AssertUnderCap(map);
+            AssertUnderCap(settlement, map);
         }
     }
 }

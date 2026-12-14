@@ -34,7 +34,9 @@ namespace SimWorld.Research
     /// the ladder or ahead of it has left each era by the day the world does, so it pays the frontier price
     /// exactly as derived and the pacing is unchanged for it; only a town the world has outrun gets the help, and
     /// the further behind it is, the more. An era the town has left already costs RimWorld's price
-    /// (<see cref="EraPacing.IsMastered"/>), so the two meet.
+    /// (<see cref="EraPacing.IsMastered"/>), so the two meet. An era ahead of the one the town lives in gets no help
+    /// (<see cref="EraPacing.IsAheadOfPractice"/>, backlog 124): a neighbour's craft is cheap only to people who can put
+    /// it to use, and on seed 99 the help let a Bronze-age town with no forge learn the whole Classical age in a year.
     ///
     /// <para/>Stateless: read off the game clock and the content, so there is nothing to save.
     /// </summary>
