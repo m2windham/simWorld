@@ -921,7 +921,7 @@ namespace SimWorld.Economy
             string inKind = goods.Count == 0 ? ""
                 : (silver > 0 ? " Its silver did not cover it, so" : " It had no silver, so")
                     + " the sellers took goods in kind, at " + Int((int)Math.Round(goodsValue)) + " silver to them.";
-            if (discounted.Count > 0) inKind += " The " + DefNames(discounted) + " went for well under " + (discounted.Count == 1 ? "its" : "their") + " worth, for the cost of carting " + (discounted.Count == 1 ? "it" : "them") + " home.";
+            if (discounted.Count > 0) inKind += " They took its " + DefNames(discounted) + " at a deep discount, for the carting.";
             if (refused.Count > 0) inKind += " " + (sent.Count == 1 ? sellers + " would not take" : "None of the sellers would take") + " its " + DefNames(refused) + ": not worth the carting.";
             if (keptGiven.Count > 0) inKind += " With its people close to starving to death, it gave up what it had kept back for its own use: " + Counted(keptGiven) + ".";
             string text = buyer.name + " has sent to " + sellers + " for grain, and paid " + paid
