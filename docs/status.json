@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5268,
+  "testsTotal": 5302,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2441,6 +2441,11 @@
         {
           "id": "building.dwellings.hidedoor113",
           "label": "A door where no wood can come is hung as a hide flap or a woven mat (backlog 113): the Door takes Leathery and Fabric stuff as makeshift categories (ThingDef.makeshiftStuffCategories, Crafting.MakeshiftStuff). The planner never picks one while wood can come, loose hides or not, so a wooded map hangs wooden doors as before; when it cannot (ObtainableStuff.WoodCanCome), a door is hung in the hides or cloth the town holds most of to spare, and one already waiting on logs is hung again in them by the stalled-site re-plan. A flap is a worse door: makeshiftStatFactors put a hide or cloth door's hit points below a wooden one's (0.25, unsourced, pinned as a comparison), and a door waiting to be hung as a flap still takes spare metal as a wooden one would. Real pit houses, earth lodges and yurts closed their doorways with hides, felt or mats. Still the Door def and defName, so the host keeps drawing it. Tests: HideDoorTests (10).",
+          "done": true
+        },
+        {
+          "id": "building.dwellings.hidedoor113.plankdoor",
+          "label": "A hide flap becomes a plank door once logs are to spare (hide doors lane, after backlog 113). The daily renewal pass (MaterialLadder.ReplaceMakeshiftDoors) plans a replace-in-place wooden door over each of the town's own makeshift doors while the planner would hang wood today (ObtainableStuff.WoodCanCome) and logs in hand, loose or banked, cover the door 1.5 times over what other sites claim; standing trees alone never start one. The flap stands until the plank door is hung in the same moment, so no doorway stands open; a site whose logs never come is called off and the flap stays. At most RenewalTuning.MaxUnderway door replacements at once, the most worn flap first; it waits on raiders and beds, not on food. Doors gained a replace tag (Frame_Door is standable). Heritage doors, doors of houses being replaced, and doors whose stuff the player named (Blueprint/Frame/Building.stuffChosenByPlayer, set by MapCommands.PlaceBlueprint, scribed) are left alone; UpgradeBlueprints now leaves a player-named stuff alone too. A household that hung a hide for want of planks fits a plank door once it has timber to spare. Tests: HideDoorRenewalTests (6).",
           "done": true
         }
       ],
