@@ -819,7 +819,9 @@ namespace SimWorld.Crafting
                 ThingDef entity = bp.EntityToBuild;
                 if (!ReferenceEquals(entity, ConstructionThingDefOf.Wall) && !ReferenceEquals(entity, MaterialLadderDefOf.Door)) continue;
                 ThingDef? current = bp.stuffToUse ?? GenStuff.DefaultStuffFor(entity);
-                if (current?.stuffProps?.categories == null || !current.stuffProps.categories.Contains(MaterialLadderDefOf.Woody)) continue;
+                if (current?.stuffProps?.categories == null) continue;
+                // A door waiting to be hung as a hide flap takes metal to spare as gladly as one waiting on logs.
+                if (!current.stuffProps.categories.Contains(MaterialLadderDefOf.Woody) && !MakeshiftStuff.IsMakeshift(current, entity)) continue;
                 ThingDef? metal = BestBuildingMetal(map, entity);
                 if (metal == null) continue;
                 bp.stuffToUse = metal;
