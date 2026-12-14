@@ -50,7 +50,7 @@ namespace SimWorld.Economy
     /// loads what its own empty carts will hold, as much as its own building or a sale on will use. Bulk being what
     /// it is, a cart of grain comes home with a twenty-fifth of its worth in stone, so stone pays a little toward a
     /// load and never for a load on its own (2,245 limestone blocks bought fifteen days of grain for five people from
-    /// a neighbour next door before this cap; they now buy a few silver's worth alongside the town's coin).
+    /// a neighbour next door before this cap; with 100 silver beside them, two now go, for about a silver).
     ///
     /// <para/><b>One price for a log.</b> The same <see cref="Price"/> values the timber a town pays a neighbour for
     /// ore (<see cref="TimberPayment"/>), over the same road: overland, timber stayed local, and a log a day off is

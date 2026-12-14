@@ -394,8 +394,8 @@ namespace SimWorld.Economy
             public readonly List<(ThingDef def, int count, float value, bool kept)> Goods = new List<(ThingDef, int, float, bool)>();
             public float GoodsValue;
 
-            /// <summary>Bulky goods the seller would have taken more of, had the carts that brought the grain room to
-            /// carry them home (<see cref="PaymentInKind.GrainCartRoom"/>).</summary>
+            /// <summary>Bulky goods the seller takes and the town still holds, with no room left for another in the
+            /// carts that brought the grain (<see cref="PaymentInKind.GrainCartRoom"/>).</summary>
             public readonly List<ThingDef> CartsFull = new List<ThingDef>();
         }
 
@@ -559,12 +559,7 @@ namespace SimWorld.Economy
                     int n = Math.Min(good.Count, (int)Math.Floor((owed + Epsilon) / price));
                     if (PaymentInKind.IsBulk(good.Def))
                     {
-                        int fit = PaymentInKind.Fits(good.Def, room);
-                        if (fit < n)
-                        {
-                            n = fit;
-                            if (!paid.CartsFull.Contains(good.Def)) paid.CartsFull.Add(good.Def);
-                        }
+                        n = Math.Min(n, PaymentInKind.Fits(good.Def, room));
                         room -= Math.Max(0, n) * PaymentInKind.RoomPerUnit(good.Def);
                     }
                     if (n <= 0) continue;
@@ -591,6 +586,11 @@ namespace SimWorld.Economy
                     owed -= best.Value.price;
                     if (PaymentInKind.IsBulk(best.Value.good.Def)) room -= PaymentInKind.RoomPerUnit(best.Value.good.Def);
                     Take(paid, best.Value.good, 1, best.Value.price);
+                }
+                foreach ((Good good, float _) in offered)
+                {
+                    if (good.Count > 0 && PaymentInKind.IsBulk(good.Def) && PaymentInKind.Fits(good.Def, room) < 1
+                        && !paid.CartsFull.Contains(good.Def)) paid.CartsFull.Add(good.Def);
                 }
                 return paid;
             }
@@ -1007,7 +1007,7 @@ namespace SimWorld.Economy
                 : (silver > 0 ? " Its silver did not cover it, so" : " It had no silver, so")
                     + " the sellers took goods in kind, at " + Int((int)Math.Round(goodsValue)) + " silver to them.";
             if (discounted.Count > 0) inKind += " They took its " + DefNames(discounted) + " at a deep discount, for the carting.";
-            if (cartsFull.Count > 0)
+            if (cartsFull.Count > 0 && plan.ShortOfMeans)
                 inKind += " " + (sent.Count == 1 ? sellers : "The sellers") + " would take only as much of its " + DefNames(cartsFull)
                     + " as the carts that brought the grain could carry home.";
             if (refused.Count > 0) inKind += " " + (sent.Count == 1 ? sellers + " would not take" : "None of the sellers would take") + " its " + DefNames(refused) + ": not worth the carting.";
