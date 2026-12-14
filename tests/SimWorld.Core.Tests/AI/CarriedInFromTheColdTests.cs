@@ -53,6 +53,11 @@ namespace SimWorld.Tests.AI
             v.Settlement = v.Game.World!.worldObjects.OfType<Settlement>().First();
             GodCommands.OpenSettlement(v.Settlement.tile);
             v.Map = v.Settlement.InteriorMap!;
+            // Food put by while the village is set up, so the storyteller's opening wanderer settles here
+            // (Economy.TownIntake, backlog 123) rather than turning on a coin weighted by a fresh band's empty
+            // stores: the village is the same people whatever that rule's dice say. The famine is laid on below,
+            // and it clears every crumb of this, so the child still starves in a town with nothing to eat.
+            v.Settlement.AddStore(DefDatabase<ThingDef>.GetNamed("MealSimple"), 200);
             Run(v.Game, 2 * ConstructionInitiativeTuning.IntervalTicks);
             v.Family = DwellingUtility.Households(v.Settlement).Keys.First();
             v.House = ShelterKit.RaiseOnPlot(v.Map, ShelterKit.Rung("House_Meso"), v.Family, v.Settlement.faction)!;

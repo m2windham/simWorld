@@ -519,6 +519,14 @@ namespace SimWorld.Bench.Suites
                         pick = fights ? (send >= 0 ? send : pay) : (pay >= 0 ? pay : send);
                         if (pick < 0) pick = labels.Count - 1;
                     }
+                    else if (style != "chaotic" && letter.Quest?.DaysOfFoodWithThem is int withThem)
+                    {
+                        // Refugees at the gate (backlog 123): a player reads what the offer says they cost in days of
+                        // food and takes them in only if the stores would still hold the larder a town wants in hand.
+                        // Every played style used to take everyone in, so a builder town at empty stores grew from 54
+                        // to 74 on seed 99 and never put by the surplus the next age asks for.
+                        pick = withThem >= SimWorld.Economy.TownIntake.WelcomeDays ? accept : decline;
+                    }
                     else switch (style)
                     {
                         case "chaotic":

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-using SimWorld.AI;
 using SimWorld.Letters;
 using SimWorld.Pawns;
 using SimWorld.Pawns.Generation;
@@ -176,20 +175,18 @@ namespace SimWorld.Quests
             return null;
         }
 
-        /// <summary>Whole days the town's stored food would feed its citizens and <paramref name="extra"/> more,
-        /// at a plain ration each. -1 when there is no town or nobody to feed.</summary>
+        /// <summary>Whole days the food the town has put by would feed its citizens and <paramref name="extra"/> more,
+        /// counted as the Agrarian gate counts it: on the map and in the ledger, each at their own hunger rate
+        /// (<see cref="Economy.TownIntake.DaysPutBy"/>). -1 when there is no town or nobody to feed.
+        /// <para/>It used to read the ledger alone at a flat ration a head, so a town with its food in a granary on
+        /// its map was told its stores fed it for 0 days, before and after, whatever the granary held (backlog 123).</summary>
         public static int DaysOfFood(Settlement? town, int extra)
         {
             if (town == null) return -1;
-            int mouths = town.Citizens.Count + Math.Max(0, extra);
-            if (mouths <= 0) return -1;
-            float held = 0f;
-            foreach (KeyValuePair<Defs.ThingDef, int> entry in town.Stores)
-            {
-                if (entry.Value <= 0 || !entry.Key.IsNutritionGivingIngestible) continue;
-                held += entry.Key.ingestible!.nutrition * entry.Value;
-            }
-            return (int)Math.Floor(held / (mouths * HuntingTuning.NutritionPerEaterPerDay));
+            if (town.Citizens.Count + Math.Max(0, extra) <= 0) return -1;
+            float days = Economy.TownIntake.DaysPutBy(town, extra);
+            if (float.IsInfinity(days) || float.IsNaN(days)) return -1;
+            return (int)Math.Floor(days);
         }
 
         public static string PlaceLabel(Settlement? town) =>
@@ -206,6 +203,7 @@ namespace SimWorld.Quests
             {
                 text += "; " + PlaceLabel(town) + "'s stores feed its people for " + Days(now)
                     + " now, and would feed everyone for " + Days(then) + " with them";
+                if (now > then) text += ": they cost " + Days(now - then) + " of food put by";
             }
             return text;
         }
@@ -215,8 +213,28 @@ namespace SimWorld.Quests
             People(r.count) + " who stay, work and raise families with yours; some may be old";
 
         /// <summary>"Risk:" for a refugee offer.</summary>
-        public static string RiskText(QuestPart_Refugees r) =>
-            "more mouths at every meal from the day they arrive, before their work pays for it";
+        public static string RiskText(QuestPart_Refugees r)
+        {
+            string text = "more mouths at every meal from the day they arrive, before their work pays for it";
+            Settlement? town = QuestCivilization.TreasuryOf(QuestCivilization.Current);
+            int then = DaysOfFood(town, r.count);
+            // Said plainly when it bites (backlog 123): a town short of the larder it wants in hand eats its harvests
+            // as they come, and every mouth more puts off the surplus the next age asks for. Informed, never refused.
+            if (then >= 0 && then < Economy.TownIntake.WelcomeDays)
+            {
+                text += "; with them " + PlaceLabel(town) + " would have " + Days(then) + " of food put by, short of the "
+                    + Days((int)Economy.TownIntake.WelcomeDays) + " a town wants in hand: the hunger comes before the hands";
+            }
+            return text;
+        }
+
+        /// <summary>Days of food put by now and with them, for an offer the view lays out as numbers; both -1 with
+        /// no town or nobody to feed.</summary>
+        public static (int Now, int WithThem) FoodDays(QuestPart_Refugees r)
+        {
+            Settlement? town = QuestCivilization.TreasuryOf(QuestCivilization.Current);
+            return (DaysOfFood(town, 0), DaysOfFood(town, r.count));
+        }
 
         /// <summary>"If you refuse:" for a refugee offer. Ignoring it is the same.</summary>
         public static string IfRefusedText(QuestPart_Refugees r)

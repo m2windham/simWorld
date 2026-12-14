@@ -61,6 +61,13 @@ namespace SimWorld.Director
     /// wanderer who later kills somebody in a mental break has their victim attributed to "the wanderer-join
     /// incident", which is a sentence no measurement wants to have to explain.
     ///
+    /// <para/><b>A wanderer settles where food is put by</b> (backlog 123). RimWorld's wanderer joins whatever the
+    /// larder holds. Here the wanderer weighs the town's stores (<see cref="Economy.TownIntake"/>): certain to stay with
+    /// a full larder in hand, rarely with nothing put by, a little more readily while a crop stands. One who does not
+    /// stay passes through: the incident still happened, so it returns true, spends its refire timer and is
+    /// chronicled, and nobody joins. A town that ate every harvest as it came took in a stranger every twelve days
+    /// and never built the surplus the next age asks for.
+    ///
     /// <para/><b>Its dice are its own.</b> Every roll comes from <see cref="NamedRand"/>, and every roll is
     /// taken <i>before</i> the <see cref="Ablation"/> check so the ablated arm leaves the stream in exactly
     /// the position the live one does — see <see cref="NamedRand"/>'s "draw whether or not you act". The
@@ -86,6 +93,14 @@ namespace SimWorld.Director
         /// <see cref="LastWanderer"/>.
         /// </summary>
         public Settlement? LastSettlement { get; private set; }
+
+        /// <summary>The chance the most recent firing's wanderer had of settling (<see cref="Economy.TownIntake"/>),
+        /// for a bench or test. Same rationale as <see cref="LastWanderer"/>.</summary>
+        public float LastStayChance { get; private set; } = 1f;
+
+        /// <summary>Wanderers who passed through rather than settled, over this worker's life: a bench reads it beside
+        /// the joins. Not saved, like <see cref="LastWanderer"/>.</summary>
+        public int PassedThrough { get; private set; }
 
         protected override bool TryExecuteWorker(IncidentParms parms)
         {
@@ -124,11 +139,29 @@ namespace SimWorld.Director
             // mattering silently.
             float age = rand.Range(MigrationTuning.MinMigrantAgeYears, MigrationTuning.MaxMigrantAgeYears);
             int generatorSeed = rand.Int;
+            // Whether they stay (backlog 123), drawn after the two draws above so a wanderer who does stay is the
+            // same person they were before this roll existed.
+            float stayRoll = rand.Value;
 
             // Ablated: the storyteller picked this incident, the refire timer is spent, the stream has moved
             // exactly as far as it would have — and nobody arrives. Which is, exactly, the stub this file
             // replaces. See Ablation's own doc on why that coincidence is worth noticing rather than smiling at.
             if (Ablation.IsDisabled(def?.defName)) return true;
+
+            // A town with nothing put by mostly sees them pass through (Economy.TownIntake): they asked after work
+            // and bread, found the stores bare and went on, as a parish moved on a stranger likely to fall on its
+            // poor rate. It still happened, so the refire timer is spent and the chronicle keeps it.
+            float daysPutBy = Economy.TownIntake.DaysPutBy(settlement);
+            // A foraging band in the first age takes them in as it always did; the stores rule starts with farming.
+            float stayChance = Economy.TownIntake.ForagersShare()
+                ? 1f
+                : Economy.TownIntake.StayChance(daysPutBy, Economy.TownIntake.CropStanding(settlement));
+            LastStayChance = stayChance;
+            if (stayRoll >= stayChance)
+            {
+                PassThrough(settlement, daysPutBy, parms);
+                return true;
+            }
 
             Pawn wanderer = Arrive(settlement, age, generatorSeed, now);
 
@@ -233,6 +266,31 @@ namespace SimWorld.Director
                 letter.location = location;
                 letter.reportedLate = !watched;
             }
+        }
+
+        /// <summary>
+        /// Nobody settles: a chronicle line, and a letter only when the player is watching the town, since a stranger
+        /// who walked on from a town nobody has open is not news anyone could act on. The letter says why, in the
+        /// town's own days of food, so an empty granary reads as the reason the town is not growing.
+        /// </summary>
+        private void PassThrough(Settlement settlement, float daysPutBy, IncidentParms parms)
+        {
+            PassedThrough++;
+            string where = PlaceLabel(settlement);
+            string stores = daysPutBy < 1f
+                ? "nothing put by"
+                : ((int)daysPutBy).ToString(CultureInfo.InvariantCulture) + (daysPutBy < 2f ? " day" : " days") + " of food put by";
+            parms.location = new Letters.EventLocation(settlement.tile);
+            Find.Storyteller.RecordChronicle(
+                "Wanderer: a stranger passed through " + where + " and did not stay, with " + stores + ".").location = parms.location;
+
+            if (Find.God.Attention.FocusedTile != settlement.tile) return;
+            Letters.Letter? letter = Find.LetterStack?.ReceiveLetter(
+                "A wanderer moves on",
+                $"A wanderer asked after work and bread at {where}, found {stores} and went on down the road. "
+                    + "Strangers settle where food is put by.",
+                LetterDefOf.NeutralEvent);
+            if (letter != null) letter.location = parms.location;
         }
 
         private static string PlaceLabel(Settlement settlement) =>
