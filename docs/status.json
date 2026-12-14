@@ -2176,7 +2176,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Building",
       "status": "verified",
-      "tests": 438,
+      "tests": 448,
       "items": [
         {
           "id": "building.zones",
@@ -2411,6 +2411,11 @@
         {
           "id": "building.dwellings.treeless115.researchbench",
           "label": "A treeless band lays its research bench in hides when no wood can come (backlog 115): the bench takes Leathery stuff and ObtainableStuff counts it as a work bench, so on a map whose wood cannot come it is laid in the hides the town holds and a bench already waiting on logs is planned again in hides; wood stays the default. On seed 99 the builder's bench waited on logs from day 1 to day 199 and the first age learned nothing at a bench. Pinned by TreelessResearchBenchTests.",
+          "done": true
+        },
+        {
+          "id": "building.dwellings.hidedoor113",
+          "label": "A door where no wood can come is hung as a hide flap or a woven mat (backlog 113): the Door takes Leathery and Fabric stuff as makeshift categories (ThingDef.makeshiftStuffCategories, Crafting.MakeshiftStuff). The planner never picks one while wood can come, loose hides or not, so a wooded map hangs wooden doors as before; when it cannot (ObtainableStuff.WoodCanCome), a door is hung in the hides or cloth the town holds most of to spare, and one already waiting on logs is hung again in them by the stalled-site re-plan. A flap is a worse door: makeshiftStatFactors put a hide or cloth door's hit points below a wooden one's (0.25, unsourced, pinned as a comparison), and a door waiting to be hung as a flap still takes spare metal as a wooden one would. Real pit houses, earth lodges and yurts closed their doorways with hides, felt or mats. Still the Door def and defName, so the host keeps drawing it. Tests: HideDoorTests (10).",
           "done": true
         }
       ],
