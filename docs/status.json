@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5302,
+  "testsTotal": 5336,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2471,6 +2471,11 @@
         {
           "id": "building.dwellings.hidedoor113.plankdoor",
           "label": "A hide flap becomes a plank door once logs are to spare (hide doors lane, after backlog 113). The daily renewal pass (MaterialLadder.ReplaceMakeshiftDoors) plans a replace-in-place wooden door over each of the town's own makeshift doors while the planner would hang wood today (ObtainableStuff.WoodCanCome) and logs in hand, loose or banked, cover the door 1.5 times over what other sites claim; standing trees alone never start one. The flap stands until the plank door is hung in the same moment, so no doorway stands open; a site whose logs never come is called off and the flap stays. At most RenewalTuning.MaxUnderway door replacements at once, the most worn flap first; it waits on raiders and beds, not on food. Doors gained a replace tag (Frame_Door is standable). Heritage doors, doors of houses being replaced, and doors whose stuff the player named (Blueprint/Frame/Building.stuffChosenByPlayer, set by MapCommands.PlaceBlueprint, scribed) are left alone; UpgradeBlueprints now leaves a player-named stuff alone too. A household that hung a hide for want of planks fits a plank door once it has timber to spare. Tests: HideDoorRenewalTests (6).",
+          "done": true
+        },
+        {
+          "id": "building.dwellings.hidedoor113.treelessdoor",
+          "label": "Where no wood can come, a hide flap is renewed in dressed stone or spare iron (treeless doors lane). Measured: the builder run on seed 99 (treeless, hot) learned Masonry on day 170 and held 490 cut stone blocks on day 179, and every door stayed a hide flap, because the renewal waited on logs no tree could give. Real treeless towns did not keep flaps: Neolithic Orkney (Skara Brae, Barnhouse) closed doorways with stone slabs; iron doors came with cheap iron. MaterialLadder.DoorStuffToSpareFor picks the renewal stuff: wood while it can come (ObtainableStuff.WoodCanCome; waits for the logs, never sets stone beside a tree line); else the Stony blocks the town holds most of to spare, only once a wall of that stone is researched (StoneWallMaterials.WallBuiltFrom, Masonry: setting a stone door is the craft of a stone wall); else a bulk metal (commonality 1: iron, steel), the toughest, only beyond the town's own store of it (MetalStore.Target) and not while a smithy or a furnace bill wants it. Never copper or bronze: bronze doors hung on temples and palace gates, not houses. Same 1.5x-cost reserve (RenewalTuning.MaterialReserve), pacing (MaxUnderway, most worn first, re-read after each door) and respect for the player's own door as the plank door. Ages with no door but wood or hide: before Masonry (a Bronze-age study a town may learn ahead) and before iron, a treeless town keeps its flaps until timber comes by trade. Tests: TreelessDoorRenewalTests (5).",
           "done": true
         }
       ],
