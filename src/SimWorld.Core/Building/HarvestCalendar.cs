@@ -131,9 +131,11 @@ namespace SimWorld.Building
         /// <summary>
         /// Days until the first harvest after the next stretch of the year nothing grows in: how long what the
         /// barns hold has to last once the fields stop. On a tile that grows all year round it is simply a crop's
-        /// growing time. <see cref="float.PositiveInfinity"/> when nothing ever grows here.
+        /// growing time. <see cref="float.PositiveInfinity"/> when nothing ever grows here. <paramref name="nowFactor"/>
+        /// scales the growth of the twelfth in hand (a drought in force), as <see cref="DaysToGrow"/>'s does; a
+        /// spring a winter away is not slowed by today's weather.
         /// </summary>
-        public static float DaysToHarvestAfterNextGap(MapClimate? climate, ThingDef crop, float fertility, long fromTicksAbs)
+        public static float DaysToHarvestAfterNextGap(MapClimate? climate, ThingDef crop, float fertility, long fromTicksAbs, float nowFactor = 1f)
         {
             if (crop?.plant == null) return float.PositiveInfinity;
             int start = TwelfthAt(fromTicksAbs);
@@ -143,7 +145,7 @@ namespace SimWorld.Building
             {
                 if (!GrowsIn(climate, (start + k) % GenDate.TwelfthsPerYear)) { gapAt = k; break; }
             }
-            if (gapAt < 0) return DaysToGrow(1f, fertility, crop.plant.growDays, climate, fromTicksAbs);
+            if (gapAt < 0) return DaysToGrow(1f, fertility, crop.plant.growDays, climate, fromTicksAbs, nowFactor);
 
             int spring = -1;
             for (int k = gapAt + 1; k <= gapAt + GenDate.TwelfthsPerYear; k++)

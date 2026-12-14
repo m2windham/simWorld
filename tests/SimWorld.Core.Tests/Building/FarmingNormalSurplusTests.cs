@@ -1,4 +1,5 @@
 using SimWorld.AI;
+using SimWorld.Conditions;
 using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.Map;
@@ -103,6 +104,28 @@ namespace SimWorld.Tests.Building
             float oldField = (float)System.Math.Ceiling(BurnedPerDay(town, map) / FarmingInitiative.NutritionPerCellPerDay(crop))
                 * FarmingTuning.FieldSizeMargin;
             Assert.InRange(FarmingInitiative.FieldCellsWantedFor(town, map), oldField * 0.95f, oldField * 1.05f);
+        }
+
+        /// <summary>
+        /// The store a town waits on before it sows again counts a drought in force: what is sown under it grows
+        /// slower, so the barn has to carry the town further. On seed 99 a fallow field was sown again as the store
+        /// fell to its mark, and a drought stretched the crop past what the mark held in hand.
+        /// </summary>
+        [Fact]
+        public void A_drought_in_force_raises_the_store_a_town_waits_on_before_sowing_again()
+        {
+            CoreMap map = NewMap(TerrainDefOf.Soil);
+            SettlementWith(map, 6);
+            FarmingInitiative.Run(map);
+            float clear = FarmingInitiative.DaysOfFoodWantedNow(map);
+
+            var drought = (GameCondition_Drought)GameConditionMaker.MakeConditionForDays(DroughtGameConditionDefOf.Drought, 10f);
+            drought.Severity = 0.5f;
+            map.gameConditionManager.RegisterCondition(drought);
+            float dry = FarmingInitiative.DaysOfFoodWantedNow(map);
+
+            Assert.True(dry > clear, "a drought left the sowing mark where it was: " + clear + " -> " + dry);
+            Assert.True(dry <= FarmingTuning.DaysOfFoodStored, "never more than a year");
         }
 
         [Fact]

@@ -484,6 +484,12 @@ namespace SimWorld.Building
         /// nobody ate was work for nothing; a town on a frozen steppe needs more than one where something grows
         /// all year, and this asks that question of the climate it stands in. A town with no crop, or where
         /// nothing ever grows, keeps the full year.
+        /// <para/>
+        /// A drought in force counts (<c>GameConditionManager.AggregateGrowthFactor</c>): what is sown under it grows
+        /// slower, so the store a town waits on before it sows again has to be bigger. Measured on builder seed 99:
+        /// the field lay fallow on a full store, was sown again as the store fell to its mark, and a drought at
+        /// 56% stretched the crop's seventeen days to nearly thirty, so the five lean days the mark kept in hand
+        /// were gone a fortnight before the harvest came in.
         /// </summary>
         public static float DaysOfFoodWantedNow(Map.Map map)
         {
@@ -491,8 +497,11 @@ namespace SimWorld.Building
             ThingDef? crop = CropFor(map);
             if (crop == null) return FarmingTuning.DaysOfFoodStored;
             Weather.MapClimate? climate = Weather.MapClimate.TryResolve(map);
+            // A drought in force slows what is sown now, so the store has to carry the town
+            // further before it comes in: a farmer in a dry year sows earlier rather than waiting for the barn to empty.
             float toHarvest = HarvestCalendar.DaysToHarvestAfterNextGap(
-                climate, crop, HarvestCalendar.FieldFertility(map, crop), Find.TickManager.TicksAbs);
+                climate, crop, HarvestCalendar.FieldFertility(map, crop), Find.TickManager.TicksAbs,
+                map.gameConditionManager.AggregateGrowthFactor());
             if (float.IsNaN(toHarvest) || float.IsInfinity(toHarvest)) return FarmingTuning.DaysOfFoodStored;
             return Math.Min(FarmingTuning.DaysOfFoodStored, toHarvest + FarmingTuning.LeanMonthDays);
         }
