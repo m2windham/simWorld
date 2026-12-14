@@ -10,7 +10,8 @@ namespace SimWorld.AI
 {
     /// <summary>
     /// The remedy for hypothermia and heatstroke (RimWorld: <c>JobGiver_SeekSafeTemperature</c>, read in
-    /// the B18-era decompile). Only a pawn whose temperature injury has reached the serious stage acts. If the
+    /// the B18-era decompile). Only a pawn whose temperature injury has reached the serious stage acts (a
+    /// child under 13 a stage sooner, see <see cref="ShouldSeek"/>). If the
     /// air where it stands is already inside its comfortable range it waits there, re-thinking every
     /// <see cref="WaitTicks"/> ticks, so it stays put while the injury recovers; otherwise it walks to the
     /// nearest place whose temperature is comfortable. With nowhere comfortable to go it gives no job and the
@@ -34,7 +35,7 @@ namespace SimWorld.AI
         protected override Job? TryGiveJob(Pawn pawn)
         {
             if (!pawn.Spawned || TemperatureDefOf.Hypothermia == null) return null;
-            if (!TemperatureInjuryUtility.HasTemperatureInjury(pawn, TemperatureInjuryStage.Serious)) return null;
+            if (!ShouldSeek(pawn)) return null;
 
             Map.Map map = pawn.Map!;
             FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(pawn);
@@ -68,6 +69,28 @@ namespace SimWorld.AI
             {
                 tmpCandidates.Clear();
             }
+        }
+
+        /// <summary>A child under this age acts at the minor stage rather than the serious one (backlog 122): the
+        /// same line that makes a downed child a ward (<see cref="KeptCloseUtility.WardMaxAgeYears"/>).</summary>
+        public const int ChildMaxAgeYears = KeptCloseUtility.WardMaxAgeYears;
+
+        /// <summary>
+        /// Whether <paramref name="pawn"/>'s temperature injury is bad enough to go looking for comfortable air: the
+        /// serious stage, as in RimWorld, and for a child under <see cref="ChildMaxAgeYears"/> the minor stage, one
+        /// sooner (backlog 122; not RimWorld). <see cref="KeptCloseUtility.IsWard"/> leaves a child who can stand to
+        /// warm itself, and with RimWorld's threshold applied to everyone a starving three-year-old in a famine cold
+        /// snap sowed, foraged and mined on open ground through the night, with nobody coming for it because it was
+        /// on its feet, until its hypothermia turned serious by morning. A small body cools faster and has less to
+        /// burn, and in every era a child who has been hurt by the cold is sent or brought indoors; how warm indoors
+        /// is stays the rooms' business. The stage and the age are judgement, not sourced; the behaviour is pinned by
+        /// <c>CarriedInFromTheColdTests</c> (the child gets cold, never reaches serious, is warmed through and lives).
+        /// </summary>
+        private static bool ShouldSeek(Pawn pawn)
+        {
+            bool child = pawn.ageTracker != null && pawn.ageTracker.AgeBiologicalYears < ChildMaxAgeYears;
+            return TemperatureInjuryUtility.HasTemperatureInjury(pawn,
+                child ? TemperatureInjuryStage.Minor : TemperatureInjuryStage.Serious);
         }
 
         private static int NearestDistSq(Room room, IntVec3 from)
