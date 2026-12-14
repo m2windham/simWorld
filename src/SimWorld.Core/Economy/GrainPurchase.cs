@@ -99,6 +99,15 @@ namespace SimWorld.Economy
     /// do not send carts (<see cref="GrainPurchaseTuning.MinLoadDays"/>). With all three, those two towns buy most
     /// of a day: a near-miss bridged, not a famine ended. A town's silver is still the hard limit, as it was.
     ///
+    /// <para/><b>What a seller takes in kind, and what a town keeps (third follow-up, Dec 14).</b> Paid in kind,
+    /// the seed 99 builder town (42 people, Agrarian age, bronze learned) handed its neighbour a day's journey off 374
+    /// coal and the 8 tin its bronze needed for a day of grain (day 171), and some five hundred stone blocks for less
+    /// than a day (day 179). A seller in a famine takes what it can carry home and use or sell on, and a heavy, cheap
+    /// good is worth little once it has been carted; a town sells what it can spare and keeps what its next step
+    /// needs. Both are <see cref="PaymentInKind"/>'s: each seller values the goods over its own road, bulk goods at
+    /// their price less the carting or not at all, and the goods the town keeps back go only in its last extremity.
+    /// The letters say what a seller would not take, and what the town gave up that it had kept.
+    ///
     /// <para/><b>Why.</b> In the Dec 12 soak a militarist town on seed 99 sat at no food from about day 250 with
     /// 702 silver in its chest, and a trader town at day 360 with 3,000: nothing in the game let a town spend
     /// coin on bread except a caravan the storyteller happened to send, and none came. A real town did not wait
@@ -167,17 +176,15 @@ namespace SimWorld.Economy
             if (!Wants(reading)) return null;
             if (OnTheRoad(buyer.tile) != null) return null;
             if (!MetalImport.CanTrade()) return null;
-            if (Means(buyer) <= 0f) return null;
+            if (Purse.Of(buyer, map).Value(AtTheDoor) <= 0f) return null;
             SimWorld.World.World? world = Find.World;
             if (world == null) return null;
 
             // The cheapest road first, then the next, until the order is filled or the silver is gone: a council in
             // dearth sent to every market that would sell, not only the nearest.
-            List<(Settlement seller, GrainShipment load)> sent = Order(buyer, SellersByPrice(world, buyer),
-                reading.BurnPerDay * DaysWanted(reading), reading.BurnPerDay * GrainPurchaseTuning.MinLoadDays);
-            if (sent.Count == 0) return null;
-            SendOrderLetter(buyer, sent, reading.BurnPerDay);
-            return sent[0].load;
+            List<(Settlement seller, GrainShipment load)> sent = Order(buyer, map, SellersByPrice(world, buyer),
+                reading.BurnPerDay * DaysWanted(reading), reading.BurnPerDay * GrainPurchaseTuning.MinLoadDays, reading.BurnPerDay);
+            return sent.Count == 0 ? null : sent[0].load;
         }
 
         /// <summary>
@@ -357,12 +364,10 @@ namespace SimWorld.Economy
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
             if (seller == null) throw new ArgumentNullException(nameof(seller));
             if (burnPerDay <= 0f) return null;
-            List<(Settlement seller, GrainShipment load)> sent = Order(buyer,
+            List<(Settlement seller, GrainShipment load)> sent = Order(buyer, buyer.InteriorMap,
                 new List<(Settlement, TradeRouteAccess, float)> { (seller, route, priceFactor) },
-                burnPerDay * GrainPurchaseTuning.LoadDays, burnPerDay * GrainPurchaseTuning.MinLoadDays);
-            if (sent.Count == 0) return null;
-            SendOrderLetter(buyer, sent, burnPerDay);
-            return sent[0].load;
+                burnPerDay * GrainPurchaseTuning.LoadDays, burnPerDay * GrainPurchaseTuning.MinLoadDays, burnPerDay);
+            return sent.Count == 0 ? null : sent[0].load;
         }
 
         /// <summary>One seller's part of an order, planned and not yet paid: what it sells, out of its barns and then
@@ -374,58 +379,139 @@ namespace SimWorld.Economy
             public float Cost;
             public float Nutrition;
             public float FromSurplus;
+            /// <summary>Whether what the buyer could pay, not what the seller had, cut this load short.</summary>
+            public bool ShortOfMeans;
             public Payment Payment = Payment.Nothing;
         }
 
-        /// <summary>What the buyer hands one seller: silver, and goods in kind when the silver runs out.</summary>
+        /// <summary>What the buyer hands one seller: silver, and goods in kind when the silver runs out, each good at
+        /// what that seller gives for it (<see cref="PaymentInKind.Price"/>), and whether the town had kept it back.</summary>
         private sealed class Payment
         {
             public static readonly Payment Nothing = new Payment();
 
             public int Silver;
-            public readonly List<(ThingDef def, int count)> Goods = new List<(ThingDef, int)>();
+            public readonly List<(ThingDef def, int count, float value, bool kept)> Goods = new List<(ThingDef, int, float, bool)>();
             public float GoodsValue;
+        }
+
+        /// <summary>One good the buyer can pay with: free to sell, or kept back for the town's own use
+        /// (<see cref="PaymentInKind.KeptBack"/>), which is offered only in its last extremity.</summary>
+        private sealed class Good
+        {
+            public readonly ThingDef Def;
+            public int Count;
+            public readonly bool Kept;
+
+            public Good(ThingDef def, int count, bool kept)
+            {
+                Def = def;
+                Count = count;
+                Kept = kept;
+            }
         }
 
         /// <summary>
         /// What a town in dearth can pay with, as it stands before anything moves: its silver, then its goods in kind
-        /// (<see cref="GoodsInKind"/>) at what the seller gives for them. Planning pays out of this copy, so the plan
-        /// and the payment are the same arithmetic.
+        /// (<see cref="GoodsInKind(Settlement, Map.Map, TradeRouteAccess?)"/>) at what each seller gives for them over
+        /// its road, free goods before anything the town keeps back. Planning pays out of this copy, so the plan and
+        /// the payment are the same arithmetic.
         /// </summary>
         private sealed class Purse
         {
             private int silver;
-            private readonly List<(ThingDef def, int count, float price)> goods;
+            private readonly List<Good> goods;
 
-            private Purse(int silver, List<(ThingDef def, int count, float price)> goods)
+            /// <summary>What the town holds and keeps back for its own use, whether or not it is offered.</summary>
+            public readonly List<(ThingDef def, int count)> KeptHeld;
+
+            /// <summary>Whether the town is in its last extremity, so its kept goods are offered too.</summary>
+            public readonly bool Extremity;
+
+            private Purse(int silver, List<Good> goods, List<(ThingDef def, int count)> keptHeld, bool extremity)
             {
                 this.silver = silver;
                 this.goods = goods;
+                KeptHeld = keptHeld;
+                Extremity = extremity;
             }
 
-            public static Purse Of(Settlement buyer) => new Purse(Math.Max(0, buyer.StoreCountOf(EconomyThingDefOf.Silver)), GoodsInKind(buyer));
+            public static Purse Of(Settlement buyer, Map.Map? map)
+            {
+                Dictionary<ThingDef, int> keep = PaymentInKind.KeptBack(buyer, map);
+                var held = new List<KeyValuePair<ThingDef, int>>(buyer.Stores);
+                held.Sort((a, b) => string.CompareOrdinal(a.Key.defName, b.Key.defName));
+                var goods = new List<Good>();
+                var keptHeld = new List<(ThingDef def, int count)>();
+                foreach (KeyValuePair<ThingDef, int> entry in held)
+                {
+                    if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
+                    int kept = Math.Min(entry.Value, keep.TryGetValue(entry.Key, out int k) ? k : 0);
+                    if (entry.Value - kept > 0) goods.Add(new Good(entry.Key, entry.Value - kept, false));
+                    if (kept > 0) keptHeld.Add((entry.Key, kept));
+                }
+                bool extremity = keptHeld.Count > 0 && PaymentInKind.InLastExtremity(buyer);
+                if (extremity)
+                {
+                    foreach ((ThingDef def, int count) in keptHeld) goods.Add(new Good(def, count, true));
+                }
+                return new Purse(Math.Max(0, buyer.StoreCountOf(EconomyThingDefOf.Silver)), goods, keptHeld, extremity);
+            }
 
             public int SilverLeft => silver;
 
-            public float GoodsLeft
+            /// <summary>The goods on offer to a seller over <paramref name="route"/>, in the order they are handed
+            /// over: free before kept; within each, the goods that fetch the most of their price first (a good that
+            /// rides with the grain before one the seller discounts for carting); then the dearest unit; ties by
+            /// defName. A good the seller will not take is left out.</summary>
+            public List<(Good good, float price)> Offered(TradeRouteAccess? route)
             {
-                get
+                var offered = new List<(Good good, float price, float share)>();
+                foreach (Good g in goods)
                 {
-                    float total = 0f;
-                    foreach ((ThingDef _, int count, float price) in goods) total += count * price;
-                    return total;
+                    if (g.Count <= 0) continue;
+                    float price = PaymentInKind.Price(g.Def, route);
+                    if (price <= 0f) continue;
+                    offered.Add((g, price, PaymentInKind.NetShare(g.Def, route)));
                 }
+                offered.Sort((a, b) =>
+                {
+                    if (a.good.Kept != b.good.Kept) return a.good.Kept ? 1 : -1;
+                    if (a.share != b.share) return b.share.CompareTo(a.share);
+                    if (a.price != b.price) return b.price.CompareTo(a.price);
+                    return string.CompareOrdinal(a.good.Def.defName, b.good.Def.defName);
+                });
+                return offered.ConvertAll(o => (o.good, o.price));
             }
 
-            public float Value => silver + GoodsLeft;
+            /// <summary>The goods a seller over <paramref name="route"/> will not take at all, by defName.</summary>
+            public List<ThingDef> Refused(TradeRouteAccess? route)
+            {
+                var refused = new List<ThingDef>();
+                foreach (Good g in goods)
+                {
+                    if (g.Count > 0 && PaymentInKind.Price(g.Def, route) <= 0f && !refused.Contains(g.Def)) refused.Add(g.Def);
+                }
+                return refused;
+            }
+
+            public float GoodsLeft(TradeRouteAccess? route)
+            {
+                float total = 0f;
+                foreach ((Good good, float price) in Offered(route)) total += good.Count * price;
+                return total;
+            }
+
+            public float Value(TradeRouteAccess? route) => silver + GoodsLeft(route);
 
             /// <summary>
-            /// Pays <paramref name="cost"/>: whole coins first, rounded up, as far as the silver goes; then goods for
-            /// the rest, the dearest that fit under what is still owed first (plate and valuables before bulk), and the
-            /// last sliver with the cheapest single thing that covers it, so the seller is never short and never handed
-            /// a thing worth far more than the sliver when a smaller one would do. Never pays more than it holds.
+            /// Pays <paramref name="cost"/> to a seller over <paramref name="route"/>: whole coins first, rounded up, as
+            /// far as the silver goes; then goods for the rest, in <see cref="Offered"/>'s order, each as many as fit
+            /// under what is still owed; and the last sliver with the cheapest single thing that covers it, out of the
+            /// first tier (free, then kept) that has anything left, so the seller is never short and never handed a
+            /// thing worth far more than the sliver when a smaller one would do. Never pays more than it holds.
             /// </summary>
-            public Payment Pay(float cost)
+            public Payment Pay(float cost, TradeRouteAccess? route)
             {
                 var paid = new Payment();
                 if (cost <= 0f) return paid;
@@ -435,73 +521,85 @@ namespace SimWorld.Economy
                 float owed = cost - coins;
                 if (owed <= Epsilon) return paid;
 
-                for (int i = 0; i < goods.Count && owed > Epsilon; i++)
+                List<(Good good, float price)> offered = Offered(route);
+                foreach ((Good good, float price) in offered)
                 {
-                    (ThingDef def, int count, float price) = goods[i];
-                    int n = Math.Min(count, (int)Math.Floor((owed + Epsilon) / price));
+                    if (owed <= Epsilon) break;
+                    int n = Math.Min(good.Count, (int)Math.Floor((owed + Epsilon) / price));
                     if (n <= 0) continue;
-                    Take(paid, i, n);
+                    Take(paid, good, n, price);
                     owed -= n * price;
                 }
                 while (owed > Epsilon)
                 {
-                    int best = -1;
-                    for (int i = 0; i < goods.Count; i++)
+                    (Good good, float price)? best = null;
+                    bool? tier = null;
+                    foreach ((Good good, float price) in offered)
                     {
-                        if (goods[i].count <= 0) continue;
-                        bool covers = goods[i].price >= owed - Epsilon;
-                        if (best < 0) { best = i; continue; }
-                        bool bestCovers = goods[best].price >= owed - Epsilon;
-                        if (covers && (!bestCovers || goods[i].price < goods[best].price)) best = i;
-                        else if (!covers && !bestCovers && goods[i].price > goods[best].price) best = i;
+                        if (good.Count <= 0) continue;
+                        tier ??= good.Kept;
+                        if (good.Kept != tier) continue;
+                        if (best == null) { best = (good, price); continue; }
+                        bool covers = price >= owed - Epsilon;
+                        bool bestCovers = best.Value.price >= owed - Epsilon;
+                        if (covers && (!bestCovers || price < best.Value.price)) best = (good, price);
+                        else if (!covers && !bestCovers && price > best.Value.price) best = (good, price);
                     }
-                    if (best < 0) break;   // nothing left: the plan never asks for more than the purse holds
-                    owed -= goods[best].price;
-                    Take(paid, best, 1);
+                    if (best == null) break;   // nothing left: the plan never asks for more than the purse holds
+                    owed -= best.Value.price;
+                    Take(paid, best.Value.good, 1, best.Value.price);
                 }
                 return paid;
             }
 
-            private void Take(Payment paid, int index, int n)
+            private static void Take(Payment paid, Good good, int n, float price)
             {
-                (ThingDef def, int count, float price) = goods[index];
-                goods[index] = (def, count - n, price);
+                good.Count -= n;
                 paid.GoodsValue += n * price;
                 for (int j = 0; j < paid.Goods.Count; j++)
                 {
-                    if (!ReferenceEquals(paid.Goods[j].def, def)) continue;
-                    paid.Goods[j] = (def, paid.Goods[j].count + n);
+                    (ThingDef def, int count, float value, bool kept) = paid.Goods[j];
+                    if (!ReferenceEquals(def, good.Def) || kept != good.Kept) continue;
+                    paid.Goods[j] = (def, count + n, value + n * price, kept);
                     return;
                 }
-                paid.Goods.Add((def, n));
+                paid.Goods.Add((good.Def, n, n * price, good.Kept));
             }
         }
 
         private const float Epsilon = 0.0001f;
 
+        /// <summary>A route to a seller on the buyer's own tile: no carting, so a bulky good is taken at its price.</summary>
+        private static readonly TradeRouteAccess AtTheDoor = TradeRouteAccess.Connected(0f, 1f);
+
         /// <summary>
-        /// The goods <paramref name="buyer"/> can hand a seller in kind when its silver runs short, out of its own
-        /// stores (<see cref="Settlement.Stores"/>, where a town's goods rest once they are in its stockpiles, the
-        /// same treasury a tribute or a raid takes from): every good with a market value but silver (paid as coin),
-        /// food (what it is buying) and medicine (famine brings fever, and no council sold its physic for bread). Each
-        /// at what the seller gives for it (<see cref="TradeUtility.GetPricePlayerSell"/>: under its value, as goods
-        /// sold in a hurry fetched), the dearest unit first, ties by defName.
+        /// The goods <paramref name="buyer"/> can hand a seller in kind when its silver runs short, at a seller on its
+        /// own doorstep (no carting): see <see cref="GoodsInKind(Settlement, Map.Map, TradeRouteAccess?)"/>.
         /// </summary>
         public static List<(ThingDef def, int count, float price)> GoodsInKind(Settlement buyer)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
-            var goods = new List<(ThingDef def, int count, float price)>();
-            foreach (KeyValuePair<ThingDef, int> entry in buyer.Stores)
-            {
-                if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
-                float price = TradeUtility.GetPricePlayerSell(entry.Key);
-                if (price > 0f) goods.Add((entry.Key, entry.Value, price));
-            }
-            goods.Sort((a, b) => a.price != b.price ? b.price.CompareTo(a.price) : string.CompareOrdinal(a.def.defName, b.def.defName));
-            return goods;
+            return GoodsInKind(buyer, buyer.InteriorMap, AtTheDoor);
         }
 
-        /// <summary>Whether a seller of grain takes <paramref name="def"/> in kind: see <see cref="GoodsInKind"/>.</summary>
+        /// <summary>
+        /// The goods <paramref name="buyer"/> can hand a seller over <paramref name="route"/> in kind when its silver
+        /// runs short, out of its own stores (<see cref="Settlement.Stores"/>, where a town's goods rest once they are
+        /// in its stockpiles, the same treasury a tribute or a raid takes from): every good with a market value but
+        /// silver (paid as coin), food (what it is buying), medicine (famine brings fever, and no council sold its
+        /// physic for bread) and corpses; less what the town keeps back for its own use
+        /// (<see cref="PaymentInKind.KeptBack"/>) unless it is in its last extremity; each at what the seller gives for
+        /// it (<see cref="PaymentInKind.Price"/>: under its value, as goods sold in a hurry fetched, and less the
+        /// carting for a bulky good, which a seller too far off will not take), in the order it would be handed over.
+        /// </summary>
+        public static List<(ThingDef def, int count, float price)> GoodsInKind(Settlement buyer, Map.Map? map, TradeRouteAccess? route)
+        {
+            if (buyer == null) throw new ArgumentNullException(nameof(buyer));
+            return Purse.Of(buyer, map).Offered(route).ConvertAll(o => (o.good.Def, o.good.Count, o.price));
+        }
+
+        /// <summary>Whether a seller of grain takes <paramref name="def"/> in kind at all, near enough: see
+        /// <see cref="GoodsInKind(Settlement, Map.Map, TradeRouteAccess?)"/>.</summary>
         public static bool TakenInKind(ThingDef def)
         {
             if (def == null) return false;
@@ -512,11 +610,11 @@ namespace SimWorld.Economy
         }
 
         /// <summary>What <paramref name="buyer"/> could pay for grain with, in silver: its coin and what its goods
-        /// would fetch in kind (<see cref="GoodsInKind"/>).</summary>
+        /// would fetch in kind from a seller on its own doorstep (<see cref="GoodsInKind(Settlement)"/>).</summary>
         public static float Means(Settlement buyer)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
-            return Purse.Of(buyer).Value;
+            return Purse.Of(buyer, buyer.InteriorMap).Value(AtTheDoor);
         }
 
         private static Load PlanLoad(Settlement seller, float priceFactor, float wanted, float purse)
@@ -533,7 +631,9 @@ namespace SimWorld.Economy
                 float price = UnitPrice(food, priceFactor);
                 if (per <= 0f || price <= 0f) continue;
                 int units = Math.Min(count, (int)Math.Floor(Math.Min(wanted - load.Nutrition, storeSpare) / per));
-                units = Math.Min(units, (int)Math.Floor((purse - load.Cost) / price));
+                int affordable = (int)Math.Floor((purse - load.Cost) / price);
+                if (affordable < units) load.ShortOfMeans = true;
+                units = Math.Min(units, affordable);
                 if (units <= 0) continue;
                 load.Items.Add((food, units, true));
                 load.Cost += units * price;
@@ -548,7 +648,9 @@ namespace SimWorld.Economy
                 float per = grain.ingestible.nutrition;
                 float price = UnitPrice(grain, priceFactor);
                 float room = Math.Min(wanted - load.Nutrition, SurplusLeft(seller));
-                int units = price > 0f ? Math.Min((int)Math.Floor(room / per), (int)Math.Floor((purse - load.Cost) / price)) : 0;
+                int affordable = price > 0f ? (int)Math.Floor((purse - load.Cost) / price) : 0;
+                int units = price > 0f ? Math.Min((int)Math.Floor(room / per), affordable) : 0;
+                if (price > 0f && affordable < (int)Math.Floor(room / per)) load.ShortOfMeans = true;
                 if (units > 0)
                 {
                     load.Items.Add((grain, units, false));
@@ -570,13 +672,13 @@ namespace SimWorld.Economy
 
             var shipment = new GrainShipment(GrainWorldObjectDefOf.GrainShipment, buyer.tile, buyer.faction, seller,
                 now, now + TravelTicks(route), silver, load.FromSurplus);
-            foreach ((ThingDef def, int count) in load.Payment.Goods)
+            foreach ((ThingDef def, int count, float value, bool _) in load.Payment.Goods)
             {
                 int n = Math.Min(buyer.StoreCountOf(def), count);
                 if (n <= 0) continue;
                 buyer.AddStore(def, -n);
                 seller.AddStore(def, n);
-                shipment.AddGoodsPaid(def, n, n * TradeUtility.GetPricePlayerSell(def));
+                shipment.AddGoodsPaid(def, n, value * n / count);
             }
             foreach ((ThingDef def, int count, bool fromStores) in load.Items)
             {
@@ -587,50 +689,75 @@ namespace SimWorld.Economy
             return shipment;
         }
 
+        /// <summary>An order planned across its sellers, and what the town's purse looks like once it is paid.</summary>
+        private sealed class Plan
+        {
+            public readonly List<(Settlement seller, TradeRouteAccess route, Load load)> Parts = new List<(Settlement, TradeRouteAccess, Load)>();
+            public float Got;
+            /// <summary>Whether the order stopped short of what was wanted because the town could pay no more.</summary>
+            public bool ShortOfMeans;
+            public Purse Purse = null!;
+        }
+
         /// <summary>
         /// An order across <paramref name="sellers"/>, cheapest first, planned and not paid: up to
-        /// <paramref name="wanted"/> nutrition as far as the buyer's silver and then its goods go, a remainder under
-        /// <paramref name="least"/> not sent for once some has been bought. Moves nothing.
+        /// <paramref name="wanted"/> nutrition as far as the buyer's silver and then its goods go, each seller valuing
+        /// the goods over its own road, a remainder under <paramref name="least"/> not sent for once some has been
+        /// bought. Moves nothing.
         /// </summary>
-        private static List<(Settlement seller, TradeRouteAccess route, Load load)> PlanOrder(Settlement buyer,
-            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least, out float got)
+        private static Plan PlanOrder(Settlement buyer, Map.Map? map,
+            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least)
         {
-            var planned = new List<(Settlement seller, TradeRouteAccess route, Load load)>();
-            Purse purse = Purse.Of(buyer);
-            got = 0f;
+            var plan = new Plan { Purse = Purse.Of(buyer, map) };
             foreach ((Settlement seller, TradeRouteAccess route, float priceFactor) in sellers)
             {
-                float means = purse.Value;
-                if (means <= 0f || wanted - got <= 0f) break;
-                if (planned.Count > 0 && wanted - got < least) break;
-                Load load = PlanLoad(seller, priceFactor, wanted - got, means);
+                if (wanted - plan.Got <= 0f) break;
+                if (plan.Parts.Count > 0 && wanted - plan.Got < least) break;
+                float means = plan.Purse.Value(route);
+                if (means <= 0f) { plan.ShortOfMeans = true; continue; }
+                Load load = PlanLoad(seller, priceFactor, wanted - plan.Got, means);
+                if (load.ShortOfMeans) plan.ShortOfMeans = true;
                 if (load.Nutrition <= 0f) continue;
-                load.Payment = purse.Pay(load.Cost);
-                planned.Add((seller, route, load));
-                got += load.Nutrition;
+                load.Payment = plan.Purse.Pay(load.Cost, route);
+                plan.Parts.Add((seller, route, load));
+                plan.Got += load.Nutrition;
             }
-            return planned;
+            return plan;
         }
 
         /// <summary>
         /// Plans an order (<see cref="PlanOrder"/>) and, when it comes to at least <paramref name="least"/>, pays for
-        /// every part of it and puts it on the road. Planned in full before a coin moves, and nothing is bought when
-        /// the whole order comes to less than <paramref name="least"/>.
+        /// every part of it, puts it on the road and sends the town its letter. Planned in full before a coin moves,
+        /// and nothing is bought when the whole order comes to less than <paramref name="least"/>.
         /// </summary>
-        private static List<(Settlement seller, GrainShipment load)> Order(Settlement buyer,
-            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least)
+        private static List<(Settlement seller, GrainShipment load)> Order(Settlement buyer, Map.Map? map,
+            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least, float burnPerDay)
         {
-            List<(Settlement seller, TradeRouteAccess route, Load load)> planned = PlanOrder(buyer, sellers, wanted, least, out float got);
+            Plan plan = PlanOrder(buyer, map, sellers, wanted, least);
             var sent = new List<(Settlement seller, GrainShipment load)>();
-            if (got <= 0f || got < least) return sent;
-            foreach ((Settlement seller, TradeRouteAccess route, Load load) in planned) sent.Add((seller, Commit(buyer, seller, route, load)));
+            if (plan.Got <= 0f || plan.Got < least) return sent;
+            foreach ((Settlement seller, TradeRouteAccess route, Load load) in plan.Parts) sent.Add((seller, Commit(buyer, seller, route, load)));
+            SendOrderLetter(buyer, sent, plan, burnPerDay);
             return sent;
+        }
+
+        /// <summary>The goods none of <paramref name="routes"/>' sellers would take, though the town still holds them.</summary>
+        private static List<ThingDef> RefusedByAll(Purse purse, IEnumerable<TradeRouteAccess> routes)
+        {
+            List<ThingDef>? refused = null;
+            foreach (TradeRouteAccess route in routes)
+            {
+                List<ThingDef> here = purse.Refused(route);
+                refused = refused == null ? here : refused.FindAll(d => here.Contains(d));
+            }
+            return refused ?? new List<ThingDef>();
         }
 
         /// <summary>
         /// The forecast's lever line for grain, true to today: a load on the road, what it was paid with and when it
         /// is due; or why none can be sent (no pack animals to haul it, no neighbour at peace with grain to spare, or
-        /// too little silver and goods to buy a load worth the carts). Null when there is nothing to say.
+        /// too little silver and goods to buy a load worth the carts, with the goods the neighbours will not take and
+        /// those the town keeps back for itself). Null when there is nothing to say.
         /// </summary>
         public static string? LeverLine(Settlement buyer, float burnPerDay)
         {
@@ -657,26 +784,52 @@ namespace SimWorld.Economy
                     + " (" + FoodForecast.Days(burnPerDay > 0f ? nutrition / burnPerDay : 0f)
                     + " of food) comes in " + (coming.Count > 1 ? "from " + due + " on." : due + ".");
             }
-            Purse purse = Purse.Of(buyer);
-            if (purse.Value <= 0f) return null;
-            string has = "The town has " + Holding(purse.SilverLeft, purse.GoodsLeft);
-            if (!MetalImport.CanTrade()) return has + ", but no pack animals to bring grain from its neighbours.";
+            Map.Map? map = buyer.InteriorMap;
+            Purse purse = Purse.Of(buyer, map);
             SimWorld.World.World? world = Find.World;
+            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers =
+                world != null && MetalImport.CanTrade() ? SellersByPrice(world, buyer) : new List<(Settlement, TradeRouteAccess, float)>();
+            TradeRouteAccess? nearest = null;
+            foreach ((Settlement _, TradeRouteAccess route, float _) in sellers)
+            {
+                if (nearest == null || route.PriceMultiplier < nearest.Value.PriceMultiplier) nearest = route;
+            }
+            if (purse.Value(nearest) <= 0f)
+            {
+                // Nothing a neighbour would take: say so when it holds goods they refuse, or goods it keeps back.
+                if (sellers.Count == 0) return null;
+                string nothing = "The town has no silver";
+                List<ThingDef> refusedAll = RefusedByAll(purse, sellers.ConvertAll(s => s.route));
+                if (refusedAll.Count > 0) nothing += ", and no neighbour would take its " + DefNames(refusedAll) + ": not worth the carting";
+                if (purse.KeptHeld.Count > 0 && !purse.Extremity) nothing += KeptWords(purse.KeptHeld, refusedAll.Count > 0 ? ". It" : ", and it");
+                return refusedAll.Count > 0 || (purse.KeptHeld.Count > 0 && !purse.Extremity) ? nothing + "." : null;
+            }
+            string has = "The town has " + Holding(purse.SilverLeft, purse.GoodsLeft(nearest));
+            if (!MetalImport.CanTrade()) return has + ", but no pack animals to bring grain from its neighbours.";
             if (world == null) return null;
-            List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers = SellersByPrice(world, buyer);
             if (sellers.Count == 0) return has + ", but no neighbour at peace with it and a road to it has grain to spare.";
             if (burnPerDay > 0f)
             {
                 float least = burnPerDay * GrainPurchaseTuning.MinLoadDays;
-                PlanOrder(buyer, sellers, least, least, out float got);
-                if (got < least)
+                Plan plan = PlanOrder(buyer, map, sellers, least, least);
+                if (plan.Got < least)
                 {
-                    return has + ", but at the dearth price that buys less than " + LeastWords()
+                    string line = has + ", but at the dearth price that buys less than " + LeastWords()
                         + " of the town's eating from its neighbours, too little to send carts for.";
+                    List<ThingDef> refused = RefusedByAll(Purse.Of(buyer, map), sellers.ConvertAll(s => s.route));
+                    if (refused.Count > 0) line += " No neighbour would take its " + DefNames(refused) + ": not worth the carting.";
+                    if (purse.KeptHeld.Count > 0 && !purse.Extremity) line += KeptWords(purse.KeptHeld, " It") + ".";
+                    return line;
                 }
             }
             return null;
         }
+
+        /// <summary>What the town keeps back, after <paramref name="lead"/>: " It keeps back 5 tin for its own use, and
+        /// parts with it only if its people are close to starving to death" (no closing stop).</summary>
+        private static string KeptWords(List<(ThingDef def, int count)> kept, string lead) =>
+            lead + " keeps back " + Counted(kept) + " for its own use, and parts with " + (kept.Count == 1 ? "it" : "them")
+            + " only if its people are close to starving to death";
 
         /// <summary>The town's means in words: "332 silver", "332 silver and goods a neighbour would take for 95
         /// more", or "goods a neighbour would take for 95 silver".</summary>
@@ -714,17 +867,30 @@ namespace SimWorld.Economy
             var sorted = new List<(ThingDef def, int count)>(goods);
             sorted.Sort((a, b) => a.count != b.count ? b.count.CompareTo(a.count) : string.CompareOrdinal(a.def.defName, b.def.defName));
             int shown = sorted.Count <= MaxGoodsNamed ? sorted.Count : MaxGoodsNamed - 1;
-            for (int i = 0; i < shown; i++) parts.Add(Int(sorted[i].count) + " " + (sorted[i].def.label ?? sorted[i].def.defName));
+            for (int i = 0; i < shown; i++) parts.Add(Int(sorted[i].count) + " " + Label(sorted[i].def));
             int more = sorted.Count - shown;
             if (more > 0) parts.Add(Int(more) + (more == 1 ? " other good" : " other goods"));
             return Names(parts);
         }
 
+        /// <summary>Goods by count in words, most first: "8 tin and 84 bronze" sorted, "8 tin".</summary>
+        private static string Counted(List<(ThingDef def, int count)> goods) => PaidWith(0, goods);
+
+        /// <summary>Goods by name in words, by defName: "coal and limestone blocks".</summary>
+        private static string DefNames(List<ThingDef> defs)
+        {
+            var sorted = new List<ThingDef>(defs);
+            sorted.Sort((a, b) => string.CompareOrdinal(a.defName, b.defName));
+            return Names(sorted.ConvertAll(Label));
+        }
+
+        private static string Label(ThingDef def) => def.label ?? def.defName;
+
         // -----------------------------------------------------------------------------------------------
         // The letters.
         // -----------------------------------------------------------------------------------------------
 
-        private static void SendOrderLetter(Settlement buyer, List<(Settlement seller, GrainShipment load)> sent, float burnPerDay)
+        private static void SendOrderLetter(Settlement buyer, List<(Settlement seller, GrainShipment load)> sent, Plan plan, float burnPerDay)
         {
             float nutrition = 0f;
             int silver = 0;
@@ -742,6 +908,20 @@ namespace SimWorld.Economy
                 last = Math.Max(last, load.ArrivalTick - load.OrderTick);
                 names.Add(seller.name);
             }
+            var discounted = new List<ThingDef>();
+            var keptGiven = new List<(ThingDef def, int count)>();
+            foreach ((Settlement _, TradeRouteAccess route, Load load) in plan.Parts)
+            {
+                foreach ((ThingDef def, int count, float _, bool kept) in load.Payment.Goods)
+                {
+                    if (kept) AddGood(keptGiven, def, count);
+                    if (PaymentInKind.NetShare(def, route) < 1f && !discounted.Contains(def)) discounted.Add(def);
+                }
+            }
+            List<ThingDef> refused = plan.ShortOfMeans
+                ? RefusedByAll(plan.Purse, plan.Parts.ConvertAll(p => p.route))
+                : new List<ThingDef>();
+
             string days = FoodForecast.Days(nutrition / burnPerDay);
             string sellers = Names(names);
             string paid = PaidWith(silver, goods);
@@ -752,6 +932,9 @@ namespace SimWorld.Economy
             string inKind = goods.Count == 0 ? ""
                 : (silver > 0 ? " Its silver did not cover it, so" : " It had no silver, so")
                     + " the sellers took goods in kind, at " + Int((int)Math.Round(goodsValue)) + " silver to them.";
+            if (discounted.Count > 0) inKind += " They took its " + DefNames(discounted) + " at a deep discount, for the carting.";
+            if (refused.Count > 0) inKind += " " + (sent.Count == 1 ? sellers + " would not take" : "None of the sellers would take") + " its " + DefNames(refused) + ": not worth the carting.";
+            if (keptGiven.Count > 0) inKind += " With its people close to starving to death, it gave up what it had kept back for its own use: " + Counted(keptGiven) + ".";
             string text = buyer.name + " has sent to " + sellers + " for grain, and paid " + paid
                 + " at the dearth price for " + days + " of food." + inKind + " " + due
                 + ". Until they come, the town has only what it has.";

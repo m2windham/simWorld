@@ -82,10 +82,35 @@ namespace SimWorld.Economy
         /// <summary>
         /// The chance a wanderer settles in <paramref name="town"/>: certain with <see cref="WelcomeDays"/> of food put
         /// by, falling in proportion below it, and never under <see cref="FieldsStayChance"/> while a crop stands or
-        /// <see cref="BareStayChance"/> when none does.
+        /// <see cref="BareStayChance"/> when none does; none at all while its people are starving (<see cref="Starving"/>),
+        /// in any age.
         /// </summary>
         public static float WandererStayChance(Settlement town) =>
-            ForagersShare() ? 1f : StayChance(DaysPutBy(town), CropStanding(town));
+            Starving(town) ? 0f : ForagersShare() ? 1f : StayChance(DaysPutBy(town), CropStanding(town));
+
+        /// <summary>
+        /// Whether any of <paramref name="town"/>'s living people is starving now (<c>Need_Food.Starving</c>): a town
+        /// in famine, whatever stands in its fields and whatever age it is in. Nobody settles in one
+        /// (<see cref="WandererStayChance"/>).
+        /// <para/>
+        /// <b>Real-life analogue.</b> Famine sent people away, never toward: the Irish and Finnish famines of the
+        /// 1840s and 1860s emptied the hungry parishes onto the roads and the ports, and a stranger who found a
+        /// village eating its seed corn did not ask to stay. A foraging band shares with kin and strangers alike
+        /// (<see cref="ForagersShare"/>), but a band that is itself going without has nothing to share, and the
+        /// newcomer can see it. Measured on builder seed 99: four wanderers settled into the town through a
+        /// hundred and fifty days in which some of its people starved every day (days 175 to 294), each on the
+        /// floor <see cref="FieldsStayChance"/> gives a town with a crop standing.
+        /// </summary>
+        public static bool Starving(Settlement town)
+        {
+            if (town == null) throw new ArgumentNullException(nameof(town));
+            IReadOnlyList<Pawns.Pawn> people = town.Citizens;
+            for (int i = 0; i < people.Count; i++)
+            {
+                if (!people[i].Dead && people[i].needs?.food?.Starving == true) return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// True while the town is still a foraging band (the first age, era order 0): it takes in whoever comes, as

@@ -59,17 +59,62 @@ namespace SimWorld.Building
         /// break-even figure grows slower than that figure assumed and the settlement starves while standing
         /// in its own crop. Also covers what the harvest loses to
         /// <c>Director.DifficultyUtility.CropYieldFactor</c> and to a plant cut before it was ripe.
+        /// <para/>No longer what the food field is sized by: <see cref="FarmingInitiative.FieldCellsWantedFor"/> now
+        /// counts the light, the soil and the seasons outright and sows <see cref="NormalSurplus"/> over them. Kept as
+        /// the off-map towns' yield ratio (<c>Economy.SettlementSubsistenceTuning.YieldRatio</c>) and the founding
+        /// test's growing-season need (<c>Sim.Game.FoundingGrowingDaysNeeded</c>), which read it as "a field
+        /// yields this many times its nominal break-even", the same figure on ordinary soil.
         /// </summary>
         public const float FieldSizeMargin = 3f;
 
         /// <summary>
-        /// The most a short growing period may enlarge the field over <see cref="FieldSizeMargin"/>: the margin
-        /// is divided by the share of the year the tile grows in (<see cref="FarmingInitiative.GrowingShareOfYear(Map.Map)"/>),
-        /// and that share is floored at one over this, so a tile that grows for a twelfth or none does not
+        /// How much more than the town eats its field is sown to bring in, in an ordinary year, once the
+        /// ground, the light and the seasons it actually grows under are counted
+        /// (<see cref="FarmingInitiative.RealisedGrowthShare(Map.Map, ThingDef)"/>): half again.
+        /// <para/>
+        /// <b>Real-life analogue.</b> William Allan's "normal surplus" (<i>The African Husbandman</i>, 1965):
+        /// subsistence cultivators everywhere planted more than an average year needs, because the bad year comes
+        /// and a field sown for exactly the mouths starves them in it. A drought that takes a third to a half of
+        /// the crop then still leaves a field of this size near what the town eats, and the store carries the rest.
+        /// <para/>
+        /// It replaces <see cref="FieldSizeMargin"/> as the field's multiplier, because that margin was over the
+        /// crop's growth on perfect ground in full sun, and every bit of it went to what the light and the soil
+        /// take: a plant grows by day only (about half the rate), so on ordinary soil the old field brought in
+        /// half again over the mouths, and on gravel (fertility 0.7) barely what they ate. Measured on seed 99,
+        /// builder, a hot dry gravel plain: the field brought in about 44 nutrition a day against 41.6 eaten, the
+        /// store never rose above five days, and the first drought emptied it for the rest of the run. On
+        /// ordinary soil in a land that grows all year this gives the field the old margin gave; on poorer
+        /// ground or a shorter season it gives the field the ground actually needs. Unsourced as a figure; pinned
+        /// by <c>FarmingNormalSurplusTests</c> as "the field out-grows the mouths by about this much whatever the
+        /// soil", never as the literal.
+        /// </summary>
+        public const float NormalSurplus = 1.5f;
+
+        /// <summary>
+        /// The most a short growing period may enlarge the field: the field is divided by the share of the year
+        /// the tile grows in (<see cref="FarmingInitiative.YearTemperatureShare"/>; before it,
+        /// <see cref="FarmingInitiative.GrowingShareOfYear(Map.Map)"/>), and that share is floored at one over this, so a tile that grows for a twelfth or none does not
         /// want an unbounded field. Unsourced (a RimWorld player sizes fields by eye); pinned by
         /// <c>FarmingSeasonTests</c> as "a shorter growing period wants a bigger field, and not an unbounded one".
         /// </summary>
         public const float MaxColdFieldFactor = 3f;
+
+        /// <summary>
+        /// Passes of <see cref="IntervalTicks"/> between two looks at whether the food field must give ground to a
+        /// crop field that has none (<see cref="FarmingInitiative.YieldGroundToOtherCrops"/>): ten, a few times a
+        /// day. A woodlot or a cotton plot is not urgent by the hour, and the look reads each crop's demand again.
+        /// </summary>
+        public const int YieldGroundEveryPasses = 10;
+
+        /// <summary>
+        /// The share of the food field's <see cref="NormalSurplus"/> margin it may give to the other crop fields: half.
+        /// The food field never gives below its break-even ground plus half that margin, and gives nothing while the
+        /// town is short of food. Without the floor, a Classical town's wood want on builder seed 99 took the food
+        /// field from 1,204 cells to 611 in a hundred days and starved the town. Not sourced: a village kept its
+        /// woodlot and its flax out of the grain's spare, never out of the bread; tests pin "some, never the
+        /// break-even", not the half.
+        /// </summary>
+        public const float SurplusShareToOtherCrops = 0.5f;
 
         /// <summary>
         /// How far past its own size an edict that breaks ground (<c>EdictDef.fieldSizeFactor</c>) breaks it by
@@ -170,6 +215,13 @@ namespace SimWorld.Building
             // Non-food crops (cotton for cloth, ...) keep fields of their own, each sized by its CropDemandDef.
             prof = Sim.TickProfiler.Begin();
             Farming.CropDemandFields.Run(map, settlement);
+            // Where the food field already holds every cell those crops could take, it gives them the ground they
+            // are short of, and they claim it at once, before the food field's own pass below can take it back.
+            if (Find.TickManager.TicksGame % (FarmingTuning.IntervalTicks * FarmingTuning.YieldGroundEveryPasses) == 0
+                && YieldGroundToOtherCrops(map, settlement) > 0)
+            {
+                Farming.CropDemandFields.Run(map, settlement);
+            }
             Sim.TickProfiler.End("farming/CropDemandFields", prof);
             prof = Sim.TickProfiler.Begin();
             int wanted = FieldCellsWantedFor(settlement, map);
@@ -224,6 +276,130 @@ namespace SimWorld.Building
             {
                 GrowField(map, field, crop, Math.Min(allowed - field.CellCount, FarmingTuning.MaxCellsPerPass));
             }
+        }
+
+        /// <summary>
+        /// Gives the other crop fields (<see cref="Farming.CropDemandDef"/>: the tree farm, cotton, comfrey) ground out
+        /// of the food field when they are short of what they want and no ground of their own is left on the map. The
+        /// cells nearest the food field's far edge go first. Returns how many cells the other fields can now take.
+        /// <para/>
+        /// <b>Why.</b> The food field grows first and wherever it can; on a map with little arable ground it takes all
+        /// of it before a tree farm is wanted, and nothing ever gave any back. Measured on builder seed 99, a desert
+        /// with 1,355 cells of gravel and the rest sand: sown for its normal surplus the food field held 1,205 of them
+        /// by day 60, the tree farm (wanted from day 1) never had a cell, no wood was ever grown, three wooden beds
+        /// waited for wood for a hundred and twenty days, and the houses they stood in never finished, so the first
+        /// age's ask of roofs stalled at 15%. A real village turned a strip of its grain land into a woodlot or a flax
+        /// plot when it needed one; the food field gives a few cells of its surplus the same way.
+        /// <para/>
+        /// Only out of the food field's surplus: never while the town is short of food, and never below
+        /// <see cref="FoodFieldKeeps"/>, its break-even ground and half its margin.
+        /// <para/>
+        /// A cell is given only when the crop could stand there once it is (<see cref="CanSowIn"/> and the crop's own
+        /// <see cref="Farming.CropDemandWorker.AllowsCell"/>, which for trees wants its eight neighbours clear): the
+        /// cell leaves the food field alone when that is enough, and with its food-field neighbours when the crop wants
+        /// room around it, all going back if that is still not enough. Neighbours left bare are the food field's again
+        /// on its next pass. Never the field's first cell,
+        /// which its growth spirals from.
+        /// </summary>
+        public static int YieldGroundToOtherCrops(Map.Map map, Settlement? settlement)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            Zone_Growing? food = FieldOf(map);
+            if (food == null || food.CellCount <= 1) return 0;
+            if (HuntingInitiative.ShortOfFood(settlement, map)) return 0;
+            int spare = food.CellCount - FoodFieldKeeps(settlement, map);
+            if (spare <= 0) return 0;
+
+            var defs = new List<Farming.CropDemandDef>(DefDatabase<Farming.CropDemandDef>.AllDefsListForReading);
+            defs.Sort((a, b) => string.CompareOrdinal(a.defName, b.defName));
+            int given = 0;
+            for (int d = 0; d < defs.Count; d++)
+            {
+                Farming.CropDemandDef def = defs[d];
+                ThingDef crop = def.crop;
+                if (crop?.plant == null || !crop.IsResearchFinished) continue;
+                int wanted = def.Worker.CellsWanted(map, settlement);
+                Zone_Growing? field = Farming.CropDemandFields.FieldOf(map, def.fieldLabel);
+                int shortBy = wanted - (field?.CellCount ?? 0);
+                if (shortBy <= 0 || AnyGroundFor(map, def)) continue;
+                int now = GiveGround(map, food, def, Math.Min(shortBy, spare - given));
+                given += now;
+                if (given >= spare) break;
+            }
+            return given;
+        }
+
+        /// <summary>The cells the food field keeps whatever the other crops want: the ground that feeds the town at
+        /// break-even, plus the part of its <see cref="FarmingTuning.NormalSurplus"/> margin it does not give
+        /// (<see cref="FarmingTuning.SurplusShareToOtherCrops"/>).</summary>
+        public static int FoodFieldKeeps(Settlement? settlement, Map.Map map)
+        {
+            float wanted = FieldCellsWantedFor(settlement, map);
+            float surplus = FarmingTuning.NormalSurplus;
+            float keepShare = (1f + (surplus - 1f) * (1f - FarmingTuning.SurplusShareToOtherCrops)) / surplus;
+            return (int)Math.Ceiling(wanted * keepShare);
+        }
+
+        /// <summary>Whether any cell outside every zone would take <paramref name="def"/>'s crop now.</summary>
+        private static bool AnyGroundFor(Map.Map map, Farming.CropDemandDef def)
+        {
+            int[] ground = SowableGround(map, def.crop);
+            for (int k = 0; k < ground.Length; k++)
+            {
+                IntVec3 cell = map.cellIndices.IndexToCell(ground[k]);
+                if (!CanSowIn(map, cell, def.crop)) continue;
+                if (map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(cell))) continue;
+                if (def.Worker.AllowsCell(map, cell)) return true;
+            }
+            return false;
+        }
+
+        private static int GiveGround(Map.Map map, Zone_Growing food, Farming.CropDemandDef def, int cells)
+        {
+            IntVec3 first = food.Cells[0];
+            IntVec3? band = SettlementReach.BandCell(map);
+            int given = 0;
+            int tries = Math.Max(16, cells * 4);
+            var taken = new List<IntVec3>(9);
+            // From the far edge in: the cells added last lie furthest from where the field began.
+            var order = new List<IntVec3>(food.Cells);
+            for (int i = order.Count - 1; i > 0 && given < cells && tries > 0; i--)
+            {
+                IntVec3 c = order[i];
+                if (!ReferenceEquals(map.zoneManager.ZoneAt(c), food)) continue; // given already, with a neighbour
+                if (!(map.terrainGrid.TerrainAt(c).fertility >= def.crop.plant!.sowMinFertility)) continue;
+                tries--;
+
+                // The cell alone first; with its food-field neighbours only for a crop that wants room around it.
+                taken.Clear();
+                taken.Add(c);
+                if (TryGive(map, food, def, band, taken)) { given++; continue; }
+                bool touchesFirst = false;
+                foreach (IntVec3 n in GenAdj.CellsAdjacent8Way(c))
+                {
+                    if (!GenGrid.InBounds(n, map) || !ReferenceEquals(map.zoneManager.ZoneAt(n), food)) continue;
+                    if (n == first) touchesFirst = true;
+                    taken.Add(n);
+                }
+                if (touchesFirst || taken.Count == 1) continue;
+                if (TryGive(map, food, def, band, taken)) given++;
+            }
+            return given;
+        }
+
+        /// <summary>Takes <paramref name="taken"/> out of the food field and keeps them out if the first of them
+        /// would then take <paramref name="def"/>'s crop; otherwise puts them all back. Whether it kept them.</summary>
+        private static bool TryGive(Map.Map map, Zone_Growing food, Farming.CropDemandDef def, IntVec3? band, List<IntVec3> taken)
+        {
+            IntVec3 c = taken[0];
+            for (int t = 0; t < taken.Count; t++) map.zoneManager.RemoveCell(food, taken[t]);
+            bool fits = CanSowIn(map, c, def.crop)
+                && SettlementReach.CanReach(map, band, c)
+                && !(map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(c)))
+                && def.Worker.AllowsCell(map, c);
+            if (fits) return true;
+            for (int t = 0; t < taken.Count; t++) map.zoneManager.AddCell(food, taken[t]);
+            return false;
         }
 
         /// <summary>
@@ -325,8 +501,9 @@ namespace SimWorld.Building
         }
 
         /// <summary>
-        /// Cells of field this settlement wants: enough that the crop's own yield per cell per day covers
-        /// what its eaters burn per day, times <see cref="FarmingTuning.FieldSizeMargin"/>. Zero when there
+        /// Cells of field this settlement wants: enough that what a cell of the crop really yields a day, on this
+        /// ground, in this light and these seasons (<see cref="RealisedGrowthShare"/>), covers what its eaters burn
+        /// per day, times <see cref="FarmingTuning.NormalSurplus"/>. Zero when there
         /// is nobody to feed or no crop worth sowing — a settlement with no mouths does not farm.
         /// </summary>
         public static int FieldCellsWantedFor(Settlement? settlement, Map.Map map)
@@ -345,10 +522,49 @@ namespace SimWorld.Building
             if (wantedInHand <= 0f) return 0;
             float burnedPerDay = wantedInHand / HuntingTuning.DaysOfFoodWanted;
 
-            int breakEven = (int)Math.Ceiling(burnedPerDay / perCellPerDay);
+            // What a cell really brings in a day, the year round: the crop's rate on perfect ground in full sun,
+            // times the share of that its ground, its daylight and its seasons allow (RealisedGrowthShare).
+            float realisedPerCellPerDay = perCellPerDay * RealisedGrowthShare(map, crop);
+            if (realisedPerCellPerDay <= 0f) return 0;
+            int breakEven = (int)Math.Ceiling(burnedPerDay / realisedPerCellPerDay);
             // The era's path can keep more ground under the plough, or less (EraPathDef.fieldSizeFactor).
-            return (int)Math.Ceiling(breakEven * FarmingTuning.FieldSizeMargin / GrowingShareOfYear(map)
-                * Find.God.EraPaths.FieldSizeFactor);
+            return (int)Math.Ceiling(breakEven * FarmingTuning.NormalSurplus * Find.God.EraPaths.FieldSizeFactor);
+        }
+
+        /// <summary>
+        /// The share of <paramref name="crop"/>'s growth on perfect ground in full sun that its field on
+        /// <paramref name="map"/> really makes, averaged over the year: the field's mean fertility
+        /// (<see cref="HarvestCalendar.FieldFertility"/>) × the day's light averaged over twenty-four hours
+        /// (<see cref="HarvestCalendar.MeanDaylight"/>; a plant grows by day only) × the temperature factor
+        /// averaged over the twelve twelfths at their seasonal means (<see cref="YearTemperatureShare"/>). The
+        /// same product <see cref="Plant.TickLong"/> grows by and <see cref="HarvestCalendar"/> forecasts with, so
+        /// the field is sized by the growth the harvest will actually see. Weather (a drought, a heat wave) is
+        /// left out: it is what <see cref="FarmingTuning.NormalSurplus"/> is there for.
+        /// </summary>
+        public static float RealisedGrowthShare(Map.Map map, ThingDef crop)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            if (crop == null) throw new ArgumentNullException(nameof(crop));
+            return HarvestCalendar.FieldFertility(map, crop) * HarvestCalendar.MeanDaylight
+                * YearTemperatureShare(Weather.MapClimate.TryResolve(map));
+        }
+
+        /// <summary>
+        /// The temperature growth factor (<see cref="PlantUtility.GrowthRateFactor_Temperature"/>) averaged over the
+        /// year's twelfths at their seasonal means, floored at 1 / <see cref="FarmingTuning.MaxColdFieldFactor"/> as
+        /// <see cref="GrowingShareOfYear(Weather.MapClimate)"/> is, so a tile that barely grows does not want an
+        /// unbounded field. 1 with no climate (no world tile). Where <see cref="GrowingShareOfYear(Weather.MapClimate)"/>
+        /// counts a twelfth as growing or not, this counts how fast: a cool spring grows, slowly.
+        /// </summary>
+        public static float YearTemperatureShare(Weather.MapClimate? climate)
+        {
+            if (climate == null) return 1f;
+            float sum = 0f;
+            for (int t = 0; t < GenDate.TwelfthsPerYear; t++)
+            {
+                sum += PlantUtility.GrowthRateFactor_Temperature(Weather.TwelfthUtility.AverageTemperatureForTwelfth(climate, t));
+            }
+            return Math.Max(sum / GenDate.TwelfthsPerYear, 1f / FarmingTuning.MaxColdFieldFactor);
         }
 
         /// <summary>
@@ -416,6 +632,12 @@ namespace SimWorld.Building
         /// nobody ate was work for nothing; a town on a frozen steppe needs more than one where something grows
         /// all year, and this asks that question of the climate it stands in. A town with no crop, or where
         /// nothing ever grows, keeps the full year.
+        /// <para/>
+        /// A drought in force counts (<c>GameConditionManager.AggregateGrowthFactor</c>): what is sown under it grows
+        /// slower, so the store a town waits on before it sows again has to be bigger. Measured on builder seed 99:
+        /// the field lay fallow on a full store, was sown again as the store fell to its mark, and a drought at
+        /// 56% stretched the crop's seventeen days to nearly thirty, so the five lean days the mark kept in hand
+        /// were gone a fortnight before the harvest came in.
         /// </summary>
         public static float DaysOfFoodWantedNow(Map.Map map)
         {
@@ -423,8 +645,11 @@ namespace SimWorld.Building
             ThingDef? crop = CropFor(map);
             if (crop == null) return FarmingTuning.DaysOfFoodStored;
             Weather.MapClimate? climate = Weather.MapClimate.TryResolve(map);
+            // A drought in force slows what is sown now, so the store has to carry the town
+            // further before it comes in: a farmer in a dry year sows earlier rather than waiting for the barn to empty.
             float toHarvest = HarvestCalendar.DaysToHarvestAfterNextGap(
-                climate, crop, HarvestCalendar.FieldFertility(map, crop), Find.TickManager.TicksAbs);
+                climate, crop, HarvestCalendar.FieldFertility(map, crop), Find.TickManager.TicksAbs,
+                map.gameConditionManager.AggregateGrowthFactor());
             if (float.IsNaN(toHarvest) || float.IsInfinity(toHarvest)) return FarmingTuning.DaysOfFoodStored;
             return Math.Min(FarmingTuning.DaysOfFoodStored, toHarvest + FarmingTuning.LeanMonthDays);
         }

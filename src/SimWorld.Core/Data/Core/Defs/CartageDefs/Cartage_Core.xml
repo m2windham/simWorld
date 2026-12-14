@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    How heavy a good is to cart for its worth, against grain (Economy.CartageDef, read by Economy.PaymentInKind when
+    a town in dearth pays a neighbour in kind). bulk is what carting a silver's worth of the good costs, in multiples
+    of carting a silver's worth of grain over the same road.
+
+    Recalled, not checked from here: by wagon, grain doubled in price over some 300 miles (the reading of Diocletian's
+    price edict of 301 that A. H. M. Jones made famous); building stone doubled in a dozen miles or so (Salzman's
+    English building accounts); pit coal, before the canals, about as fast (the Bridgewater canal halved Manchester's
+    coal price); and ore was smelted where it was dug because it was not worth carting. 300 over 12 is 25. Pinned by
+    PaymentInKindTests as behaviour (a neighbour next door takes stone at a discount, one a day off will not, metal and
+    cloth go anywhere), never as this literal.
+  -->
+
+  <CartageDef>
+    <defName>Cartage_HeavyAndCheap</defName>
+    <label>heavy and cheap</label>
+    <thingCategories>
+      <li>StoneBlocks</li>
+    </thingCategories>
+    <things>
+      <li>Coal</li>
+      <li>WoodLog</li>
+      <li>CopperOre</li>
+      <li>IronOre</li>
+      <li>Flint</li>
+    </things>
+    <bulk>25</bulk>
+  </CartageDef>
+
+</Defs>
