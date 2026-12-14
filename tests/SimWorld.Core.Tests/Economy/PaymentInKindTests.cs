@@ -282,7 +282,7 @@ namespace SimWorld.Tests.Economy
             Assert.True(sent.SilverPaid + sent.GoodsValue >= cost - 0.01f, "short-paid");
 
             string text = OrderLetter()!.text;
-            Assert.Contains("took its limestone blocks at a deep discount, for the carting", text);
+            Assert.Contains("took its limestone blocks at a discount, for the carting", text);
             Assert.Contains("Nextdoor would take only as much of its limestone blocks as the carts that brought the grain could carry home", text);
             Assert.DoesNotContain("would not take", text);
         }
@@ -319,7 +319,7 @@ namespace SimWorld.Tests.Economy
         private static (Settlement Town, CoreMap Map, Settlement Barn) BronzeTown(string seed, bool starving)
         {
             CoreWorld world = WorldGenerator.GenerateWorld(seed, 0.3f, OverallRainfall.Normal, OverallTemperature.Normal,
-                OverallPopulation.Normal, "Kind", 2, soloStart: true);
+                OverallPopulation.Normal, "Kind", 3, soloStart: true);   // room for a neighbour more than two thirds of a day off
             Find.World = world;
             Faction faction = world.factions.First();
             int tile = Enumerable.Range(0, world.grid.TilesCount).First(i => !world.grid.Tiles[i].WaterCovered);

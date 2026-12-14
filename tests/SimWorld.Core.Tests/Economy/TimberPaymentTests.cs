@@ -133,6 +133,13 @@ namespace SimWorld.Tests.Economy
             }
             Assert.Equal(full, TimberPayment.PriceOver(TradeRouteAccess.Connected(0f, 1f)), 4);
             Assert.Equal(0f, last);
+
+            // Half a day's road (seed 102's only neighbour, an ore seller, stood at 8.6 movement): a log goes, at
+            // about half its price; a whole day's road: none.
+            float day = GenDate.TicksPerDay / (float)SimWorld.Caravans.CaravanTicksPerMoveUtility.DefaultTicksPerMove;
+            float half = TimberPayment.PriceOver(TradeRouteAccess.Connected(day / 2f, 1f + day / 2f * TradeRouteUtility.RoutePremiumPerMovementCost));
+            Assert.InRange(half, full * PaymentInKindTuning.LeastNetShare, full * 0.75f);
+            Assert.Equal(0f, TimberPayment.PriceOver(TradeRouteAccess.Connected(day, 1f + day * TradeRouteUtility.RoutePremiumPerMovementCost)));
             Assert.Equal(0f, TimberPayment.PriceOver(null));
         }
 
