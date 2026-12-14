@@ -72,6 +72,13 @@ namespace SimWorld.God.View
             if (able == 0) return who + " will not do any kind of work.";
             if (active == 0) return "Every kind of work is switched off for " + who + ".";
 
+            // A small child is not sent out to work in a frost that would harm it (AI.ChildColdWork), so an idle child
+            // on such a day may be idle for the cold, not for want of work. Say so rather than "nothing needs doing".
+            if (ChildColdWork.KeptInFromTheCold(pawn))
+            {
+                return "It is too cold out for a child, so " + who + " is kept off outdoor work until it warms up.";
+            }
+
             string nothing = "Nothing " + who + " is set to do needs doing right now.";
             string? held = work.WorkIsActive(WorkTypeDefOf.Construction) ? HeldBuilding(pawn.Map) : null;
             return held == null ? nothing : nothing + " Building is held up: " + held;

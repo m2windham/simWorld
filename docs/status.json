@@ -1389,6 +1389,11 @@
           "id": "ai.childseekswarmth",
           "label": "A small child on its feet goes in out of the cold a stage before a grown-up (backlog 122): JobGiver_SeekSafeTemperature.ShouldSeek sends a child under 13 with minor hypothermia or heatstroke to the nearest comfortable room, where a grown-up still waits for serious as in RimWorld. In a famine cold snap a starving three-year-old who could stand foraged and mined on open ground through the night, with nobody coming for it because only a downed child is a ward, and reached serious hypothermia by morning; it now comes in at about 0.25 and lives (CarriedInFromTheColdTests). The stage and the age are judgement, not RimWorld.",
           "done": true
+        },
+        {
+          "id": "ai.childcoldwork",
+          "label": "A small child is not sent to work in air that would harm it (backlog 122, 128): the routine and edict work scans (WorkGiverScanUtility) pass over, for a child of the HumanlikeChild stage (3 to 13), any job whose place of work is colder than the child's own safe minimum (comfortable minimum less 10 C, where hypothermia starts; worn clothing counts). A heated room is fine in any frost and an unheated one colder than that is not; a wall or rock face reads the warmest room beside it. Adults and teenagers are untouched, emergency work (fire, a bleeding neighbour) is not held back, and above the safe minimum nothing changes. The idle line says the child is kept off outdoor work for the cold. Real-world basis: farming and herding children worked, but in hard frost the small ones were kept by the hearth. ChildColdWork; ChildColdWorkTests. Not RimWorld; the thresholds are RimWorld's own temperature range and the take-cover child band.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
