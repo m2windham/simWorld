@@ -36,8 +36,17 @@ namespace SimWorld.AI
         {
             Map.Map? map = pawn.Map;
             if (map == null) yield break;
+            // Only the downed, never the rescuer: everybody else is refused by HasJobOnThing's first lines, which read
+            // nothing else, so leaving them out offers the scan the same patients in the same order and it picks the same
+            // one (backlog 120: every citizen on the map was gathered and sorted by distance on every doctor's every job
+            // search, to find the few lying down).
             IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawnsSpawned;
-            for (int i = 0; i < pawns.Count; i++) yield return pawns[i];
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                if (ReferenceEquals(p, pawn) || p.Dead || !p.Downed) continue;
+                yield return p;
+            }
         }
 
         public override bool HasJobOnThing(Pawn pawn, Thing thing, bool forced = false)
