@@ -116,7 +116,14 @@ namespace SimWorld.Pawns
         /// it (see <see cref="ProcessBirths"/>); the dead are marked but never removed, matching
         /// <see cref="Pawn_HealthTracker.Kill"/>'s own contract of leaving the pawn in place.
         /// </summary>
-        public void DemographyTick(List<Pawn> population)
+        public void DemographyTick(List<Pawn> population) => DemographyTick(population, 1f);
+
+        /// <summary>
+        /// <see cref="DemographyTick(List{Pawn})"/> for a town whose stores weigh on its births:
+        /// <paramref name="storesBirthFactor"/> (0-1, <c>Economy.PreventiveCheck.BirthFactor</c>) scales every
+        /// couple's birth chance this year. 1 leaves the roll exactly as it was.
+        /// </summary>
+        public void DemographyTick(List<Pawn> population, float storesBirthFactor)
         {
             if (population == null) throw new ArgumentNullException(nameof(population));
             DeliverDueBirths(population);
@@ -131,7 +138,7 @@ namespace SimWorld.Pawns
             Director.ChronicleFame.ConsiderDoyen(population);
 
             ProcessMarriages(population);
-            RollBirths(population, spread: true);
+            RollBirths(population, spread: true, storesBirthFactor);
         }
 
         /// <summary>
@@ -351,6 +358,11 @@ namespace SimWorld.Pawns
         /// </summary>
         public void ProcessBirths(List<Pawn> population) => RollBirths(population, spread: false);
 
+        /// <summary><see cref="ProcessBirths(List{Pawn})"/> with every couple's chance scaled by
+        /// <paramref name="storesBirthFactor"/>, as a town short of stores rolls it.</summary>
+        public void ProcessBirths(List<Pawn> population, float storesBirthFactor) =>
+            RollBirths(population, spread: false, storesBirthFactor);
+
         /// <summary>
         /// The birth roll. With <paramref name="spread"/> each birth is given its own day within the coming
         /// year and delivered then (<see cref="DeliverDueBirths"/>), rather than every child in the town
@@ -358,7 +370,7 @@ namespace SimWorld.Pawns
         /// day 60 (backlog 88). The yearly rate is unchanged: the roll, its odds and the household's spacing
         /// (stamped now, when the child is conceived in effect) are exactly as before; only the day moves.
         /// </summary>
-        private void RollBirths(List<Pawn> population, bool spread)
+        private void RollBirths(List<Pawn> population, bool spread, float storesBirthFactor = 1f)
         {
             Dictionary<int, Pawn> byId = population.ToDictionary(p => p.thingIDNumber);
             List<Pawn> ordered = population.OrderBy(p => p.thingIDNumber).ToList();
@@ -380,6 +392,8 @@ namespace SimWorld.Pawns
                 if (Find.TickManager.TicksGame - family.lastBirthTick < DemographyTuning.MinBirthIntervalTicks) continue;
 
                 float chance = BirthChanceFor(a, b);
+                // Fewer children where nothing is put by (Economy.PreventiveCheck); untouched at 1.
+                if (storesBirthFactor < 1f) chance *= Math.Max(0f, storesBirthFactor);
                 if (!Rand.Chance(chance)) continue;
 
                 // What can go wrong at a birth (backlog 20; ChildbirthRisk has the record behind the numbers).

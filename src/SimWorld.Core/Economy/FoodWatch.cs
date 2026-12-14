@@ -134,6 +134,11 @@ namespace SimWorld.Economy
             /// <summary>Consecutive day-starts with nobody starving since the last starving letter.</summary>
             public int fedDays;
 
+            /// <summary>The share (0-1) of about the last season the town held the larder it wants
+            /// (<see cref="PreventiveCheck.Note"/>): a running average, 1 for a town that never ran low, a new
+            /// town or a save from before this field.</summary>
+            public float putByShare = 1f;
+
             public void ExposeData()
             {
                 Scribe_Values.Look(ref tile, "tile", -1);
@@ -161,6 +166,7 @@ namespace SimWorld.Economy
                 Scribe_Values.Look(ref handToMouthToldTick, "handToMouthToldTick", -1);
                 Scribe_Values.Look(ref starvingTold, "starvingTold");
                 Scribe_Values.Look(ref fedDays, "fedDays");
+                Scribe_Values.Look(ref putByShare, "putByShare", 1f);
             }
         }
     }

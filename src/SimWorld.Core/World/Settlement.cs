@@ -391,7 +391,8 @@ namespace SimWorld.World
         {
             if (Find.TickManager.TicksGame % DemographyTuning.DemographyIntervalTicks != 0) return;
 
-            Find.FamilyManager.DemographyTick(citizens);
+            // The stores weigh on births from farming on (Economy.PreventiveCheck); 1 for a town that holds its larder.
+            Find.FamilyManager.DemographyTick(citizens, Economy.PreventiveCheck.BirthFactor(this));
             GrowStatisticalCohort();
         }
 

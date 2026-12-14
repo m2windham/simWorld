@@ -116,6 +116,8 @@ namespace SimWorld.Economy
                 // The reckoning first: a short harvest found today keeps the day's recovery out of the letters.
                 HarvestReckoning.RunDay(towns[i], map);
                 Reading r = RunDay(towns[i], map);
+                // The season's memory of the stores, which the birth roll reads (Economy.PreventiveCheck).
+                PreventiveCheck.Note(FoodWatch.Current.For(towns[i].tile), r);
                 GrainPurchase.TryOrder(towns[i], map, r);
                 hungry += Hungry(towns[i]);
             }
