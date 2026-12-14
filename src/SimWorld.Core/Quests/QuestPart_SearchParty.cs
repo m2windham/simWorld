@@ -138,6 +138,10 @@ namespace SimWorld.Quests
         public SearchOutcome outcome = SearchOutcome.Pending;
         public List<string> woundedNames = new List<string>();
         public string recruitName = "";
+
+        /// <summary>True when a survivor asked to stay and went home instead, the town having too little put by to
+        /// feed one more (only read by the return letter, written the same tick).</summary>
+        public bool wentHome;
         public int silverPaid;
         public int goodwillGiven;
 
@@ -234,7 +238,9 @@ namespace SimWorld.Quests
                 : 0f;
             bool found = rand.Chance(FindChance(memberIds.Count));
             bool survivors = rand.Chance(AliveChance(daysWaited));
-            bool recruits = rand.Chance(RecruitChance);
+            // The same single draw rand.Chance(RecruitChance) took, kept as a number so the town's stores can weigh it
+            // below without moving anything drawn after it.
+            float recruitRoll = rand.Value;
             float recruitAge = rand.Range(MigrationTuning.MinMigrantAgeYears, MigrationTuning.MaxMigrantAgeYears);
             int recruitSeed = rand.Int;
             var hurt = new bool[back.Count];
@@ -268,7 +274,14 @@ namespace SimWorld.Quests
             };
             Pay(town, silver, goodwill);
 
-            if (outcome == SearchOutcome.FoundAlive && recruits && town != null)
+            // A survivor who asks to stay weighs the town's stores as a wanderer does (Economy.TownIntake, backlog
+            // 123): with nothing put by in a farming town they mostly go home with their own people, who have bread
+            // to give them. A foraging band, or a town with its larder in hand, keeps them as before.
+            bool asks = outcome == SearchOutcome.FoundAlive && town != null && recruitRoll < RecruitChance;
+            bool recruits = asks && recruitRoll < RecruitChance * TownIntake.WandererStayChance(town!);
+            wentHome = asks && !recruits;
+
+            if (recruits && town != null)
             {
                 Rand.PushState(recruitSeed);
                 try
@@ -439,7 +452,9 @@ namespace SimWorld.Quests
             if (silverPaid > 0) gains.Add(Num(silverPaid) + " silver");
             if (goodwillGiven > 0) gains.Add(Num(goodwillGiven) + " goodwill with " + PeopleLabel);
             string paid = gains.Count == 0 ? "" : " " + PeopleLabel + " gave " + string.Join(" and ", gains) + " in thanks.";
-            string joined = recruitName.Length > 0 ? " " + recruitName + ", one of the survivors, asked to stay and has joined " + Place + "." : "";
+            string joined = recruitName.Length > 0 ? " " + recruitName + ", one of the survivors, asked to stay and has joined " + Place + "."
+                : wentHome ? " One of the survivors had thought to stay, but with so little food put by in " + Place
+                    + " went home with " + PeopleLabel + " instead." : "";
             return found + " " + who + hurt + paid + joined;
         }
 
@@ -494,6 +509,7 @@ namespace SimWorld.Quests
             Scribe_Collections.Look(ref wounded, "woundedNames", LookMode.Value);
             woundedNames = wounded ?? new List<string>();
             Scribe_Values.Look(ref recruitName, "recruitName", "");
+            Scribe_Values.Look(ref wentHome, "wentHome");
             Scribe_Values.Look(ref silverPaid, "silverPaid");
             Scribe_Values.Look(ref goodwillGiven, "goodwillGiven");
         }
