@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The irrigation channel (irrig lane; Farming.IrrigationWorks plans, waters and silts it). One cell of dug earth
+    ditch, carrying water on from open water or from the channel before it. RimWorld has none.
+
+    Real-world blueprint: Mesopotamian, Egyptian and Indus farmers dug canals and field ditches out from a river or an
+    oasis; the watered land lay along them and spread as more were dug, and every year the silt the water dropped had
+    to be cleared out or the channel stopped carrying it. So: no material, only labour (a ditch is dug, not built of
+    anything); standable and cheap to step over; no hit points worth fighting over, but its hit points stand for how
+    clear it is: a year's silt takes half of them and a channel at less than half carries no water. Clearing it is the
+    ordinary repair job (WorkGiver_Repair), inside the home area the channel marks round itself.
+
+    WorkToBuild 1800 is this port's own (about three quarters of an hour of an average builder's work: a labourer
+    shifts a few cubic metres of loose sand a day, and a cell of ditch is about half of one). MaxHitPoints 60 makes a
+    clearing of one year's silt 30 points, 600 ticks of repair, about a third of the digging: unsourced, pinned only as
+    "clearing costs work, less than digging". The figures are not asserted by tests as literals.
+  -->
+
+  <ThingDef>
+    <defName>IrrigationChannel</defName>
+    <label>irrigation channel</label>
+    <description>An earth ditch leading water from open water out over dry ground. The ground beside it can be sown while it carries water. Silt settles in it every year, and a channel nobody clears stops carrying water.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <passability>Standable</passability>
+    <fillPercent>0</fillPercent>
+    <pathCost>6</pathCost>
+    <useHitPoints>true</useHitPoints>
+    <terrainAffordanceNeeded>Diggable</terrainAffordanceNeeded>
+    <researchPrerequisites>
+      <li>Irrigation</li>
+    </researchPrerequisites>
+    <statBases>
+      <MaxHitPoints>60</MaxHitPoints>
+      <WorkToBuild>1800</WorkToBuild>
+      <Flammability>0</Flammability>
+    </statBases>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_IrrigationChannel</defName>
+    <label>irrigation channel (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>IrrigationChannel</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_IrrigationChannel</defName>
+    <label>irrigation channel (being dug)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>Standable</passability>
+    <fillPercent>0</fillPercent>
+    <pathCost>6</pathCost>
+    <entityToBuild>IrrigationChannel</entityToBuild>
+  </ThingDef>
+
+</Defs>

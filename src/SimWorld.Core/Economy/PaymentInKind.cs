@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 
+using SimWorld.Caravans;
 using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Sim;
@@ -27,6 +28,22 @@ namespace SimWorld.Economy
         /// starving, a person is three or four days from death. Before that the town goes hungry and keeps its tin.
         /// </summary>
         public const float LastExtremitySeverity = 0.6f;
+
+        /// <summary>
+        /// The share of its own price it costs to cart grain one day down a road: a twenty-fifth. Recalled, not
+        /// checked from here: by ox cart, at some twelve miles a day, grain doubled in price over some three hundred
+        /// miles, twenty-five days of road (the reading of Diocletian's price edict that A. H. M. Jones made famous).
+        /// A good <see cref="CartageDef.bulk"/> times bulkier loses that many times as much: building stone, at 25,
+        /// its whole price in a day's road, as it doubled in a dozen miles in Salzman's building accounts.
+        ///
+        /// <para/>Why not the road's trade premium (<see cref="TradeRouteUtility.RoutePremiumPerMovementCost"/>), as
+        /// first written: that premium is 18% of the price a day's road, a merchant's whole markup for the journey
+        /// and four and a half times grain's carting, so with bulk on top stone and logs lost their price in a fifth
+        /// of a day and were refused from about three hours' road (2.7 movement). A town paid for ore in timber
+        /// half a day off (seed 102's only neighbour, 8.6 movement) was turned away, which no forest town would have
+        /// been. Pinned by behaviour in <c>PaymentInKindTests</c> and <c>TimberPaymentTests</c>.
+        /// </summary>
+        public const float GrainCartingPerDay = 1f / 25f;
     }
 
     /// <summary>
@@ -39,10 +56,26 @@ namespace SimWorld.Economy
     /// coal, logs, ore; <see cref="CartageDef"/>) needs carts of its own, and the carting eats its worth: the seller
     /// takes it at its price less the carting (<see cref="Price"/>), and not at all once the carting would leave it
     /// under <see cref="PaymentInKindTuning.LeastNetShare"/> of its price. So a neighbour next door takes stone at a
-    /// discount, and one a day's journey off takes none. The carting is the road's own premium on grain
-    /// (<see cref="TradeRouteAccess.PriceMultiplier"/>), times the good's bulk against grain, times what the era's
-    /// paths do to the cost of a haul (<see cref="God.EraPaths.ImportCostFactor"/>): the canals that made coal worth
-    /// moving are what let a neighbour take it.
+    /// discount, and one a day's journey off takes none. The carting is what carting grain costs a day
+    /// (<see cref="PaymentInKindTuning.GrainCartingPerDay"/>), times the days of road at a caravan's pace (by water
+    /// as far as the town's sea lanes reach, which is why timber went far only by ship), times the good's bulk
+    /// against grain, times what the era's paths do to the cost of a haul (<see cref="God.EraPaths.ImportCostFactor"/>):
+    /// the canals that made coal worth moving are what let a neighbour take it.
+    ///
+    /// <para/><b>How much of it the seller takes: the back load.</b> A grain seller takes a bulky good only as far as
+    /// the carts that brought the grain can carry it home (<see cref="GrainCartRoom"/>, <see cref="RoomPerUnit"/>,
+    /// <see cref="Fits"/>). A farming village does not send a second train of carts for a famine town's stone; it
+    /// loads what its own empty carts will hold, as much as its own building or a sale on will use. Bulk being what
+    /// it is, a cart of grain comes home with a twenty-fifth of its worth in stone, so stone pays a little toward a
+    /// load and never for a load on its own (2,245 limestone blocks bought fifteen days of grain for five people from
+    /// a neighbour next door before this cap; with 100 silver beside them, two now go, for about a silver).
+    ///
+    /// <para/><b>One price for a log.</b> The same <see cref="Price"/> values the timber a town pays a neighbour for
+    /// ore (<see cref="TimberPayment"/>), over the same road: overland, timber stayed local, and a log a day off is
+    /// worth nothing to a buyer who must cart it. There the buyer's own pack train carries the logs out, so no back
+    /// load caps it; the carting is charged in the price. A caravan at the town's gate
+    /// (<see cref="CaravanOreTrade"/>) has no road to cart them down and takes them at its own price, up to its pack
+    /// room.
     ///
     /// <para/><b>What the buyer keeps back.</b> A town in dearth sells what it can spare and keeps what its next step
     /// needs (<see cref="KeptBack"/>): the store of metal it keeps in use and in hand (<see cref="MetalStore"/>), the
@@ -131,9 +164,46 @@ namespace SimWorld.Economy
             float bulk = BulkOf(def);
             if (bulk <= 0f) return 1f;
             if (route == null || !route.Value.HasRoute) return 0f;
-            float carting = Math.Max(0f, route.Value.PriceMultiplier - 1f) * bulk * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
+            float days = Math.Max(0f, route.Value.RouteCost) * CaravanTicksPerMoveUtility.DefaultTicksPerMove / GenDate.TicksPerDay;
+            float carting = days * PaymentInKindTuning.GrainCartingPerDay * bulk * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
             float net = 1f - carting;
             return net >= PaymentInKindTuning.LeastNetShare - 0.0001f ? net : 0f;
+        }
+
+        /// <summary>
+        /// The cart room one <paramref name="def"/> takes, in silver's worth of grain: its market value times its bulk
+        /// against grain (<see cref="BulkOf"/>, never under grain's own 1). A cart that holds a hundred silver of grain
+        /// holds a hundred of this. The game carries no weights, so room is reckoned from what
+        /// <see cref="CartageDef.bulk"/> already says: carting a silver's worth of building stone costs what carting
+        /// twenty-five silver's worth of grain does, because the stone fills twenty-five times the cart.
+        /// </summary>
+        public static float RoomPerUnit(ThingDef def)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            return TradeUtility.BaseMarketValue(def) * Math.Max(1f, BulkOf(def));
+        }
+
+        /// <summary>The cart room, in silver's worth of grain (<see cref="RoomPerUnit"/>), of the carts that bring
+        /// <paramref name="nutrition"/> of grain: the subsistence grain's market value for that much nutrition. Food is
+        /// near enough the same weight for its nutrition whatever it is, so the grain stands for all of it. 0 with no
+        /// grain known.</summary>
+        public static float GrainCartRoom(float nutrition)
+        {
+            if (nutrition <= 0f) return 0f;
+            ThingDef? grain = SettlementSubsistence.SubsistenceFoodDef();
+            if (grain?.ingestible == null || grain.ingestible.nutrition <= 0f) return 0f;
+            return nutrition / grain.ingestible.nutrition * TradeUtility.BaseMarketValue(grain);
+        }
+
+        /// <summary>How many <paramref name="def"/> fit in <paramref name="room"/> of cart room
+        /// (<see cref="RoomPerUnit"/>).</summary>
+        public static int Fits(ThingDef def, float room)
+        {
+            if (room <= 0f) return 0;
+            float per = RoomPerUnit(def);
+            if (per <= 0f || float.IsPositiveInfinity(room)) return int.MaxValue;
+            double fit = Math.Floor(room / per + 0.0001);
+            return fit >= int.MaxValue ? int.MaxValue : (int)fit;
         }
 
         /// <summary>

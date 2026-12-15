@@ -9,7 +9,8 @@
     Recalled, not checked from here: by wagon, grain doubled in price over some 300 miles (the reading of Diocletian's
     price edict of 301 that A. H. M. Jones made famous); building stone doubled in a dozen miles or so (Salzman's
     English building accounts); pit coal, before the canals, about as fast (the Bridgewater canal halved Manchester's
-    coal price); and ore was smelted where it was dug because it was not worth carting. 300 over 12 is 25. Pinned by
+    coal price); and ore was smelted where it was dug because it was not worth carting. 300 over 12 is 25. Grain itself
+    loses a twenty-fifth of its price a day of road (Economy.PaymentInKindTuning.GrainCartingPerDay). Pinned by
     PaymentInKindTests as behaviour (a neighbour next door takes stone at a discount, one a day off will not, metal and
     cloth go anywhere), never as this literal.
   -->

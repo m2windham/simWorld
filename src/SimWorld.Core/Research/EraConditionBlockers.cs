@@ -245,22 +245,25 @@ namespace SimWorld.Research
                 return new EraConditionBlocker(text, lever, "ore");
             }
 
-            bool sold = false, affordable = false;
+            bool sold = false, affordable = false, woodTooFar = false;
             World.WorldGrid? grid = Find.World?.grid;
             for (int s = 0; grid != null && s < context.Settlements.Count; s++)
             {
                 World.Settlement town = context.Settlements[s];
                 Map.Map map = town.InteriorMap!;
-                float purse = Economy.MetalImport.Purse(town, map);
+                bool spareWood = Economy.TimberPayment.Spare(town, map) > 0;
                 for (int i = 0; i < ores.Count; i++)
                 {
                     if (Economy.MetalImport.CheapestSupplier(grid, town, ores[i], out Economy.TradeRouteAccess route) == null) continue;
                     sold = true;
                     float unit = route.UnitCostFor(ores[i]) * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
-                    if (purse >= unit * BatchOf(ores[i])) affordable = true;
+                    if (Economy.MetalImport.Purse(town, map, route) >= unit * BatchOf(ores[i])) affordable = true;
+                    else if (spareWood && Economy.TimberPayment.PriceOver(route) <= 0f) woodTooFar = true;
                 }
             }
-            if (sold && !affordable) text += ", and the town has no silver, food or timber to spare to buy a batch from its neighbours";
+            if (sold && !affordable && woodTooFar)
+                text += ", and the town has no silver or food to spare to buy a batch from its neighbours, and those that sell it are too far off to take its timber: not worth the carting";
+            else if (sold && !affordable) text += ", and the town has no silver, food or timber to spare to buy a batch from its neighbours";
             else if (!sold) text += ", and no town within trading reach has it to sell";
             return new EraConditionBlocker(text, null, "ore");
         }

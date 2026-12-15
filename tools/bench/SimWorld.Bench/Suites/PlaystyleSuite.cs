@@ -46,6 +46,7 @@ namespace SimWorld.Bench.Suites
             Game game = Game.NewGame(
                 ScenarioDefOf.TribalStart.scenario,
                 opt.Seed.ToString(CultureInfo.InvariantCulture),
+                temperature: opt.Temperature,
                 subdivisionOverride: 3,
                 soloStart: opt.Solo,
                 bandSize: founded,
@@ -303,7 +304,18 @@ namespace SimWorld.Bench.Suites
                 + ", going up " + SimWorld.Building.DwellingUtility.CountUnderway(map) + ", dorm beds " + dormBeds
                 + ", houses [" + string.Join(" ", houses) + "]"
                 + (unfinished.Any() ? "; unfinished " + string.Join(" | ", unfinished) : "")
-                + "; " + WoodLine(town, map) + "; " + JobsLine(town, map);
+                + "; " + WoodLine(town, map) + "; " + IrrigationLine(town, map) + "; " + JobsLine(town, map);
+        }
+
+        /// <summary>The town's irrigation: channels finished (of them clear of silt) and being dug, cells of irrigated
+        /// ground, and the food field against what it wants and how short of ground the map leaves it.</summary>
+        private static string IrrigationLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            var (channels, clear, underway, cells) = SimWorld.Farming.IrrigationWorks.Census(map);
+            int wanted = SimWorld.Building.FarmingInitiative.FieldCellsWantedFor(town, map);
+            int field = SimWorld.Building.FarmingInitiative.FieldOf(map)?.CellCount ?? 0;
+            return "irrigation: channels " + channels + " (clear " + clear + ", digging " + underway + "), irrigated cells " + cells
+                + ", food field " + field + " of " + wanted + ", short of ground " + Math.Max(0, SimWorld.Farming.IrrigationWorks.GroundShortfall(map, wanted));
         }
 
         /// <summary>The town's logs: on the map, in the ledger, what it wants held (its sites' lack, its fires' want and

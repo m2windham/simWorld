@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!--
+    A build heading of its own for the works that make ground farmable (irrig lane), in its own file so the shared
+    headings file is not edited. Order 80 sits before Misc (90), which stays last.
+  -->
+
+  <DesignationCategoryDef>
+    <defName>Farmland</defName>
+    <label>farmland</label>
+    <description>Works that make dry ground farmable: channels that carry water out to it.</description>
+    <order>80</order>
+    <buildables>
+      <li>IrrigationChannel</li>
+    </buildables>
+  </DesignationCategoryDef>
+
+</Defs>
