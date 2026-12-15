@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    What is left of a meal after a child has eaten its portion (kidfood lane, AI/FeedingPortion.cs). A meal is
+    0.9 nutrition; a child's stomach holds 0.35 and a baby's 0.06. Children took the whole meal and threw away what
+    they could not hold, so a child ate about 3.6 a day against the 1.1 it burns. In a real household the pot stays
+    on the hearth: a child is served a child's bowl and the rest stays for the next. Leftovers are that rest, in
+    spoonful-sized units so a small stomach takes only what it holds. Cooked, so no "ate it raw"; plain, whatever
+    meal they came from. Not cooked again (FoodMeals, not a raw-food category).
+  -->
+
+  <ThingDef ParentName="BaseFoodItem">
+    <defName>Leftovers</defName>
+    <label>leftovers</label>
+    <description>What is left of a cooked meal after a child has had its share. Cold, but nourishing, and taken a bowl at a time.</description>
+    <category>Item</category>
+    <thingCategories><li>FoodMeals</li></thingCategories>
+    <stackLimit>75</stackLimit>
+    <statBases><MarketValue>0.06</MarketValue></statBases>
+    <ingestible>
+      <nutrition>0.05</nutrition>
+      <preferability>MealSimple</preferability>
+      <foodType>Meal, Processed</foodType>
+    </ingestible>
+  </ThingDef>
+
+</Defs>
