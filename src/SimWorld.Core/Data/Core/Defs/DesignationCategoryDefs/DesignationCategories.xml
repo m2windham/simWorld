@@ -82,6 +82,7 @@
     <order>50</order>
     <buildables>
       <li>Campfire</li>
+      <li>IronStove</li>
       <li>PassiveCooler</li>
       <li>Cooler</li>
       <li>Heater</li>

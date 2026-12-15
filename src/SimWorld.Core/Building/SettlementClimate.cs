@@ -55,7 +55,10 @@ namespace SimWorld.Building
     /// <b>The era is in what can be built.</b> A hearth (<see cref="ShelterThingDefOf.Campfire"/>) needs Fire, a
     /// passive cooler Windcatchers, and only a house with a spot for one gets one: the earth-sheltered rungs keep
     /// no cooler spot because they need none. A device is built only when it is first wanted, so a settlement in a
-    /// mild climate never pays for coolers.
+    /// mild climate never pays for coolers. A hearth is wanted by the household out of its coats
+    /// (<see cref="HomeHeat.HomeComfortMin"/>, heat lane), and on land whose coldest season falls below that it is
+    /// built as soon as the house stands; once coke-smelted iron makes it cheap, a new hearth spot gets the iron
+    /// stove (<see cref="HomeHeat.HearthDefFor"/>), which warms the same on a third of the wood.
     /// <para/>
     /// Nothing here draws from <see cref="Rand"/>.
     /// </summary>
@@ -79,6 +82,7 @@ namespace SimWorld.Building
         public static int Tick(Settlement settlement, Map.Map map)
         {
             ClimateOutlook outlook = Outlook(map);
+            float coldestSeason = HomeHeat.ColdestSeasonMean(map);
             int placed = TendDormitory(settlement, map, outlook);
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
             if (dwellings.Count == 0) return placed;
@@ -87,19 +91,23 @@ namespace SimWorld.Building
                 Dwelling d = dwellings[i];
                 if (d.householdId == Pawn_RelationsTracker.None) continue;
                 if (!TryComfortOf(settlement, d.householdId, out FloatRange comfy)) continue;
+                // The hearth is built for the household at home, out of its coats (heat lane, HomeHeat): on land whose
+                // coldest season falls below that, as soon as the house stands; elsewhere when the season turns.
+                HomeHeat.TryHomeComfortMinOf(settlement, d.householdId, out float homeMin);
+                bool coldSeason = outlook.DailyMean < homeMin || coldestSeason < homeMin;
                 if (!d.IsComplete(map))
                 {
-                    placed += TendDamaged(settlement, map, d, outlook.DailyMean < comfy.min);
+                    placed += TendDamaged(settlement, map, d, coldSeason);
                     continue;
                 }
                 // The season says a hearth will be needed, and it is built; whether it burns is the thermostat's.
-                bool coldSeason = outlook.DailyMean < comfy.min;
                 // A powered heater carries the house (power lane): the hearth stays as the fallback, lit only when the
                 // power fails or somebody is colder than comfortable even with the heater running.
                 bool heated = SettlementPower.HeatsHouse(map, d);
                 bool someoneCold = SomeoneHomeIsCold(settlement, map, d, lit: !heated && HearthWanted(map, d));
                 bool wantCool = outlook.DailyMean > comfy.max;
-                placed += Tend(map, d, DwellingPartKind.HearthSpot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
+                foreach (IntVec3 spot in d.Spots(DwellingPartKind.HearthSpot))
+                    placed += TendHearthSpot(settlement, map, spot, someoneCold, coldSeason || someoneCold);
                 placed += Tend(map, d, DwellingPartKind.CoolerSpot, ShelterThingDefOf.PassiveCooler, wantCool, wantCool);
             }
             return placed;
@@ -125,13 +133,13 @@ namespace SimWorld.Building
                 RoomGroup? room = map.roomTracker.RoomAt(spot)?.Group;
                 if (room == null || room.UsesOutdoorTemperature)
                 {
-                    placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, wanted: false, build: false);
+                    placed += TendHearthSpot(settlement, map, spot, wanted: false, build: false);
                     continue;
                 }
-                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                Thing? device = HomeHeat.HearthAt(map, spot);
                 bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
                 bool someoneCold = SomeoneHomeIsCold(settlement, map, dwelling, lit, room);
-                placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
+                placed += TendHearthSpot(settlement, map, spot, someoneCold, coldSeason || someoneCold);
             }
             return placed;
         }
@@ -169,7 +177,8 @@ namespace SimWorld.Building
         /// </summary>
         internal static float WarmEnoughAt(Pawn p, bool lit)
         {
-            float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
+            // At home, out of the coat (heat lane): a parka is not a fire (HomeHeat.HomeComfortMin).
+            float comfyMin = HomeHeat.HomeComfortMin(p);
             if (!lit) return comfyMin;
             return Math.Max(comfyMin, Math.Clamp(comfyMin + HearthWarmthMargin, HomeHeatFloor, HomeHeatCeiling));
         }
@@ -293,7 +302,7 @@ namespace SimWorld.Building
             foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
             {
                 if (within != null && !ReferenceEquals(map.roomTracker.RoomAt(spot)?.Group, within)) continue;
-                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                Thing? device = HomeHeat.HearthAt(map, spot);
                 if ((device as ThingWithComps)?.GetComp<CompRefuelable>()?.HasFuel == true) return true;
             }
             return false;
@@ -315,7 +324,7 @@ namespace SimWorld.Building
             if (compound == null) return 0;
             IntVec3 spot = compound.HearthCell;
             if (!GenGrid.InBounds(spot, map)) return 0;
-            Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+            Thing? device = HomeHeat.HearthAt(map, spot);
             bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
             bool someoneCold = SomeoneInDormitoryIsCold(settlement, map, compound, lit);
             bool coldSeason = TryColdestComfort(settlement, out float comfyMin) && outlook.DailyMean < comfyMin;
@@ -323,7 +332,7 @@ namespace SimWorld.Building
             // outdoors and eat the wood (warmth lane; TendDamaged).
             if (device != null && map.roomTracker.RoomAt(spot)?.Group is RoomGroup room && room.UsesOutdoorTemperature) someoneCold = false;
             if (device == null && (coldSeason || someoneCold) && ShelterThingDefOf.Campfire.IsResearchFinished) ClearHearthCell(map, spot);
-            return TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
+            return TendHearthSpot(settlement, map, spot, someoneCold, coldSeason || someoneCold);
         }
 
         /// <summary>A dormitory raised before it kept a place for its hearth has a bed standing there
@@ -393,7 +402,7 @@ namespace SimWorld.Building
         {
             foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
             {
-                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                Thing? device = HomeHeat.HearthAt(map, spot);
                 if ((device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true) return true;
             }
             return false;
@@ -426,6 +435,15 @@ namespace SimWorld.Building
             return placed;
         }
 
+        /// <summary>A hearth spot: the fire standing there, whichever it is, or the one the age and the iron allow
+        /// (<see cref="HomeHeat.HearthDefFor"/>) built when wanted.</summary>
+        private static int TendHearthSpot(Settlement settlement, Map.Map map, IntVec3 spot, bool wanted, bool build)
+        {
+            Thing? device = HomeHeat.HearthAt(map, spot);
+            ThingDef def = device?.def ?? (build ? HomeHeat.HearthDefFor(settlement, map) : ShelterThingDefOf.Campfire);
+            return TendSpot(map, spot, def, wanted, build);
+        }
+
         private static int TendSpot(Map.Map map, IntVec3 spot, ThingDef deviceDef, bool wanted, bool build)
         {
             Thing? device = DeviceAt(map, spot, deviceDef);
@@ -441,7 +459,7 @@ namespace SimWorld.Building
             CompFlickable? flick = (device as ThingWithComps)?.GetComp<CompFlickable>();
             if (flick != null && flick.WantSwitchOn != wanted) flick.SetWantSwitchOn(wanted);
             // A hearth is fed to the home band's top, never to the campfire's own 28 C.
-            if (ReferenceEquals(deviceDef, ShelterThingDefOf.Campfire) && (device as ThingWithComps)?.GetComp<CompHeatPusherGated>() is CompHeatPusherGated heat)
+            if (HomeHeat.IsHearth(deviceDef) && (device as ThingWithComps)?.GetComp<CompHeatPusherGated>() is CompHeatPusherGated heat)
                 heat.TendedMaxTemperature = HomeHeatCeiling;
             return 0;
         }

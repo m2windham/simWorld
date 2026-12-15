@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    IronStove (heat lane): the cast-iron box stove that took over from the open hearth in the industrial age. Not
+    RimWorld's; this port's own def, shaped on the Campfire beside it (Buildings_Shelter.xml) so the household's
+    thermostat (SettlementClimate) tends it the same way: a refuelable tank, a gated heat pusher, a switch.
+
+    Why it exists. An open fire sends most of its heat up the smoke hole or the flue; a closed iron firebox gives it
+    to the room through hot metal. Franklin (An Account of the New-Invented Pennsylvanian Fire-Places, 1744,
+    recalled) claimed his stove warmed a room on a quarter of the wood; later closed box stoves are commonly put at
+    two to three times an open fireplace's efficiency (recalled, not re-read). The port takes the middle: the same
+    heat as the hearth on a third of the fuel (fuelConsumptionRate 3.5 against the hearth's 10). It burns coal as
+    well as wood, as the generator does (Buildings_Power.xml): one unit of either fills one unit of the tank, and a
+    town that digs coal burns coal (Economy.SettlementFuelStock.BurnFuel).
+
+    Gated on CokeSmelting: coke-fired blast furnaces (Darby, Coalbrookdale, 1709) made cast iron cheap enough to
+    cast a stove for every household, which is when the iron stove spread through ordinary homes. It is built only
+    where the settlement has the iron to hand (SettlementClimate.HearthDefFor), so a town short of iron keeps
+    building hearths rather than leaving a house waiting on a stove.
+
+    Numbers not sourced: cost (60 iron), WorkToBuild, hit points and the tank (30). Heat per second and the 28 C
+    ceiling are the hearth's, so a house is held exactly as a hearth holds it; the household tends either to the
+    home band (SettlementClimate.HomeHeatCeiling).
+  -->
+
+  <ThingDef>
+    <defName>IronStove</defName>
+    <label>iron stove</label>
+    <description>A cast-iron box stove with a pipe to carry the smoke out. It warms a house as well as an open hearth on a third of the fuel, and burns wood or coal.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>50</pathCost>
+    <tickerType>Normal</tickerType>
+    <fillPercent>0.40</fillPercent>
+    <statBases>
+      <MaxHitPoints>150</MaxHitPoints>
+      <WorkToBuild>600</WorkToBuild>
+      <Flammability>0</Flammability>
+    </statBases>
+    <costList>
+      <Iron>60</Iron>
+    </costList>
+    <comps>
+      <li Class="SimWorld.Building.CompProperties_Refuelable">
+        <fuelConsumptionRate>3.5</fuelConsumptionRate>
+        <fuelCapacity>30.0</fuelCapacity>
+        <fuelFilter>
+          <thingDefs>
+            <li>WoodLog</li>
+            <li>Coal</li>
+          </thingDefs>
+        </fuelFilter>
+        <initialFuelPercent>1</initialFuelPercent>
+      </li>
+      <li Class="SimWorld.Building.CompProperties_HeatPusher">
+        <compClass>SimWorld.Building.CompHeatPusherGated</compClass>
+        <heatPerSecond>21</heatPerSecond>
+        <heatPushMaxTemperature>28</heatPushMaxTemperature>
+      </li>
+      <li Class="SimWorld.Building.CompProperties_Flickable" />
+    </comps>
+    <researchPrerequisites>
+      <li>CokeSmelting</li>
+    </researchPrerequisites>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_IronStove</defName>
+    <label>iron stove (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>IronStove</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_IronStove</defName>
+    <label>iron stove (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>50</pathCost>
+    <fillPercent>0.40</fillPercent>
+    <entityToBuild>IronStove</entityToBuild>
+  </ThingDef>
+
+</Defs>
