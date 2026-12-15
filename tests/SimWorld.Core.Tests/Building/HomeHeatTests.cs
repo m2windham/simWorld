@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
+using SimWorld.AI;
 using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.Health;
@@ -14,6 +15,7 @@ using SimWorld.Weather;
 using SimWorld.World;
 
 using Xunit;
+using Xunit.Abstractions;
 
 using CoreMap = SimWorld.Map.Map;
 
@@ -28,8 +30,11 @@ namespace SimWorld.Tests.Building
     [Collection("GlobalDefs")]
     public class HomeHeatTests : ContentTestBase
     {
-        public HomeHeatTests(CoreContentFixture content) : base(content)
+        private readonly ITestOutputHelper output;
+
+        public HomeHeatTests(CoreContentFixture content, ITestOutputHelper output) : base(content)
         {
+            this.output = output;
         }
 
         private static ThingDef Def(string name) => DefDatabase<ThingDef>.GetNamed(name);
@@ -91,7 +96,7 @@ namespace SimWorld.Tests.Building
 
         /// <summary>Runs <paramref name="days"/> with the settlement's thermostat on its own interval and the
         /// household keeping the fire fed (a hauler tops it up when it runs low, as the refuel work does); returns the
-        /// room's air every half hour after the first two hours, and the fuel the fire took.</summary>
+        /// room's air every half hour after the first two hours, and the fuel the fire burned.</summary>
         private static (List<float> Air, float Fuel) Live(Home h, ThingWithComps fire, float days)
         {
             var air = new List<float>();
@@ -100,14 +105,12 @@ namespace SimWorld.Tests.Building
             int ticks = (int)(days * GenDate.TicksPerDay);
             for (int t = 1; t <= ticks; t++)
             {
+                float before = tank.Fuel;
                 Find.TickManager.DoSingleTick();
                 h.Map.MapTick();
                 if (t % ConstructionInitiativeTuning.IntervalTicks == 0) SettlementClimate.Tick(h.Settlement, h.Map);
-                if (tank.FuelPercentOfTarget < 0.3f)
-                {
-                    fuel += tank.TargetFuelLevel - tank.Fuel;
-                    tank.Refuel(tank.TargetFuelLevel - tank.Fuel);
-                }
+                fuel += System.Math.Max(0f, before - tank.Fuel);
+                if (tank.FuelPercentOfTarget < 0.3f) tank.Refuel(tank.TargetFuelLevel - tank.Fuel);
                 if (t > 2 * GenDate.TicksPerHour && t % (GenDate.TicksPerHour / 2) == 0) air.Add(Room(h.Map, h.House).Temperature);
             }
             return (air, fuel);
@@ -142,6 +145,8 @@ namespace SimWorld.Tests.Building
 
             (List<float> air, float fuel) = Live(h, fire, days: 2f);
             Assert.True(air.Count > 80, "only " + air.Count + " half-hours were sampled");
+            output.WriteLine(rung + ": air mean " + air.Average().ToString("0.0") + " C, min " + air.Min().ToString("0.0") + ", max " + air.Max().ToString("0.0")
+                + "; wood burned " + (fuel / 2f).ToString("0.0") + " a day");
             float inBand = air.Count(t => t >= 15f && t <= SettlementClimate.HomeHeatCeiling + 1.5f) / (float)air.Count;
             Assert.True(inBand >= 0.9f, rung + ": the house was in the home band only " + inBand.ToString("P0") + " of the time (mean " + air.Average().ToString("0.0") + " C)");
             Assert.InRange(air.Average(), 16f, SettlementClimate.HomeHeatCeiling + 1f);
@@ -230,6 +235,8 @@ namespace SimWorld.Tests.Building
             Assert.Same(HeatThingDefOf.IronStove, stove.def);
             (List<float> stoveAir, float stoveFuel) = Live(iron, stove, days: 2f);
 
+            output.WriteLine("hearth: air " + openAir.Average().ToString("0.0") + " C on " + (openFuel / 2f).ToString("0.0") + " wood a day; stove: air "
+                + stoveAir.Average().ToString("0.0") + " C on " + (stoveFuel / 2f).ToString("0.0") + " a day");
             // The stove holds the same home band...
             Assert.InRange(stoveAir.Average(), openAir.Average() - 1.5f, openAir.Average() + 1.5f);
             Assert.Equal(SettlementClimate.HomeHeatCeiling, stove.GetComp<CompHeatPusherGated>()!.TendedMaxTemperature);
@@ -245,6 +252,39 @@ namespace SimWorld.Tests.Building
             Assert.Same(ShelterThingDefOf.Campfire, HomeHeat.HearthDefFor(h.Settlement, h.Map));
             ThingWithComps fire = BuildHeatSource(h);
             Assert.Same(ShelterThingDefOf.Campfire, fire.def);
+        }
+
+        /// <summary>The hearth is lit by whoever sits beside it, there and then; with only a baby in the house nobody
+        /// there can, and the fire waits for somebody to come and light it (the flick job), as before.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Somebody_in_the_room_lights_the_fire_at_once_and_a_baby_alone_waits_for_someone_to_come(bool adultsHome)
+        {
+            Finish("Fire", "GuildHalls");
+            Home h = ColdHouse("House_Medieval", outdoor: -10f);
+            ThingWithComps fire = BuildHeatSource(h);
+            CompFlickable flick = fire.GetComp<CompFlickable>()!;
+            flick.SetWantSwitchOn(false);
+            if (flick.SwitchIsOn) flick.DoFlick();
+            FlickUtility.UpdateFlickDesignation(fire);
+
+            Pawn baby = NewHuman("Baby");
+            baby.ageTracker.DebugSetAge(0.1f);
+            baby.relations.familyId = h.House.householdId;
+            h.Settlement.AddCitizen(baby);
+            GenSpawn.Spawn(baby, h.House.Beds(h.Map).First().GetSleepingSlotPos(), h.Map);
+            if (!adultsHome)
+            {
+                foreach (Pawn p in h.People) p.Position = new IntVec3(2, 0, 2);
+            }
+            Room(h.Map, h.House).Group.temperature = 5f;
+
+            SettlementClimate.Tick(h.Settlement, h.Map);
+            Assert.True(flick.WantSwitchOn, "the hearth was not asked to burn for a cold house");
+            Assert.Equal(adultsHome, flick.SwitchIsOn);
+            bool marked = h.Map.designationManager.DesignationOn(fire, FlickDesignationDefOf.Flick) != null;
+            Assert.Equal(!adultsHome, marked);
         }
 
         [Fact]

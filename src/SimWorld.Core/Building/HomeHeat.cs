@@ -103,6 +103,38 @@ namespace SimWorld.Building
             return null;
         }
 
+        /// <summary>The youngest who light or bank a household's fire themselves. Unsourced: children did such chores
+        /// from about this age; a baby or a toddler is never asked.</summary>
+        public const int TendsFireFromAge = 10;
+
+        /// <summary>
+        /// The household's own fire is lit or let die by whoever is in the room with it, at once, rather than waiting for
+        /// a flick job (<see cref="WorkGiver_Flick"/>) to come up in somebody's work: putting a log on the fire in the
+        /// room you are sitting in is not a chore anyone walks across town for. RimWorld's player marks a heater across
+        /// the map to be switched, and a pawn goes; that stays for a hearth with nobody beside it. In a cold-snap famine
+        /// on a test village a baby's hearth stood marked to be lit for three hours with the family in the room, too
+        /// hungry to take up the work, while the house fell to 4 C. Returns whether the switch moved.
+        /// </summary>
+        public static bool TendByHand(Map.Map map, Thing fire)
+        {
+            if (!(fire is ThingWithComps twc) || twc.GetComp<CompFlickable>() is not CompFlickable flick || !flick.WantsFlick()) return false;
+            RoomGroup? room = map.roomTracker.RoomAt(fire.Position)?.Group;
+            if (room == null || room.UsesOutdoorTemperature) return false;
+            var pawns = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                if (p.Dead || p.Downed || !p.RaceProps.Humanlike || p.InMentalState) continue;
+                if (p.ageTracker == null || p.ageTracker.AgeBiologicalYears < TendsFireFromAge) continue;
+                if (fire.Faction != null && !ReferenceEquals(p.Faction, fire.Faction)) continue;
+                if (!ReferenceEquals(map.roomTracker.RoomAt(p.Position)?.Group, room)) continue;
+                flick.DoFlick();
+                FlickUtility.UpdateFlickDesignation(fire);
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// The fire a new hearth spot gets: the iron stove once it is researched and the settlement holds its iron on
         /// the map and in its stores beyond what other sites still need (<see cref="WoodStock.SitesLack"/>), else the

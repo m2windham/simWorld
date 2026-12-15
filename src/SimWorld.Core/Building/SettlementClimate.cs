@@ -465,6 +465,8 @@ namespace SimWorld.Building
             }
             CompFlickable? flick = (device as ThingWithComps)?.GetComp<CompFlickable>();
             if (flick != null && flick.WantSwitchOn != wanted) flick.SetWantSwitchOn(wanted);
+            // Somebody in the room with the fire tends it there and then (heat lane, HomeHeat.TendByHand).
+            if (HomeHeat.IsHearth(deviceDef)) HomeHeat.TendByHand(map, device);
             // A hearth is fed to the home band's top, never to the campfire's own 28 C.
             if (HomeHeat.IsHearth(deviceDef) && (device as ThingWithComps)?.GetComp<CompHeatPusherGated>() is CompHeatPusherGated heat)
                 heat.TendedMaxTemperature = HomeHeatCeiling;

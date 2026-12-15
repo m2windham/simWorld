@@ -2369,6 +2369,11 @@
           "done": true
         },
         {
+          "id": "building.homeheat",
+          "label": "Homes on cold land heated for the body, not the coat (heat lane, HomeHeat): the hearth's thermostat reads each member's comfortable minimum with their worn cold insulation given back (16 C for an adult human), so a household in parkas no longer counts a -10 C house comfortable; a lit hearth is fed to the home band's top (21 C) and relit at its floor (18 C); on land whose coldest season falls below that the hearth is built as soon as a house stands (also a renewed one), not on the first cold day. The dormitory keeps the reading as worn. The campfire is labelled hearth. IronStove (CokeSmelting, 60 iron, wood or coal, a third of the hearth's fuel for the same heat) goes on a new hearth spot once the iron is to hand. On the Cold-world seed 14 arc the occupied houses' mean air rose from 6.6-11.7 C to the high teens (HomeHeatTests).",
+          "done": true
+        },
+        {
           "id": "building.cooler",
           "label": "RimWorld's electric Cooler (Building_Cooler, CompTempControl, GenTemperature.ControlTemperatureTempChange) and the AirConditioning project (Industrial). No settlement builds one until settlements build power.",
           "done": true
