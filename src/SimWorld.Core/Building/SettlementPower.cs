@@ -334,7 +334,7 @@ namespace SimWorld.Building
                     IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(spot);
                     for (int t = 0; t < here.Count; t++)
                     {
-                        if (ReferenceEquals(here[t].def, ShelterThingDefOf.Campfire)) hearthBuilt = true;
+                        if (HomeHeat.IsHearth(here[t].def)) hearthBuilt = true;
                     }
                 }
                 if (!hasSpot || HasHeaterOrSite(map, d)) continue;

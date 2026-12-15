@@ -15,7 +15,8 @@
     of 21 per second up to 28 C. RimWorld's comp class Verse.CompHeatPusherPowered is
     SimWorld.Building.CompHeatPusherGated here (see Buildings_Temperature.xml). Not carried: cooking (its
     recipes, Building_WorkTable, the interaction cell), rain burn (fuelConsumptionPerTickInRain), the glower,
-    the fire overlay and the gather spot. Translations: it is gated on Fire, where RimWorld's has no
+    the fire overlay and the gather spot. Its label and description are the port's own ("hearth"): it is a
+    house's fire, not a camp's (heat lane). Translations: it is gated on Fire, where RimWorld's has no
     prerequisite, because this tree starts before fire; and it carries RimWorld's CompFlickable, which
     RimWorld's campfire does not, so a settlement can put its hearth out when the cold has passed (RimWorld's
     CompRefuelable already stops burning and refuelling while a flickable is switched off).
@@ -60,8 +61,8 @@
 
   <ThingDef>
     <defName>Campfire</defName>
-    <label>campfire</label>
-    <description>Produces heat, and burns out after a few days. As with all heat sources, it must be placed indoors so it has a closed space to heat. Refuelable.</description>
+    <label>hearth</label>
+    <description>An open fire kept in the middle of the floor, the warmth and the kitchen of a house. It must be fed wood, and it warms only a closed, roofed room.</description>
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>PassThroughOnly</passability>
@@ -101,7 +102,7 @@
 
   <ThingDef>
     <defName>Blueprint_Campfire</defName>
-    <label>campfire (blueprint)</label>
+    <label>hearth (blueprint)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -110,7 +111,7 @@
 
   <ThingDef>
     <defName>Frame_Campfire</defName>
-    <label>campfire (under construction)</label>
+    <label>hearth (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>

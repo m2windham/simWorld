@@ -182,6 +182,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + OreTradeReading.Line(current));
                 Console.WriteLine("  " + neighbours.Line(current));
                 Console.WriteLine("  " + WildReading.Line(current));
+                Console.WriteLine("  " + HearthReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
                 Console.WriteLine("  " + wear.Line(current));
                 Console.WriteLine("  " + homeLife.Line(current));
