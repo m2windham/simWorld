@@ -47,7 +47,6 @@ content-silent SimWorld.Crafting.RecipeDef.defaultIngredientFilter | No shipped 
 content-silent SimWorld.Crafting.RecipeDef.fixedIngredientFilter | As defaultIngredientFilter — the filter machinery is ported and no shipped recipe reaches it.
 content-silent SimWorld.Crafting.StuffProperties.statOffsets | The four shipped stuffs carry statFactors only; no material adds a flat stat offset, so the offset half of the stuff maths never runs.
 content-silent SimWorld.Defs.ThingDef.smallVolume | No shipped stuff is small-volume. RimWorld sets it on Silver and Gold, and neither carries stuffProps here, so CostListAdjusted never divides a costStuffCount by anything but 1.
-content-silent SimWorld.Defs.ThingDef.terrainAffordanceNeeded | Content-side gap: GenConstruct enforces terrain affordances, and no shipped building or plant asks for one, so nothing is ever refused a cell for its terrain.
 content-silent SimWorld.Director.IncidentDef.minPopulation | No shipped incident declares a population floor, so IncidentWorker's population gate never blocks a firing.
 content-silent SimWorld.Director.StorytellerCompProperties_OnOffCycle.acceptFractionByDaysPassedCurve | RimWorld's early-game ramp: no shipped storyteller comp declares the curve, so incident rates are flat from day one.
 content-silent SimWorld.Director.StorytellerCompProperties_OnOffCycle.incident | The "always fire exactly this def" shortcut; every shipped OnOffCycle comp picks by category instead.
@@ -183,7 +182,6 @@ untouched SimWorld.Health.InjuryProps.alwaysUseDestroyedLabel | Naming detail fo
 untouched SimWorld.Health.InjuryProps.destroyedOutLabel | The alternative label alwaysUseDestroyedLabel selects. Same consumer, same edit.
 untouched SimWorld.Health.PawnCapacityDef.showOnHumanlikes | Presentation: which capacities a health panel lists for which kind of pawn. God/View has no capacity readout yet.
 untouched SimWorld.Health.PawnCapacityDef.showOnMechanoids | As showOnHumanlikes, and doubly dormant: mechanoids are not modelled at all, so there is no pawn this could be true for.
-untouched SimWorld.Map.TerrainDef.underTerrain | Real gap — what is revealed when a floor is removed. Terrain is written at map gen and never taken back up, so the layer beneath is never asked for; lands with floor removal, which the mining job's own chain wants anyway.
 untouched SimWorld.MindState.MentalStateDef.prisonersCanDo | Real gap — prisoners exist (Pawn_GuestTracker.IsPrisoner), and MentalState.CanDo already gates on the sibling field colonistsOnly. This is the prisoner half of the same gate, and no line reads it.
 untouched SimWorld.Needs.NeedDef.scaleBar | Presentation: whether the need bar is drawn to scale rather than filled. God/View reports need levels as numbers, so there is no bar to scale.
 untouched SimWorld.Pawns.TraitDef.allowOnHostileSpawn | Real gap — PawnGenerator filters traits by backstory, kind and germline now, but not by whether a hostile spawn may roll them, so a raider can still roll a trait the flag exists to keep off one.
