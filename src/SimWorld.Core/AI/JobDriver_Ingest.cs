@@ -73,7 +73,8 @@ namespace SimWorld.AI
                     Thing? sitting = carried;
                     carried = null;
                     if (sitting == null || sitting.Destroyed) return;
-                    pawn.needs.food?.Eat((sitting.def.ingestible?.nutrition ?? 0f) * sitting.stackCount);
+                    // A child takes a child's portion and the rest of the meal stays at the table (FeedingPortion).
+                    FeedingPortion.EatServing(pawn, sitting.def, sitting.stackCount, pawn.Map, pawn.Position);
                     ThingDef def = sitting.def;
                     sitting.Destroy();
                     Thing? at = job.GetTarget(TargetIndex.B).Thing;
@@ -93,8 +94,7 @@ namespace SimWorld.AI
                 if (eaten == null || eaten.Destroyed || NotFood()) return;
 
                 int count = SittingCount(eaten);
-                float nutrition = eaten.def.ingestible?.nutrition ?? 0f;
-                pawn.needs.food?.Eat(nutrition * count);
+                FeedingPortion.EatServing(pawn, eaten.def, count, pawn.Map, eaten.Spawned ? eaten.Position : pawn.Position);
                 eaten.stackCount -= count;
                 if (eaten.stackCount <= 0) eaten.Destroy();
                 IngestThoughtUtility.ApplyThoughts(pawn, eaten.def, null);
