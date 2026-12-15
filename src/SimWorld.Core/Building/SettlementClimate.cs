@@ -169,17 +169,24 @@ namespace SimWorld.Building
         public const float HomeHeatFloor = 18f;
 
         /// <summary>
-        /// The air <paramref name="p"/> needs before their home's hearth may go out. An unlit hearth is lit only for
-        /// somebody below their comfortable minimum, so the fire is not burnt for the merely cool; a lit one is fed
-        /// until they are <see cref="HearthWarmthMargin"/> above it, held inside the home band
-        /// (<see cref="HomeHeatFloor"/> to <see cref="HomeHeatCeiling"/>): a baby's hearth to 21 C, a robed adult's
-        /// to 18 C.
+        /// The air <paramref name="p"/> needs before their home's hearth may go out, read for them at home out of their
+        /// coat (<see cref="HomeHeat.HomeComfortMin"/>, heat lane: a parka is not a fire). A lit hearth is fed until
+        /// they are <see cref="HearthWarmthMargin"/> above that, held inside the home band (<see cref="HomeHeatFloor"/>
+        /// to <see cref="HomeHeatCeiling"/>): 21 C for a baby or an adult human, both comfortable from 16 C. An unlit
+        /// one is lit when the air falls to the band's floor (or, for somebody hardier, to a margin above their own
+        /// minimum): a household tending its fire puts a log on before the room is cold, not after. Lit only at the
+        /// comfortable minimum itself, the fire was relit a quarter of an hour after the room had already dropped
+        /// below it, and on a cold world the occupied houses stood under 16 C for two hours in five even with a fire in
+        /// every one (seed 14, day 60).
+        /// <para/>
+        /// The dormitory (<paramref name="atHome"/> false) is read as before, by the comfortable minimum as worn and lit
+        /// only below it: it is the shelter of those still waiting for a house, slept in dressed, and one hearth does not
+        /// hold forty beds' worth of room at a home's warmth (<see cref="WillWarm(Map.Map, Thing)"/>).
         /// </summary>
-        internal static float WarmEnoughAt(Pawn p, bool lit)
+        internal static float WarmEnoughAt(Pawn p, bool lit, bool atHome = true)
         {
-            // At home, out of the coat (heat lane): a parka is not a fire (HomeHeat.HomeComfortMin).
-            float comfyMin = HomeHeat.HomeComfortMin(p);
-            if (!lit) return comfyMin;
+            float comfyMin = atHome ? HomeHeat.HomeComfortMin(p) : TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
+            if (!lit) return atHome ? Math.Max(comfyMin, Math.Min(HomeHeatFloor, comfyMin + HearthWarmthMargin)) : comfyMin;
             return Math.Max(comfyMin, Math.Clamp(comfyMin + HearthWarmthMargin, HomeHeatFloor, HomeHeatCeiling));
         }
 
@@ -367,7 +374,7 @@ namespace SimWorld.Building
                     if (FreezingAway(p) && !HasFinishedHome(map, p)) return true;
                     continue;
                 }
-                if (TemperatureInjuryUtility.AmbientTemperature(p) < WarmEnoughAt(p, lit)) return true;
+                if (TemperatureInjuryUtility.AmbientTemperature(p) < WarmEnoughAt(p, lit, atHome: false)) return true;
             }
             return false;
         }

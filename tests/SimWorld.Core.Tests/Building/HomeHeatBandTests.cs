@@ -119,10 +119,12 @@ namespace SimWorld.Tests.Building
             Assert.Equal(SettlementClimate.HomeHeatCeiling, SettlementClimate.WarmEnoughAt(baby, lit: true));
             foreach (Pawn p in settlement.Citizens)
             {
-                float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
-                Assert.Equal(comfyMin, SettlementClimate.WarmEnoughAt(p, lit: false));
+                // Read at home, out of the coat (heat lane): lit at the band's floor, fed to its top.
+                float comfyMin = HomeHeat.HomeComfortMin(p);
+                Assert.InRange(SettlementClimate.WarmEnoughAt(p, lit: false), comfyMin, System.Math.Max(comfyMin, SettlementClimate.HomeHeatFloor));
                 Assert.InRange(SettlementClimate.WarmEnoughAt(p, lit: true),
                     System.Math.Max(comfyMin, SettlementClimate.HomeHeatFloor), System.Math.Max(comfyMin, SettlementClimate.HomeHeatCeiling));
+                Assert.True(SettlementClimate.WarmEnoughAt(p, lit: true) > SettlementClimate.WarmEnoughAt(p, lit: false), "the thermostat has no dead band");
             }
 
             Room(map, house).Group.temperature = SettlementClimate.HomeHeatCeiling - 1f;
