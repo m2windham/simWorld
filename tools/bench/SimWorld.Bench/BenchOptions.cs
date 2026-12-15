@@ -121,6 +121,12 @@ namespace SimWorld.Bench
         /// do). The arc's quake-in-a-frost fell in a winter that a resumed run may not be in. Negative: none.</summary>
         public double FrostAt { get; set; } = -1;
 
+        /// <summary>--suite arc and playstyle: the new world's overall temperature, as the player picks it on the
+        /// new-game screen (default Normal). The founding tile is chosen for its growing season, so on a Normal world
+        /// the seat lands near the equator with no winter; a Cold world puts it on land with one, which is the only
+        /// way a bench run reaches a frost-bound field (Dec 15: 44 seeds scanned on Normal, none had a frost).</summary>
+        public SimWorld.World.OverallTemperature Temperature { get; set; } = SimWorld.World.OverallTemperature.Normal;
+
         /// <summary>In-game days on which --suite mapdump writes the settlement's map, e.g. 0,6,20.</summary>
         public int[] CaptureDays { get; set; } = { 0 };
 

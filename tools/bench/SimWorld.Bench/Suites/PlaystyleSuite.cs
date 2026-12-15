@@ -46,6 +46,7 @@ namespace SimWorld.Bench.Suites
             Game game = Game.NewGame(
                 ScenarioDefOf.TribalStart.scenario,
                 opt.Seed.ToString(CultureInfo.InvariantCulture),
+                temperature: opt.Temperature,
                 subdivisionOverride: 3,
                 soloStart: opt.Solo,
                 bandSize: founded,
