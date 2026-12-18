@@ -91,6 +91,10 @@ namespace SimWorld.Bench.Suites
                 if (p.Spawned && p.Asleep) where += "+asleep";
                 if (p.Spawned && TemperatureInjuryUtility.AmbientTemperature(p) < TemperatureInjuryUtility.ComfortableTemperatureRange(p).min)
                     where += "+cold";
+                // Backlog 98/106: a baby crying with hunger is a near-miss worth seeing before it is a death.
+                SimWorld.Needs.HungerCategory? hunger = p.needs?.food?.CurCategory;
+                if (hunger == SimWorld.Needs.HungerCategory.Starving) where += "+starving";
+                else if (hunger == SimWorld.Needs.HungerCategory.UrgentlyHungry) where += "+veryhungry";
                 babyCensus[where] = babyCensus.TryGetValue(where, out int n) ? n + 1 : 1;
             }
         }
