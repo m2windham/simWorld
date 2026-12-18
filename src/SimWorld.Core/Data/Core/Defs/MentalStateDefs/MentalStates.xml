@@ -13,6 +13,13 @@
     town rather than only to the person; the rest take the NegativeEvent default MentalState.PostStart falls
     back to.
 
+    Those four used to do nothing their letter said: they had no stateClass and no JobGiver, so the person
+    wandered while the town was told it was in danger (round 4 review, militarist seed 99: hundreds of frenzy
+    letters and not one blow). They now act through SimWorld.MindState.MentalState_Violent.cs and
+    SimWorld.AI.JobGiver_ViolentBreak.cs. A second violent break within five days of a loud one arrives as an
+    ordinary bad-news letter and folds with the rest, so a town in a long bad stretch hears the first one loudly
+    and the rest as a count.
+
     SocialFighting deliberately has none: it is this port's own short scuffle (see its own comment below),
     over in seconds, and a letter for it would be noise. A null beginLetter is how content says "not news".
   -->
@@ -112,6 +119,7 @@
 
   <MentalStateDef ParentName="MoodBreakBase">
     <defName>SadisticRage</defName>
+    <stateClass>SimWorld.MindState.MentalState_Grudge</stateClass>
     <label>cruel streak</label>
     <category>Aggro</category>
     <minTicksBeforeRecovery>15000</minTicksBeforeRecovery>
@@ -125,6 +133,7 @@
 
   <MentalStateDef ParentName="MoodBreakBase">
     <defName>FireStartingSpree</defName>
+    <stateClass>SimWorld.MindState.MentalState_FireStartingSpree</stateClass>
     <label>fire-setting frenzy</label>
     <category>Malicious</category>
     <minTicksBeforeRecovery>15000</minTicksBeforeRecovery>
@@ -140,6 +149,7 @@
 
   <MentalStateDef ParentName="MoodBreakBase">
     <defName>Berserk</defName>
+    <stateClass>SimWorld.MindState.MentalState_Berserk</stateClass>
     <label>blood frenzy</label>
     <category>Aggro</category>
     <minTicksBeforeRecovery>25000</minTicksBeforeRecovery>
@@ -153,6 +163,7 @@
 
   <MentalStateDef ParentName="MoodBreakBase">
     <defName>MurderousRage</defName>
+    <stateClass>SimWorld.MindState.MentalState_Grudge</stateClass>
     <label>killing grudge</label>
     <category>Aggro</category>
     <minTicksBeforeRecovery>25000</minTicksBeforeRecovery>
