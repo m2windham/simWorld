@@ -219,8 +219,22 @@ namespace SimWorld.Director
             };
 
             List<Pawn> pawns = PawnGroupMakerUtility.GeneratePawns(groupParms);
+            int mustered = pawns.Count;
             // A war party is the raiders' own fighting men, however rich the town they come for (WarBand, backlog 68).
             WarBand.HoldToBand(pawns, faction);
+            // A people that can field less than half the party taking this town would want keeps its men at home: an
+            // ordinary raid looks for plunder it can carry off, not a town that will break it (WarBandRestraint).
+            // A reprisal, a campaign or a party already on the road still comes; outlaws have their own cap.
+            if (unforced && !outlaws)
+            {
+                if (WarBandRestraint.TooFew(mustered, pawns.Count))
+                {
+                    aftermath.Restraint.Notify_KeptHome(faction, pawns.Count, mustered);
+                    LastKeptHome = faction;
+                    return false;
+                }
+                aftermath.Restraint.Notify_Fielded(faction);
+            }
             // A war party that was seen coming arrives as large as it was seen, not as a fresh muster draws it (backlog 129).
             RaidForewarning.HoldToSighted(pawns, arriving);
             // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).

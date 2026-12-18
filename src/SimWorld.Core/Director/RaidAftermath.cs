@@ -62,6 +62,9 @@ namespace SimWorld.Director
         /// <summary>See <see cref="Forewarning"/>.</summary>
         public WarCampaign Campaign { get; private set; } = new WarCampaign();
 
+        /// <summary>See <see cref="Forewarning"/>.</summary>
+        public WarBandRestraint Restraint { get; private set; } = new WarBandRestraint();
+
         private List<int> lossTicks = new List<int>();
         private int seenRaidDeaths = -1;
         private int respiteUntilTick = -1;
@@ -185,6 +188,9 @@ namespace SimWorld.Director
             WarCampaign? camp = Campaign;
             Scribe_Deep.Look(ref camp, "campaign");
             Campaign = camp ?? new WarCampaign();
+            WarBandRestraint? restraint = Restraint;
+            Scribe_Deep.Look(ref restraint, "restraint");
+            Restraint = restraint ?? new WarBandRestraint();
         }
     }
 }
