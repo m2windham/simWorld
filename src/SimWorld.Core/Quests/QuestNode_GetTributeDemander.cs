@@ -74,6 +74,10 @@ namespace SimWorld.Quests
             slate.Set(storeAs, picked.Faction.loadID);
             slate.Set(storeAs + "_name", picked.Faction.name);
             slate.Set(storeAs + "_reason", TributeDemanders.ReasonText(picked));
+            // Who asks and why goes on the offer, where the choice is made. It used to come as a "Tribute demanded"
+            // letter fired on acceptance, so the reason arrived a day after the answer (round 4 review, builder seed
+            // 99, days 387, 459, 525 and 595).
+            QuestGen.quest.description = picked.Faction.name + " demands tribute. " + TributeDemanders.ReasonText(picked);
             // Each payment this demander has taken raises its next demand (TributeBurden.Escalation, the Danegeld rule).
             slate.Set(demandStoreAs, TributeBurden.Demand(points, picked.Factor, payable, picked.Faction.tributesTaken));
             slate.Set(demandStoreAs + "_reprisal", points * picked.Factor);

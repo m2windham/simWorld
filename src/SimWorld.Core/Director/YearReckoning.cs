@@ -216,6 +216,7 @@ namespace SimWorld.Director
             {
                 ChronicleEntry m = moments[i];
                 if (m.tick < fromTick || m.tick >= toTick) continue;
+                if (Phrase(m) == null) continue;
                 int score = Score(m);
                 if (score > bestScore)
                 {
@@ -239,7 +240,7 @@ namespace SimWorld.Director
                     return "the year the " + EraOf(best).Replace(" age", "", StringComparison.OrdinalIgnoreCase) + " and "
                         + AgeName(EraOf(last)).Replace(" age", " ages", StringComparison.OrdinalIgnoreCase) + " began";
             }
-            if (best != null) return Phrase(best);
+            if (best != null) return Phrase(best)!;
             if (deaths >= 2) return "the year we lost " + N(deaths);
             if (raids >= 2) return "the year of " + N(raids) + " raids";
             if (mostHungry > 0) return "the hungry year";
@@ -267,8 +268,8 @@ namespace SimWorld.Director
             return 200;
         }
 
-        /// <summary>A moment as the end of "the year …".</summary>
-        public static string Phrase(ChronicleEntry m)
+        /// <summary>A moment as the end of "the year …", or null for a line no year can be named by.</summary>
+        public static string? Phrase(ChronicleEntry m)
         {
             string text = m.incidentDefName ?? "";
             if (m.deathCause != null)
@@ -300,8 +301,26 @@ namespace SimWorld.Director
                 return "the year of the first " + label.ToLowerInvariant();
             }
             if (TitleByCategory.TryGetValue(BeforeDash(category), out string? titled)) return titled;
+            // A line written as a sentence rather than as "Kind: detail". "The town begins to rebuild in the forms of
+            // Medieval: …" made "the year of the first the town begins to rebuild in the forms of medieval" (round 4
+            // review, builder seed 99, day 300). Lines a year should still be named by are listed by their opening;
+            // any other sentence is passed over and the year is named by its next moment.
+            for (int i = 0; i < TitleByOpening.Length; i++)
+            {
+                (string opening, string holds, string title) = TitleByOpening[i];
+                if (text.StartsWith(opening, StringComparison.Ordinal) && text.Contains(holds, StringComparison.Ordinal)) return title;
+            }
+            string kind = BeforeDash(category);
+            if (kind.StartsWith("The ", StringComparison.Ordinal) || kind.Split(' ').Length > 5) return null;
             return "the year of the first " + FirstOf(BeforeDash(category));
         }
+
+        /// <summary>Year names for chronicle lines written as a sentence, by how the sentence opens.</summary>
+        private static readonly (string opening, string holds, string title)[] TitleByOpening =
+        {
+            ("The town begins to rebuild", "", "the year the town began to rebuild"),
+            ("The last ", " pulled down", "the year the old houses came down"),
+        };
 
         /// <summary>
         /// Year names for the chronicle's own kinds that do not read as "the year of the first …" (backlog 133):

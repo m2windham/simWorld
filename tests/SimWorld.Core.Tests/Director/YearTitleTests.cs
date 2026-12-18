@@ -54,6 +54,30 @@ namespace SimWorld.Tests.Director
             Assert.Equal("the year the Bronze and Classical ages began", YearReckoning.NameOfYear(moments, 0, 100, 0, 0));
         }
 
+        /// <summary>Round 4, builder seed 99 day 300 and trader seed 99 day 540: chronicle lines written as a whole
+        /// sentence were dropped into "the year of the first …".</summary>
+        [Fact]
+        public void A_line_written_as_a_sentence_is_never_named_the_first_of_itself()
+        {
+            Assert.Equal("the year the town began to rebuild",
+                Title("The town begins to rebuild in the forms of Medieval: the first household's new house is going up beside the old one."));
+            Assert.Equal("the year the old houses came down",
+                Title("The last stone town house in use is pulled down. One is kept, as it was, for the old quarter."));
+        }
+
+        [Fact]
+        public void A_sentence_with_no_name_gives_way_to_the_years_next_moment()
+        {
+            var moments = new[]
+            {
+                new ChronicleEntry(10, "Birth: Ada joins the Moss family.", "", 0f) { isMoment = true },
+                new ChronicleEntry(50, "Something happened that nobody gave a kind to.", "", 0f) { isMoment = true },
+            };
+            string title = YearReckoning.NameOfYear(moments, 0, 100, 0, 0);
+            Assert.DoesNotContain("the first something", title, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("the year of the first birth", title);
+        }
+
         [Fact]
         public void A_stall_is_named_as_a_stall()
         {

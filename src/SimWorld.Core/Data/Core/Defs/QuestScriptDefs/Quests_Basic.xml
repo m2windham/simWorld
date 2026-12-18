@@ -52,11 +52,8 @@
           <pointsRef>points</pointsRef>
           <demandStoreAs>demandSilver</demandStoreAs>
         </li>
-        <li Class="SimWorld.Quests.QuestNode_Letter">
-          <letterDef>ThreatSmall</letterDef>
-          <label>Tribute demanded</label>
-          <text>[demander_name] demands tribute. [demander_reason]</text>
-        </li>
+        <!-- Who demands it and why is the offer's own opening line (QuestNode_GetTributeDemander sets the quest's
+             description), not a letter sent once the demand is accepted. -->
         <li Class="SimWorld.Quests.QuestNode_Delay">
           <delayTicksRef>expireTicks</delayTicksRef>
           <node Class="SimWorld.Quests.QuestNode_Tribute">
