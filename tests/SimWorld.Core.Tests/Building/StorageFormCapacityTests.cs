@@ -106,7 +106,7 @@ namespace SimWorld.Tests.Building
         }
 
         [Fact]
-        public void A_town_renews_only_the_old_stores_it_needs_and_takes_the_spare_ones_down()
+        public void A_town_raises_only_the_new_stores_it_needs_and_takes_the_old_ones_down_once_they_stand()
         {
             // Ten huts from the first era, holding the 30 stacks of wood in store, and the granary now known.
             Settlement settlement = Hoard();
@@ -127,16 +127,28 @@ namespace SimWorld.Tests.Building
 
             int needed = StorageHutNeed.StacksNeedingCover(settlement);
             int perGranary = StorageHutNeed.StacksIn(StorageForms.Newest());
-            int renewing = huts.Count(h => map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).Any(bp => GenConstruct.ThingToReplace(bp) == h));
-            int comingDown = huts.Count(h => map.designationManager.DesignationOn(h, PlayerDesignationDefOf.Deconstruct) != null);
+            List<Blueprint> granaries = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).OfType<Blueprint>()
+                .Where(bp => StorageForms.IsStorage(bp.EntityToBuild)).ToList();
+            Assert.Equal(planned, granaries.Count);
+            Assert.True(planned * perGranary >= needed, planned + " granaries will not hold " + needed + " stacks");
+            Assert.True(planned < huts.Count, "a granary for every hut");
+            // A granary is no hut's size, so it is raised on its own ground, not over a hut.
+            Assert.All(granaries, bp => Assert.Null(GenConstruct.ThingToReplace(bp)));
+            // The huts keep the goods until the granaries stand.
+            Assert.All(huts, h => Assert.Null(map.designationManager.DesignationOn(h, PlayerDesignationDefOf.Deconstruct)));
 
-            Assert.Equal(planned, renewing);
-            Assert.True(renewing * perGranary >= needed, renewing + " granaries will not hold " + needed + " stacks");
-            Assert.True(renewing < huts.Count, "every hut is being renewed");
-            Assert.Equal(huts.Count - renewing, comingDown);
-            Assert.True(huts.All(h => !(map.designationManager.DesignationOn(h, PlayerDesignationDefOf.Deconstruct) != null
-                && map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).Any(bp => GenConstruct.ThingToReplace(bp) == h))),
-                "a hut is both renewed and taken down");
+            // The granaries go up; the huts are now spare and come down, and nothing more is planned.
+            foreach (Blueprint bp in granaries)
+            {
+                IntVec3 cell = bp.Position;
+                Rot4 rot = bp.Rotation;
+                bp.Destroy(DestroyMode.Cancel);
+                Thing granary = ThingMaker.MakeThing(StorageForms.Newest(), Wood);
+                granary.SetFaction(faction);
+                GenSpawn.Spawn(granary, cell, map, rot);
+            }
+            Assert.Equal(0, StructureRenewal.Renew(map, 20, settlement));
+            Assert.All(huts, h => Assert.NotNull(map.designationManager.DesignationOn(h, PlayerDesignationDefOf.Deconstruct)));
 
             // Once the granaries are up, the construction initiative asks for no more stores.
             Assert.True(StorageHutNeed.TargetOn(settlement, map) <= StorageHutNeed.StoresOn(map).Count);
