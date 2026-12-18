@@ -65,7 +65,8 @@ namespace SimWorld.Tests.Integration
         public void An_unwatched_settlement_feeds_itself_for_three_weeks()
         {
             Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "settlement-production",
-                subdivisionOverride: 3, soloStart: true, bandSize: 25);
+                subdivisionOverride: 3, soloStart: true,
+                startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of("settlement-production"), bandSize: 25);
             Settlement settlement = game.World!.worldObjects.OfType<Settlement>().First();
             var band = settlement.Citizens.ToList();
 

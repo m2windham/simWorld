@@ -50,7 +50,8 @@ namespace SimWorld.Tests.Research
 
             public FirstEraAsking(params EraCondition[] conditions)
             {
-                Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "era-goals", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+                Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "era-goals", subdivisionOverride: 3, soloStart: true,
+                    startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of("era-goals"), bandSize: 20);
                 Settlement = game.World!.worldObjects.OfType<Settlement>().First();
                 Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(Settlement.tile).Outcome);
                 first = Era("SticksAndStones");
