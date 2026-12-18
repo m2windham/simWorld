@@ -149,6 +149,22 @@ namespace SimWorld.Bench.Suites
             if (p.MentalStateDef != null) sb.Append(" mental ").Append(p.MentalStateDef.defName);
             if (p.needs?.food != null) sb.Append(" food ").Append(F(p.needs.food.CurLevelPercentage * 100f)).Append('%');
             if (p.InBed()) sb.Append(" inbed");
+            if (p.Spawned && p.Map != null && p.needs?.food != null && p.needs.food.CurLevelPercentage < 0.05f)
+            {
+                // Starving beside food: is any of it within the pawn's reach, and how big is the space they are in?
+                int total = 0, reach = 0;
+                IReadOnlyList<Thing> items = p.Map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (!items[i].def.IsNutritionGivingIngestible) continue;
+                    total++;
+                    if (Reachability.CanReach(p, items[i], PathEndMode.Touch)) reach++;
+                }
+                Room? here = p.Map.roomTracker.RoomAt(p.Position);
+                sb.Append(" foodstacks ").Append(reach).Append('/').Append(total)
+                    .Append(" room ").Append(here?.Cells.Count ?? -1)
+                    .Append(here != null && here.TouchesOutside ? " open" : " closed");
+            }
             sb.Append(" ills [").Append(string.Join(",", p.health.hediffSet.hediffs.Where(h => h.Visible)
                 .OrderByDescending(h => h.Severity).Take(4).Select(h => h.def.defName + ":" + F(h.Severity)))).Append(']');
             sb.Append(" worn ").Append(p.apparel?.WornApparel.Count ?? 0);
