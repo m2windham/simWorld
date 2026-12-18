@@ -261,7 +261,15 @@ namespace SimWorld.Director
             }
             else
             {
-                text = pawn.Label + " has died.";
+                // No wound and no illness: the cause the killing site declared, where it said one. "Cecily has died."
+                // was a mother lost in childbirth (round 4 review, hands-off seed 101, day 105), and an old life's end
+                // read the same.
+                text = pawn.health.CauseOfDeath switch
+                {
+                    Pawns.DeathCause.Childbirth => pawn.Label + " died in childbirth.",
+                    Pawns.DeathCause.Age => pawn.Label + " has died of old age.",
+                    _ => pawn.Label + " has died.",
+                };
             }
 
             string provenance = Eulogy.ProvenanceSentence(pawn, dinfo, culprit);
