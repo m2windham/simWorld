@@ -385,9 +385,24 @@ namespace SimWorld.Pawns
             if (founders == null) throw new ArgumentNullException(nameof(founders));
             int now = Find.TickManager.TicksGame;
             int left = DemographyTuning.DemographyIntervalTicks - (now % DemographyTuning.DemographyIntervalTicks);
-            if (left <= 1) return;
-            RollBirths(founders, spread: true, storesBirthFactor: 1f, windowTicks: left);
+            if (left <= 1 || founders.Count == 0) return;
+            // On a stream of its own, seeded from the game seed and the band, so founding a town moves no other draw of
+            // the game (a seed founds the same world, map and band it always did).
+            int seed = Rand.HashInt(Rand.Seed ^ Rand.HashInt(now) ^ Rand.HashInt(founders[0].thingIDNumber));
+            Rand.PushState(seed);
+            try
+            {
+                RollBirths(founders, spread: true, storesBirthFactor: 1f, windowTicks: left);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
         }
+
+        /// <summary>Drops every birth not yet delivered. For a test that isolates another system from demography (a
+        /// founding band now has children due in its first year, and a newborn's draws reshuffle a short run).</summary>
+        internal void CancelPendingBirthsForTest() => pendingBirths.Clear();
 
         private void RollBirths(List<Pawn> population, bool spread, float storesBirthFactor = 1f, int windowTicks = DemographyTuning.DemographyIntervalTicks)
         {
