@@ -196,7 +196,8 @@ namespace SimWorld.Bench.Suites
                     // stand in against the outdoors, whether there is a roof over them and what they are doing.
                     foreach (Pawn p in interior.mapPawns.AllPawnsSpawned)
                     {
-                        if (p.Faction != current.faction || p.Dead) continue;
+                        // People only: a blind reader took a cold chicken for a child freezing (round 4, builder-101 d161).
+                        if (p.Faction != current.faction || p.Dead || !p.RaceProps.Humanlike) continue;
                         foreach (Hediff h in p.health.hediffSet.hediffs)
                         {
                             if (h.def != Health.TemperatureDefOf.Heatstroke && h.def != Health.TemperatureDefOf.Hypothermia) continue;
