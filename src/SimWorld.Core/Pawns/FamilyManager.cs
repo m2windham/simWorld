@@ -636,7 +636,13 @@ namespace SimWorld.Pawns
                 ? baby.Label + " " + t.last
                 : baby.Label;
 
-            string line = "Birth: " + full + ", " + child + " of " + mother.Label + " and " + other.Label;
+            // The parent the surname comes from is named with it: "son of Fernley and Quentin Eastwick". Parents known by
+            // first name alone left a reader with a baby surnamed like nobody in the line, and like the elder who goes
+            // by "Eastwick" (round 4, hands-off seed 101 day 63). A parish register names the father in full the same way.
+            string surname = baby.Name is NameTriple bt ? bt.last : string.Empty;
+            string otherName = WithSurname(other, surname);
+            string motherName = otherName == other.Label ? WithSurname(mother, surname) : mother.Label;
+            string line = "Birth: " + full + ", " + child + " of " + motherName + " and " + otherName;
             if (other.Dead) line += ", born after " + Possessive(baby) + " father's death";
             line += ".";
             if (namesake != null)
@@ -645,6 +651,16 @@ namespace SimWorld.Pawns
                     + RememberedDead.WhenText(namesake.deathTick) + ".";
             }
             return line;
+        }
+
+        /// <summary><paramref name="parent"/>'s label, with <paramref name="surname"/> after it when the parent bears
+        /// that surname and the label does not already show it; the label itself, unchanged, otherwise.</summary>
+        private static string WithSurname(Pawn parent, string surname)
+        {
+            string label = parent.Label;
+            if (surname.Length == 0 || !(parent.Name is NameTriple t) || t.last != surname) return label;
+            if (label == surname || label.EndsWith(" " + surname, StringComparison.Ordinal)) return label;
+            return label + " " + surname;
         }
 
         private static string Possessive(Pawn baby) =>
