@@ -35,6 +35,26 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
+        public void One_age_opening_names_the_year_after_it()
+        {
+            Assert.Equal("the year the Bronze age began", Title("Era reached: Bronze age, after Agrarian."));
+            Assert.Equal("the year the Classical age began", Title("Era reached: Classical."));
+        }
+
+        /// <summary>Round 4, hands-off seed 99: Bronze opened on day 253, Classical on 296, and year 5 was named for
+        /// Bronze alone though the town ended it Classical.</summary>
+        [Fact]
+        public void Two_ages_opening_in_one_year_are_both_named_in_order()
+        {
+            var moments = new[]
+            {
+                new ChronicleEntry(10, "Era reached: Bronze age, after Agrarian.", "", 0f) { isMoment = true },
+                new ChronicleEntry(50, "Era reached: Classical, after Bronze age.", "", 0f) { isMoment = true },
+            };
+            Assert.Equal("the year the Bronze and Classical ages began", YearReckoning.NameOfYear(moments, 0, 100, 0, 0));
+        }
+
+        [Fact]
         public void A_stall_is_named_as_a_stall()
         {
             Assert.Equal("the year the age stalled",
