@@ -192,8 +192,9 @@ namespace SimWorld.Building
             innerContainer.ClearAndDestroyContents(DestroyMode.Vanish);
             if (burned > 0 && Find.Storyteller != null)
             {
-                Find.Storyteller.RecordChronicle(PyreTuning.ChroniclePrefix + "the bodies of " + burned
-                    + (burned == 1 ? " stranger were" : " strangers were") + " burned on a pyre.");
+                Find.Storyteller.RecordChronicle(PyreTuning.ChroniclePrefix + (burned == 1
+                    ? "the body of a stranger was burned on a pyre."
+                    : "the bodies of " + burned + " strangers were burned on a pyre."));
             }
             if (!Destroyed) Destroy(DestroyMode.Vanish);
         }
