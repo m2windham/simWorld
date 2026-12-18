@@ -20,15 +20,14 @@ namespace SimWorld.Building
     /// RimWorld's grower harvests the zone and a player's harvest designation brings in the wild; here the wild
     /// half is its own giver, ranked below sowing, so a field is sown before the band goes foraging.
     ///
-    /// <para/><b>Ripe, unless the settlement is short of food.</b> RimWorld's grower harvests a plant only
-    /// once it is fully grown (<c>LifeStage == Mature</c>). A crop is harvestable sooner, from 65% growth at
-    /// half the yield (rimworldwiki.com/wiki/Plants), but only by a player who designates the harvest, and a
-    /// player does that when the larder runs out before the crop ripens. There is no player, so the
-    /// settlement makes that call on the food economy's one shortage figure
-    /// (<see cref="HuntingInitiative.ShortOfFood(Map.Map)"/>, the same one that sends hunters out): while it
-    /// is short, a food plant past its <see cref="Defs.PlantProperties.harvestMinGrowth"/> is harvest work;
-    /// otherwise only a fully grown one is. The gate closes as soon as the early harvest has put enough on
-    /// the map, so the rest of the field keeps growing.
+    /// <para/><b>Ripe, unless the town would go hungry before it ripens.</b> RimWorld's grower harvests a plant
+    /// only once it is fully grown (<c>LifeStage == Mature</c>). A crop is harvestable sooner, from 65% growth at
+    /// part of the yield (rimworldwiki.com/wiki/Plants), but only by a player who designates the harvest, and a
+    /// player does that when the larder runs out before the crop ripens. There is no player, so the settlement
+    /// makes that call: a sown food crop past its <see cref="Defs.PlantProperties.harvestMinGrowth"/> is harvest
+    /// work only while the larder is low and the town would run out before the field ripens, and then only the
+    /// ripest plants that bridge the gap (<see cref="GreenHarvest"/>). Wild food keeps the plain larder rule
+    /// (<see cref="HuntingInitiative.ShortOfFood(Map.Map)"/>, the figure that sends hunters out).
     /// </summary>
     public sealed class WorkGiver_GrowerHarvest : WorkGiver_Scanner
     {
@@ -85,6 +84,9 @@ namespace SimWorld.Building
             if (plant == null) throw new System.ArgumentNullException(nameof(plant));
             if (plant.def.plant!.IsTree) return !SownInItsOwnField(plant);
             if (!(plant.def.plant.harvestedThingDef?.IsNutritionGivingIngestible ?? false)) return false;
+            // A sown crop is cut green only to bridge the gap to its harvest, the ripest first (GreenHarvest);
+            // wild food is foraged on the larder rule alone.
+            if (GreenHarvest.IsFieldFood(plant)) return GreenHarvest.Wanted(plant);
             return ShortOfFoodThisTick(plant.Map!);
         }
 
