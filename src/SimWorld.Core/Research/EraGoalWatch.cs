@@ -123,7 +123,12 @@ namespace SimWorld.Research
                     // A later beat covers the earlier ones it passed on the way.
                     track.announced |= beat | (beat == BeatMet ? BeatHalf | BeatFirst : beat == BeatHalf ? BeatFirst : 0);
                     string line = BeatLine(c, beat, reading, town, era);
-                    if (beat == BeatMet) line += " " + StillAsked(era, i, context);
+                    if (beat == BeatMet)
+                    {
+                        string still = StillAsked(era, i, context);
+                        if (still.StartsWith(StillAskedOpening, StringComparison.Ordinal)) line = OneOfItsAsks(line, era);
+                        line += " " + still;
+                    }
                     beats.Add(line);
                     headline ??= BeatHeadline(c, beat, town, reading);
                     Find.Storyteller.RecordChronicle("Milestone: " + line);
@@ -307,6 +312,19 @@ namespace SimWorld.Research
             _ => "Nearly there",
         };
 
+        private const string StillAskedOpening = "Still asked:";
+
+        /// <summary>A met beat while other asks of the age stay open says it met one of them, not the age's ask:
+        /// "A smithy stands at Bramblemarsh: the Bronze age's ask is met. Still asked: 50 bronze cast" read as a
+        /// contradiction (engagement round 4, trader seed 99 day 168).</summary>
+        internal static string OneOfItsAsks(string line, EraDef era)
+        {
+            string age = GodManager.AgeName(era);
+            return line
+                .Replace("the " + age + "'s ask is met.", "one of the " + age + "'s asks is met.", StringComparison.Ordinal)
+                .Replace("The " + age + "'s ask is met.", "One of the " + age + "'s asks is met.", StringComparison.Ordinal);
+        }
+
         /// <summary>After a met beat, what the age still asks: the other unmet conditions by name, or the research
         /// left.</summary>
         private static string StillAsked(EraDef era, int except, EraConditionContext context)
@@ -316,7 +334,7 @@ namespace SimWorld.Research
             {
                 if (i != except && !era.conditions[i].IsMet(context)) unmet.Add("\"" + era.conditions[i].Label + "\"");
             }
-            if (unmet.Count > 0) return "Still asked: " + string.Join(", ", unmet) + ".";
+            if (unmet.Count > 0) return StillAskedOpening + " " + string.Join(", ", unmet) + ".";
             IReadOnlyList<ResearchProjectDef> gates = era.SpineProjects.Count == 0 ? era.Projects : era.SpineProjects;
             int left = 0;
             for (int i = 0; i < gates.Count; i++)
