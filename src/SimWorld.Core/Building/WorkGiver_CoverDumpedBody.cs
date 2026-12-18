@@ -23,8 +23,9 @@ namespace SimWorld.Building
     ///
     /// <para/><b>RimWorld</b> leaves the dump to its player, who burns the bodies at a crematorium or buries
     /// them in graves; there is no covering job to port. The work is this port's, shaped like RimWorld's
-    /// <c>JobDriver_Mine</c> stand-and-work job. <b>No pyre</b>: across the ages a fight's dead were overwhelmingly
-    /// buried in a common pit, and burning was for plague. A crematorium can follow if disease ever calls for one.
+    /// <c>JobDriver_Mine</c> stand-and-work job. <b>The pyre</b>: in the ages whose custom was to burn the dead
+    /// (<see cref="GraveyardInitiative.RiteFor"/>) a body in the dump waits for the pyre (<see cref="Building_Pyre"/>)
+    /// while one stands with room or is being built, and is not covered.
     /// </summary>
     public sealed class WorkGiver_CoverDumpedBody : WorkGiver_Scanner
     {
@@ -60,7 +61,9 @@ namespace SimWorld.Building
             Pawn? inner = body.InnerPawn;
             if (inner == null || !inner.RaceProps.Humanlike || PawnUtility.IsColonist(inner)) return false;
             Zone? zone = map.zoneManager.ZoneAt(body.Position);
-            return zone != null && GraveyardInitiative.IsDump(zone);
+            if (zone == null || !GraveyardInitiative.IsDump(zone)) return false;
+            // In an age that burns its dead, a body in the dump waits there for the pyre rather than the shovel.
+            return !GraveyardInitiative.PyreAwaitsBodies(map);
         }
     }
 

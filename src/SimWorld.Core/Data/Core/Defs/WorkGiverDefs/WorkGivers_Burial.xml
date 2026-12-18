@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Finishing a burial and lighting a pyre. Hauling, beside HaulCorpses (110): a grave left open is finished before
+       the next body is carried in (111); a pyre is lit after the dead are gathered and before the clutter (104).
+       Its own file (CLAUDE.md). See SimWorld.Building.WorkGiver_FillGrave and WorkGiver_LightPyre. -->
+
+  <WorkGiverDef>
+    <defName>FillGraves</defName>
+    <label>fill in graves</label>
+    <verb>fill in</verb>
+    <gerund>filling in</gerund>
+    <workType>Hauling</workType>
+    <priorityInType>111</priorityInType>
+    <giverClass>SimWorld.Building.WorkGiver_FillGrave</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+  <WorkGiverDef>
+    <defName>LightPyres</defName>
+    <label>light pyres</label>
+    <verb>light</verb>
+    <gerund>lighting</gerund>
+    <workType>Hauling</workType>
+    <priorityInType>104</priorityInType>
+    <giverClass>SimWorld.Building.WorkGiver_LightPyre</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>
