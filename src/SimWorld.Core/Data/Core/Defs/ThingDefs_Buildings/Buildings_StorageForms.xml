@@ -23,11 +23,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(2,2)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>190</MaxHitPoints>
-      <WorkToBuild>420</WorkToBuild>
-      <StorageStacks>6</StorageStacks>
+      <MaxHitPoints>260</MaxHitPoints>
+      <WorkToBuild>700</WorkToBuild>
+      <StorageStacks>10</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Granaries</li>
@@ -37,7 +38,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>30</costStuffCount>
+    <costStuffCount>40</costStuffCount>
   </ThingDef>
 
   <ThingDef>
@@ -66,11 +67,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(4,3)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>230</MaxHitPoints>
-      <WorkToBuild>520</WorkToBuild>
-      <StorageStacks>9</StorageStacks>
+      <MaxHitPoints>420</MaxHitPoints>
+      <WorkToBuild>1400</WorkToBuild>
+      <StorageStacks>28</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Bureaucracy</li>
@@ -80,7 +82,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>35</costStuffCount>
+    <costStuffCount>90</costStuffCount>
   </ThingDef>
 
   <ThingDef>
@@ -109,11 +111,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(12,6)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>280</MaxHitPoints>
-      <WorkToBuild>640</WorkToBuild>
-      <StorageStacks>12</StorageStacks>
+      <MaxHitPoints>900</MaxHitPoints>
+      <WorkToBuild>4200</WorkToBuild>
+      <StorageStacks>140</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Markets</li>
@@ -123,7 +126,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>40</costStuffCount>
+    <costStuffCount>260</costStuffCount>
   </ThingDef>
 
   <ThingDef>
@@ -152,11 +155,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(20,8)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>330</MaxHitPoints>
-      <WorkToBuild>760</WorkToBuild>
-      <StorageStacks>16</StorageStacks>
+      <MaxHitPoints>1300</MaxHitPoints>
+      <WorkToBuild>6500</WorkToBuild>
+      <StorageStacks>320</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Feudalism</li>
@@ -166,7 +170,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>45</costStuffCount>
+    <costStuffCount>400</costStuffCount>
   </ThingDef>
 
   <ThingDef>
@@ -195,11 +199,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(24,10)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>400</MaxHitPoints>
-      <WorkToBuild>900</WorkToBuild>
-      <StorageStacks>24</StorageStacks>
+      <MaxHitPoints>1600</MaxHitPoints>
+      <WorkToBuild>8000</WorkToBuild>
+      <StorageStacks>600</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>Railways</li>
@@ -209,7 +214,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>50</costStuffCount>
+    <costStuffCount>520</costStuffCount>
   </ThingDef>
 
   <ThingDef>
@@ -238,11 +243,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(28,12)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>470</MaxHitPoints>
-      <WorkToBuild>1050</WorkToBuild>
-      <StorageStacks>32</StorageStacks>
+      <MaxHitPoints>1900</MaxHitPoints>
+      <WorkToBuild>9500</WorkToBuild>
+      <StorageStacks>1000</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>GlobalMarkets</li>
@@ -252,7 +258,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>55</costStuffCount>
+    <costStuffCount>700</costStuffCount>
   </ThingDef>
 
   <ThingDef>
@@ -281,11 +287,12 @@
     <category>Building</category>
     <thingClass>SimWorld.Building.Building</thingClass>
     <passability>Impassable</passability>
+    <size>(20,12)</size>
     <fillPercent>0</fillPercent>
     <statBases>
-      <MaxHitPoints>550</MaxHitPoints>
-      <WorkToBuild>1200</WorkToBuild>
-      <StorageStacks>40</StorageStacks>
+      <MaxHitPoints>2100</MaxHitPoints>
+      <WorkToBuild>9000</WorkToBuild>
+      <StorageStacks>1300</StorageStacks>
     </statBases>
     <researchPrerequisites>
       <li>AutonomousDrones</li>
@@ -295,7 +302,7 @@
       <li>Woody</li>
       <li>Stony</li>
     </stuffCategories>
-    <costStuffCount>60</costStuffCount>
+    <costStuffCount>650</costStuffCount>
   </ThingDef>
 
   <ThingDef>
