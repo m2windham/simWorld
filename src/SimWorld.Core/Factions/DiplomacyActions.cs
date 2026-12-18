@@ -56,6 +56,7 @@ namespace SimWorld.Factions
             if (!actor.MakePeace(target, cause)) return false;
 
             ClearWarStart(actor, target);
+            PeaceTerms.Apply(actor, target);
             Find.Storyteller.RecordChronicle("Peace: " + actor.name + " and " + target.name + Suffix(cause) + ".");
             return true;
         }
