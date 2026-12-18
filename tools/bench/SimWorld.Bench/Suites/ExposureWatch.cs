@@ -164,6 +164,7 @@ namespace SimWorld.Bench.Suites
                 sb.Append(" foodstacks ").Append(reach).Append('/').Append(total)
                     .Append(" room ").Append(here?.Cells.Count ?? -1)
                     .Append(here != null && here.TouchesOutside ? " open" : " closed");
+                if (here != null && !here.TouchesOutside) sb.Append(" walls ").Append(Border(p.Map, here));
             }
             sb.Append(" ills [").Append(string.Join(",", p.health.hediffSet.hediffs.Where(h => h.Visible)
                 .OrderByDescending(h => h.Severity).Take(4).Select(h => h.def.defName + ":" + F(h.Severity)))).Append(']');
@@ -198,6 +199,32 @@ namespace SimWorld.Bench.Suites
                 parts.Add(sb.ToString());
             }
             return parts.Count == 0 ? "none" : string.Join(" | ", parts);
+        }
+
+        /// <summary>What stands round a closed room: each edifice, frame or blueprint on its border by def, so a pawn
+        /// shut in can be seen to be shut in by what.</summary>
+        private static string Border(Map.Map map, Room room)
+        {
+            var inside = new HashSet<IntVec3>(room.Cells);
+            var seen = new HashSet<IntVec3>();
+            var counts = new SortedDictionary<string, int>(System.StringComparer.Ordinal);
+            foreach (IntVec3 c in room.Cells)
+            {
+                foreach (IntVec3 d in GenAdj.CardinalDirections)
+                {
+                    IntVec3 n = c + d;
+                    if (inside.Contains(n) || !seen.Add(n) || !GenGrid.InBounds(n, map)) continue;
+                    var names = new List<string>();
+                    foreach (Thing t in map.thingGrid.ThingsListAt(n))
+                    {
+                        if (t is Pawn || t.def.category == SimWorld.Defs.ThingCategory.Item || t.def.category == SimWorld.Defs.ThingCategory.Plant) continue;
+                        names.Add(t is Door door ? "Door" + (door.IsOpen ? "(open)" : "") : t.def.defName);
+                    }
+                    string key = names.Count == 0 ? "nothing" : string.Join("+", names);
+                    counts[key] = counts.TryGetValue(key, out int k) ? k + 1 : 1;
+                }
+            }
+            return "[" + string.Join(", ", counts.Select(kv => kv.Key + " " + kv.Value)) + "]";
         }
 
         /// <summary>What the watch follows: exposure (<see cref="Exposure"/>), or malnutrition if that is worse
