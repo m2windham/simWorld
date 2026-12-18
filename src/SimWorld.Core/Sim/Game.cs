@@ -372,92 +372,38 @@ namespace SimWorld.Sim
         }
 
         /// <summary>
-        /// Best-scored non-water tile by the earliest loaded <see cref="SimWorld.World.Siting.SiteWeightDef"/>
-        /// (the same convention <c>SettlementTests.BestScoredTile</c>/<c>FullStackTests</c> already use for a
-        /// deterministic default founding site), at least
-        /// <see cref="SimWorld.World.Gen.WorldGenStep_Factions.MinSettlementDistance"/> tiles from every
-        /// settlement the world already placed.
+        /// The founding band's seat (<see cref="FoundingSite.Pick(SimWorld.World.World, RandomStream, FoundingSite.Tuning)"/>),
+        /// scored by the earliest loaded <see cref="SimWorld.World.Siting.SiteWeightDef"/>, drawn from a stream of its
+        /// own seeded by the world's seed: the same seat for a seed every time, and no other system's draws move.
         ///
         /// <para/><b>The spacing rule is not decoration.</b> Every other founding path obeys it —
         /// <see cref="SimWorld.World.Gen.WorldGenStep_Factions"/> at world generation and
-        /// <see cref="SimWorld.World.EmergenceManager"/> for settlements that emerge later — and this one did
+        /// <see cref="SimWorld.World.EmergenceManager"/> for settlements that emerge later — and this one once did
         /// not, so on a non-solo start the player's settlement could be founded on, or beside, a
         /// world-generated one. Besides being implausible, a shared tile breaks the uniqueness that
         /// <see cref="God.AttentionManager"/> relies on to name a settlement by its tile: focusing that tile
         /// would attend both.
         ///
-        /// <para/>Among habitable tiles, one whose map has ground a food crop can be sown on comes first
-        /// (<see cref="SimWorld.World.Siting.FoundingGround"/>): the founding band is not set down on bare sand
-        /// to starve. Only this founding path does that; later settlements may still land on hard ground.
+        /// <para/>A site whose map has ground a food crop can be sown on (<see cref="SimWorld.World.Siting.FoundingGround"/>):
+        /// the founding band is not set down on bare sand to starve. Only this founding path does that; later
+        /// settlements may still land on hard ground. <b>Deep soil on the tile</b>
+        /// (<see cref="SimWorld.World.Siting.FoundingGround.SoilFactor"/>) weighs in the score: the first towns stood on
+        /// floodplains, not in hill rainforest, and without it every bench seed founded there.
         ///
-        /// <para/><b>And deep soil on the tile</b> (<see cref="SimWorld.World.Siting.FoundingGround.SoilFactor"/>): the first
-        /// towns stood on floodplains, not in hill rainforest, and without it every bench seed founded there.
-        ///
-        /// <para/><b>And ground with a summer long enough to bring that crop in</b> (<see cref="GrowsLongEnoughToFound"/>).
+        /// <para/><b>And a summer long enough to bring that crop in</b> (<see cref="GrowsLongEnoughToFound"/>).
         /// A translation, not a port: RimWorld's player reads a tile's growing period in the world inspector before
         /// settling, and this method is the one choosing. Without it a band of twenty was founded on a tundra
         /// (bench, band 20 seed 102: a growing period of a few twelfths), sowed rice that stalled half grown when
         /// the cold came, and starved to the last citizen.
         ///
-        /// <para/>Falls back to the best-scored habitable tile when no candidate clears the spacing — a
-        /// crowded world should still start a game rather than refuse to, and the fallback is the behaviour
-        /// this method had before the rule existed.
+        /// <para/><b>Not always the warmest.</b> Among those sites the seat is drawn by its winter, each winter belt
+        /// the world offers equally likely, so a Normal world founds where winter brings frost about as often as in
+        /// the tropics (see <see cref="FoundingSite.Pick(SimWorld.World.World, RandomStream, FoundingSite.Tuning)"/>).
         /// </summary>
         private static int PickStartingTile(SimWorld.World.World world)
         {
-            SimWorld.World.WorldGrid grid = world.grid;
-            SimWorld.World.Siting.SiteWeightDef weights = DefDatabase<SimWorld.World.Siting.SiteWeightDef>.AllDefsListForReading
-                .OrderBy(w => w.era?.order ?? int.MaxValue)
-                .First();
-
-            var taken = new List<int>();
-            foreach (SimWorld.World.WorldObject obj in world.worldObjects)
-            {
-                if (obj is SimWorld.World.Settlement) taken.Add(obj.tile);
-            }
-            int minDistance = SimWorld.World.Gen.WorldGenStep_Factions.MinSettlementDistance(grid.TilesCount);
-
-            float growingDaysNeeded = FoundingGrowingDaysNeeded();
-
-            int best = -1;
-            float bestScore = float.NegativeInfinity;
-            bool bestFarms = false;
-            int bestIgnoringSpacing = -1;
-            float bestScoreIgnoringSpacing = float.NegativeInfinity;
-            bool bestFarmsIgnoringSpacing = false;
-
-            for (int i = 0; i < grid.TilesCount; i++)
-            {
-                if (grid.Tiles[i].WaterCovered) continue;
-                float score = SimWorld.World.Siting.SiteScorer.Score(grid, i, weights) * SimWorld.World.Siting.FoundingGround.SoilFactor(grid, i);
-                bool farms = score > 0f && SimWorld.World.Siting.FoundingGround.CanFarm(grid.Tiles[i])
-                    && GrowsLongEnoughToFound(world, i, growingDaysNeeded);
-
-                if (Outranks(farms, score, bestFarmsIgnoringSpacing, bestScoreIgnoringSpacing))
-                {
-                    bestScoreIgnoringSpacing = score;
-                    bestFarmsIgnoringSpacing = farms;
-                    bestIgnoringSpacing = i;
-                }
-
-                bool tooClose = false;
-                for (int t = 0; t < taken.Count; t++)
-                {
-                    if (grid.ApproxDistanceInTiles(i, taken[t]) < minDistance) { tooClose = true; break; }
-                }
-                if (tooClose) continue;
-
-                if (Outranks(farms, score, bestFarms, bestScore))
-                {
-                    bestScore = score;
-                    bestFarms = farms;
-                    best = i;
-                }
-            }
-
-            if (best >= 0) return best;
-            if (bestIgnoringSpacing >= 0) return bestIgnoringSpacing;
-            throw new InvalidOperationException("World generation produced no habitable tile to found a settlement on.");
+            var rand = new RandomStream(SimWorld.World.GenText.StableStringHash(world.info.seedString + "|founding-site"));
+            return FoundingSite.Pick(world, rand);
         }
 
         /// <summary>
@@ -479,10 +425,6 @@ namespace SimWorld.Sim
             return SimWorld.Weather.TwelfthUtility.GrowingTwelfths(climate) * GenDate.DaysPerTwelfth >= daysNeeded;
         }
 
-        /// <summary>A habitable tile (score above zero) whose ground a founding band can farm
-        /// (<see cref="SimWorld.World.Siting.FoundingGround"/>) outranks any score without it; between two tiles alike in that, the higher score wins.</summary>
-        private static bool Outranks(bool farms, float score, bool bestFarms, float bestScore) =>
-            farms != bestFarms ? farms : score > bestScore;
 
         // ---- tick order (spec §4: pre-tickers -> normal -> rare -> long -> post-tickers) ----
 

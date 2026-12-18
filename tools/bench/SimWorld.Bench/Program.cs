@@ -117,6 +117,9 @@ namespace SimWorld.Bench
                 case "mapdump":
                     MapDumpSuite.Run(opt);
                     break;
+                case "founding":
+                    FoundingSuite.Run(opt);
+                    break;
                 case "all":
                     RunAll(opt);
                     break;
@@ -270,6 +273,9 @@ namespace SimWorld.Bench
                     case "--out":
                         opt.OutDir = Next(args, ref i);
                         break;
+                    case "--seeds":
+                        opt.Seeds = ParseIntList(Next(args, ref i), "--seeds");
+                        break;
                     case "--subdivisions":
                         opt.Subdivisions = ParseIntList(Next(args, ref i), "--subdivisions");
                         break;
@@ -377,7 +383,7 @@ USAGE
   dotnet run -c Release --project tools/bench/SimWorld.Bench -- [options]
 
 OPTIONS
-  --suite <name>          tick (default) | scaling | attribution | hediffs | alloc | worldgen | saveload | pathing | interrupts | phasing | targets | mapview | probe | tension | storyteller | layout | band | mining | tickcost | mapdump | all
+  --suite <name>          tick (default) | scaling | attribution | hediffs | alloc | worldgen | saveload | pathing | interrupts | phasing | targets | mapview | probe | tension | storyteller | layout | band | mining | tickcost | mapdump | founding | all
   --pawns <N>             pawn count (default 1000). Used by: tick, attribution, hediffs, alloc, saveload.
   --days <N>              in-game days to tick (default 1). Used by: tick, scaling, attribution, hediffs, alloc, probe, tension, storyteller.
                           For --suite tension the span is read in years: 60 days to the year, which is also
@@ -388,6 +394,7 @@ OPTIONS
   --guard-seconds <secs>  abort a configuration if a single trial exceeds this (default 120).
   --ns <csv>              N sweep for --suite scaling (default 100,250,500,1000,2500,5000,10000).
   --subdivisions <csv>    subdivision sweep for --suite worldgen (default 3,4,5,6).
+  --seeds <csv>           seeds for --suite founding (default 1 to 40).
   --pathing-ns <csv>      N sweep for --suite pathing (default 100,400,1000).
   --constant-tree-ticks <N>  ticks per trial for --suite interrupts (default 6000).
   --phasing-cycles <N>    600-tick cycles per trial for --suite phasing (default 10).
@@ -484,6 +491,9 @@ SUITES
   mapdump       A picture, not a measurement: one seeded game (--seed, --solo, --band), the settlement's
                 MapViewSnapshot written as JSON on each of --capture-days into --out. tools/maprender draws
                 the files with the host's models. Not in `all`.
+  founding      Where the founding band settles over --seeds (default 1-40), founded as --suite arc does
+                (--temperature, --solo) and not ticked: latitude, biome, coldest and warmest twelfth,
+                growing days, frost, and how much good cold farmland the world offered. Not in `all`.
   all           Runs every suite in sequence (scaling first; attribution's N is derived from its result).
 
 EXAMPLES
