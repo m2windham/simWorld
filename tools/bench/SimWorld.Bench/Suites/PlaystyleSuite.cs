@@ -117,7 +117,7 @@ namespace SimWorld.Bench.Suites
                         if (rosterYesterday.ContainsKey(kv.Key)) continue;
                         Pawn p = kv.Value;
                         Console.WriteLine("x d" + day + " roster joined: " + p.Label + " age "
-                            + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture));
+                            + p.ageTracker.AgeBiologicalYears.ToString(CultureInfo.InvariantCulture));
                     }
                     if (current.StatisticalPopulation != statisticalYesterday)
                     {
@@ -202,7 +202,7 @@ namespace SimWorld.Bench.Suites
                             if (h.def != Health.TemperatureDefOf.Heatstroke && h.def != Health.TemperatureDefOf.Hypothermia) continue;
                             if (h.CurStageIndex < (int)Health.TemperatureInjuryStage.Minor) continue;
                             Console.WriteLine("x d" + day + " " + h.def.defName.ToLowerInvariant() + ": " + p.Label
-                                + " age " + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture)
+                                + " age " + p.ageTracker.AgeBiologicalYears.ToString(CultureInfo.InvariantCulture)
                                 + " sev " + h.Severity.ToString("0.00", CultureInfo.InvariantCulture)
                                 + " air " + Health.TemperatureInjuryUtility.AmbientTemperature(p).ToString("0", CultureInfo.InvariantCulture)
                                 + " outdoor " + interior.outdoorTemperature.ToString("0", CultureInfo.InvariantCulture)
