@@ -41,9 +41,13 @@ namespace SimWorld.Tests.God
 
         private static float BaseMood(EdictDef edict) => edict.moodThought!.stages[0].baseMoodEffect;
 
+        /// <summary>A raid on the chronicle now: the call to arms still has its reason.</summary>
+        private static void Raid() => Find.Storyteller.RecordChronicle(IncidentDefOf.RaidEnemy!.defName);
+
         [Fact]
         public void A_standing_order_costs_more_the_longer_it_stands_and_stops_growing()
         {
+            // Raids keep coming throughout, so this is the wear of time alone, not of an order without its cause.
             Assert.True(Find.God.Activate(Arms));
             Assert.Equal(1f, EdictWear.Factor(Arms));
             Assert.Equal(typeof(Thought_UnderEdict), Arms.moodThought!.ThoughtClass);
@@ -54,13 +58,16 @@ namespace SimWorld.Tests.God
             Assert.Equal(BaseMood(Arms), fresh, 3);
 
             Advance(EdictWear.FirstWearDays + 1);
+            Raid();
             float aYear = thought.BaseMoodOffset;
             Assert.True(aYear < fresh, "a year in force costs more (" + aYear + " vs " + fresh + ")");
 
             Advance(EdictWear.SecondWearDays);
+            Raid();
             float long_ = thought.BaseMoodOffset;
             Assert.True(long_ < aYear, "three years in force costs more again");
             Advance(10 * GenDate.DaysPerYear);
+            Raid();
             Assert.Equal(long_, thought.BaseMoodOffset, 3);
             Assert.True(long_ >= fresh * 3f, "the cost is bounded");
 

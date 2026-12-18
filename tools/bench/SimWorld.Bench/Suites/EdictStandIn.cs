@@ -15,6 +15,9 @@ namespace SimWorld.Bench.Suites
     /// target: it issues standing institutions, prefers the newest age's, trades an old one for a new one when
     /// the slots are full, and rescinds the edict that costs most mood when the town is miserable.
     ///
+    /// <para/>An emergency measure (<see cref="EdictDef.reason"/>) it issues only while its crisis is there, and lifts
+    /// once the town says its reason is gone (<see cref="EdictNeed.ReasonGone"/>), before any other change (backlog 91).
+    ///
     /// <para/>It leaves alone what needs a reason the stand-in cannot read: bursts and calls to arms
     /// (<see cref="EdictDef.durationDays"/>, <see cref="EdictDef.exclusiveWork"/>, take up arms), lean rations
     /// and feasts. It decides every <see cref="Every"/> days and makes at most one change a decision, so a
@@ -39,6 +42,18 @@ namespace SimWorld.Bench.Suites
             if (day % Every != 0) return;
             GodManager god = Find.God;
 
+            // An emergency measure whose emergency has passed is lifted, as a sensible player lifts it on the town's
+            // letter (backlog 91): a mobilization does not stand through years of peace.
+            int now = Find.TickManager.TicksGame;
+            EdictDef? spent = god.IssuedEdicts.Where(e => e.reason != EdictReason.None && EdictNeed.ReasonGone(e, now))
+                .OrderBy(e => e.defName).FirstOrDefault();
+            if (spent != null)
+            {
+                int quiet = EdictNeed.QuietDays(spent, now);
+                if (god.Deactivate(spent)) log.Add("d" + day + " lift " + spent.defName + " (no need for it in " + quiet + " days)");
+                return;
+            }
+
             if (meanMood < MiserableBelow)
             {
                 EdictDef? worst = god.IssuedEdicts.Where(e => Mood(e) < 0f).OrderBy(Mood).ThenBy(e => e.defName).FirstOrDefault();
@@ -51,6 +66,7 @@ namespace SimWorld.Bench.Suites
             int era = Find.ResearchManager.CurrentEra?.order ?? 0;
             List<EdictDef> candidates = DefDatabase<EdictDef>.AllDefsListForReading
                 .Where(Standing)
+                .Where(e => e.reason == EdictReason.None || EdictNeed.CrisisNow(e.reason, now))
                 .Where(e => e.requiredEra!.order <= era && (e.obsoleteEra == null || e.obsoleteEra.order > era))
                 .Where(e => !god.IsIssued(e))
                 .Where(e => meanMood >= ContentAbove || Mood(e) >= 0f)

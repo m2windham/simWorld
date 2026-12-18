@@ -101,13 +101,14 @@
   <EdictDef>
     <defName>IndustrialMobilization</defName>
     <label>industrial mobilization</label>
-    <description>The whole town tools up: crafting and hauling come before every other kind of work.</description>
+    <description>The whole town tools up for war: crafting and hauling come before every other kind of work.</description>
     <requiredEra>Industrial</requiredEra>
     <researchFocus>SteamEngine</researchFocus>
     <prioritizedWork>
       <li>Crafting</li>
       <li>Hauling</li>
     </prioritizedWork>
+    <reason>Threat</reason>
     <moodThought>UnderIndustrialMobilization</moodThought>
   </EdictDef>
 
