@@ -164,7 +164,11 @@ namespace SimWorld.Bench.Suites
                 sb.Append(" foodstacks ").Append(reach).Append('/').Append(total)
                     .Append(" room ").Append(here?.Cells.Count ?? -1)
                     .Append(here != null && here.TouchesOutside ? " open" : " closed");
-                if (here != null && !here.TouchesOutside) sb.Append(" walls ").Append(Border(p.Map, here));
+                if (here != null && !here.TouchesOutside)
+                {
+                    sb.Append(" walls ").Append(Border(p.Map, here));
+                    sb.Append(" beyond ").Append(BeyondDoors(p.Map, here));
+                }
             }
             sb.Append(" ills [").Append(string.Join(",", p.health.hediffSet.hediffs.Where(h => h.Visible)
                 .OrderByDescending(h => h.Severity).Take(4).Select(h => h.def.defName + ":" + F(h.Severity)))).Append(']');
@@ -225,6 +229,38 @@ namespace SimWorld.Bench.Suites
                 }
             }
             return "[" + string.Join(", ", counts.Select(kv => kv.Key + " " + kv.Value)) + "]";
+        }
+
+        /// <summary>For each door on a closed room's border, the far cells: what stands there, whether a pawn can stand
+        /// there, and the room it opens into (cells, open or closed).</summary>
+        private static string BeyondDoors(Map.Map map, Room room)
+        {
+            var inside = new HashSet<IntVec3>(room.Cells);
+            var parts = new List<string>();
+            foreach (IntVec3 c in room.Cells)
+            {
+                foreach (IntVec3 d in GenAdj.CardinalDirections)
+                {
+                    IntVec3 door = c + d;
+                    if (inside.Contains(door) || !GenGrid.InBounds(door, map) || !(map.edificeGrid[door] is Door)) continue;
+                    var far = new List<string>();
+                    foreach (IntVec3 e in GenAdj.CardinalDirections)
+                    {
+                        IntVec3 n = door + e;
+                        if (inside.Contains(n) || !GenGrid.InBounds(n, map)) continue;
+                        var names = new List<string>();
+                        foreach (Thing t in map.thingGrid.ThingsListAt(n))
+                            if (!(t is Pawn) && t.def.category != SimWorld.Defs.ThingCategory.Plant) names.Add(t.def.defName);
+                        Room? r = map.roomTracker.RoomAt(n);
+                        far.Add((names.Count == 0 ? "empty" : string.Join("+", names))
+                            + (GenGrid.Standable(n, map) ? " stand" : " BLOCK")
+                            + " " + map.terrainGrid.TerrainAt(n).defName
+                            + (r == null ? " noroom" : " room" + r.Cells.Count + (r.TouchesOutside ? "open" : "closed")));
+                    }
+                    parts.Add("door@" + door.x + "," + door.z + "{" + string.Join("; ", far) + "}");
+                }
+            }
+            return parts.Count == 0 ? "-" : string.Join(" ", parts);
         }
 
         /// <summary>What the watch follows: exposure (<see cref="Exposure"/>), or malnutrition if that is worse
