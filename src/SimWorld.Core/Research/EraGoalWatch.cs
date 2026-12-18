@@ -24,7 +24,8 @@ namespace SimWorld.Research
     /// news about this town, with its name and its numbers, and a stall letter names what it waits on.
     ///
     /// <para/><b>Bounded.</b> At most three milestone beats per condition per era, folded into one letter when they
-    /// fall on the same day; one stall letter per condition per cause, resent only when the cause changes (a change
+    /// fall on the same day. A first or halfway beat is told at the next day's look, so one met the same day is told
+    /// once, as met; one stall letter per condition per cause, resent only when the cause changes (a change
     /// of research focus is not a new cause). Conditions already true when the era began make no beat: they are not
     /// news. Nothing here changes what the town does; it only tells.
     ///
@@ -102,6 +103,7 @@ namespace SimWorld.Research
             string town = TownName(context);
             var beats = new List<string>();
             string? headline = null;
+            int day = now / GenDate.TicksPerDay;
             for (int i = 0; i < era.conditions.Count && i < tracks.Count; i++)
             {
                 EraCondition c = era.conditions[i];
@@ -114,14 +116,40 @@ namespace SimWorld.Research
                 }
 
                 bool met = c.IsMet(context);
+                // A first or halfway beat noted on an earlier day goes out now, with today's reading, unless the
+                // ask has been met since: the met line says it all (backlog 132).
+                if (track.pendingBeat != 0 && day > track.pendingDay)
+                {
+                    int held = reading >= c.Target * 0.5f ? BeatHalf : track.pendingBeat;
+                    track.pendingBeat = 0;
+                    if (!met)
+                    {
+                        track.announced |= held | BeatFirst;
+                        string told = BeatLine(c, held, reading, town, era);
+                        beats.Add(told);
+                        headline ??= BeatHeadline(c, held, town, reading);
+                        Find.Storyteller.RecordChronicle("Milestone: " + told);
+                    }
+                }
+                if (met) track.pendingBeat = 0;
+
                 int beat = 0;
                 if (met && (track.announced & BeatMet) == 0) beat = BeatMet;
                 else if (!met && reading >= c.Target * 0.5f && (track.announced & BeatHalf) == 0) beat = BeatHalf;
                 else if (!met && reading > 0f && (track.announced & BeatFirst) == 0) beat = BeatFirst;
+                if (beat != 0 && beat != BeatMet)
+                {
+                    // Held to the next day's look: a town that reads 32% at dawn and meets the ask by dusk heard
+                    // "halfway" and "met" on one day in the round 4 review. A day later, it hears only what holds.
+                    track.announced |= beat | (beat == BeatHalf ? BeatFirst : 0);
+                    track.pendingBeat = beat;
+                    track.pendingDay = day;
+                    beat = 0;
+                }
                 if (beat != 0)
                 {
                     // A later beat covers the earlier ones it passed on the way.
-                    track.announced |= beat | (beat == BeatMet ? BeatHalf | BeatFirst : beat == BeatHalf ? BeatFirst : 0);
+                    track.announced |= beat | BeatHalf | BeatFirst;
                     string line = BeatLine(c, beat, reading, town, era);
                     if (beat == BeatMet)
                     {
@@ -430,9 +458,13 @@ namespace SimWorld.Research
             public int changedAtTick;
             public int announced;
             public string? stallCause;
+            public int pendingBeat;
+            public int pendingDay;
 
             public void ExposeData()
             {
+                Scribe_Values.Look(ref pendingBeat, "pendingBeat");
+                Scribe_Values.Look(ref pendingDay, "pendingDay");
                 Scribe_Values.Look(ref reading, "reading");
                 Scribe_Values.Look(ref changedAtTick, "changedAtTick");
                 Scribe_Values.Look(ref announced, "announced");
