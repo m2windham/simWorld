@@ -40,6 +40,10 @@ namespace SimWorld.Letters
         private int newcomers;
         private int raids;
 
+        /// <summary>The seat's mean mood when the season began, 0-1; -1 when not known (no seat, too few people, or a
+        /// save made before it was kept), and the season's dispatch then says nothing of spirits.</summary>
+        private float moodAtSeasonStart = -1f;
+
         private List<string> discoveries = new List<string>();
 
         /// <summary>What each of <see cref="discoveries"/> does, by index (<see cref="DiscoveryNote"/>).</summary>
@@ -100,6 +104,7 @@ namespace SimWorld.Letters
                 seasonStartTick = now;
                 scannedToTick = now;
                 deathsAtSeasonStart = storyteller.deaths.Total;
+                moodAtSeasonStart = SeatMood(target) ?? -1f;
                 storyteller.yearReckoning.Begin(now);
                 return;
             }
@@ -109,12 +114,17 @@ namespace SimWorld.Letters
 
             Season ended = SeasonOf(lastQuadrum, latitude);
             var tally = new SeasonTally(births, storyteller.deaths.Total - deathsAtSeasonStart, newcomers, raids);
-            SendDispatch(ended, storyteller.yearReckoning.YearNumber, tally);
+            float? moodNow = SeatMood(target);
+            string? spirits = moodAtSeasonStart >= 0f && moodNow.HasValue
+                ? SpiritsText(moodAtSeasonStart, moodNow.Value, SeatCauses(target))
+                : null;
+            SendDispatch(ended, storyteller.yearReckoning.YearNumber, tally, spirits);
             storyteller.yearReckoning.AddSeason(tally, ended == Season.Winter, now);
 
             lastQuadrum = quadrum;
             seasonStartTick = now;
             deathsAtSeasonStart = storyteller.deaths.Total;
+            moodAtSeasonStart = moodNow ?? -1f;
             births = newcomers = raids = 0;
             discoveries.Clear();
             discoveryNotes.Clear();
@@ -164,9 +174,9 @@ namespace SimWorld.Letters
             return def != null && typeof(IncidentWorker_RaidEnemy).IsAssignableFrom(def.workerClass);
         }
 
-        private Letter? SendDispatch(Season ended, int yearNumber, SeasonTally tally)
+        private Letter? SendDispatch(Season ended, int yearNumber, SeasonTally tally, string? spirits)
         {
-            string? text = DispatchText(discoveries, weather, tally, deadlyWeather, discoveryNotes);
+            string? text = DispatchText(discoveries, weather, tally, deadlyWeather, discoveryNotes, spirits);
             if (text == null) return null;
             string label = SeasonName(ended) + " dispatch, year " + yearNumber.ToString(CultureInfo.InvariantCulture);
             return Find.LetterStack?.ReceiveLetter(label, text, CalendarLetterDefOf.SeasonDispatch);
@@ -175,11 +185,12 @@ namespace SimWorld.Letters
         /// <summary>The dispatch's text, or null when the season held nothing to tell. Tally first, so a reader
         /// who stops after one line knows how the season went.</summary>
         public static string? DispatchText(IReadOnlyList<string> discoveries, IReadOnlyList<string> weather, SeasonTally tally,
-            IReadOnlyList<string>? deadlyWeather = null, IReadOnlyList<DiscoveryNote>? notes = null)
+            IReadOnlyList<string>? deadlyWeather = null, IReadOnlyList<DiscoveryNote>? notes = null, string? spirits = null)
         {
             var parts = new List<string>();
             string? count = tally.Sentence();
             if (count != null) parts.Add(count);
+            if (!string.IsNullOrEmpty(spirits)) parts.Add(spirits!);
             if (discoveries.Count > 0) parts.Add(DiscoveriesText(discoveries, notes));
             // Weather that killed is told with its dead, and only the rest is said to have done no lasting harm.
             bool deadly = deadlyWeather != null && deadlyWeather.Count > 0;
@@ -195,6 +206,84 @@ namespace SimWorld.Letters
             }
             if (parts.Count == 0) return null;
             return string.Join(" ", parts);
+        }
+
+        /// <summary>How far the seat's mean mood must move over a season, 0-1, before the dispatch tells of it. Not
+        /// sourced: a tenth of the bar is about one strong thought (a -10 memory) on everyone, the size a reader of
+        /// the round 4 logs noticed with nothing told (builder seed 101, 0.69 to 0.52 over 140 days, no letter).
+        /// Pinned by <c>SeasonDispatchSpiritsTests</c>.</summary>
+        public const float SpiritsShift = 0.10f;
+
+        /// <summary>How many causes a falling season names.</summary>
+        public const int SpiritsCausesNamed = 2;
+
+        /// <summary>
+        /// "Spirits fell over the season, from 69% to 52%. What weighs on most of them is sleeping in the cold (-6
+        /// each, on 30 people), then ate without a table (-3 each, on 22)." Or "Spirits rose over the season, from 52%
+        /// to 66%." Null when mood moved less than <see cref="SpiritsShift"/>. A falling town is told what is doing it,
+        /// read the way the grievance letter reads it (<see cref="God.EdictReview.CausesAcross"/>), because a parish
+        /// that grows sullen grumbles about something: the grievance letter waits for a third of the town to be at
+        /// breaking point, and this is the warning before it.
+        /// </summary>
+        public static string? SpiritsText(float start, float end, IReadOnlyList<God.EdictReview.Cause>? causes)
+        {
+            if (end <= start - SpiritsShift)
+            {
+                string text = "Spirits fell over the season, from " + Pct(start) + " to " + Pct(end) + ".";
+                if (causes == null || causes.Count == 0) return text;
+                var named = new List<string>();
+                for (int i = 0; i < causes.Count && i < SpiritsCausesNamed; i++)
+                {
+                    God.EdictReview.Cause c = causes[i];
+                    named.Add(Uncap(c.Label) + " (" + Signed(c.CostEach) + " each, on " + c.People.ToString(CultureInfo.InvariantCulture)
+                        + (c.People == 1 ? " person" : " people") + ")");
+                }
+                return text + " What weighs on them most is " + string.Join(", then ", named) + ".";
+            }
+            if (end >= start + SpiritsShift) return "Spirits rose over the season, from " + Pct(start) + " to " + Pct(end) + ".";
+            return null;
+        }
+
+        /// <summary>A thought's label as it reads mid-sentence: "Slept in the cold" becomes "slept in the cold", while
+        /// a label that opens with a name or an initialism keeps its capital.</summary>
+        internal static string Uncap(string label) =>
+            label.Length > 1 && char.IsUpper(label[0]) && char.IsLower(label[1])
+                ? char.ToLowerInvariant(label[0]) + label.Substring(1)
+                : label;
+
+        private static string Pct(float v) =>
+            Math.Round(v * 100f).ToString("0", CultureInfo.InvariantCulture) + "%";
+
+        private static string Signed(float v) =>
+            Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>The people of the seat whose mood counts toward a town's spirits (<see cref="God.EdictReview.Counts"/>),
+        /// or null with no seat or fewer than <see cref="God.EdictReview.GrievanceMinPeople"/>.</summary>
+        private static List<Pawns.Pawn>? SeatPeople(IIncidentTarget? target)
+        {
+            if (!(target is CivilizationTarget civ) || civ.Seat == null) return null;
+            var people = new List<Pawns.Pawn>();
+            foreach (Pawns.Pawn p in civ.Seat.Citizens)
+            {
+                if (God.EdictReview.Counts(p)) people.Add(p);
+            }
+            return people.Count >= God.EdictReview.GrievanceMinPeople ? people : null;
+        }
+
+        /// <summary>The seat's mean mood now, 0-1, or null when <see cref="SeatPeople"/> has nobody to read.</summary>
+        public static float? SeatMood(IIncidentTarget? target)
+        {
+            List<Pawns.Pawn>? people = SeatPeople(target);
+            if (people == null) return null;
+            float sum = 0f;
+            foreach (Pawns.Pawn p in people) sum += p.needs!.mood!.CurLevelPercentage;
+            return sum / people.Count;
+        }
+
+        private static List<God.EdictReview.Cause>? SeatCauses(IIncidentTarget? target)
+        {
+            List<Pawns.Pawn>? people = SeatPeople(target);
+            return people == null ? null : God.EdictReview.CausesAcross(people);
         }
 
         /// <summary>
@@ -354,6 +443,7 @@ namespace SimWorld.Letters
             Scribe_Values.Look(ref births, "births");
             Scribe_Values.Look(ref newcomers, "newcomers");
             Scribe_Values.Look(ref raids, "raids");
+            Scribe_Values.Look(ref moodAtSeasonStart, "moodAtSeasonStart", -1f);
             List<string>? d = discoveries;
             Scribe_Collections.Look(ref d, "discoveries", LookMode.Value);
             discoveries = d ?? new List<string>();
