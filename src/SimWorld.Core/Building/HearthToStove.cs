@@ -80,7 +80,7 @@ namespace SimWorld.Building
             for (int i = 0; i < dwellings.Count && underWay < SwapsUnderWay; i++)
             {
                 Dwelling d = dwellings[i];
-                if (d.householdId == Pawn_RelationsTracker.None || !d.IsComplete(map)) continue;
+                if (d.householdId == Pawn_RelationsTracker.None || d.beingDemolished || !d.IsComplete(map)) continue;
                 if (!HomeHeat.TryHomeComfortMinOf(settlement, d.householdId, out float homeMin)) continue;
                 if (coldestSeason >= homeMin) continue;
                 bool neverWarm = warmestSeason < homeMin;
