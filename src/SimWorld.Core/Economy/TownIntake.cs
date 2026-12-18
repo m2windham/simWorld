@@ -83,10 +83,11 @@ namespace SimWorld.Economy
         /// The chance a wanderer settles in <paramref name="town"/>: certain with <see cref="WelcomeDays"/> of food put
         /// by, falling in proportion below it, and never under <see cref="FieldsStayChance"/> while a crop stands or
         /// <see cref="BareStayChance"/> when none does; none at all while its people are starving (<see cref="Starving"/>),
-        /// in any age.
+        /// in any age. A town that has farmed all its land (<see cref="LandRoom"/>) keeps fewer of them, in the ages a
+        /// newcomer came for land.
         /// </summary>
         public static float WandererStayChance(Settlement town) =>
-            Starving(town) ? 0f : ForagersShare() ? 1f : StayChance(DaysPutBy(town), CropStanding(town));
+            Starving(town) ? 0f : ForagersShare() ? 1f : StayChance(DaysPutBy(town), CropStanding(town)) * LandRoom.SettleFactor(town);
 
         /// <summary>
         /// Whether any of <paramref name="town"/>'s living people is starving now (<c>Need_Food.Starving</c>): a town

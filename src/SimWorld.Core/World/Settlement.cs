@@ -431,9 +431,11 @@ namespace SimWorld.World
             if (Find.TickManager.TicksGame % DemographyTuning.DemographyIntervalTicks != 0) return;
 
             // The stores weigh on births from farming on (Economy.PreventiveCheck); 1 for a town that holds its larder.
+            // So does the land, from the first fields to the Medieval age (Economy.LandRoom); 1 for a town with room.
             // The demography sweep appends its newborns to the roster itself; the count takes them from the difference.
             int before = citizens.Count;
-            Find.FamilyManager.DemographyTick(citizens, Economy.PreventiveCheck.BirthFactor(this));
+            float birthFactor = Economy.PreventiveCheck.BirthFactor(this) * Economy.LandRoom.BirthFactor(this);
+            Find.FamilyManager.DemographyTick(citizens, birthFactor);
             ledger.NoteArrival(Arrival.Born, citizens.Count - before);
             GrowStatisticalCohort();
         }
