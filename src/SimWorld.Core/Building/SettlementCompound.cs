@@ -76,6 +76,10 @@ namespace SimWorld.Building
         /// <summary>The order of the last era whose first renewal was announced (one letter per era); -1 before any.</summary>
         internal int renewalAnnouncedEraOrder = -1;
 
+        /// <summary>The house defs whose last one the chronicle has already said was pulled down. "The last" is said
+        /// once: a rung built again later and pulled down again is not a second last.</summary>
+        internal List<string> lastPulledDownAnnounced = new List<string>();
+
         /// <summary>Gives every dwelling without an id the next one, in the order they were planned. Planners and
         /// tests add to <see cref="dwellings"/> directly; every pass that reads ids calls this first, so a house
         /// gets its id on the pass after it was planned at the latest, and the same one on every replay.</summary>
@@ -796,6 +800,9 @@ namespace SimWorld.Building
             Scribe_Values.Look(ref nextDwellingId, "nextDwellingId", 1);
             Scribe_Values.Look(ref foundingDwellingId, "foundingDwellingId", 0);
             Scribe_Values.Look(ref renewalAnnouncedEraOrder, "renewalAnnouncedEraOrder", -1);
+            List<string>? announced = lastPulledDownAnnounced;
+            Scribe_Collections.Look(ref announced, "lastPulledDownAnnounced", LookMode.Value);
+            lastPulledDownAnnounced = announced ?? new List<string>();
             Scribe_Values.Look(ref openedStreets, "openedStreets", 0);
         }
     }

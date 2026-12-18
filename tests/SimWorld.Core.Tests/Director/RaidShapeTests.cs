@@ -412,6 +412,26 @@ namespace SimWorld.Tests.Director
             Assert.Same(LetterDefOf.NegativeEvent, account.def);
         }
 
+        [Fact]
+        public void An_ambush_cut_down_where_it_lay_does_not_slip_away()
+        {
+            Pose pose = Town(3);
+            HomeAround(pose.Map, new IntVec3(52, 0, 51), 6);
+            List<Pawn> band = Band(pose, 2, new IntVec3(1, 0, 28));
+            var job = new LordJob_Ambush(pose.Theirs, pose.Ours, pose.Map);
+            Lord lord = LordMaker.MakeNewLord(pose.Theirs, job, pose.Map, band);
+            Accounts.OpenFor(pose.Theirs, lord, pose.Town, band.Count, forewarned: false);
+            RunTicks(200, band.ToArray());
+
+            // Found and killed where they lay, catching nobody.
+            foreach (Pawn r in band) r.health.Kill(null, null);
+            pose.Map.lordManager.LordManagerTick();
+            WriteAccounts();
+            Letter account = Assert.IsAssignableFrom<Letter>(Account());
+            Assert.Contains("caught nobody", account.text, StringComparison.Ordinal);
+            Assert.DoesNotContain("slipped away", account.text, StringComparison.Ordinal);
+        }
+
         // ---- the fields ----
 
         [Fact]

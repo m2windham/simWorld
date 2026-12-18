@@ -111,7 +111,11 @@ namespace SimWorld.AI.Group
 
         protected override string? TakenSentence(Lord lord)
         {
-            if (caught.Count == 0) return "They lay in wait for anyone working out alone, caught nobody, and slipped away.";
+            // A band that was cut down where it lay did not slip away: only one that left whole did.
+            if (caught.Count == 0)
+                return lord.numPawnsLostViolently > 0
+                    ? "They lay in wait for anyone working out alone and caught nobody."
+                    : "They lay in wait for anyone working out alone, caught nobody, and slipped away.";
             string names = JoinNames(caught);
             if (caughtOutside == caught.Count) return "They fell on " + names + " out beyond the houses.";
             return "They fell on " + names + ".";

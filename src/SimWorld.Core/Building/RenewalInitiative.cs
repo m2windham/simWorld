@@ -456,6 +456,12 @@ namespace SimWorld.Building
                 if (!homes[i].isHeritage) return;
                 kept = true;
             }
+            SettlementCompound? compound = map.settlementCompound;
+            if (compound != null)
+            {
+                if (compound.lastPulledDownAnnounced.Contains(gone.def.defName)) return;
+                compound.lastPulledDownAnnounced.Add(gone.def.defName);
+            }
             string label = gone.def.label ?? gone.def.defName;
             Find.Storyteller.RecordChronicle(kept
                 ? "The last " + label + " in use is pulled down. One is kept, as it was, for the old quarter."
