@@ -72,10 +72,13 @@ namespace SimWorld.Factions
             if (def == null) throw new ArgumentNullException(nameof(def));
 
             bool endsAWar = def.nonAggression && actor.WarWith(target);
+            // Asked before signing: the new treaty would itself count as one in force.
+            bool renewal = TreatyLapse.WouldRenew(actor, target, def);
             if (!actor.SignTreaty(target, def, cause)) return false;
 
             if (endsAWar) ClearWarStart(actor, target);
-            Find.Storyteller.RecordChronicle("Treaty signed: " + def.LabelCap + " (" + actor.name + " and " + target.name + ")" + Suffix(cause) + ".");
+            Find.Storyteller.RecordChronicle("Treaty signed: " + def.LabelCap + " (" + actor.name + " and " + target.name + ")"
+                + (renewal ? ", renewed" : "") + Suffix(cause) + ".");
             return true;
         }
 
