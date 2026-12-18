@@ -112,11 +112,34 @@ namespace SimWorld.Director
         {
             string band = string.IsNullOrEmpty(from) ? "The band" : "The band from " + from;
             string days = QuietDays(remembered).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+            // An army at war with us is not out for plunder and is not put off by our name (WarCampaign sends it
+            // regardless), so the promise names who it covers. Round 4 review, chaotic seed 99: "nobody will try
+            // us" for nine days, and a people at war with us came on the third.
+            string? atWar = AnyWarFoe();
             string text = band + " went home beaten, the " + Ordinal(remembered) + " in the past year, and they will tell everyone "
-                + "why. Raiders look for easier taking: for about " + days + " days nobody will try us.";
-            Find.Storyteller?.RecordChronicle("Renown: " + remembered + " raids beaten off in the past year; raiders keep away.");
+                + "why. Raiders look for easier taking: for about " + days + " days no band out for plunder will try us"
+                + (atWar == null ? "." : ", though " + atWar + ", at war with us, may still send an army.");
+            // Recorded as this raid ends, so it says it is the outcome of this raid and not news of a quiet that
+            // the same day's raid contradicts (round 4 review, builder seed 101).
+            Find.Storyteller?.RecordChronicle("Renown: with this raid, " + remembered + " beaten off in the past year; raiders out for plunder will keep away for a while.");
             if (sendLetter) Find.LetterStack?.ReceiveLetter("Word of the defence spreads", text, LetterDefOf.PositiveEvent);
             return text;
+        }
+
+        /// <summary>The name of a people at war with the player and hostile to them, which a war campaign could come
+        /// from; null when there is none.</summary>
+        private static string? AnyWarFoe()
+        {
+            Factions.Faction? player = Find.FactionManager?.OfPlayer;
+            if (player == null) return null;
+            IReadOnlyList<Factions.Faction> all = Find.FactionManager!.AllFactionsListForReading;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Factions.Faction f = all[i];
+                if (ReferenceEquals(f, player) || f.defeated || f.IsPermanentEnemy) continue;
+                if (f.WarWith(player) && f.HostileTo(player)) return f.name;
+            }
+            return null;
         }
 
         private static string Ordinal(int n)
