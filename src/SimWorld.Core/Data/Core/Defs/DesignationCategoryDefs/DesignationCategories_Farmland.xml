@@ -8,11 +8,13 @@
   <DesignationCategoryDef>
     <defName>Farmland</defName>
     <label>farmland</label>
-    <description>Works for the land and the herd: channels that carry water to dry ground, and fences for a fold.</description>
+    <description>Works for the land and the herd: channels that carry water to dry ground, wells and pumps, and fences for a fold.</description>
     <order>80</order>
     <buildables>
       <li>IrrigationChannel</li>
       <li>Fence</li>
+      <li>Well</li>
+      <li>WaterPump</li>
     </buildables>
   </DesignationCategoryDef>
 
