@@ -132,7 +132,7 @@ namespace SimWorld.Tests.Director
             Letter account = Assert.Single(AccountLetters());
             Assert.Equal("After the raid: Ashford", account.label);
             Assert.Same(LetterDefOf.NegativeEvent, account.def);
-            Assert.Contains("The Theirs raid on Ashford: 3 came, seen coming.", account.text, StringComparison.Ordinal);
+            Assert.Contains("The Theirs raid on Ashford: 3 came, and we saw them coming.", account.text, StringComparison.Ordinal);
             Assert.Contains("2 of them fell and the rest broke and ran.", account.text, StringComparison.Ordinal);
             Assert.Contains("We lost " + victim.Label, account.text, StringComparison.Ordinal);
             // Its renown, if any, rides in the account rather than a letter of its own.
@@ -161,7 +161,7 @@ namespace SimWorld.Tests.Director
             Assert.Same(LetterDefOf.PositiveEvent, account.def);
             Assert.Contains("Every one of them fell.", account.text, StringComparison.Ordinal);
             Assert.Contains("We lost nobody.", account.text, StringComparison.Ordinal);
-            Assert.DoesNotContain("seen coming", account.text, StringComparison.Ordinal);
+            Assert.DoesNotContain("saw them coming", account.text, StringComparison.Ordinal);
         }
 
         [Fact]
