@@ -5,10 +5,15 @@
     The storage ladder (renewal lane 2, docs/design/era-progression.md 7.11): one form of the settlement's store
     for each era after the first, as the dwelling ladder has one house per era. StorageHut (Buildings_Structural.xml)
     is the first rung and stays as it was. Each form fills the same need (Building.StorageForms, counted with the hut
-    by StoneWallMaterials.EquivalentsOf) and replaces a standing store in place when the town renews it
-    (Building.StructureRenewal). Like the hut each is one cell, impassable and roofed: the goods themselves are in the
-    ledger, and a store on the map is the town's capacity to keep them. A later store holds more than an earlier one,
-    and more for its material, so a renewing town needs fewer of them and takes the spare old ones down.
+    by StoneWallMaterials.EquivalentsOf). Impassable and roofed: the goods themselves are in the ledger, and a store on
+    the map is the town's capacity to keep them.
+
+    Real size (works lane): only the hut is one cell. Each later form is the size of the real store of its age, about
+    a metre a cell as a bed is two: a granary on posts 2x2, a storeroom 4x3, a horreum 12x6, a tithe barn 20x8, a
+    railway goods shed 24x10, a distribution centre 28x12, an automated high-bay 20x12. What each holds rises with
+    its ground. None fits the compound's storage strip, so the town raises each on open ground of its own at the edge
+    of the village, front toward the door (Building.StoreSiting), and takes the old stores down once the new one
+    stands and holds the stock (Building.StructureRenewal).
 
     Made from stuff, as RimWorld's buildings are: the form is the era's, the material is what the town holds (a
     bulk metal, then cut stone, then wood, which a builder can always fell), so every era's store can be built from

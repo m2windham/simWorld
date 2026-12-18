@@ -279,8 +279,9 @@ namespace SimWorld.Tests.Building
             GenSpawn.Spawn(smithy, smithyCell, map);
 
             // What the town holds is in its ledger: cut granite and steel, more than the map has.
-            t.Settlement.AddStore(Def("BlocksGranite"), 400);
-            t.Settlement.AddStore(Def("Steel"), 400);
+            // Enough for a tithe barn at its real size with the reserve renewal keeps (works lane).
+            t.Settlement.AddStore(Def("BlocksGranite"), 1000);
+            t.Settlement.AddStore(Def("Steel"), 1000);
             // And food for the whole run, not just the founding fortnight: the town ran down to three days put by
             // within a week, where a wanderer weighs whether to settle (Economy.TownIntake, backlog 123) and
             // renewal itself waits on food. This test is about renewing from the ledger, so it keeps its
