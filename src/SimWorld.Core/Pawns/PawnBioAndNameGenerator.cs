@@ -171,6 +171,13 @@ namespace SimWorld.Pawns
                 foreach (string nick in TownNames.LivingNicks(player, pawn)) NameUseChecker.AddPlayerNick(nick);
                 if (living != null) living.UnionWith(PlayerNicksExcept(pawn));
             }
+            // Nor does anyone, born here or arriving, take the name of a living member of another people
+            // (round 4 blind review: a town's newborn Katrine and Red Tribe's Katrine, who later took that people's
+            // eldership, were both "Katrine" in every letter; earlier reviews found Gallow and Palewind shared across
+            // peoples). Neighbouring peoples share a stock of names, and annals told them apart by where they came
+            // from; letters here name a person by one word, so the one word has to be theirs among the living. The
+            // dead are not held to it, so a large world does not run the name bank dry.
+            if (living != null) living.UnionWith(OtherPeoplesNicks(faction!, player, pawn));
             bool Taken(string nick) => living != null ? living.Contains(nick)
                 : NameUseChecker.NickIsUsed(nick) || (player != null && NameUseChecker.PlayerNickIsUsed(nick));
 
@@ -219,6 +226,21 @@ namespace SimWorld.Pawns
             {
                 var candidate = new NameTriple(first, first, last + suffix.ToString(CultureInfo.InvariantCulture));
                 if (!NameUseChecker.NameWordIsUsed(candidate.ToStringFull)) return Issue(pawn, candidate);
+            }
+        }
+
+        /// <summary>The names the living members of every visible people other than <paramref name="own"/> and
+        /// <paramref name="player"/> (each already read) answer to, <paramref name="pawn"/> itself left out.</summary>
+        private static IEnumerable<string> OtherPeoplesNicks(Factions.Faction own, Factions.Faction? player, Pawn pawn)
+        {
+            Factions.FactionManager? manager = Find.FactionManager;
+            if (manager == null) yield break;
+            IReadOnlyList<Factions.Faction> all = manager.AllFactionsListForReading;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Factions.Faction f = all[i];
+                if (f == null || ReferenceEquals(f, own) || ReferenceEquals(f, player) || f.def == null || f.def.hidden) continue;
+                foreach (string nick in TownNames.LivingNicks(f, pawn)) yield return nick;
             }
         }
 
