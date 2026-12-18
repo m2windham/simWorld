@@ -119,6 +119,9 @@ namespace SimWorld.Tests.AI
             // swing a verb out of its own tick at range zero — see MentalState_SocialFighting.
             var inMentalState = (ThinkNode_ConditionalInMentalState)root.subNodes[1];
             Assert.IsType<JobGiver_SocialFighting>(inMentalState.subNodes[0]);
+            // A starving pawn in any other state of mind still eats (Tests.AI.BrokenStillEatTests).
+            Assert.IsType<ThinkNode_ConditionalStarving>(inMentalState.subNodes[1]);
+            Assert.IsType<JobGiver_WanderAnywhere>(inMentalState.subNodes[2]);
         }
 
         [Fact]
