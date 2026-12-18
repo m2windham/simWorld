@@ -142,7 +142,18 @@ namespace SimWorld.Letters
             string head = e.incidentDefName ?? "";
             if (head.StartsWith("Birth:", StringComparison.Ordinal)) births++;
             else if (head.StartsWith("Wanderer:", StringComparison.Ordinal)) newcomers++;
+            else if (head.StartsWith(Quests.QuestPart_Refugees.ChroniclePrefix, StringComparison.Ordinal)) newcomers += RefugeesTakenIn(head);
             else if (IsRaid(head)) raids++;
+        }
+
+        /// <summary>How many refugees a "Refugees: 3 taken in at …" line settled; 0 for any other refugee line
+        /// (round 4 militarist 101, day 170: the year counted 1 newcomer and left out the 3 refugees taken in).</summary>
+        internal static int RefugeesTakenIn(string head)
+        {
+            string rest = head.Substring(Quests.QuestPart_Refugees.ChroniclePrefix.Length);
+            int space = rest.IndexOf(' ');
+            if (space <= 0 || !rest.Substring(space).StartsWith(" taken in", StringComparison.Ordinal)) return 0;
+            return int.TryParse(rest.Substring(0, space), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 0;
         }
 
         /// <summary>Whether a chronicle headline is a fired raid: an incident whose worker is a raid's.</summary>
