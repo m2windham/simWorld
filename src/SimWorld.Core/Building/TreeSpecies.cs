@@ -210,6 +210,21 @@ namespace SimWorld.Building
             static bool Sowable(PlantProperties p) => p.SowableInGround && p.harvestYield > 0 && p.growDays > 0f;
         }
 
+        /// <summary>The wood a wild tree of <paramref name="biome"/> gives, on average over its species by commonality,
+        /// or <paramref name="fallback"/> where none grows wild there: what one tree regrown in the wild is worth.</summary>
+        public static float MeanWildYield(BiomeDef? biome, float fallback)
+        {
+            float weight = 0f, wood = 0f;
+            IReadOnlyList<ThingDef> all = All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                float c = all[i].plant!.WildCommonalityIn(biome);
+                weight += c;
+                wood += c * all[i].plant!.harvestYield;
+            }
+            return weight > 0f ? wood / weight : fallback;
+        }
+
         /// <summary>The biome of the world tile <paramref name="map"/> sits on, or null when it sits on none.</summary>
         public static BiomeDef? BiomeOf(Map.Map map)
         {

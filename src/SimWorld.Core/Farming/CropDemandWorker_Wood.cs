@@ -71,7 +71,9 @@ namespace SimWorld.Farming
             IntVec3? band = BandCell(settlement, map);
             if (band == null || !AnyoneCanSow(map, crop)) return 0;
 
-            float deficit = WoodWantedPerDay(map, wood) - WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value) * plant.harvestYield;
+            // A regrown wild tree is worth the land's own trees' wood, not the farm tree's (TreeSpecies.MeanWildYield).
+            float wildYield = TreeSpecies.MeanWildYield(TreeSpecies.BiomeOf(map), plant.harvestYield);
+            float deficit = WoodWantedPerDay(map, wood) - WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value) * wildYield;
             if (deficit <= 0f) return 0;
             if (WoodInHand(settlement, map, wood, band.Value) >= deficit * GenDate.DaysPerYear) return 0;
             return (int)Math.Ceiling(deficit * plant.growDays / plant.harvestYield);

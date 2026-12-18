@@ -114,14 +114,17 @@ namespace SimWorld.Tests.Building
             return (map, tile);
         }
 
-        private static int TreeCount(CoreMap map) => map.listerThings.ThingsOfDef(TreeDefOf.Plant_TreePoplar).Count;
+        /// <summary>Every tree on the map, whatever its species (<see cref="TreeSpecies"/>).</summary>
+        private static List<Thing> AllTrees(CoreMap map) => TreeSpecies.All.SelectMany(d => map.listerThings.ThingsOfDef(d)).ToList();
+
+        private static int TreeCount(CoreMap map) => AllTrees(map).Count;
 
         [Fact]
         public void A_generated_wooded_map_holds_trees_a_builder_can_fell_for_wood()
         {
             (CoreMap map, _) = GeneratedMapOn("wood-supply-forest", timber: 0.6f);
 
-            List<Plant> trees = map.listerThings.ThingsOfDef(TreeDefOf.Plant_TreePoplar).OfType<Plant>().ToList();
+            List<Plant> trees = AllTrees(map).OfType<Plant>().ToList();
             Assert.NotEmpty(trees);
             Assert.All(trees, t => Assert.True(t.HarvestableNow, "A tree a map is born with is established, not a seedling."));
 
@@ -156,7 +159,8 @@ namespace SimWorld.Tests.Building
         public void A_tree_never_shares_its_cell()
         {
             (CoreMap map, _) = GeneratedMapOn("wood-supply-cells", timber: 0.9f, biome: "TropicalRainforest");
-            foreach (Thing tree in map.listerThings.ThingsOfDef(TreeDefOf.Plant_TreePoplar))
+            Assert.NotEmpty(AllTrees(map));
+            foreach (Thing tree in AllTrees(map))
             {
                 Assert.Single(map.thingGrid.ThingsListAt(tree.Position));
                 Assert.Null(map.edificeGrid[tree.Position]);

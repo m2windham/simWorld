@@ -478,6 +478,11 @@
           "id": "mapgen.fertility",
           "label": "Terrain fertility ported to RimWorld's values: Soil 1.0, SoilRich 1.4, Gravel 0.7, Sand 0.1, MarshyTerrain 1.0, Marsh 0. Crops carry RimWorld's Ground sowTag; berry bushes are never sown. Map ground is painted from each biome's terrainsByFertility (TerrainThreshold, 2026-11-18); terrainPatchMakers and the elevation gravel band are not ported, so rich soil is rare (Soil/SoilRich cut at a recalled 0.87). Stuff-built things charge costStuffCount through CostListAdjusted(stuff); blueprints and frames carry their stuff.",
           "done": true
+        },
+        {
+          "id": "mapgen.trees.species",
+          "label": "Trees by biome (trees lane): fifteen species instead of the poplar everywhere. Each tree names the biomes it grows wild in (PlantProperties.wildBiomes, RimWorld's PlantBiomeRecord kept on the plant's side so no biome file changes): oak, maple, birch, poplar and willow in temperate forest; spruce, pine, birch and aspen in boreal forest and cold bogs; birch and spruce at the tundra tree line; acacia, olive, cypress and dragon tree in dry warm land; palms at desert oases; trumpet tree (cecropia), teak, palm and bamboo in the tropics. Building.TreeSpecies picks a tree's species by biome, by bank (willow, poplar and palm beside water) and by stand (a per-species noise field, so a wood grows in groves); GenStep_Trees and WildPlantSpawner use it, on rolls of their own so no tree moved cell. How many trees a map holds is unchanged (TreeTuning, the Timber deposit). Growth and wood are set against the poplar by real rotation age and trunk, not sourced from RimWorld. A town's tree farm plants its land's fastest common timber (TreeSpecies.BestToPlant through CropDemandWorker.CropFor): pine in the north, poplar in temperate land, acacia in dry warm land. Tests: TreeSpeciesTests (12).",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
