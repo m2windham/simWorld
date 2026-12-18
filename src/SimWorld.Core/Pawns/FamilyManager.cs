@@ -629,7 +629,12 @@ namespace SimWorld.Pawns
             string child = baby.gender == Gender.Female ? "daughter" : baby.gender == Gender.Male ? "son" : "child";
             Pawn mother = ChildbirthRisk.MotherOf(parentA, parentB) ?? parentA;
             Pawn other = ReferenceEquals(mother, parentA) ? parentB : parentA;
-            string full = baby.Name is NameTriple t && t.last.Length > 0 && t.last != baby.Label ? baby.Label + " " + t.last : baby.Label;
+            // A baby whose first name is already in use is known by first and last name ("Leon Woodhouse"), and the
+            // line once added the surname again: "Birth: Leon Woodhouse Woodhouse" (round 4, militarist seed 99 day 223).
+            string full = baby.Name is NameTriple t && t.last.Length > 0 && t.last != baby.Label
+                && !baby.Label.EndsWith(" " + t.last, StringComparison.Ordinal)
+                ? baby.Label + " " + t.last
+                : baby.Label;
 
             string line = "Birth: " + full + ", " + child + " of " + mother.Label + " and " + other.Label;
             if (other.Dead) line += ", born after " + Possessive(baby) + " father's death";
