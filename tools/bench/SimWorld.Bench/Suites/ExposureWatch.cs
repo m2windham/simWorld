@@ -75,7 +75,7 @@ namespace SimWorld.Bench.Suites
             // A survivor's track is dropped once it has warmed through, so a later cold spell gets its own onset.
             foreach (Pawn p in tracks.Keys.ToList())
             {
-                Hediff? cold = p.Dead ? null : Exposure(p);
+                Hediff? cold = p.Dead ? null : Watched(p);
                 if (!p.Dead && cold == null) tracks.Remove(p);
             }
         }
