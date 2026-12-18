@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The town's water (works lane; Building.WellWorks). Real villages away from a river or a spring dug a well, from
+    the first farming villages on (wooden-lined wells in Neolithic Europe and the Levant, stone-lined ones after), and
+    drew from it for drinking, cooking, washing, watering a garden and fighting fires. In the nineteenth century a
+    cast-iron pump was fitted over the same shaft: the parish pump.
+
+    What the sim gives a well to do, and only that (no thirst need is modelled): it is a water source for irrigation
+    channels, a short run of garden ditches rather than a river's (Farming.IrrigationWorks, WellWater), and water to
+    hand for the bucket line when a fire is fought near it (AI.JobDriver_BeatFire). A town digs one only where no
+    open water lies near its door. The pump replaces the well in place and lifts more.
+
+    One cell: a shaft about a metre across in a stone or timber curb, with a windlass or sweep over it; the pump is a
+    cast-iron standard over the same shaft. Sizes, costs and gates are this port's own; RimWorld has no well.
+  -->
+
+  <ThingDef>
+    <defName>Well</defName>
+    <label>well</label>
+    <description>A shaft dug down to the water under the ground, lined and curbed, with a windlass and bucket over it.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <passability>Impassable</passability>
+    <fillPercent>0.4</fillPercent>
+    <statBases>
+      <MaxHitPoints>250</MaxHitPoints>
+      <WorkToBuild>2400</WorkToBuild>
+    </statBases>
+    <researchPrerequisites>
+      <li>Villages</li>
+    </researchPrerequisites>
+    <stuffCategories>
+      <li>Stony</li>
+      <li>Woody</li>
+    </stuffCategories>
+    <costStuffCount>30</costStuffCount>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_Well</defName>
+    <label>well (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>Well</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_Well</defName>
+    <label>well (being dug)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>Impassable</passability>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>Well</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>WaterPump</defName>
+    <label>town pump</label>
+    <description>A cast-iron pump over the town's well, with a stone trough: water at a stroke of the handle.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <passability>Impassable</passability>
+    <fillPercent>0.4</fillPercent>
+    <statBases>
+      <MaxHitPoints>300</MaxHitPoints>
+      <WorkToBuild>1200</WorkToBuild>
+    </statBases>
+    <researchPrerequisites>
+      <li>UrbanSanitation</li>
+    </researchPrerequisites>
+    <stuffCategories>
+      <li>Metallic</li>
+      <li>Stony</li>
+    </stuffCategories>
+    <costStuffCount>40</costStuffCount>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_WaterPump</defName>
+    <label>town pump (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>WaterPump</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_WaterPump</defName>
+    <label>town pump (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>Impassable</passability>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>WaterPump</entityToBuild>
+  </ThingDef>
+
+</Defs>

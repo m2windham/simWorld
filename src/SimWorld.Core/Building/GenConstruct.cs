@@ -190,6 +190,8 @@ namespace SimWorld.Building
             if (def.earthBanked && def.passability == Traversability.Impassable && def.Fillage == FillCategory.Full) return "Wall";
             // Renewal lane 2: a store is replaced by the era's store, and a workbench by itself in a better stuff.
             if (StorageForms.IsStorage(def)) return "Storage";
+            // Works lane: a pump is fitted over the town's well.
+            if (WellWorks.IsWaterSource(def)) return "Water";
             if (StructureRenewal.IsBench(def)) return "Bench:" + def.defName;
             // Comfort lane: a household's furnishings are replaced by the next age's (HouseFurnishing).
             if (HouseFurnishing.IsFurnishing(def)) return "Furnishing";

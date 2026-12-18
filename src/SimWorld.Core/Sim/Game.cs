@@ -515,6 +515,10 @@ namespace SimWorld.Sim
             // citizen who saw it a bad moment (Corpse.GiveObservedThought). Self-gated on the same rare tick as
             // the initiatives above, and it costs one list read on a map with no body on it.
             tm.PostTickers.Add(_ => SimWorld.Building.GraveyardInitiative.Tick());
+            // works lane: a town far from open water digs a well, and later fits it with a pump; a town that keeps a
+            // herd folds it at night behind a fence. Self-gated on the rare tick like the initiatives above.
+            tm.PostTickers.Add(_ => SimWorld.Building.WellWorks.Tick());
+            tm.PostTickers.Add(_ => SimWorld.Building.FoldWorks.Tick());
             // offices: every settlement's stewardship and the civilization's eldership stay filled, and a
             // dead holder is succeeded. Self-gated on the long tick like the managers above, and stateless —
             // a seat's holder is the citizen carrying that office's RoleDef, which already saves with them,

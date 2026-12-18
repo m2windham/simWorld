@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The fold (works lane; Building.FoldWorks). From the first herders on, livestock were brought in at night to a
+    fold, pen or kraal beside the houses, behind a fence of hurdles, thorn, stakes or dry stone, against wolves and
+    thieves. A fence is one cell of that line; the town builds a ring of them with a gap for the gate, sized for its
+    herd, and its tame animals lie down inside at night (Building.JobGiver_RestInFold), where the town's sleepers
+    and watchers are near.
+
+    A fence links to its neighbours like a wall: a run of them reads as one line. People step over it at a cost (it
+    is PassThroughOnly, so nobody stops on it) and keep to the gate where they can. It is not a room's wall. The
+    material is what the town holds: wattle and stakes in wood, dry stone in stone, iron rails in metal.
+    Sizes, costs and the gate are this port's own; RimWorld's fence (recalled, 1.3) blocks pen animals only, which
+    this pathing has no way to say.
+  -->
+
+  <ThingDef>
+    <defName>Fence</defName>
+    <label>fence</label>
+    <description>A line of hurdles, stakes or dry stone that keeps a herd in its fold.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>120</pathCost>
+    <fillPercent>0.35</fillPercent>
+    <statBases>
+      <MaxHitPoints>90</MaxHitPoints>
+      <WorkToBuild>90</WorkToBuild>
+    </statBases>
+    <researchPrerequisites>
+      <li>AnimalHusbandry</li>
+    </researchPrerequisites>
+    <stuffCategories>
+      <li>Woody</li>
+      <li>Stony</li>
+      <li>Metallic</li>
+    </stuffCategories>
+    <costStuffCount>2</costStuffCount>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_Fence</defName>
+    <label>fence (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>Fence</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_Fence</defName>
+    <label>fence (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>PassThroughOnly</passability>
+    <pathCost>120</pathCost>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>Fence</entityToBuild>
+  </ThingDef>
+
+</Defs>
