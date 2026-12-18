@@ -75,6 +75,28 @@ namespace SimWorld.Tests.Director
 
         // ---- the rule fires ----
 
+        /// <summary>Round 4, trader seed 99, day 60: two towns swept their rosters on the same tick and each named
+        /// its own eldest as having "outlived every life the civilization has known". The civilization has one
+        /// eldest; whichever town sweeps first names them, and the later sweep only carries the record on.</summary>
+        [Fact]
+        public void Two_towns_sweeping_on_one_day_name_one_eldest_between_them()
+        {
+            CoreWorld world = NewWorld("fame-two-towns");
+            Find.World = world;
+            Settlement first = Found(world, 913, "Firstford", bandSize: 20);
+            Settlement second = Found(world, 914, "Secondholm", bandSize: 20);
+            foreach (Pawn p in first.Citizens.Concat(second.Citizens)) p.ageTracker.DebugSetAge(30f);
+            first.Citizens[0].ageTracker.DebugSetAge(68f);
+            Pawn eldest = second.Citizens[0];
+            eldest.ageTracker.DebugSetAge(71f);
+
+            Assert.Same(eldest, ChronicleFame.ConsiderDoyen(first.Citizens));
+            Assert.Null(ChronicleFame.ConsiderDoyen(second.Citizens));
+            Assert.Equal(1, LongevityLines());
+            Assert.False(first.Citizens[0].tier.ChronicleNamed);
+        }
+
+
         [Fact]
         public void The_oldest_citizen_is_named_when_nobody_has_ever_lived_longer()
         {
