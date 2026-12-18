@@ -256,9 +256,10 @@ namespace SimWorld.Director
         {
             string where = PlaceLabel(settlement);
             bool watched = Find.God.Attention.FocusedTile == settlement.tile;
+            string who = wanderer.Label + ", " + Describe(wanderer) + ",";
             string text = watched
-                ? $"{wanderer.Label} has wandered in and asks to stay. {where} has a new citizen."
-                : Letters.Letter.LatePrefix + $"{wanderer.Label} wandered into {where} and stayed.";
+                ? $"{who} has wandered in and asks to stay. {where} has a new citizen."
+                : Letters.Letter.LatePrefix + $"{who} wandered into {where} and stayed.";
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter(
                 "A wanderer joins: " + wanderer.Label,
@@ -271,6 +272,41 @@ namespace SimWorld.Director
                 letter.reportedLate = !watched;
             }
         }
+
+        /// <summary>Who the newcomer is, as a town would say it at the gate: "a woman of 34, skilled in farming". Round 4's
+        /// blind review read nineteen letters of "X has wandered in and asks to stay" in one run, each the same line
+        /// with a different name, and none of them said who had come. A stranger was sized up by age and trade first.
+        /// The trade is the newcomer's best skill, named only when it is a real one (<see cref="NamedSkillLevel"/>).</summary>
+        public static string Describe(Pawn pawn)
+        {
+            if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            int age = pawn.ageTracker?.AgeBiologicalYears ?? 0;
+            bool young = age < 18;
+            string person = pawn.gender switch
+            {
+                Gender.Male => young ? "a boy" : "a man",
+                Gender.Female => young ? "a girl" : "a woman",
+                _ => young ? "a youngster" : "a stranger",
+            };
+            string text = person + " of " + age.ToString(CultureInfo.InvariantCulture);
+            Work.SkillRecord? best = null;
+            List<Work.SkillRecord>? skills = pawn.skills?.skills;
+            if (skills != null)
+            {
+                for (int i = 0; i < skills.Count; i++)
+                {
+                    Work.SkillRecord r = skills[i];
+                    if (r.TotallyDisabled) continue;
+                    if (best == null || r.Level > best.Level) best = r;
+                }
+            }
+            if (best != null && best.Level >= NamedSkillLevel) text += ", skilled in " + best.def.label;
+            return text;
+        }
+
+        /// <summary>The skill level at which a newcomer's best skill is named in the letter: a hand who could be set to
+        /// that work on the first day, above the middling level most adults have in something.</summary>
+        public const int NamedSkillLevel = 6;
 
         /// <summary>
         /// Nobody settles: a chronicle line, and a letter only when the player is watching the town, since a stranger
