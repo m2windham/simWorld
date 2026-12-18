@@ -44,7 +44,7 @@ namespace SimWorld.Bench.Suites
             foreach (Pawn p in known)
             {
                 if (p.Dead || reported.Contains(p)) continue;
-                Hediff? cold = Exposure(p);
+                Hediff? cold = Watched(p);
                 if (cold == null || cold.Severity < 0.04f) continue;
                 if (!tracks.TryGetValue(p, out Track? t))
                 {
@@ -124,7 +124,7 @@ namespace SimWorld.Bench.Suites
         private static string Describe(Pawn p, SimWorld.World.Settlement settlement, Map.Map? map, int tick)
         {
             var sb = new StringBuilder();
-            Hediff? cold = Exposure(p);
+            Hediff? cold = Watched(p);
             sb.Append("d").Append(Day(tick)).Append(" h").Append((tick % 60000) / 2500)
                 .Append(' ').Append(p.Label).Append(" age ").Append(Age(p)).Append(' ')
                 .Append(p.ageTracker?.CurLifeStage?.defName ?? "-")
@@ -147,6 +147,10 @@ namespace SimWorld.Bench.Suites
                 .Append(" job ").Append(p.jobs?.curJob?.def.defName ?? "-");
             if (p.jobs?.curJob?.def != null && p.jobs.curJob.targetA.Thing is Thing ta) sb.Append('>').Append(ta.Label);
             if (p.MentalStateDef != null) sb.Append(" mental ").Append(p.MentalStateDef.defName);
+            if (p.needs?.food != null) sb.Append(" food ").Append(F(p.needs.food.CurLevelPercentage * 100f)).Append('%');
+            if (p.InBed()) sb.Append(" inbed");
+            sb.Append(" ills [").Append(string.Join(",", p.health.hediffSet.hediffs.Where(h => h.Visible)
+                .OrderByDescending(h => h.Severity).Take(4).Select(h => h.def.defName + ":" + F(h.Severity)))).Append(']');
             sb.Append(" worn ").Append(p.apparel?.WornApparel.Count ?? 0);
             sb.Append(" home ").Append(HomeLine(p, map));
             return sb.ToString();
@@ -178,6 +182,17 @@ namespace SimWorld.Bench.Suites
                 parts.Add(sb.ToString());
             }
             return parts.Count == 0 ? "none" : string.Join(" | ", parts);
+        }
+
+        /// <summary>What the watch follows: exposure (<see cref="Exposure"/>), or malnutrition if that is worse
+        /// (backlog 98/106: who starves beside food in store, and what they were doing).</summary>
+        private static Hediff? Watched(Pawn p)
+        {
+            Hediff? exposure = Exposure(p);
+            Hediff? hunger = p.health.hediffSet.GetFirstHediffOfDef(HediffDefOf.Malnutrition);
+            if (hunger == null) return exposure;
+            if (exposure == null) return hunger;
+            return hunger.Severity > exposure.Severity ? hunger : exposure;
         }
 
         /// <summary>The worse of a pawn's hypothermia and heatstroke, either of which the watch follows.</summary>
