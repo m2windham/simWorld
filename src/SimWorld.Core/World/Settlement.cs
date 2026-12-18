@@ -76,6 +76,12 @@ namespace SimWorld.World
         /// through <see cref="StructureCount"/>; see that method's own doc for why.</summary>
         private readonly Dictionary<ThingDef, int> structures = new Dictionary<ThingDef, int>();
 
+        /// <summary>Who came onto <see cref="citizens"/> and who went off it, by how (backlog 104).</summary>
+        private PopulationLedger ledger = new PopulationLedger();
+
+        /// <summary>Set while loading a save written before <see cref="ledger"/> was kept.</summary>
+        private bool ledgerFromOldSave;
+
         /// <summary>For Scribe's deep-load construction.</summary>
         public Settlement()
         {
@@ -127,11 +133,32 @@ namespace SimWorld.World
         /// Puts <paramref name="pawn"/> on the roster and, with it, into this settlement's civilization —
         /// see <see cref="AdoptCitizen"/> for why joining a town is joining its faction.
         /// </summary>
-        public void AddCitizen(Pawn pawn)
+        public void AddCitizen(Pawn pawn) => AddCitizen(pawn, Arrival.Newcomer);
+
+        /// <summary>As <see cref="AddCitizen(Pawn)"/>, saying how they came, for the town's count (<see cref="Ledger"/>).</summary>
+        public void AddCitizen(Pawn pawn, Arrival how)
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             citizens.Add(pawn);
+            ledger.NoteArrival(how);
             AdoptCitizen(pawn);
+        }
+
+        /// <summary>Who came onto the roster and who went off it, by how (<see cref="PopulationLedger"/>).</summary>
+        public PopulationLedger Ledger => ledger;
+
+        /// <summary>The <see cref="Ledger"/> read now: the dead still on the roster counted as dead, the living counted
+        /// off the roster itself.</summary>
+        public PopulationTotals LedgerTotals()
+        {
+            int deadHere = 0, living = 0;
+            for (int i = 0; i < citizens.Count; i++)
+            {
+                if (citizens[i].Dead) deadHere++;
+                else living++;
+            }
+            return new PopulationTotals(ledger.Founders, ledger.Born, ledger.Newcomers, ledger.CameHome,
+                ledger.DiedPruned + deadHere, ledger.TakenCaptive, ledger.Left, living);
         }
 
         /// <summary>
@@ -140,11 +167,21 @@ namespace SimWorld.World
         /// carried off (<see cref="Quests.CaptiveHold"/>). The roster no longer saves them, so the caller must hold
         /// and save the pawn itself until it puts them back.
         /// </summary>
-        public bool RemoveCitizen(Pawn pawn)
+        public bool RemoveCitizen(Pawn pawn) => RemoveCitizen(pawn, Departure.Left);
+
+        /// <summary>As <see cref="RemoveCitizen(Pawn)"/>, saying why they went, for the town's count (<see cref="Ledger"/>).
+        /// A pawn already dead goes into the count as a death.</summary>
+        public bool RemoveCitizen(Pawn pawn, Departure why)
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             if (pawn.Spawned) pawn.DeSpawn();
-            return citizens.Remove(pawn);
+            bool removed = citizens.Remove(pawn);
+            if (removed)
+            {
+                if (pawn.Dead) ledger.NoteDied();
+                else ledger.NoteDeparture(why);
+            }
+            return removed;
         }
 
         /// <summary>
@@ -370,7 +407,9 @@ namespace SimWorld.World
         public override void Tick(World world)
         {
             base.Tick(world);
+            int before = citizens.Count;
             Find.FamilyManager.DeliverDueBirths(citizens); // lane L4: births on their own day of the year (backlog 88)
+            ledger.NoteArrival(Arrival.Born, citizens.Count - before);
             GrowthTick();
             if (Find.TickManager.TicksGame % SettlementTuning.CitizenMapSyncIntervalTicks == 0)
             {
@@ -392,7 +431,10 @@ namespace SimWorld.World
             if (Find.TickManager.TicksGame % DemographyTuning.DemographyIntervalTicks != 0) return;
 
             // The stores weigh on births from farming on (Economy.PreventiveCheck); 1 for a town that holds its larder.
+            // The demography sweep appends its newborns to the roster itself; the count takes them from the difference.
+            int before = citizens.Count;
             Find.FamilyManager.DemographyTick(citizens, Economy.PreventiveCheck.BirthFactor(this));
+            ledger.NoteArrival(Arrival.Born, citizens.Count - before);
             GrowStatisticalCohort();
         }
 
@@ -502,6 +544,7 @@ namespace SimWorld.World
                 if (!pawn.Dead) continue;
                 if (pawn.Spawned) pawn.DeSpawn();
                 citizens.RemoveAt(i);
+                ledger.NoteDied();
             }
         }
 
@@ -690,11 +733,29 @@ namespace SimWorld.World
             Scribe_Collections.Look(ref unspawned, "citizens", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.LoadingVars) citizens = unspawned ?? new List<Pawn>();
 
+            // The town's count (backlog 104). The dead left out just above would come back missing from the roster
+            // and uncounted, so the ledger is written with them already counted as dead.
+            int unsavedDead = Scribe.mode == LoadSaveMode.Saving ? citizens.Count(p => p.Dead && !p.Spawned && p.corpse != null) : 0;
+            if (Scribe.EnterNode("populationLedger"))
+            {
+                try { ledger.Expose(unsavedDead); } finally { Scribe.ExitNode(); }
+            }
+            else if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                ledgerFromOldSave = true;
+            }
+
             List<Pawn>? spawnedCitizens = Scribe.mode == LoadSaveMode.Saving ? citizens.Where(p => p.Spawned).ToList() : null;
             Scribe_Collections.Look(ref spawnedCitizens, "spawnedCitizens", LookMode.Reference);
             if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs && spawnedCitizens != null)
             {
                 citizens.AddRange(spawnedCitizens.Where(p => p != null));
+            }
+            if (Scribe.mode == LoadSaveMode.ResolvingCrossRefs && ledgerFromOldSave)
+            {
+                // A save from before the count: whoever is on the roster now is where it starts.
+                ledger.StartFrom(citizens.Count(p => !p.Dead));
+                ledgerFromOldSave = false;
             }
 
             Dictionary<ThingDef, int>? storeDict = new Dictionary<ThingDef, int>(stores);
