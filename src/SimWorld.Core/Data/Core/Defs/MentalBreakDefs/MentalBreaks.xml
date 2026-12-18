@@ -91,7 +91,7 @@
 
   <MentalBreakDef>
     <defName>GiveUpExit</defName>
-    <label>walking away</label>
+    <label>walking off</label>
     <mentalState>GiveUpExit</mentalState>
     <intensity>Extreme</intensity>
     <baseCommonality>1</baseCommonality>

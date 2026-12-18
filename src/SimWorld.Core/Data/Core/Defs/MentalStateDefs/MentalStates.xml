@@ -188,16 +188,22 @@
     <beginLetter>{0} has sunk into a stupor and no longer responds to anything. This one lasts.</beginLetter>
   </MentalStateDef>
 
+  <!--
+    RimWorld's GiveUpExit walks the colonist off the map for good. This port has no path yet for a citizen to quit
+    the town (a person who leaves must go somewhere: another people, the wilds), so the break is a day or two
+    walked off alone, and the letter says that. It once said "walking out of it" while the person stayed, and was
+    seen working and marrying after (round 4, militarist seed 99: Fable, day 260, wed on day 300).
+  -->
   <MentalStateDef ParentName="MoodBreakBase">
     <defName>GiveUpExit</defName>
-    <label>walking away</label>
+    <label>walking off</label>
     <category>Misc</category>
     <minTicksBeforeRecovery>60000</minTicksBeforeRecovery>
     <maxTicksBeforeRecovery>120000</maxTicksBeforeRecovery>
     <recoveryMtbDays>1</recoveryMtbDays>
-    <baseInspectLine>State of mind: Walking away</baseInspectLine>
-    <beginLetterLabel>walking away</beginLetterLabel>
-    <beginLetter>{0} has given up on this place and is walking out of it.</beginLetter>
+    <baseInspectLine>State of mind: Walked off alone</baseInspectLine>
+    <beginLetterLabel>walking off</beginLetterLabel>
+    <beginLetter>{0} has had enough of this place and has walked off alone. They will be back when they have cooled off, a day or two at most.</beginLetter>
   </MentalStateDef>
 
 </Defs>
