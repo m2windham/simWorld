@@ -13,12 +13,22 @@ namespace SimWorld.God.View
     /// </summary>
     public sealed class PendingLetterChoiceView
     {
-        internal PendingLetterChoiceView(int index, string label, string? refusal = null)
+        internal PendingLetterChoiceView(int index, string label, string? refusal = null, bool acceptsQuest = false, bool declinesQuest = false)
         {
             Index = index;
             Label = label;
             Refusal = refusal;
+            AcceptsQuest = acceptsQuest;
+            DeclinesQuest = declinesQuest;
         }
+
+        /// <summary>True for the answer that accepts the letter's quest, whatever its label says ("Accept", "Pay for the
+        /// harm", "Pay the ransom"): find the accept by this, never by the words. Release verify, Dec 18: a border price
+        /// whose accept reads "Pay for the harm" was skipped by a host looking for "Accept".</summary>
+        public bool AcceptsQuest { get; }
+
+        /// <summary>True for the answer that turns the letter's quest down, whatever its label says.</summary>
+        public bool DeclinesQuest { get; }
 
         /// <summary>What to pass as <c>choiceIndex</c> to <see cref="GodCommands.ResolveLetterChoice"/> to pick
         /// this option. The position in <see cref="PendingLetterView.Choices"/>, not a separately-tracked id —
@@ -112,8 +122,11 @@ namespace SimWorld.God.View
                     var choiceViews = new List<PendingLetterChoiceView>(choice.choices.Count);
                     for (int c = 0; c < choice.choices.Count; c++)
                     {
+                        Letters.LetterChoiceKind kind = choice.choices[c].kind;
                         choiceViews.Add(new PendingLetterChoiceView(c, choice.choices[c].label,
-                            GodCommands.ChoiceRefusal(choice, c)));
+                            GodCommands.ChoiceRefusal(choice, c),
+                            acceptsQuest: kind == Letters.LetterChoiceKind.AcceptQuest,
+                            declinesQuest: kind == Letters.LetterChoiceKind.RejectQuest));
                     }
                     Quests.Quest? quest = choice.quest;
                     QuestOfferView? offer = quest != null && quest.State == Quests.QuestState.NotYetAccepted
