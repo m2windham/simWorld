@@ -370,7 +370,26 @@ namespace SimWorld.Pawns
         /// day 60 (backlog 88). The yearly rate is unchanged: the roll, its odds and the household's spacing
         /// (stamped now, when the child is conceived in effect) are exactly as before; only the day moves.
         /// </summary>
-        private void RollBirths(List<Pawn> population, bool spread, float storesBirthFactor = 1f)
+        /// <summary>
+        /// The founding year's birth roll for a band just founded (<c>World.SettlementFounder.Found</c>). The yearly
+        /// sweep (<see cref="DemographyTick(List{Pawn}, float)"/>) rolls each year's births at the year's turn and
+        /// spreads them over the year after it, so a band founded after a turn waited until the next turn for its
+        /// first roll and had no child at all in its first year, whatever its couples (release verify, Dec 18: no
+        /// birth in 61 days of a new game; the build before births were spread had three). A real band of ten
+        /// couples does not arrive childless for a year: some of its women are already with child when it settles.
+        /// So the band rolls the rest of the current year at founding, each couple's chance scaled by the share of
+        /// the year left, and its births fall in that remainder. The next turn rolls as every year does.
+        /// </summary>
+        public void RollFoundingYear(List<Pawn> founders)
+        {
+            if (founders == null) throw new ArgumentNullException(nameof(founders));
+            int now = Find.TickManager.TicksGame;
+            int left = DemographyTuning.DemographyIntervalTicks - (now % DemographyTuning.DemographyIntervalTicks);
+            if (left <= 1) return;
+            RollBirths(founders, spread: true, storesBirthFactor: 1f, windowTicks: left);
+        }
+
+        private void RollBirths(List<Pawn> population, bool spread, float storesBirthFactor = 1f, int windowTicks = DemographyTuning.DemographyIntervalTicks)
         {
             Dictionary<int, Pawn> byId = population.ToDictionary(p => p.thingIDNumber);
             List<Pawn> ordered = population.OrderBy(p => p.thingIDNumber).ToList();
@@ -392,6 +411,9 @@ namespace SimWorld.Pawns
                 if (Find.TickManager.TicksGame - family.lastBirthTick < DemographyTuning.MinBirthIntervalTicks) continue;
 
                 float chance = BirthChanceFor(a, b);
+                // A roll over part of a year (the founding year's remainder) is that share of a year's chance.
+                if (windowTicks < DemographyTuning.DemographyIntervalTicks)
+                    chance *= windowTicks / (float)DemographyTuning.DemographyIntervalTicks;
                 // Fewer children where nothing is put by (Economy.PreventiveCheck); untouched at 1.
                 if (storesBirthFactor < 1f) chance *= Math.Max(0f, storesBirthFactor);
                 if (!Rand.Chance(chance)) continue;
@@ -410,7 +432,7 @@ namespace SimWorld.Pawns
                         familyId = family.id,
                         parentIdA = a.thingIDNumber,
                         parentIdB = b.thingIDNumber,
-                        dueTick = now + Rand.Range(1, DemographyTuning.DemographyIntervalTicks),
+                        dueTick = now + Rand.Range(1, windowTicks),
                         stillborn = stillborn,
                         motherLost = motherLost,
                         parentA = a,
