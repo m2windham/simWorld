@@ -193,6 +193,8 @@ namespace SimWorld.Building
             if (StructureRenewal.IsBench(def)) return "Bench:" + def.defName;
             // Comfort lane: a household's furnishings are replaced by the next age's (HouseFurnishing).
             if (HouseFurnishing.IsFurnishing(def)) return "Furnishing";
+            // Heat lane: an open hearth is replaced by an iron stove (HearthToStove).
+            if (HomeHeat.IsHearth(def)) return "Hearth";
             return null;
         }
 

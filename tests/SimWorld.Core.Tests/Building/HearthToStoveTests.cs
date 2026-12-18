@@ -3,7 +3,6 @@ using System.Linq;
 
 using SimWorld.Building;
 using SimWorld.Defs;
-using SimWorld.Designations;
 using SimWorld.Map;
 using SimWorld.Pawns;
 using SimWorld.Research;
@@ -20,9 +19,10 @@ using CoreMap = SimWorld.Map.Map;
 namespace SimWorld.Tests.Building
 {
     /// <summary>
-    /// Heat lane: once a town can make iron stoves, the open hearths of its older houses are swapped for them, as
-    /// building work between heating seasons and a few houses at a time (<see cref="HearthToStove"/>). Before, the
-    /// stove went only to a hearth spot standing empty, so every first-age hearth burned on to the end of the arc.
+    /// Heat lane: once a town can make iron stoves, the open hearths of its older houses are replaced by them in place,
+    /// as building work and a few houses at a time, the old fire burning until the stove is in (<see cref="HearthToStove"/>).
+    /// Before, the stove went only to a hearth spot standing empty, so every first-age hearth burned on to the end of
+    /// the arc.
     /// </summary>
     [Collection("GlobalDefs")]
     public class HearthToStoveTests : ContentTestBase
@@ -89,9 +89,6 @@ namespace SimWorld.Tests.Building
 
         private static Thing? Hearth(CoreMap map, Dwelling d) => HomeHeat.HearthAt(map, d.Spots(DwellingPartKind.HearthSpot).Single());
 
-        private static bool Marked(CoreMap map, Thing t) =>
-            map.designationManager.DesignationOn(t, PlayerDesignationDefOf.Deconstruct) != null;
-
         private static void LayIron(CoreMap map, int count)
         {
             Thing stack = ThingMaker.MakeThing(Def("Iron"));
@@ -99,95 +96,112 @@ namespace SimWorld.Tests.Building
             GenSpawn.Spawn(stack, new IntVec3(2, 0, 25), map);
         }
 
-        [Fact]
-        public void Between_heating_seasons_an_old_hearth_comes_down_and_an_iron_stove_is_built_in_its_place()
+        private static Blueprint? StoveOrder(CoreMap map, Dwelling d) =>
+            AtSpot(map, d).OfType<Blueprint>().FirstOrDefault(b => ReferenceEquals(b.EntityToBuild, HeatThingDefOf.IronStove));
+
+        [Theory]
+        [InlineData(20f)]
+        [InlineData(-5f)]
+        public void An_old_hearth_burns_on_until_the_iron_stove_ordered_over_it_is_built(float todayMean)
         {
-            Town t = OldTown(1, todayMean: 20f);
+            Town t = OldTown(1, todayMean);
             Dwelling house = t.Houses[0];
             Finish("CokeSmelting");
             LayIron(t.Map, 100);
 
             Assert.Equal(1, HearthToStove.Tick(t.Settlement, t.Map));
+            Blueprint? order = StoveOrder(t.Map, house);
+            Assert.True(order != null, "a stove is planned over the old hearth");
             Thing hearth = Hearth(t.Map, house)!;
-            Assert.True(Marked(t.Map, hearth), "the open hearth is marked to come down");
-            Assert.Equal(DesignationSource.Settlement, t.Map.designationManager.DesignationOn(hearth, PlayerDesignationDefOf.Deconstruct)!.source);
+            Assert.Same(ShelterThingDefOf.Campfire, hearth.def);
+            Assert.Same(hearth, GenConstruct.ThingToReplace(order!));
 
-            // The builders take it down (the deconstruct work), and the empty spot is tended like any other.
-            hearth.Destroy();
+            // While it waits the household's fire is still the hearth, tended as before.
             SettlementClimate.Tick(t.Settlement, t.Map);
-            Blueprint? bp = AtSpot(t.Map, house).OfType<Blueprint>().FirstOrDefault();
-            Assert.True(bp != null, "the empty spot gets a blueprint");
-            Assert.Same(HeatThingDefOf.IronStove, bp!.EntityToBuild);
-            bp.ReplaceWithFrame().CompleteConstruction(NewHuman("Builder"));
-            Assert.Same(HeatThingDefOf.IronStove, Hearth(t.Map, house)!.def);
+            Assert.Same(hearth, Hearth(t.Map, house));
+            Assert.False(hearth.Destroyed);
+
+            // Built: the hearth comes down in the same moment the stove goes in.
+            order!.ReplaceWithFrame().CompleteConstruction(NewHuman("Builder"));
+            Assert.True(hearth.Destroyed);
+            Thing stove = Hearth(t.Map, house)!;
+            Assert.Same(HeatThingDefOf.IronStove, stove.def);
+            SettlementClimate.Tick(t.Settlement, t.Map);
+            Assert.Equal(SettlementClimate.HomeHeatCeiling, ((ThingWithComps)stove).GetComp<CompHeatPusherGated>()!.TendedMaxTemperature);
 
             // A stove is never swapped again.
             Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
         }
 
         [Fact]
-        public void Without_the_research_or_the_iron_the_hearth_stays()
+        public void Without_the_research_the_hearth_stays()
         {
             Town t = OldTown(1, todayMean: 20f);
-            Thing hearth = Hearth(t.Map, t.Houses[0])!;
             LayIron(t.Map, 100);
             Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
-            Assert.False(Marked(t.Map, hearth), "no stove without coke smelting");
-
-            Town poor = OldTown(1, todayMean: 20f);
-            Finish("CokeSmelting");
-            LayIron(poor.Map, 30);
-            Assert.Equal(0, HearthToStove.Tick(poor.Settlement, poor.Map));
-            Assert.False(Marked(poor.Map, Hearth(poor.Map, poor.Houses[0])!), "a house is not left fireless waiting on iron the town lacks");
+            Assert.Null(StoveOrder(t.Map, t.Houses[0]));
         }
 
+        /// <summary>A town whose iron is all spoken for still orders its stoves, and the order asks the smelters for
+        /// the iron, while the old fire burns on: on the Cold seed 12 arc no iron ever lay idle, so a stove waiting for
+        /// idle iron never came.</summary>
         [Fact]
-        public void A_house_keeps_its_fire_through_the_winter_and_is_swapped_when_it_warms()
+        public void A_stove_ordered_with_no_iron_to_hand_asks_the_smelters_for_it()
         {
-            Town t = OldTown(1, todayMean: -5f);
+            Town t = OldTown(1, todayMean: 20f);
             Finish("CokeSmelting");
-            LayIron(t.Map, 100);
-            Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
-            Assert.False(Marked(t.Map, Hearth(t.Map, t.Houses[0])!), "nobody pulls out the fire in midwinter");
+            Assert.Equal(0, SimWorld.Crafting.MaterialLadder.OnMap(t.Map, Def("Iron")));
+
+            Assert.Equal(1, HearthToStove.Tick(t.Settlement, t.Map));
+            Assert.NotNull(StoveOrder(t.Map, t.Houses[0]));
+            Dictionary<ThingDef, int> wanted = SimWorld.Crafting.MaterialLadder.ConstructionMetalWanted(t.Map);
+            Assert.True(wanted.TryGetValue(Def("Iron"), out int iron) && iron >= 60, "the stove's iron is in the smelting plan");
+            Assert.Same(ShelterThingDefOf.Campfire, Hearth(t.Map, t.Houses[0])!.def);
         }
 
         [Fact]
-        public void Only_a_few_houses_are_between_a_hearth_and_a_stove_at_once()
+        public void Only_a_few_houses_wait_on_a_stove_at_once()
         {
             Town t = OldTown(5, todayMean: 20f);
             Finish("CokeSmelting");
-            LayIron(t.Map, 60 * 5 + 10);
+            LayIron(t.Map, 400);
 
             Assert.Equal(HearthToStove.SwapsUnderWay, HearthToStove.Tick(t.Settlement, t.Map));
             Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
-            List<Thing> hearths = t.Houses.Select(h => Hearth(t.Map, h)!).ToList();
-            Assert.Equal(HearthToStove.SwapsUnderWay, hearths.Count(h => Marked(t.Map, h)));
+            List<Dwelling> ordered = t.Houses.Where(h => StoveOrder(t.Map, h) != null).ToList();
+            Assert.Equal(HearthToStove.SwapsUnderWay, ordered.Count);
 
-            // One comes down and its stove is built: the next house is taken up.
-            Thing first = hearths.First(h => Marked(t.Map, h));
-            Dwelling firstHouse = t.Houses[hearths.IndexOf(first)];
-            first.Destroy();
-            SettlementClimate.Tick(t.Settlement, t.Map);
-            Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
-            AtSpot(t.Map, firstHouse).OfType<Blueprint>().Single().ReplaceWithFrame().CompleteConstruction(NewHuman("Builder"));
+            // One stove goes in: the next house is taken up.
+            StoveOrder(t.Map, ordered[0])!.ReplaceWithFrame().CompleteConstruction(NewHuman("Builder"));
             Assert.Equal(1, HearthToStove.Tick(t.Settlement, t.Map));
+            Assert.Equal(HearthToStove.SwapsUnderWay, t.Houses.Count(h => StoveOrder(t.Map, h) != null));
         }
 
         [Fact]
-        public void A_hearth_marked_for_its_stove_is_still_marked_after_a_save_and_load()
+        public void A_house_about_to_be_pulled_down_gets_no_stove()
         {
             Town t = OldTown(1, todayMean: 20f);
             Finish("CokeSmelting");
-            LayIron(t.Map, 100);
+            t.Houses[0].beingDemolished = true;
+            Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
+        }
+
+        [Fact]
+        public void A_stove_ordered_over_a_hearth_still_replaces_it_after_a_save_and_load()
+        {
+            Town t = OldTown(1, todayMean: 20f);
+            Finish("CokeSmelting");
             Assert.Equal(1, HearthToStove.Tick(t.Settlement, t.Map));
 
             string xml = Scribe.SaveToString(t.Map, "map");
             CoreMap loaded = Scribe.Load<CoreMap>(xml, "map", out IReadOnlyList<string> errors);
             Assert.Empty(errors);
             Thing hearth = loaded.listerThings.ThingsOfDef(ShelterThingDefOf.Campfire).Single();
-            Designation? mark = loaded.designationManager.DesignationOn(hearth, PlayerDesignationDefOf.Deconstruct);
-            Assert.NotNull(mark);
-            Assert.Equal(DesignationSource.Settlement, mark!.source);
+            Blueprint order = loaded.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).OfType<Blueprint>()
+                .Single(b => ReferenceEquals(b.EntityToBuild, HeatThingDefOf.IronStove));
+            Assert.Equal(hearth.Position, order.Position);
+            Assert.Same(hearth, GenConstruct.ThingToReplace(order));
+            Assert.True(HearthToStove.StoveSiteAt(loaded, hearth.Position));
         }
     }
 }
