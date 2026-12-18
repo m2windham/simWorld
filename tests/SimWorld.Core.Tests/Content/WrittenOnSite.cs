@@ -44,6 +44,8 @@ namespace SimWorld.Tests.Content
             ["renewal-homes"] = 143,
             ["settlement-production"] = 381,
             ["sod-new-ground"] = 141,
+            ["baby-rescue-home"] = 550,
+            ["renewal2-medieval"] = 356,
             ["sod-probe-a"] = 103,
             ["sod-wild-field"] = 28,
             ["unwise-exclude-everything"] = 157,

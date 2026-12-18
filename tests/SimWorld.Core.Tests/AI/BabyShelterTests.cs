@@ -56,7 +56,8 @@ namespace SimWorld.Tests.AI
         {
             var v = new Village
             {
-                Game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20),
+                Game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20,
+                    startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed)),
             };
             v.Settlement = v.Game.World!.worldObjects.OfType<Settlement>().First();
             GodCommands.OpenSettlement(v.Settlement.tile);
