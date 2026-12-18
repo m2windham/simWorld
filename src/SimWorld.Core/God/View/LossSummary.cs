@@ -155,6 +155,22 @@ namespace SimWorld.God.View
         /// <summary>What killed them, as distinct from what they died of. See <see cref="DeathSourceLine"/>.</summary>
         public IReadOnlyList<DeathSourceLine> DeathsBySource { get; }
 
+        /// <summary>
+        /// Deaths no outside event is blamed for (<see cref="DeathLedger.Total"/> less
+        /// <see cref="DeathLedger.TotalAttributed"/>): old age, hunger, an illness or wound nothing brought, a fight
+        /// at home. <see cref="DeathsBySource"/> names only what took people; with this beside it a host's "who took
+        /// them" list can account for every death in <see cref="TotalDeaths"/> (release verify, Dec 18: three dead,
+        /// a hover that named one). What they died of is <see cref="DeathsByCause"/>.
+        /// </summary>
+        public int UnattributedDeaths => System.Math.Max(0, TotalDeaths - SumOf(DeathsBySource));
+
+        private static int SumOf(IReadOnlyList<DeathSourceLine> lines)
+        {
+            int sum = 0;
+            for (int i = 0; i < lines.Count; i++) sum += lines[i].Count;
+            return sum;
+        }
+
         /// <summary>Nutrition denied to production by every source, summed — <see cref="ResourceImpactLedger.TotalNutritionDenied"/>.</summary>
         public float TotalNutritionDenied { get; }
 
