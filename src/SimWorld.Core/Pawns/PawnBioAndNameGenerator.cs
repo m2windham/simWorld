@@ -305,6 +305,20 @@ namespace SimWorld.Pawns
             return RandomNameFromBank(Gender.None, NameSlot.Last) ?? "Nameless";
         }
 
+        /// <summary>A first name from the banks for <paramref name="gender"/> that nobody in <paramref name="taken"/> goes
+        /// by, or null after <see cref="MaxTries"/> draws (an exhausted bank): the caller then gives a byname.</summary>
+        internal static string? FreeFirstName(Gender gender, HashSet<string> taken)
+        {
+            Gender g = gender == Gender.None ? Gender.Male : gender;
+            for (int tries = 0; tries < MaxTries; tries++)
+            {
+                string? first = RandomNameFromBank(g, NameSlot.First);
+                if (first == null) return null;
+                if (!taken.Contains(first)) return first;
+            }
+            return null;
+        }
+
         private static string? RandomNameFromBank(Gender gender, NameSlot slot)
         {
             List<string> pool = DefDatabase<NameBankDef>.AllDefsListForReading

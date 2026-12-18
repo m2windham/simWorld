@@ -619,7 +619,7 @@ namespace SimWorld.Pawns
             return DemographyTuning.BaseBirthChancePerInterval * (0.5f + averageMood) * foodFactor;
         }
 
-        private Pawn DoBirth(Family family, Pawn parentA, Pawn parentB, bool stamp)
+        internal Pawn DoBirth(Family family, Pawn parentA, Pawn parentB, bool stamp)
         {
             PawnKindDef kind = parentA.kindDef ?? parentB.kindDef ?? PawnKindDefOf.Colonist;
 
@@ -696,27 +696,47 @@ namespace SimWorld.Pawns
         {
             if (!(baby.Name is NameTriple born)) return null;
             Factions.Faction? faction = baby.Faction;
-            HashSet<string> taken = faction != null
-                ? TownNames.LivingNicks(faction, baby)
-                : new HashSet<string>(StringComparer.Ordinal);
+            // Never the name of somebody living, of any people: a raider in the yard, a captive, a neighbour's chief
+            // (backlog 105). The town's own living are read in through every settlement's roster.
+            HashSet<string> living = TownNames.EveryLivingNick(baby);
+            if (faction != null) living.UnionWith(TownNames.LivingNicks(faction, baby));
+            // And, unless named for them on purpose, not the name of one of our dead the town still remembers.
+            HashSet<string> remembered = TownNames.RememberedNicks(faction, baby);
+            remembered.UnionWith(living);
 
             RememberedDead? namesake = null;
-            List<RememberedDead> candidates = NamesakesFor(baby, parentA, parentB, taken);
+            List<RememberedDead> candidates = NamesakesFor(baby, parentA, parentB, living);
             if (candidates.Count > 0 && Rand.Chance(NamedForTheDeadChance))
             {
                 namesake = candidates[Rand.Range(0, candidates.Count)];
             }
 
-            string first = namesake?.first ?? born.first;
             string last = string.IsNullOrEmpty(family.surname) ? born.last : family.surname;
-            string nick = !taken.Contains(first)
-                ? first
-                : !taken.Contains(born.nick) && born.nick != born.last ? born.nick
-                : TownNames.Byname(first, last, 0f, taken, f => faction != null ? TownNames.EldestBearerAge(faction, f) : null);
+            string first;
+            string nick;
+            Func<string, float?> eldest = f => faction != null ? TownNames.EldestBearerAge(faction, f) : null;
+            if (namesake != null)
+            {
+                first = namesake.first;
+                nick = !living.Contains(first) ? first : TownNames.Byname(first, last, 0f, living, eldest);
+            }
+            else
+            {
+                first = !remembered.Contains(born.first)
+                    ? born.first
+                    : PawnBioAndNameGenerator.FreeFirstName(baby.gender, remembered) ?? born.first;
+                nick = !remembered.Contains(first)
+                    ? first
+                    : !remembered.Contains(born.nick) && born.nick != born.last ? born.nick
+                    : TownNames.Byname(first, last, 0f, remembered, eldest);
+            }
 
             var named = new NameTriple(first, nick, last);
             NameUseChecker.AddName(named);
             baby.Name = named;
+            // Kept among the names the player's people have gone by, so a raider or a newcomer later never takes it,
+            // even after the child is dead (NameUseChecker.PlayerNicks).
+            if (faction != null && ReferenceEquals(faction, Find.FactionManager?.OfPlayer)) NameUseChecker.AddPlayerNick(nick);
             return namesake;
         }
 
