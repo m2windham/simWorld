@@ -2502,6 +2502,11 @@
           "id": "building.dwellings.hidedoor113.treelessdoor",
           "label": "Where no wood can come, a hide flap is renewed in dressed stone or spare iron (treeless doors lane). Measured: the builder run on seed 99 (treeless, hot) learned Masonry on day 170 and held 490 cut stone blocks on day 179, and every door stayed a hide flap, because the renewal waited on logs no tree could give. Real treeless towns did not keep flaps: Neolithic Orkney (Skara Brae, Barnhouse) closed doorways with stone slabs; iron doors came with cheap iron. MaterialLadder.DoorStuffToSpareFor picks the renewal stuff: wood while it can come (ObtainableStuff.WoodCanCome; waits for the logs, never sets stone beside a tree line); else the Stony blocks the town holds most of to spare, only once a wall of that stone is researched (StoneWallMaterials.WallBuiltFrom, Masonry: setting a stone door is the craft of a stone wall); else a bulk metal (commonality 1: iron, steel), the toughest, only beyond the town's own store of it (MetalStore.Target) and not while a smithy or a furnace bill wants it. Never copper or bronze: bronze doors hung on temples and palace gates, not houses. Same 1.5x-cost reserve (RenewalTuning.MaterialReserve), pacing (MaxUnderway, most worn first, re-read after each door) and respect for the player's own door as the plank door. Ages with no door but wood or hide: before Masonry (a Bronze-age study a town may learn ahead) and before iron, a treeless town keeps its flaps until timber comes by trade. Tests: TreelessDoorRenewalTests (5).",
           "done": true
+        },
+        {
+          "id": "building.dwellings.doorway",
+          "label": "A house is never planned with its door against a wall (people lane, backlog 98/106; Building.DwellingDoorway): the ground just outside an outer door must be walkable with nothing built on it and no other house planned over it, and no house is planned over a neighbour's doorway. On chaotic seed 101 a house's only door faced a wall of the map's ruin; when its last wall went up a man inside starved beside 57 stacks of food and nobody could reach him (DwellingDoorwayTests).",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
