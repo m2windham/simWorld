@@ -163,7 +163,7 @@ namespace SimWorld.AI.Group
                 // Chronicle only: the raid's account letter says they gave up (lane L3, RaidAccounts).
                 giveUp.AddPreAction(new TransitionAction_Chronicle(
                     "Raiders leaving",
-                    TransitionAction_Message.PawnsPluralCap(assaulterFaction) + " from " + assaulterFaction.name
+                    TransitionAction_Message.RaidersOf(assaulterFaction)
                     + " have given up and are leaving."));
                 graph.AddTransition(giveUp);
 
@@ -175,7 +175,7 @@ namespace SimWorld.AI.Group
                 withdraw.AddPreAction(new TransitionAction_Do(() => tookTheField = true));
                 withdraw.AddPreAction(new TransitionAction_Chronicle(
                     "Raiders leaving",
-                    TransitionAction_Message.PawnsPluralCap(assaulterFaction) + " from " + assaulterFaction.name
+                    TransitionAction_Message.RaidersOf(assaulterFaction)
                     + " have nobody left standing against them and are leaving with what they came for."));
                 graph.AddTransition(withdraw);
             }

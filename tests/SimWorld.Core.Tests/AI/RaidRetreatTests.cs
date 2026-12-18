@@ -118,6 +118,18 @@ namespace SimWorld.Tests.AI
             Assert.False(entry.isMoment);
         }
 
+        /// <summary>An outlaw band carries no proper name, so "Outlaws from outlaws are fleeing" read as a stutter
+        /// (round 4 play-style log, hands-off 99 day 34). A named people keeps "Clansfolk from Theirs".</summary>
+        [Fact]
+        public void A_people_named_for_what_they_are_is_not_named_twice()
+        {
+            FactionDef outlawDef = DefDatabase<FactionDef>.GetNamed("Outlaws");
+            var outlaws = new Faction(outlawDef, outlawDef.label!, "F_Outlaws");
+            Assert.Equal("The outlaws", TransitionAction_Message.RaidersOf(outlaws));
+            var (_, theirs) = HostilePair();
+            Assert.Equal("Clansfolk from Theirs", TransitionAction_Message.RaidersOf(theirs));
+        }
+
         [Fact]
         public void A_raider_who_walks_away_is_not_a_casualty()
         {
