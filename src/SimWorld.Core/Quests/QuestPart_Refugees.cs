@@ -199,7 +199,13 @@ namespace SimWorld.Quests
             string text = "room and food for " + People(r.count) + ", for good";
             int now = DaysOfFood(town, 0);
             int then = DaysOfFood(town, r.count);
-            if (now >= 0 && then >= 0)
+            // Bare stores are said as bare, not as "0 days now and 0 days with them" (round 4 review, handsoff-99 d11):
+            // a town with nothing put by feeds newcomers from each day's gathering, as it feeds its own.
+            if (now == 0 && then == 0)
+            {
+                text += "; " + PlaceLabel(town) + " has no food put by, so they would eat from each day's gathering";
+            }
+            else if (now >= 0 && then >= 0)
             {
                 text += "; " + PlaceLabel(town) + "'s stores feed its people for " + Days(now)
                     + " now, and would feed everyone for " + Days(then) + " with them";

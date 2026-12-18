@@ -104,6 +104,17 @@ namespace SimWorld.Tests.Quests
         }
 
         [Fact]
+        public void A_town_with_bare_stores_is_told_its_stores_are_bare_not_zero_days_twice()
+        {
+            Town(6, 0);
+            Quest quest = Generate();
+            string offer = QuestOfferText.For(quest);
+
+            Assert.Contains("has no food put by", offer);
+            Assert.DoesNotContain("for 0 days", offer);
+        }
+
+        [Fact]
         public void The_same_offer_brings_people_of_the_same_ages()
         {
             (_, Settlement first) = Town(4, 30);
