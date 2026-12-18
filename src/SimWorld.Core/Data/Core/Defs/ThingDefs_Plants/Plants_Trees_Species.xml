@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The trees of every biome (RimWorld: the trees of Plants_Wild_Temperate, _Cold, _Arid and _Tropical, each placed by
+    the biome wildPlants that names it). Its own file, additively; the poplar, the first tree, stays in
+    Plants_Trees.xml. See Building.TreeSpecies for how a map picks among them.
+
+    WHY. Every map grew one tree, the poplar, everywhere, so every world looked the same (the engagement study scored
+    Boredom lowest and named the sameness), and the art lane could not model more trees until the core had them.
+
+    WHERE (wildBiomes, RimWorld's PlantBiomeRecord, kept on the plant's side so no biome file is edited). Commonality
+    is relative within a biome. The assignments follow where each tree grows in life, named per tree below. The
+    numbers are this port's own; only the ratios within a biome matter, pinned by TreeSpeciesTests as which trees grow
+    where and which a town plants, never as literals.
+
+    GROWTH AND WOOD. RimWorld's per-species growDays and yields could not be sourced in this sandbox, so each tree is
+    set relative to the poplar (RimWorld's wiki: 15.05 days, 27 wood) by its real rotation age (years from planting
+    to cutting) and its trunk: a slow hardwood grows longer and gives more wood, a pioneer grows fast and gives less,
+    a small twisted tree gives little. TreeSpeciesTests pins the order (bamboo and trumpet tree fastest, oak and
+    dragon tree slowest; oak and teak most wood, olive and bamboo least), not the figures.
+
+    All trees yield the same wood (WoodLog), as in RimWorld. All share the poplar's sowing rule (Plants 6, 70%
+    fertility), so MapGen.TreeTuning.MinFertility still says where any tree can root.
+  -->
+
+  <ThingDef Name="BaseWildTree" Abstract="True">
+    <category>Plant</category>
+    <thingClass>SimWorld.Building.Plant</thingClass>
+    <tickerType>Long</tickerType>
+    <passability>PassThroughOnly</passability>
+    <pathCost>42</pathCost>
+    <fillPercent>0.25</fillPercent>
+    <useHitPoints>true</useHitPoints>
+    <destroyable>true</destroyable>
+    <selectable>true</selectable>
+    <statBases>
+      <MaxHitPoints>200</MaxHitPoints>
+      <Flammability>0.8</Flammability>
+    </statBases>
+    <plant>
+      <harvestedThingDef>WoodLog</harvestedThingDef>
+      <harvestMinGrowth>0.4</harvestMinGrowth>
+      <harvestTag>Wood</harvestTag>
+      <interferesWithRoof>true</interferesWithRoof>
+      <sowTags>
+        <li>Ground</li>
+      </sowTags>
+      <sowMinSkill>6</sowMinSkill>
+      <sowMinFertility>0.7</sowMinFertility>
+    </plant>
+  </ThingDef>
+
+  <!-- The temperate forest's climax tree. Slowest of the temperate woods (oak is cut on 80-150 year rotations against poplar's 15-25), and the densest, so a felled oak gives more wood than a poplar. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeOak</defName>
+    <label>oak tree</label>
+    <description>A broad, slow-growing tree with deeply furrowed bark. Its wood is heavy, hard and burns long.</description>
+    <plant>
+      <growDays>32</growDays>
+      <harvestYield>32</harvestYield>
+      <wildBiomes>
+        <li><biome>TemperateForest</biome><commonality>1.0</commonality></li>
+        <li><biome>TemperateSwamp</biome><commonality>0.3</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Sugar and red maple share the eastern temperate forest with oak; red maple also stands in swamps. Grows faster than oak, slower than poplar. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeMaple</defName>
+    <label>maple tree</label>
+    <description>A tall broadleaf tree with smooth grey bark. Its wood is hard and close-grained.</description>
+    <plant>
+      <growDays>25</growDays>
+      <harvestYield>28</harvestYield>
+      <wildBiomes>
+        <li><biome>TemperateForest</biome><commonality>0.8</commonality></li>
+        <li><biome>TemperateSwamp</biome><commonality>0.4</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- The pioneer of cleared ground from the temperate forest to the tree line: downy and mountain birch are the last trees before open tundra. Fast-growing, short-lived and slender, so a quick but small harvest. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeBirch</defName>
+    <label>birch tree</label>
+    <description>A slender tree with white, papery bark. Quick to take cleared ground, and good firewood.</description>
+    <plant>
+      <growDays>17</growDays>
+      <harvestYield>22</harvestYield>
+      <wildBiomes>
+        <li><biome>TemperateForest</biome><commonality>0.6</commonality></li>
+        <li><biome>BorealForest</biome><commonality>0.7</commonality></li>
+        <li><biome>ColdBog</biome><commonality>0.6</commonality></li>
+        <li><biome>Tundra</biome><commonality>1.0</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Willows grow on riverbanks and in wetlands, fast (coppiced willow is cut every 3 years), with light, soft wood. Five times as likely on a bank as away from water. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeWillow</defName>
+    <label>willow tree</label>
+    <description>A soft-wooded tree with long trailing branches that grows wherever its roots find water.</description>
+    <plant>
+      <growDays>13</growDays>
+      <harvestYield>20</harvestYield>
+      <wildWatersideFactor>5.0</wildWatersideFactor>
+      <wildBiomes>
+        <li><biome>TemperateSwamp</biome><commonality>1.0</commonality></li>
+        <li><biome>ColdBog</biome><commonality>0.5</commonality></li>
+        <li><biome>TemperateForest</biome><commonality>0.15</commonality></li>
+        <li><biome>BorealForest</biome><commonality>0.1</commonality></li>
+        <li><biome>Tundra</biome><commonality>0.2</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Scots and lodgepole pine make up much of the boreal forest; Aleppo pine grows in dry warm hills. Plantation pine is cut at 25-40 years, so slower than poplar; tall straight trunks give much wood. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreePine</defName>
+    <label>pine tree</label>
+    <description>A tall evergreen with long needles and resinous wood. Straight-trunked and quick to burn.</description>
+    <plant>
+      <growDays>22</growDays>
+      <harvestYield>30</harvestYield>
+      <wildBiomes>
+        <li><biome>BorealForest</biome><commonality>1.0</commonality></li>
+        <li><biome>ColdBog</biome><commonality>0.4</commonality></li>
+        <li><biome>Tundra</biome><commonality>0.2</commonality></li>
+        <li><biome>TemperateForest</biome><commonality>0.25</commonality></li>
+        <li><biome>AridShrubland</biome><commonality>0.2</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Norway and black spruce are the commonest trees of the taiga, black spruce also in its bogs. Slow in the cold; tall and straight like pine. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeSpruce</defName>
+    <label>spruce tree</label>
+    <description>A dark, narrow evergreen with short needles. It thrives in long cold winters.</description>
+    <plant>
+      <growDays>26</growDays>
+      <harvestYield>30</harvestYield>
+      <wildBiomes>
+        <li><biome>BorealForest</biome><commonality>1.0</commonality></li>
+        <li><biome>ColdBog</biome><commonality>0.8</commonality></li>
+        <li><biome>Tundra</biome><commonality>0.5</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Two real trees share the name: the Mediterranean cypress of dry warm hills and the bald cypress of southern swamps. Moderately slow, narrow, so less wood than a broad tree. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeCypress</defName>
+    <label>cypress tree</label>
+    <description>A tall, narrow evergreen with scale-like leaves and fragrant, rot-resistant wood.</description>
+    <plant>
+      <growDays>25</growDays>
+      <harvestYield>22</harvestYield>
+      <wildBiomes>
+        <li><biome>AridShrubland</biome><commonality>0.6</commonality></li>
+        <li><biome>TemperateSwamp</biome><commonality>0.5</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- The olive is the tree of dry warm Mediterranean land. It grows slowly and stays small and twisted, so it gives the least wood of any tree here. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeOlive</defName>
+    <label>olive tree</label>
+    <description>A gnarled, silver-leaved tree of dry warm hills. Slow to grow, and its twisted trunk gives little wood.</description>
+    <plant>
+      <growDays>28</growDays>
+      <harvestYield>14</harvestYield>
+      <wildBiomes>
+        <li><biome>AridShrubland</biome><commonality>0.7</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Acacias are the trees of savanna and the dry tropics (the Sahel's woodlots are acacia). Fast for a dry-land tree, but small, so a modest harvest. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeAcacia</defName>
+    <label>acacia tree</label>
+    <description>A flat-topped, thorny tree of dry country. Its roots reach deep, and its wood is hard and burns hot.</description>
+    <plant>
+      <growDays>14</growDays>
+      <harvestYield>18</harvestYield>
+      <wildBiomes>
+        <li><biome>AridShrubland</biome><commonality>1.0</commonality></li>
+        <li><biome>Desert</biome><commonality>0.7</commonality></li>
+        <li><biome>ExtremeDesert</biome><commonality>0.2</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- The dragon tree of the Canary Islands and Socotra grows in dry hot country and is famously slow (it branches only after a decade or more). Slowest tree here. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeDrago</defName>
+    <label>dragon tree</label>
+    <description>A strange umbrella-shaped tree with a thick trunk and a crown of stiff leaves. It grows very slowly.</description>
+    <plant>
+      <growDays>35</growDays>
+      <harvestYield>18</harvestYield>
+      <wildBiomes>
+        <li><biome>AridShrubland</biome><commonality>0.2</commonality></li>
+        <li><biome>Desert</biome><commonality>0.3</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Date palms mark desert oases, coconut and oil palms tropical coasts and swamps. Palm trunks are fibrous and make poor timber, so a small harvest. Three times as likely beside water. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreePalm</defName>
+    <label>palm tree</label>
+    <description>A tall tree with a bare trunk and a crown of fronds. It grows where water lies near the surface.</description>
+    <plant>
+      <growDays>20</growDays>
+      <harvestYield>16</harvestYield>
+      <wildWatersideFactor>3.0</wildWatersideFactor>
+      <wildBiomes>
+        <li><biome>ExtremeDesert</biome><commonality>1.0</commonality></li>
+        <li><biome>Desert</biome><commonality>0.6</commonality></li>
+        <li><biome>TropicalSwamp</biome><commonality>0.8</commonality></li>
+        <li><biome>TropicalRainforest</biome><commonality>0.4</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Cecropia is the rainforest's pioneer: it fills every gap a fallen tree leaves within a few years. The fastest broad tree here, with light soft wood. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeCecropia</defName>
+    <label>trumpet tree</label>
+    <description>A fast-growing tropical tree with hollow stems and huge hand-shaped leaves. Its wood is light and soft.</description>
+    <plant>
+      <growDays>10</growDays>
+      <harvestYield>18</harvestYield>
+      <wildBiomes>
+        <li><biome>TropicalRainforest</biome><commonality>1.0</commonality></li>
+        <li><biome>TropicalSwamp</biome><commonality>0.6</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Teak is the tropics' great timber tree; plantation teak is cut at 20-25 years, so slower than the pioneers, with heavy wood in quantity. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeTeak</defName>
+    <label>teak tree</label>
+    <description>A tall tropical hardwood with large leaves. Its wood is strong, heavy and does not rot.</description>
+    <plant>
+      <growDays>25</growDays>
+      <harvestYield>32</harvestYield>
+      <wildBiomes>
+        <li><biome>TropicalRainforest</biome><commonality>0.6</commonality></li>
+        <li><biome>TropicalSwamp</biome><commonality>0.2</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+  <!-- Bamboo culms reach full height in a few months and are cut at 3-5 years, by far the fastest wood here, but each stem gives little. Likes wet ground. -->
+  <ThingDef ParentName="BaseWildTree">
+    <defName>Plant_TreeBamboo</defName>
+    <label>bamboo</label>
+    <description>A giant grass that grows tall, jointed stems in dense clumps. Cut stems are back within a season or two.</description>
+    <plant>
+      <growDays>6</growDays>
+      <harvestYield>9</harvestYield>
+      <wildWatersideFactor>1.5</wildWatersideFactor>
+      <wildBiomes>
+        <li><biome>TropicalRainforest</biome><commonality>0.5</commonality></li>
+        <li><biome>TropicalSwamp</biome><commonality>0.6</commonality></li>
+      </wildBiomes>
+    </plant>
+  </ThingDef>
+
+</Defs>

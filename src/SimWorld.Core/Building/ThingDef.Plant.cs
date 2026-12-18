@@ -8,7 +8,7 @@ namespace SimWorld.Defs
     /// exposure/visual size. A <see cref="Building.Zone_Growing"/> names a plant def directly; <see cref="sowTags"/>
     /// only says whether a plant may be sown at all.
     /// </summary>
-    public class PlantProperties
+    public partial class PlantProperties
     {
         /// <summary>Real days (<see cref="Sim.GenDate.TicksPerDay"/> each) to grow from freshly sown to fully
         /// mature at a growth-rate factor of exactly 1 (perfect fertility × light × temperature). RimWorld's
