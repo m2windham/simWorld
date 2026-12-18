@@ -384,7 +384,7 @@ namespace SimWorld.Tests.Director
             Assert.DoesNotContain(lord, pose.Map.lordManager.lords);
             WriteAccounts();
             Letter account = Assert.IsAssignableFrom<Letter>(Account());
-            Assert.Contains("They fell on " + woodcutter.Label, account.text, StringComparison.Ordinal);
+            Assert.Contains("They caught " + woodcutter.Label, account.text, StringComparison.Ordinal);
             Assert.Contains("out beyond the houses.", account.text, StringComparison.Ordinal);
         }
 

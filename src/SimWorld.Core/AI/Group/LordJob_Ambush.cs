@@ -116,9 +116,11 @@ namespace SimWorld.AI.Group
                 return lord.numPawnsLostViolently > 0
                     ? "They lay in wait for anyone working out alone and caught nobody."
                     : "They lay in wait for anyone working out alone, caught nobody, and slipped away.";
+            // "Caught", not "fell on": the account says "one of them fell" for a death a sentence earlier, and "they fell
+            // on Petra" beside "we lost nobody" read as Petra killed (round 4, builder seed 101 day 23).
             string names = JoinNames(caught);
-            if (caughtOutside == caught.Count) return "They fell on " + names + " out beyond the houses.";
-            return "They fell on " + names + ".";
+            if (caughtOutside == caught.Count) return "They caught " + names + " out beyond the houses.";
+            return "They caught " + names + " on their own.";
         }
 
         public override void ExposeData()
