@@ -178,6 +178,13 @@ namespace SimWorld.Pawns
             // from; letters here name a person by one word, so the one word has to be theirs among the living. The
             // dead are not held to it, so a large world does not run the name bank dry.
             if (living != null) living.UnionWith(OtherPeoplesNicks(faction!, player, pawn));
+            // Nor is anyone who is or meets the town called by a surname a household of the town already carries
+            // (round 4 blind review, handsoff-99: a wanderer called Meadowsweet joined a town with a Meadowsweet
+            // household, wed, and "the Meadowsweet household is founded" a second time). A village tells its
+            // families apart by surname, so a man known only as Meadowsweet reads as one of them.
+            Factions.Faction? town = Find.FactionManager?.OfPlayer;
+            if (living != null && town != null && (player != null || ReferenceEquals(faction, town)))
+                living.UnionWith(TownSurnames(town, pawn));
             bool Taken(string nick) => living != null ? living.Contains(nick)
                 : NameUseChecker.NickIsUsed(nick) || (player != null && NameUseChecker.PlayerNickIsUsed(nick));
 
@@ -241,6 +248,17 @@ namespace SimWorld.Pawns
                 Factions.Faction f = all[i];
                 if (f == null || ReferenceEquals(f, own) || ReferenceEquals(f, player) || f.def == null || f.def.hidden) continue;
                 foreach (string nick in TownNames.LivingNicks(f, pawn)) yield return nick;
+            }
+        }
+
+        /// <summary>The surnames the living of the player's people carry, <paramref name="pawn"/>'s own record left
+        /// out.</summary>
+        private static IEnumerable<string> TownSurnames(Factions.Faction town, Pawn pawn)
+        {
+            foreach (Pawn p in TownNames.LivingMembers(town))
+            {
+                if (ReferenceEquals(p, pawn) || !(p.Name is NameTriple t) || string.IsNullOrEmpty(t.last)) continue;
+                yield return t.last;
             }
         }
 
