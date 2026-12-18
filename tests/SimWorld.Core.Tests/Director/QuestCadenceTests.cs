@@ -67,5 +67,15 @@ namespace SimWorld.Tests.Director
             Assert.True(QuestCycle("Cassandra_Classic").minDaysPassed >= 3f);
             Assert.True(QuestCycle("Phoebe_Chillax").minDaysPassed >= 3f);
         }
+
+        [Fact]
+        public void A_lost_caravan_is_not_most_of_the_offers()
+        {
+            // With an offer cycle every two to three weeks, the search party's own spacing has to be longer than a
+            // cycle or it becomes nearly every offer (round 4 fix check, trader 99: five of seven offers in 108 days).
+            SimWorld.Quests.QuestScriptDef search = DefDatabase<SimWorld.Quests.QuestScriptDef>.GetNamed("Quest_SearchParty");
+            Assert.InRange(search.minRefireDays, 20f, 60f);
+            Assert.True(search.declinedRefireDays >= search.minRefireDays, "a refusal keeps it away at least as long");
+        }
     }
 }

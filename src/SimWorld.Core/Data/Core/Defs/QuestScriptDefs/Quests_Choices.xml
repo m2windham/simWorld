@@ -24,9 +24,12 @@
     <rootSelectionWeight>1.0</rootSelectionWeight>
     <rootMinPoints>0</rootMinPoints>
     <rootMaxPoints>99999</rootMaxPoints>
-    <minRefireDays>10</minRefireDays>
+    <!-- UNSOURCED, SimWorld's own: about twice a year (a year is 60 days). With the quest offer cycle (Storytellers.xml)
+         rolling every two to three weeks, a 10-day spacing made this most offers: five lost caravans in 108 days on
+         the trader seed 99 check. Real towns heard of a lost party now and then, not monthly. -->
+    <minRefireDays>30</minRefireDays>
     <expireDaysRange>1~3</expireDaysRange>
-    <declinedRefireDays>15</declinedRefireDays>
+    <declinedRefireDays>40</declinedRefireDays>
     <autoAccept>false</autoAccept>
     <root Class="SimWorld.Quests.QuestNode_SearchParty">
       <countRange>2~4</countRange>
