@@ -56,6 +56,7 @@ namespace SimWorld.Director
         public const string FoundingLabel = "The first council";
         public const string CaravanLabel = "Traders have come";
         public const string WoundLabel = "A wound has gone bad";
+        public const string WoundMendedLabel = "A bad wound has mended";
         public const string UnhousedLabel = "Most of the band sleeps in the open";
         public const string EdictLabel = "An edict has run its course";
 
@@ -69,6 +70,13 @@ namespace SimWorld.Director
         private bool woundDone;
         private bool unhousedDone;
         private bool edictDone;
+
+        /// <summary>The person the wound lesson warned about, while the infection runs; null once it is settled. A
+        /// letter that says "kills within a few days" and is never followed told the player nothing of how it ended
+        /// (round 4, rusher seed 101: Quarrymore, day 27). A death has its own letter, so only a mending is told here.</summary>
+        private Pawn? woundPatient;
+        private string woundPart = string.Empty;
+        private bool woundWasTended;
 
         /// <summary>The tick of the last chronicle line read for a lapsed edict.</summary>
         private int edictCursorTick = -1;
@@ -88,6 +96,7 @@ namespace SimWorld.Director
             if (!foundingDone) TryFounding(civ, now);
             if (!caravanDone) TryCaravan(civ);
             if (!woundDone) TryWound(civ);
+            if (woundPatient != null) FollowWound();
             if (!unhousedDone) TryUnhoused(civ, now);
             if (!edictDone) TryEdict();
         }
@@ -236,11 +245,43 @@ namespace SimWorld.Director
                     {
                         if (hediff.def != infection || hediff.IsTended || hediff.Severity < WoundLessonSeverity) continue;
                         woundDone = true;
+                        woundPatient = pawn;
+                        woundPart = hediff.Part?.Label ?? string.Empty;
+                        woundWasTended = false;
                         Find.LetterStack.ReceiveLetter(WoundLabel, WoundText(pawn, hediff, settlement), LetterDefOf.NegativeEvent);
                         return;
                     }
                 }
             }
+        }
+
+        /// <summary>Watches the infection the wound lesson warned about until it ends. A death is told by its own letter
+        /// ("has died of infection"); a mending is told here, once, with whether anyone dressed it.</summary>
+        private void FollowWound()
+        {
+            Pawn patient = woundPatient!;
+            if (patient.Dead || patient.health?.hediffSet == null) { woundPatient = null; return; }
+            HediffDef? infection = HediffDefOf.WoundInfection;
+            bool stillInfected = false;
+            foreach (Hediff hediff in patient.health.hediffSet.hediffs)
+            {
+                if (hediff.def != infection) continue;
+                stillInfected = true;
+                if (hediff.IsTended) woundWasTended = true;
+            }
+            if (stillInfected) return;
+            Find.LetterStack.ReceiveLetter(WoundMendedLabel, MendedText(patient.Label, woundPart, woundWasTended), LetterDefOf.PositiveEvent);
+            woundPatient = null;
+        }
+
+        /// <summary>"Quarrymore's left leg has mended: the infection is gone. Someone dressed it in time."</summary>
+        internal static string MendedText(string patient, string part, bool tended)
+        {
+            string what = part.Length > 0 ? patient + "'s " + part : patient + "'s wound";
+            return what + " has mended: the infection is gone. "
+                + (tended
+                    ? "Someone cleaned and dressed it in time."
+                    : "Nobody dressed it; " + patient + " came through on their own, as some do and many do not.");
         }
 
         public static string WoundText(Pawn patient, Hediff infection, World.Settlement settlement)
@@ -393,6 +434,10 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref unhousedDone, "unhousedDone");
             Scribe_Values.Look(ref edictDone, "edictDone");
             Scribe_Values.Look(ref edictCursorTick, "edictCursorTick", -1);
+            if (Scribe.mode == LoadSaveMode.Saving && woundPatient != null && woundPatient.Dead) woundPatient = null;
+            Scribe_References.Look(ref woundPatient, "woundPatient");
+            Scribe_Values.Look(ref woundPart, "woundPart", string.Empty);
+            Scribe_Values.Look(ref woundWasTended, "woundWasTended");
             if (Scribe.mode == LoadSaveMode.LoadingVars && version < CurrentVersion)
             {
                 foundingDone = caravanDone = woundDone = unhousedDone = edictDone = true;
