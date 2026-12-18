@@ -258,7 +258,7 @@ namespace SimWorld.Director
             {
                 foreach (Pawn p in settlement.Citizens)
                 {
-                    if (p.Dead || p == patient || p.workSettings == null) continue;
+                    if (!CanTend(p, patient, doctor)) continue;
                     int priority = p.workSettings.GetPriority(doctor);
                     if (priority > 0) doctorsAtAll++;
                     if (priority == 1) doctorsFirst++;
@@ -277,6 +277,14 @@ namespace SimWorld.Director
             sb.Append(" Setting someone to put ").Append(work).Append(" first is how the sick get seen to.");
             return sb.ToString();
         }
+
+        /// <summary>Whether <paramref name="p"/> could tend the wound at all: alive, up, past babyhood, and not barred
+        /// from the work. The count once took in babies and the bedridden (round 4, builder seed 99 day 281: "46 people
+        /// do doctoring" in a town with infants in it), which told the player the town had more hands than it did.</summary>
+        internal static bool CanTend(Pawn p, Pawn patient, WorkTypeDef doctor) =>
+            !p.Dead && p != patient && p.workSettings != null && p.workSettings.EverWork && !p.Downed
+            && p.ageTracker?.CurLifeStage?.developmentalStage != DevelopmentalStage.Baby
+            && !p.WorkTypeIsDisabled(doctor);
 
         private static int MedicineOnHand(World.Settlement settlement)
         {
