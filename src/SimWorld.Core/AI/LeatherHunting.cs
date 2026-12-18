@@ -47,8 +47,53 @@ namespace SimWorld.AI
         public static bool WantsLeather(Settlement? settlement, Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
-            int wanted = LeatherWanted(map);
+            int wanted = LeatherWanted(map) + BeddingWanted(map);
             return wanted > 0 && LeatherHeld(settlement, map) < wanted;
+        }
+
+        /// <summary>
+        /// Hides the beds of the town's pit houses still wait for: every bed site (blueprint or frame) in an
+        /// earth-banked house (<see cref="Building.HideBedding.IsEarthBanked"/>) that is planned in wood while no wood
+        /// can come to it (<see cref="ObtainableStuff.WoodCanCome"/>), a bed's worth of hides each. Zero on a map
+        /// where the wood can come, so a wooded town hunts for its larder and its tailor as before.
+        /// <para/>
+        /// <b>Why</b> (round 4 engagement review, seed 99). A pit house's beds are hides on its earthen bench
+        /// (<see cref="Building.HideBedding"/>), but nothing ever went out for the hides: the hunting gate read the
+        /// larder and the tailor's bills only. Round 3's towns bedded down in the hides of the maddened packs that
+        /// came every month; once packs came a season apart (backlog 117) the hands-off town on seed 99 had dug its
+        /// pit houses by day 60 and still slept 2 of 27 under its own roof on day 180, every bed a blueprint for logs
+        /// the treeless land never gave. A band on open steppe or tundra hunts for its bedding and its coverings as
+        /// much as for meat; the plains peoples' winter hunt was for robes. Bounded by the beds waiting, so the hunt
+        /// stops once they can be laid.
+        /// </summary>
+        public static int BeddingWanted(Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            ThingDef bed = Building.ConstructionThingDefOf.Bed;
+            ThingDef hides = Building.BeddingDefOf.Leather_Plain;
+            int perBed = bed.CostListCountFor(hides, hides);
+            if (perBed <= 0) return 0;
+            int beds = 0;
+            IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);
+            for (int i = 0; i < blueprints.Count; i++)
+            {
+                if (blueprints[i] is Building.Blueprint bp && WaitsOnWoodInAPitHouse(map, bp, bp.EntityToBuild, bp.stuffToUse)) beds++;
+            }
+            IReadOnlyList<Thing> frames = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame);
+            for (int i = 0; i < frames.Count; i++)
+            {
+                if (frames[i] is Building.Frame frame && WaitsOnWoodInAPitHouse(map, frame, frame.EntityToBuild, frame.Stuff)) beds++;
+            }
+            if (beds == 0 || ObtainableStuff.WoodCanCome(map, bed)) return 0;
+            return beds * perBed;
+        }
+
+        private static bool WaitsOnWoodInAPitHouse(Map.Map map, Thing site, ThingDef entity, ThingDef? stuff)
+        {
+            if (!ReferenceEquals(entity, Building.ConstructionThingDefOf.Bed)) return false;
+            if (!ReferenceEquals(stuff, StuffDefOf.WoodLog)) return false;
+            Building.Dwelling? dwelling = Building.DwellingUtility.DwellingAt(map, site.Position);
+            return dwelling != null && Building.HideBedding.IsEarthBanked(dwelling);
         }
 
         /// <summary>
