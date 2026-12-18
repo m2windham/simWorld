@@ -68,15 +68,16 @@
            only from the random draw above, 5 parts in 80 of a roll that fires about every 3 days, and a peaceful
            town could go 600 days with three of them: seed 99 played as a trader saw two choices in ten years.
            Real towns were asked things all the time: take in people driven from their land, send men to look for
-           a lost caravan, pay or refuse a stronger neighbour. This cycle adds about one offer every twenty days;
+           a lost caravan, pay or refuse a stronger neighbour. This cycle adds about one offer every three weeks (an
+           on-phase rolls one about two times in three, and a draw with nothing able to run offers nothing);
            each script's own minRefireDays still spaces the kinds apart, and a script that cannot run (no rival to
            demand tribute, omens after the scientific method) drops out of the draw by itself.
            UNSOURCED: RimWorld also gives quests a cycle of their own, but its numbers were not found; onDays 6,
-           offDays 14 and minSpacingDays 3 are chosen for the cadence above and pinned by QuestCadenceTests as a band. -->
+           offDays 9 and minSpacingDays 3 are chosen for the cadence above and pinned by QuestCadenceTests as a band. -->
       <li Class="SimWorld.Director.StorytellerCompProperties_OnOffCycle">
         <category>GiveQuest</category>
         <onDays>6</onDays>
-        <offDays>14</offDays>
+        <offDays>9</offDays>
         <minDaysPassed>5</minDaysPassed>
         <minSpacingDays>3</minSpacingDays>
         <numIncidentsRange>1~1</numIncidentsRange>
@@ -135,7 +136,7 @@
       <li Class="SimWorld.Director.StorytellerCompProperties_OnOffCycle">
         <category>GiveQuest</category>
         <onDays>6</onDays>
-        <offDays>19</offDays>
+        <offDays>12</offDays>
         <minDaysPassed>5</minDaysPassed>
         <minSpacingDays>3</minSpacingDays>
         <numIncidentsRange>1~1</numIncidentsRange>
