@@ -77,27 +77,26 @@ namespace SimWorld.Tests.MindState
         // ---- a blood frenzy ----
 
         [Fact]
-        public void A_blood_frenzy_attacks_the_nearest_person_and_everyone_may_defend_against_it()
+        public void A_blood_frenzy_lays_into_the_nearest_grown_person_with_bare_hands_and_turns_nobody_hostile()
         {
             CoreMap map = NewMap();
             Faction ours = Ours();
             Pawn frenzied = Spawn(map, 5, 5, ours, "Frenzied");
-            Pawn near = Spawn(map, 7, 5, ours, "Near");
+            Pawn child = Spawn(map, 6, 5, ours, "Child");
+            child.ageTracker.DebugSetAge(8f);
+            Pawn near = Spawn(map, 8, 5, ours, "Near");
             Pawn far = Spawn(map, 18, 18, ours, "Far");
-            Assert.False(AttackTargetsUtility.HostileTo(near, frenzied));
 
             Assert.True(Start(frenzied, "Berserk"));
-            RunTicks(5, frenzied, near, far);
+            RunTicks(5, frenzied, child, near, far);
 
-            Assert.Equal(CombatAIDefOf.AttackMelee, frenzied.jobs.curJob?.def);
+            // Fists, at the nearest grown person; a child beside them is passed over.
+            Assert.Equal(ViolentBreakJobDefOf.Brawl, frenzied.jobs.curJob?.def);
             Assert.Same(near, frenzied.jobs.curJob!.GetTarget(TargetIndex.A).Thing);
-            // Fair game to everyone while it lasts, so the town can stop them; not a feud between the rest.
-            Assert.True(AttackTargetsUtility.HostileTo(near, frenzied));
-            Assert.True(AttackTargetsUtility.HostileTo(far, frenzied));
-            Assert.False(AttackTargetsUtility.HostileTo(near, far));
-
-            frenzied.mindState.mentalStateHandler.CurState!.RecoverFromState();
+            // A brawl the neighbours break up, not an enemy to shoot (round 5, militarist seed 99: 101 dead).
             Assert.False(AttackTargetsUtility.HostileTo(near, frenzied));
+            Assert.False(AttackTargetsUtility.HostileTo(far, frenzied));
+            Assert.False(AttackTargetsUtility.HostileTo(frenzied, near));
         }
 
         [Fact]
@@ -139,17 +138,50 @@ namespace SimWorld.Tests.MindState
             Assert.Contains(rival.Label, letter.text);
 
             RunTicks(5, angry, child, rival, bystander);
-            Assert.Equal(CombatAIDefOf.AttackMelee, angry.jobs.curJob?.def);
+            Assert.Equal(ViolentBreakJobDefOf.Brawl, angry.jobs.curJob?.def);
             Assert.Same(rival, angry.jobs.curJob!.GetTarget(TargetIndex.A).Thing);
-            // The one they are after can fight back; nobody else is drawn in.
-            Assert.True(AttackTargetsUtility.HostileTo(rival, angry));
+            // Bare hands, and nobody is turned into an enemy, the one they are after included.
+            Assert.False(AttackTargetsUtility.HostileTo(rival, angry));
             Assert.False(AttackTargetsUtility.HostileTo(bystander, angry));
-
-            grudge.RecoverFromState();
             Assert.Null(angry.mindState.angryAt);
         }
 
+        [Fact]
+        public void A_brawl_never_takes_up_the_knife_the_person_carries()
+        {
+            CoreMap map = NewMap();
+            Faction ours = Ours();
+            Pawn frenzied = Spawn(map, 5, 5, ours, "Frenzied");
+            Pawn victim = Spawn(map, 6, 5, ours, "Victim");
+            ThingDef? knife = DefDatabase<ThingDef>.GetNamedSilentFail("MeleeWeapon_Knife");
+            if (knife != null) frenzied.equipment?.AddEquipment((SimWorld.Things.ThingWithComps)ThingMaker.MakeThing(knife));
+
+            Assert.True(Start(frenzied, "Berserk"));
+            for (int i = 0; i < 6000 && !victim.Downed && !victim.Dead; i++) RunTicks(1, frenzied, victim);
+
+            // Fists bruise and can knock a grown person down; they do not cut.
+            Assert.False(victim.Dead);
+            Assert.DoesNotContain(victim.health.hediffSet.hediffs, h => h.def.defName == "Cut" || h.def.defName == "Stab");
+        }
+
         // ---- a fire-setting frenzy ----
+
+        [Fact]
+        public void A_fire_setter_passes_over_what_stands_under_a_roof()
+        {
+            CoreMap map = NewMap();
+            Faction ours = Ours();
+            Pawn setter = Spawn(map, 5, 5, ours, "Setter");
+            var at = new IntVec3(9, 0, 5);
+            Thing wall = GenSpawn.Spawn(ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Wall")), at, map);
+            map.roofGrid.SetRoof(at, DefDatabase<SimWorld.Map.RoofDef>.AllDefsListForReading.First());
+
+            Assert.True(Start(setter, "FireStartingSpree"));
+            for (int i = 0; i < 2000; i++) RunTicks(1, setter);
+
+            Assert.Empty(FireUtility.AllFires(map));
+            Assert.True(wall.Spawned);
+        }
 
         [Fact]
         public void A_fire_setting_frenzy_sets_a_fire_on_something_built()

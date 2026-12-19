@@ -36,9 +36,6 @@ namespace SimWorld.MindState
         {
         }
 
-        /// <summary>The tick this state lapses at the latest; the deadline any hostility it sets carries, so a state
-        /// cleared without <see cref="MentalState.PostEnd"/> (a death) leaves nothing behind for long.</summary>
-        protected int LatestEndTick => Find.TickManager.TicksGame + Math.Max(1, def.maxTicksBeforeRecovery - age) + 1;
 
         protected override LetterDef BeginLetterDef()
         {
@@ -78,13 +75,12 @@ namespace SimWorld.MindState
     }
 
     /// <summary>
-    /// A blood frenzy (RimWorld: <c>MentalState_Berserk</c>): the person attacks whoever is nearest, and is fair
-    /// game to everyone until it passes. Expressed through <see cref="Pawn_MindState.manhunterUntilTick"/>,
-    /// which already means "hostile to people generally" to every reader of hostility
-    /// (<c>AI.AttackTargetsUtility.HostileTo</c>, the attack-target index), so the people around a frenzied
-    /// neighbour defend themselves and, under a call to arms, go and stop them, with no second notion of
-    /// hostility. Being knocked down ends the frenzy (<see cref="MentalStateDef.recoverFromDowned"/>).
-    /// The attacking itself is <c>AI.JobGiver_Berserk</c>, in the think tree's mental-state tier.
+    /// A blood frenzy (RimWorld: <c>MentalState_Berserk</c>): the person lays into whoever grown is nearest, with bare
+    /// hands (<c>AI.JobDriver_Brawl</c>), until it passes or they are knocked down
+    /// (<see cref="MentalStateDef.recoverFromDowned"/>). Nobody is made hostile by it: the neighbours do not draw on
+    /// them, and they draw on nobody. Round 5 blind review, militarist seed 99: when a frenzy made the person fair game
+    /// and fought with what they carried, a town called to arms shot its own frenzied and was cut down by them, and a
+    /// 500-day call to arms ended with 2 people out of 80. A frenzy in a real village is a brawl the neighbours break up.
     /// </summary>
     public class MentalState_Berserk : MentalState_ViolentBreak
     {
@@ -96,25 +92,13 @@ namespace SimWorld.MindState
         {
         }
 
-        public override void PostStart(string? startReason)
-        {
-            pawn.mindState.manhunterUntilTick = LatestEndTick;
-            base.PostStart(startReason);
-        }
-
-        public override void PostEnd()
-        {
-            pawn.mindState.manhunterUntilTick = -1;
-            base.PostEnd();
-        }
     }
 
     /// <summary>
     /// A killing grudge or a cruel streak (RimWorld: <c>MentalState_MurderousRage</c> and
-    /// <c>MentalState_SadisticRage</c>): the person goes after one neighbour, the grown one they like least, and
-    /// the letter names them. Expressed through <see cref="Pawn_MindState.angryAt"/>, the personal grudge the
-    /// animals lane built, which is symmetric: the one being hunted fights back, and nobody else is drawn in. It
-    /// ends when either of them is down, or when the state passes.
+    /// <c>MentalState_SadisticRage</c>): the person goes after one neighbour, the grown one they like least, and the
+    /// letter names them. The blows are bare-handed (<c>AI.JobDriver_Brawl</c>) and stop once that neighbour is down
+    /// or the state has passed; nobody else is drawn in.
     ///
     /// <para/>Children are never the target. RimWorld's murderous rage picks among all colonists; a grudge in a
     /// real town is between grown people, and a child killed by one is a story this port does not need to tell.
@@ -135,26 +119,12 @@ namespace SimWorld.MindState
         public override void PostStart(string? startReason)
         {
             target = PickTarget(pawn);
-            if (target != null)
-            {
-                pawn.mindState.angryAt = target;
-                pawn.mindState.angryUntilTick = LatestEndTick;
-            }
             base.PostStart(startReason);
         }
 
         protected override string? BeginLetterMore() =>
             target == null ? null : "It is " + target.Label + " they have gone after.";
 
-        public override void PostEnd()
-        {
-            if (target != null && ReferenceEquals(pawn.mindState.angryAt, target))
-            {
-                pawn.mindState.angryAt = null;
-                pawn.mindState.angryUntilTick = -1;
-            }
-            base.PostEnd();
-        }
 
         /// <summary>The grown neighbour on the same map, of the same people, standing and reachable by nobody's
         /// leave but their own, whom <paramref name="pawn"/> likes least; ties to the lower thing id.</summary>

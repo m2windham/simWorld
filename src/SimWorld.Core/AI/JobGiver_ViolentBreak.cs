@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SimWorld.Combat;
 using SimWorld.Defs;
 using SimWorld.Map;
 using SimWorld.MindState;
@@ -14,6 +15,9 @@ namespace SimWorld.AI
     {
         /// <summary>Walk up to something built and set it alight (RimWorld: <c>JobDefOf.Ignite</c>).</summary>
         public static JobDef Ignite = null!;
+
+        /// <summary>Lay into a neighbour with bare hands (RimWorld's social fight, without the other's consent).</summary>
+        public static JobDef Brawl = null!;
     }
 
     /// <summary>
@@ -31,7 +35,7 @@ namespace SimWorld.AI
             if (!CombatPostureUtility.CanFight(pawn)) return null;
             Pawn? target = NearestPerson(pawn, CombatAITuning.TargetAcquireRadius);
             if (target == null) return null;
-            return new Job(CombatAIDefOf.AttackMelee, target) { expiryInterval = CombatAITuning.AttackJobExpiryTicks };
+            return new Job(ViolentBreakJobDefOf.Brawl, target) { expiryInterval = CombatAITuning.AttackJobExpiryTicks };
         }
 
         /// <summary>The nearest other person on the map, standing and reachable, within <paramref name="radius"/>
@@ -47,7 +51,7 @@ namespace SimWorld.AI
             {
                 Pawn other = all[i];
                 if (ReferenceEquals(other, pawn) || !other.RaceProps.Humanlike) continue;
-                if (AttackTargetsUtility.ThreatDisabled(other)) continue;
+                if (AttackTargetsUtility.ThreatDisabled(other) || TurnOut.IsChild(other)) continue;
                 float d = (other.Position - pawn.Position).LengthHorizontalSquared;
                 if (d > best || (found != null && d == best && other.thingIDNumber > found.thingIDNumber)) continue;
                 if (!Reachability.CanReach(pawn, other, PathEndMode.Touch)) continue;
@@ -72,7 +76,7 @@ namespace SimWorld.AI
             if (target == null || AttackTargetsUtility.ThreatDisabled(target)) return null;
             if (!ReferenceEquals(target.Map, pawn.Map) || !CombatPostureUtility.CanFight(pawn)) return null;
             if (!Reachability.CanReach(pawn, target, PathEndMode.Touch)) return null;
-            return new Job(CombatAIDefOf.AttackMelee, target) { expiryInterval = CombatAITuning.AttackJobExpiryTicks };
+            return new Job(ViolentBreakJobDefOf.Brawl, target) { expiryInterval = CombatAITuning.AttackJobExpiryTicks };
         }
     }
 
@@ -102,6 +106,10 @@ namespace SimWorld.AI
             {
                 Thing t = built[i];
                 if (!t.Spawned || !t.FlammableNow() || t.IsBurning()) continue;
+                // Out of doors only: a fence, a shed wall, a stack in the yard. A fire set under a roof where people
+                // sleep is a massacre, not a riot (round 5 blind review, militarist seed 99: burns were 10 of the 101
+                // deaths once these breaks first acted).
+                if (map.roofGrid.Roofed(t.Position)) continue;
                 if ((t.Position - pawn.Position).LengthHorizontalSquared > maxSq) continue;
                 candidates.Add(t);
             }
@@ -152,6 +160,32 @@ namespace SimWorld.AI
                 }
                 if (t.Spawned && pawn.Map != null) FireUtility.TryStartFireIn(t.Position, pawn.Map, StartingFireSize);
             });
+        }
+    }
+
+    /// <summary>
+    /// A frenzied or aggrieved neighbour's blows (the attack half of RimWorld's <c>JobDriver_SocialFight</c>): fists,
+    /// never the knife or bow the person carries, until the target is down or the state has passed. A town restrains a
+    /// neighbour gone wild; nobody draws on them, and they do not draw on anybody (round 5 blind review, militarist seed
+    /// 99: with weapons on both sides, 101 people died in a spiral of breaks).
+    /// </summary>
+    public sealed class JobDriver_Brawl : JobDriver
+    {
+        public override IEnumerable<Toil> MakeNewToils()
+        {
+            Toil attack = Toils_Combat.AttackTarget(TargetIndex.A, () => Fists(pawn));
+            attack.FailOn(() => !StillViolent(pawn));
+            yield return attack;
+        }
+
+        private static bool StillViolent(Pawn pawn) =>
+            pawn.mindState.mentalStateHandler.CurState is MentalState_Berserk
+            || pawn.mindState.mentalStateHandler.CurState is MentalState_Grudge;
+
+        private static Verb? Fists(Pawn pawn)
+        {
+            Tool? fists = AttackVerbUtility.NaturalWeaponFor(pawn);
+            return fists == null ? null : MeleeVerbUtility.MakeVerb(pawn, fists);
         }
     }
 }

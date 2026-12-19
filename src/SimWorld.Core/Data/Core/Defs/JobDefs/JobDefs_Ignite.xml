@@ -10,4 +10,12 @@
     <reportString>setting fire to TargetA.</reportString>
   </JobDef>
 
+  <!-- A frenzy's or a grudge's blows: bare hands only (SimWorld.AI.JobDriver_Brawl). -->
+  <JobDef>
+    <defName>Brawl</defName>
+    <label>brawl</label>
+    <driverClass>SimWorld.AI.JobDriver_Brawl</driverClass>
+    <reportString>brawling with TargetA.</reportString>
+  </JobDef>
+
 </Defs>
