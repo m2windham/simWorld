@@ -77,6 +77,12 @@ namespace SimWorld.Director
         private Pawn? woundPatient;
         private string woundPart = string.Empty;
         private bool woundWasTended;
+        private int woundWarnedTick;
+
+        /// <summary>The soonest a mending is told after the warning. An infection does not clear in hours, and a town read
+        /// at the coarse tier settles one in a single step (AbstractDiseaseResolver), so "gone bad" and "has mended"
+        /// once arrived on the same day (round 5, hands-off seed 101, day 69).</summary>
+        public const int MinMendTicks = 2 * GenDate.TicksPerDay;
 
         /// <summary>The tick of the last chronicle line read for a lapsed edict.</summary>
         private int edictCursorTick = -1;
@@ -248,6 +254,7 @@ namespace SimWorld.Director
                         woundPatient = pawn;
                         woundPart = hediff.Part?.Label ?? string.Empty;
                         woundWasTended = false;
+                        woundWarnedTick = Find.TickManager.TicksGame;
                         Find.LetterStack.ReceiveLetter(WoundLabel, WoundText(pawn, hediff, settlement), LetterDefOf.NegativeEvent);
                         return;
                     }
@@ -270,6 +277,7 @@ namespace SimWorld.Director
                 if (hediff.IsTended) woundWasTended = true;
             }
             if (stillInfected) return;
+            if (Find.TickManager.TicksGame - woundWarnedTick < MinMendTicks) return;
             Find.LetterStack.ReceiveLetter(WoundMendedLabel, MendedText(patient.Label, woundPart, woundWasTended), LetterDefOf.PositiveEvent);
             woundPatient = null;
         }
@@ -281,7 +289,7 @@ namespace SimWorld.Director
             return what + " has mended: the infection is gone. "
                 + (tended
                     ? "Someone cleaned and dressed it in time."
-                    : "Nobody dressed it; " + patient + " came through on their own, as some do and many do not.");
+                    : patient + " came through it, as some do and many do not.");
         }
 
         public static string WoundText(Pawn patient, Hediff infection, World.Settlement settlement)
@@ -438,6 +446,7 @@ namespace SimWorld.Director
             Scribe_References.Look(ref woundPatient, "woundPatient");
             Scribe_Values.Look(ref woundPart, "woundPart", string.Empty);
             Scribe_Values.Look(ref woundWasTended, "woundWasTended");
+            Scribe_Values.Look(ref woundWarnedTick, "woundWarnedTick");
             if (Scribe.mode == LoadSaveMode.LoadingVars && version < CurrentVersion)
             {
                 foundingDone = caravanDone = woundDone = unhousedDone = edictDone = true;

@@ -56,12 +56,18 @@ namespace SimWorld.Tests.Director
 
             patient.health.RemoveHediff(infection);
             lessons.Tick(game.CivilizationTarget);
+            // The same day an infection is warned of, it is not told as mended (round 5, hands-off seed 101, day 69).
+            Assert.Empty(Letters(FirstLessons.WoundMendedLabel));
+
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + FirstLessons.MinMendTicks);
+            lessons.Tick(game.CivilizationTarget);
             lessons.Tick(game.CivilizationTarget);
 
             Letter letter = Assert.Single(Letters(FirstLessons.WoundMendedLabel));
             Assert.StartsWith(patient.Label + "'s ", letter.text);
             Assert.Contains("has mended", letter.text);
-            Assert.Contains("Nobody dressed it", letter.text);
+            Assert.Contains("came through it", letter.text);
+            Assert.DoesNotContain("Nobody dressed it", letter.text);
         }
 
         [Fact]
