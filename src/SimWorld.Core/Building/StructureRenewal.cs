@@ -12,7 +12,8 @@ namespace SimWorld.Building
     /// <summary>
     /// Renewal of the town's stores and workshops (<c>docs/design/era-progression.md</c> §7, the steps after homes;
     /// renewal lane 2). Once a day, under the same waits as the homes, a store standing in an older era's form is
-    /// replaced in place by the era's own (<see cref="StorageForms"/>), and a workbench is rebuilt in place in a
+    /// succeeded by the era's own (<see cref="StorageForms"/>): raised on its own ground when it is another size
+    /// (<see cref="StoreSiting"/>), every form being now, and the old one taken down once the new ones stand, and a workbench is rebuilt in place in a
     /// better material once the town holds one to spare: wood, then cut stone, then iron and steel.
     /// <para/>
     /// <b>What RimWorld gives.</b> Replace in place (recalled, added around 1.3): a blueprint of a different stuff
@@ -38,9 +39,9 @@ namespace SimWorld.Building
         /// Plans what is due within the budget; returns how many replacements it planned.
         /// <para/>
         /// <b>Stores are renewed only while the town is short of the era's own.</b> Given the
-        /// <paramref name="settlement"/>, an old store is replaced only while the stores in the era's form hold less
-        /// than the stock that needs cover and one more of them besides (<see cref="StorageHutNeed"/>); past that, the
-        /// old ones left are spare, and each is marked to be taken down (RimWorld's own <c>Deconstruct</c>, as a
+        /// <paramref name="settlement"/>, a new store is planned for an old one only while the stores in the era's
+        /// form, standing or on the way, hold less than the stock that needs cover and some headroom besides
+        /// (<see cref="Headroom"/>, <see cref="StorageHutNeed"/>); once those standing hold it, the old ones left are spare, and each is marked to be taken down (RimWorld's own <c>Deconstruct</c>, as a
         /// replaced house is: <see cref="DwellingPlanner"/>), up to the same budget a pass. A later store holds more
         /// than an earlier one, so a town that kept forty huts keeps a dozen granaries and a handful of warehouses
         /// rather than renewing all forty each era. The one store of headroom keeps a stock that rises and falls a
@@ -93,43 +94,68 @@ namespace SimWorld.Building
                 return a.x != c.x ? a.x.CompareTo(c.x) : a.z.CompareTo(c.z);
             });
 
-            // What the era's own stores hold, standing or under way, against the stock and one store of headroom.
-            int eraStacks = 0, wanted = int.MaxValue, perStore = StorageHutNeed.StacksIn(storeForm);
+            // What the era's own stores hold, standing and under way, against the stock and some headroom.
+            int eraBuilt = 0, eraAll = 0, wanted = int.MaxValue, perStore = StorageHutNeed.StacksIn(storeForm);
             if (settlement != null)
             {
-                wanted = StorageHutNeed.StacksNeedingCover(settlement) + perStore;
-                eraStacks = EraStoreStacks(map, storeEra);
+                wanted = StorageHutNeed.StacksNeedingCover(settlement) + Headroom(StorageHutNeed.StacksNeedingCover(settlement), perStore);
+                eraBuilt = EraStoreStacks(map, storeEra, includeSites: false);
+                eraAll = EraStoreStacks(map, storeEra, includeSites: true);
             }
 
             int planned = 0, marked = 0;
             for (int i = 0; i < due.Count; i++)
             {
                 (Building old, ThingDef def, ThingDef? stuff, int rank, int _) = due[i];
-                if (rank == 0 && eraStacks >= wanted)
+                if (rank == 0 && eraBuilt >= wanted)
                 {
+                    // The era's stores stand and hold the stock: the old one is spare.
                     if (marked >= budget) continue;
                     map.designationManager.AddDesignation(new Designations.Designation(new AI.LocalTargetInfo(old), Designations.PlayerDesignationDefOf.Deconstruct));
                     marked++;
                     continue;
                 }
+                // Enough of the era's stores are on the way: the old ones stand until they are up.
+                if (rank == 0 && eraAll >= wanted) continue;
                 if (planned >= budget) continue;
                 if (!ReserveHolds(map, def.CostListAdjusted(stuff))) continue;
+                if (rank == 0 && !SameFootprint(old.def, def))
+                {
+                    // A store of another size is raised on its own ground (StoreSiting), not over the old one: a tithe
+                    // barn does not fit on a hut's cell. The old one stands until the new one holds the stock.
+                    if (StoreSiting.TryPlace(map, def, stuff) == null) continue;
+                    planned++;
+                    eraAll += perStore;
+                    continue;
+                }
                 if (GenConstruct.PlaceReplacement(def, stuff, old.Position, map) != null)
                 {
                     planned++;
-                    if (rank == 0) eraStacks += perStore;
+                    if (rank == 0) eraAll += perStore;
                 }
             }
             return planned;
         }
 
+        /// <summary>
+        /// Room the town keeps in its stores over <paramref name="needed"/> stacks before it calls them enough: a
+        /// quarter more, never less than a hut's worth and never more than one store of the era's form
+        /// (<paramref name="perStore"/>). It keeps a stock that rises and falls a little from pulling stores down one day
+        /// and putting them up the next. It was one whole store, which was a hut's worth when every form was one cell;
+        /// with a tithe barn of three hundred stacks it would have had a town of fifty stacks build two.
+        /// </summary>
+        public static int Headroom(int needed, int perStore) =>
+            Math.Min(Math.Max(1, perStore), Math.Max(StorageHutNeed.StacksPerStorageHut, needed / 4));
+
+        private static bool SameFootprint(ThingDef a, ThingDef b) => a.size.x == b.size.x && a.size.z == b.size.z;
+
         private static bool BeingTakenDown(Map.Map map, Thing t) =>
             map.designationManager.DesignationOn(t, Designations.PlayerDesignationDefOf.Deconstruct) != null;
 
         /// <summary>Stacks held by the stores on <paramref name="map"/> already in the era's form (era order
-        /// <paramref name="storeEra"/> or later), standing outside a house and not being taken down, plus every site
-        /// raising one.</summary>
-        private static int EraStoreStacks(Map.Map map, int storeEra)
+        /// <paramref name="storeEra"/> or later), standing outside a house and not being taken down, and with
+        /// <paramref name="includeSites"/> every site raising one too.</summary>
+        private static int EraStoreStacks(Map.Map map, int storeEra, bool includeSites)
         {
             int stacks = 0;
             IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.Building);
@@ -139,6 +165,7 @@ namespace SimWorld.Building
                 if (DwellingUtility.DwellingAt(map, b.Position) != null || BeingTakenDown(map, b)) continue;
                 if (FormEraOrder(b) >= storeEra) stacks += StorageHutNeed.StacksIn(b.def);
             }
+            if (!includeSites) return stacks;
             var sites = new List<Thing>(map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint));
             sites.AddRange(map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame));
             for (int i = 0; i < sites.Count; i++)

@@ -24,6 +24,9 @@ namespace SimWorld.Bench.Suites
         private readonly long insults0, slights0, fights0, breaks0;
         private long insultsSeen, slightsSeen, fightsSeen, breaksSeen;
         private readonly List<float> homeAir = new List<float>();
+        private readonly Dictionary<int, float> lastFuel = new Dictionary<int, float>();
+        private readonly SortedDictionary<string, float> fuelBurned = new SortedDictionary<string, float>();
+        private readonly SortedDictionary<string, int> fireHours = new SortedDictionary<string, int>();
 
         public HomeLifeReading()
         {
@@ -50,9 +53,30 @@ namespace SimWorld.Bench.Suites
                         break;
                     }
                 }
+                SampleFuel(map, d);
                 if (!someoneHome) continue;
                 Room? room = map.roomTracker.RoomAt(d.Interior.First());
                 if (room != null && !room.Group.UsesOutdoorTemperature) homeAir.Add(room.Group.Temperature);
+            }
+        }
+
+        /// <summary>
+        /// Fuel the house's fire burned since the last hourly sample, by kind (hearth or stove): the drop in its tank.
+        /// A refuel inside the hour hides that hour's burn, so the figure runs a little under the truth (an hour's burn
+        /// per refuel, under half a log for a hearth).
+        /// </summary>
+        private void SampleFuel(Map.Map map, Dwelling d)
+        {
+            foreach (IntVec3 spot in d.Spots(DwellingPartKind.HearthSpot))
+            {
+                Thing? fire = HomeHeat.HearthAt(map, spot);
+                CompRefuelable? tank = (fire as ThingWithComps)?.GetComp<CompRefuelable>();
+                if (fire == null || tank == null) continue;
+                string kind = fire.def.defName;
+                fireHours[kind] = fireHours.TryGetValue(kind, out int h) ? h + 1 : 1;
+                if (lastFuel.TryGetValue(fire.thingIDNumber, out float before) && tank.Fuel < before)
+                    fuelBurned[kind] = (fuelBurned.TryGetValue(kind, out float f) ? f : 0f) + (before - tank.Fuel);
+                lastFuel[fire.thingIDNumber] = tank.Fuel;
             }
         }
 
@@ -83,6 +107,17 @@ namespace SimWorld.Bench.Suites
                     + "%, below 16 C " + Report.Num(100.0 * sorted.Count(t => t < 16f) / sorted.Count, 1) + "%";
             }
             homeAir.Clear();
+            string fuel = "home fires since last sample:";
+            if (fireHours.Count == 0) fuel += " -";
+            foreach (KeyValuePair<string, int> kv in fireHours)
+            {
+                float burned = fuelBurned.TryGetValue(kv.Key, out float b) ? b : 0f;
+                fuel += " " + kv.Key + " fire-hours " + kv.Value + ", fuel burned " + Report.Num(burned, 0)
+                    + " (" + Report.Num(burned * 24.0 / kv.Value, 2) + " per fire-day);";
+            }
+            fireHours.Clear();
+            fuelBurned.Clear();
+            air += "\n  " + fuel;
 
             return social + "\n  " + air + "\n  " + BedsLine(settlement);
         }

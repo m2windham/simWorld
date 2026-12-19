@@ -799,7 +799,7 @@ namespace SimWorld.Factions
             {
                 Pawn p = survivors[i];
                 p.Suspended = false;
-                if (home != null && !home.Citizens.Contains(p)) home.AddCitizen(p);
+                if (home != null && !home.Citizens.Contains(p)) home.AddCitizen(p, SimWorld.World.Arrival.CameHome);
             }
             home?.SyncCitizenSpawns();
 

@@ -103,6 +103,10 @@ namespace SimWorld.Tests.Crafting
         {
             Game game = Game.NewGame(scenario, seed, subdivisionOverride: 3, soloStart: true, startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed), bandSize: band);
             global::SimWorld.World.Settlement settlement = game.World!.worldObjects.OfType<global::SimWorld.World.Settlement>().First();
+            // The armoury on a vein just big enough for its orders, isolated from demography: a founding band has children
+            // due in its first year (FamilyManager.RollFoundingYear), and a newborn's draws reshuffle who smelts what in
+            // a fifteen-day run on a finite vein. Births are not what this class tests.
+            Find.FamilyManager.CancelPendingBirthsForTest();
             Assert.Equal(global::SimWorld.God.View.GodCommandOutcome.Done, global::SimWorld.God.View.GodCommands.OpenSettlement(settlement.tile).Outcome);
             CoreMap map = settlement.InteriorMap!;
             Pawn[] citizens = settlement.Citizens.Where(p => p.Spawned && p.Map == map).ToArray();

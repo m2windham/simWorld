@@ -132,6 +132,15 @@ namespace SimWorld.God
         public float durationDays;
 
         /// <summary>
+        /// The crisis this edict answers, if it is an emergency measure (backlog 91): <see cref="EdictReason.Threat"/>
+        /// for the call to arms and the war economy, <see cref="EdictReason.Hunger"/> for rationing; none for an
+        /// institution. When the crisis has gone (<see cref="EdictNeed"/>) the town asks to lift it
+        /// (<see cref="EdictReview"/>) and resents it more the longer it runs without cause
+        /// (<see cref="EdictWear"/>). It is never lifted for the player.
+        /// </summary>
+        public EdictReason reason;
+
+        /// <summary>
         /// Days after the edict ends, by lapse, rescission or contradiction, before it can be issued again; 0 for
         /// none. RimWorld's royal permits carry exactly this (<c>RoyalTitlePermitDef.cooldownDays</c>, recalled
         /// from the Royalty defs, not checked against source here), and so do its rituals: a cost paid in time, so

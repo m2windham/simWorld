@@ -121,6 +121,7 @@
     <order>90</order>
     <buildables>
       <li>Grave</li>
+      <li>FuneralPyre</li>
     </buildables>
   </DesignationCategoryDef>
 </Defs>

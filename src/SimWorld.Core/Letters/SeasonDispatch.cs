@@ -44,6 +44,10 @@ namespace SimWorld.Letters
         /// save made before it was kept), and the season's dispatch then says nothing of spirits.</summary>
         private float moodAtSeasonStart = -1f;
 
+        /// <summary>The town's roster count when the season began (backlog 104), or null when there was no town to read:
+        /// the season is then tallied off the chronicle, as before.</summary>
+        private int[]? ledgerAtSeasonStart;
+
         private List<string> discoveries = new List<string>();
 
         /// <summary>What each of <see cref="discoveries"/> does, by index (<see cref="DiscoveryNote"/>).</summary>
@@ -105,6 +109,7 @@ namespace SimWorld.Letters
                 scannedToTick = now;
                 deathsAtSeasonStart = storyteller.deaths.Total;
                 moodAtSeasonStart = SeatMood(target) ?? -1f;
+                ledgerAtSeasonStart = LedgerNow();
                 storyteller.yearReckoning.Begin(now);
                 return;
             }
@@ -113,7 +118,10 @@ namespace SimWorld.Letters
             if (quadrum == lastQuadrum) return;
 
             Season ended = SeasonOf(lastQuadrum, latitude);
-            var tally = new SeasonTally(births, storyteller.deaths.Total - deathsAtSeasonStart, newcomers, raids);
+            int[]? ledgerNow = LedgerNow();
+            var tally = ledgerAtSeasonStart != null && ledgerNow != null
+                ? TallyFromLedger(ledgerAtSeasonStart, ledgerNow, raids)
+                : new SeasonTally(births, storyteller.deaths.Total - deathsAtSeasonStart, newcomers, raids);
             float? moodNow = SeatMood(target);
             string? spirits = moodAtSeasonStart >= 0f && moodNow.HasValue
                 ? SpiritsText(moodAtSeasonStart, moodNow.Value, SeatCauses(target))
@@ -125,6 +133,7 @@ namespace SimWorld.Letters
             seasonStartTick = now;
             deathsAtSeasonStart = storyteller.deaths.Total;
             moodAtSeasonStart = moodNow ?? -1f;
+            ledgerAtSeasonStart = ledgerNow;
             births = newcomers = raids = 0;
             discoveries.Clear();
             discoveryNotes.Clear();
@@ -151,7 +160,9 @@ namespace SimWorld.Letters
         {
             string head = e.incidentDefName ?? "";
             if (head.StartsWith("Birth:", StringComparison.Ordinal)) births++;
-            else if (head.StartsWith("Wanderer:", StringComparison.Ordinal)) newcomers++;
+            // "Wanderer: a stranger passed through ... and did not stay" is a wanderer who did not settle: counting it
+            // put a newcomer in the tally that never reached the head count (backlog 104).
+            else if (head.StartsWith("Wanderer:", StringComparison.Ordinal) && head.IndexOf(" joins ", StringComparison.Ordinal) >= 0) newcomers++;
             else if (head.StartsWith(Quests.QuestPart_Refugees.ChroniclePrefix, StringComparison.Ordinal)) newcomers += RefugeesTakenIn(head);
             else if (IsRaid(head)) raids++;
         }
@@ -165,6 +176,25 @@ namespace SimWorld.Letters
             if (space <= 0 || !rest.Substring(space).StartsWith(" taken in", StringComparison.Ordinal)) return 0;
             return int.TryParse(rest.Substring(0, space), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 0;
         }
+
+        /// <summary>
+        /// The roster count of every town the reckoning reads its people from (the settlements with a map, the same set
+        /// <see cref="Research.EraConditionContext"/> counts), as born, newcomers, came home, died, taken captive, left;
+        /// null with no such town. Births and arrivals are read off the roster, not the chronicle, so the season's tally
+        /// and the head count are one list read two ways (backlog 104).
+        /// </summary>
+        private static int[]? LedgerNow()
+        {
+            List<World.Settlement> towns = Research.EraConditionContext.MeasuredSettlements();
+            if (towns.Count == 0) return null;
+            World.PopulationTotals t = World.PopulationTotals.Of(towns);
+            return new[] { t.Born, t.Newcomers, t.CameHome, t.Died, t.TakenCaptive, t.Left };
+        }
+
+        private static SeasonTally TallyFromLedger(int[] start, int[] end, int raids) =>
+            new SeasonTally(
+                Math.Max(0, end[0] - start[0]), Math.Max(0, end[3] - start[3]), Math.Max(0, end[1] - start[1]), raids,
+                Math.Max(0, end[2] - start[2]), Math.Max(0, end[4] - start[4]), Math.Max(0, end[5] - start[5]));
 
         /// <summary>Whether a chronicle headline is a fired raid: an incident whose worker is a raid's.</summary>
         public static bool IsRaid(string incidentDefName)
@@ -444,6 +474,9 @@ namespace SimWorld.Letters
             Scribe_Values.Look(ref newcomers, "newcomers");
             Scribe_Values.Look(ref raids, "raids");
             Scribe_Values.Look(ref moodAtSeasonStart, "moodAtSeasonStart", -1f);
+            List<int>? ledger = ledgerAtSeasonStart != null ? new List<int>(ledgerAtSeasonStart) : null;
+            Scribe_Collections.Look(ref ledger, "ledgerAtSeasonStart", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.LoadingVars) ledgerAtSeasonStart = ledger != null && ledger.Count == 6 ? ledger.ToArray() : null;
             List<string>? d = discoveries;
             Scribe_Collections.Look(ref d, "discoveries", LookMode.Value);
             discoveries = d ?? new List<string>();
@@ -472,15 +505,24 @@ namespace SimWorld.Letters
         }
     }
 
-    /// <summary>One season's count, read off the chronicle and the death ledger.</summary>
+    /// <summary>One season's count, read off the town's roster count (<see cref="World.PopulationLedger"/>), or, with no
+    /// town to read, off the chronicle and the death ledger.</summary>
     public readonly struct SeasonTally
     {
         public SeasonTally(int births, int deaths, int newcomers, int raids)
+            : this(births, deaths, newcomers, raids, 0, 0, 0)
+        {
+        }
+
+        public SeasonTally(int births, int deaths, int newcomers, int raids, int cameHome, int takenCaptive, int left)
         {
             Births = births;
             Deaths = deaths;
             Newcomers = newcomers;
             Raids = raids;
+            CameHome = cameHome;
+            TakenCaptive = takenCaptive;
+            Left = left;
         }
 
         public int Births { get; }
@@ -488,9 +530,23 @@ namespace SimWorld.Letters
         public int Newcomers { get; }
         public int Raids { get; }
 
-        public bool IsEmpty => Births == 0 && Deaths == 0 && Newcomers == 0 && Raids == 0;
+        /// <summary>Our own people back on the roster: a captive come home.</summary>
+        public int CameHome { get; }
 
-        /// <summary>"3 born, 1 died, 2 newcomers settled, 1 raid met.", or null when nothing happened.</summary>
+        /// <summary>Our people carried off by another people.</summary>
+        public int TakenCaptive { get; }
+
+        /// <summary>Our people who left alive by any other way.</summary>
+        public int Left { get; }
+
+        /// <summary>Head count moved by this tally: arrivals less deaths and departures.</summary>
+        public int NetPeople => Births + Newcomers + CameHome - Deaths - TakenCaptive - Left;
+
+        public bool IsEmpty => Births == 0 && Deaths == 0 && Newcomers == 0 && Raids == 0 && CameHome == 0 && TakenCaptive == 0 && Left == 0;
+
+        /// <summary>"3 born, 1 died, 2 newcomers settled, 1 came home, 1 taken captive, 1 raid met.", or null when nothing
+        /// happened. Every way a person comes or goes is named, so the people a reckoning says it ends with can be worked
+        /// out from the one it began with (backlog 104).</summary>
         public string? Sentence()
         {
             if (IsEmpty) return null;
@@ -498,6 +554,9 @@ namespace SimWorld.Letters
             if (Births > 0) bits.Add(N(Births) + " born");
             if (Deaths > 0) bits.Add(N(Deaths) + " died");
             if (Newcomers > 0) bits.Add(N(Newcomers) + (Newcomers == 1 ? " newcomer settled" : " newcomers settled"));
+            if (CameHome > 0) bits.Add(N(CameHome) + " came home");
+            if (TakenCaptive > 0) bits.Add(N(TakenCaptive) + " taken captive");
+            if (Left > 0) bits.Add(N(Left) + " left");
             if (Raids > 0) bits.Add(N(Raids) + (Raids == 1 ? " raid met" : " raids met"));
             string s = SeasonDispatch.ListOf(bits, bits.Count);
             return char.ToUpperInvariant(s[0]) + s.Substring(1) + ".";

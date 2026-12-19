@@ -23,7 +23,9 @@ namespace SimWorld.God
     /// <list type="bullet">
     /// <item><b>The reason has gone.</b> Take up arms with no raid for <see cref="QuietDaysToAsk"/> days: the people ask
     /// to lay down arms. Militias were stood down when the threat passed (the fyrd went home after the campaign
-    /// season; Britain's Home Guard was stood down in December 1944 once invasion was no longer feared).</item>
+    /// season; Britain's Home Guard was stood down in December 1944 once invasion was no longer feared). The same for
+    /// every emergency edict (<see cref="EdictDef.reason"/>, backlog 91): a war measure with no raid for a month, rationing
+    /// once the stores have held ten days (<see cref="EdictNeed"/>).</item>
     /// <item><b>The town's grievance.</b> When a third of a town is at breaking point, at most once every
     /// <see cref="GrievanceSpacingDays"/> days, one letter names the cause most of them share, what it costs each,
     /// and the edict or civic path it comes from and how long it has stood. The 1789 cahiers de doleances and the
@@ -56,7 +58,8 @@ namespace SimWorld.God
         public static void GodTick(int now)
         {
             if (Find.Storyteller == null || Find.LetterStack == null) return;
-            AskToLayDownArms(now);
+            EdictNeed.Current.Sample(now);
+            AskToLift(now);
             Grievance(now);
         }
 
@@ -82,23 +85,68 @@ namespace SimWorld.God
             return from < 0 ? -1 : (now - from) / GenDate.TicksPerDay;
         }
 
-        private static void AskToLayDownArms(int now)
-        {
-            EdictDef? arms = CombatAIDefOf.TakeUpArms;
-            if (arms == null || !Find.God.IsActive(arms)) return;
-            int issued = Find.God.IssuedAtTick(arms);
-            int quietFrom = Math.Max(LastRaidTick(), issued);
-            if (quietFrom < 0) return;
-            int quiet = (now - quietFrom) / GenDate.TicksPerDay;
-            // Asked once per quiet spell: in the month after the spell reaches QuietDaysToAsk, and not again until a
-            // raid starts a new one. The chronicle line is the memory, so a save keeps it.
-            if (quiet < QuietDaysToAsk || quiet >= 2 * QuietDaysToAsk) return;
-            if (ChronicleSince(LayDownArmsChroniclePrefix, quietFrom)) return;
+        /// <summary>Chronicle prefix of a "the reason has gone" letter for an emergency edict other than the call to arms.</summary>
+        public const string ReasonGoneChroniclePrefix = "Reason gone: ";
 
-            int stood = EdictWear.DaysInForce(arms);
-            string text = LayDownArmsText(arms, stood, quiet);
-            Find.Storyteller.RecordChronicle(LayDownArmsChroniclePrefix + "no raid in " + Num(quiet) + " days, and the call to arms has stood " + Num(stood) + " days.");
-            Find.LetterStack.ReceiveLetter("The people ask to lay down arms", text, LetterDefOf.NeutralEvent);
+        /// <summary>For each emergency edict in force whose crisis has gone (<see cref="EdictNeed.ReasonGone"/>), one letter
+        /// per quiet spell asking to lift it: in the spell's first stretch after the grace, and not again until the crisis
+        /// returns and goes again. The chronicle line is the memory, so a save keeps it.</summary>
+        private static void AskToLift(int now)
+        {
+            IReadOnlyList<EdictDef> issued = Find.God.IssuedEdicts;
+            for (int i = 0; i < issued.Count; i++)
+            {
+                EdictDef edict = issued[i];
+                if (edict.reason == EdictReason.None || !Find.God.IsActive(edict)) continue;
+                int quiet = EdictNeed.QuietDays(edict, now);
+                int grace = EdictNeed.GraceDays(edict.reason);
+                if (quiet < grace || quiet >= 2 * grace) continue;
+                int quietFrom = EdictNeed.QuietFromTick(edict);
+                bool arms = ReferenceEquals(edict, CombatAIDefOf.TakeUpArms);
+                string prefix = arms ? LayDownArmsChroniclePrefix : ReasonGoneChroniclePrefix + edict.defName + ": ";
+                if (ChronicleSince(prefix, quietFrom)) continue;
+
+                int stood = EdictWear.DaysInForce(edict);
+                if (arms)
+                {
+                    Find.Storyteller.RecordChronicle(prefix + "no raid in " + Num(quiet) + " days, and the call to arms has stood " + Num(stood) + " days.");
+                    Find.LetterStack.ReceiveLetter("The people ask to lay down arms", LayDownArmsText(edict, stood, quiet), LetterDefOf.NeutralEvent);
+                }
+                else
+                {
+                    Find.Storyteller.RecordChronicle(prefix + edict.label + ", no need for it in " + Num(quiet) + " days.");
+                    Find.LetterStack.ReceiveLetter(ReasonGoneLabel(edict), ReasonGoneText(edict, stood, quiet), LetterDefOf.NeutralEvent);
+                }
+            }
+        }
+
+        /// <summary>"The stores are full again" for rationing, "The people ask to end industrial mobilization" for a war
+        /// measure.</summary>
+        public static string ReasonGoneLabel(EdictDef edict) =>
+            edict.reason == EdictReason.Hunger ? "The stores are full again" : "The people ask to end " + edict.label;
+
+        /// <summary>"The stores have held for 12 days, and lean rations have stood 80 days. Everyone it touches carries
+        /// it: mood -6 each now (it was -4 when it was new). Lifting it lets them eat their fill; keeping it stretches the
+        /// stores further." The facts first, then what each choice does; it changes nothing by itself.</summary>
+        public static string ReasonGoneText(EdictDef edict, int stood, int quiet)
+        {
+            string text = edict.reason == EdictReason.Hunger
+                ? "The stores have held for " + Num(quiet) + " days, and the order for " + edict.label + " has stood " + Num(stood) + " days."
+                : "No raider has come in " + Num(quiet) + " days, and the order for " + edict.label + " has stood " + Num(stood) + " days.";
+            text += CostText(edict);
+            return text + (edict.reason == EdictReason.Hunger
+                ? " Lifting it lets them eat their fill; keeping it stretches the stores further."
+                : " Rescinding it lets them go back to their own work; keeping it keeps the town ready for the next raid.");
+        }
+
+        /// <summary>" Everyone it touches carries it: mood -9 each now (it was -6 when it was new)." or "".</summary>
+        private static string CostText(EdictDef edict)
+        {
+            float baseMood = edict.moodThought?.stages.Count > 0 ? edict.moodThought.stages[0].baseMoodEffect : 0f;
+            if (baseMood >= 0f) return "";
+            float now = baseMood * EdictWear.Factor(edict);
+            return " Everyone it touches carries it: mood " + Mood(now) + " each now"
+                + (now < baseMood ? " (it was " + Mood(baseMood) + " when it was new)" : "") + ".";
         }
 
         /// <summary>"No raider has come in 30 days, and the order to take up arms has stood 466 days. Everyone it
@@ -254,13 +302,18 @@ namespace SimWorld.God
             {
                 int stood = EdictWear.DaysInForce(edict);
                 string text = ", from the order to " + edict.label + (stood >= 0 ? ", which has stood " + Num(stood) + " days" : "");
-                if (ReferenceEquals(edict, CombatAIDefOf.TakeUpArms))
+                if (edict.reason == EdictReason.Threat)
                 {
-                    int quiet = QuietDays(now, Find.God.IssuedAtTick(edict));
+                    int quiet = EdictNeed.QuietDays(edict, now);
                     // A raid the same day once read "no raider has come in 0 days" (round 4, militarist seed 99 day 279).
                     if (quiet == 0) text += "; raiders came today";
                     else if (quiet == 1) text += "; the last raiders came yesterday";
                     else if (quiet > 1) text += "; no raider has come in " + Num(quiet) + " days";
+                }
+                else if (edict.reason == EdictReason.Hunger)
+                {
+                    int quiet = EdictNeed.QuietDays(edict, now);
+                    if (quiet > 0) text += "; the stores have held for " + Num(quiet) + " days";
                 }
                 return text;
             }

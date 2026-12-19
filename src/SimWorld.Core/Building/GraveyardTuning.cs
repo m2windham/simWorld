@@ -80,8 +80,13 @@ namespace SimWorld.Building
         /// pass did all of the covering (PR 133).</summary>
         public const int CoverDumpedBodiesAfterTicks = GenDate.TicksPerDay * 2;
 
-        /// <summary>The dump zone's label — how the settlement recognises its own (the granary is found the same
+        /// <summary>The dump zone's label, which the player reads: strangers' bodies are laid in it and covered over,
+        /// so it is a mass grave. How the settlement recognises its own (the granary is found the same
         /// way, by <c>SettlementStockTuning.GranaryLabel</c>).</summary>
-        public const string DumpLabel = "Dumping stockpile";
+        public const string DumpLabel = "Mass grave";
+
+        /// <summary>The label the dump had before its bodies were covered by hand and it was named for what it is: a
+        /// save from then keeps its dump.</summary>
+        public const string LegacyDumpLabel = "Dumping stockpile";
     }
 }

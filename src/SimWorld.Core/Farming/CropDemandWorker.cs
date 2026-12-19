@@ -16,6 +16,11 @@ namespace SimWorld.Farming
     {
         public CropDemandDef def = null!;
 
+        /// <summary>The plant this field sows on <paramref name="map"/>: <see cref="CropDemandDef.crop"/> unless the
+        /// worker picks by the land (a tree farm plants a tree that grows in its climate). Read through
+        /// <see cref="CropDemandDef.CropOn"/>.</summary>
+        public virtual ThingDef CropFor(Map.Map map) => def.crop;
+
         /// <summary>How many cells of <see cref="CropDemandDef.crop"/> the settlement on
         /// <paramref name="map"/> wants sown right now. Zero or less: no more sowing in this field.</summary>
         public virtual int CellsWanted(Map.Map map, Settlement? settlement) => 0;

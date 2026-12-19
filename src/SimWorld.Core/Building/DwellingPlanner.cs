@@ -174,6 +174,8 @@ namespace SimWorld.Building
             }
 
             var replacement = new Dwelling(def, footprint, plot.Value.Rot) { bedsRequired = bedsRequired };
+            // Its door must open onto open ground, and it must not stand in front of a neighbour's (DwellingDoorway).
+            if (!DwellingDoorway.OpensOntoOpenGround(map, replacement, old) || DwellingDoorway.CoversADoorway(map, footprint, old)) return null;
             compound.dwellings.Add(replacement);
             compound.EnsureDwellingIds();
             replacement.replacesId = old.id;
@@ -317,10 +319,10 @@ namespace SimWorld.Building
             foreach ((CellRect plot, Rot4 rot) in compound.DwellingPlots(int.MaxValue, map.Size))
             {
                 CellRect footprint = FootprintOn(plot, rot, size);
-                if (Overlaps(map, footprint)) continue;
+                if (Overlaps(map, footprint) || DwellingDoorway.CoversADoorway(map, footprint)) continue;
                 if (!Open(map, footprint, homeBinds ? home : null, band)) continue;
                 var dwelling = new Dwelling(def, footprint, rot);
-                if (CanPlaceAll(map, dwelling)) return dwelling;
+                if (CanPlaceAll(map, dwelling) && DwellingDoorway.OpensOntoOpenGround(map, dwelling)) return dwelling;
             }
             for (int street = 1; street <= compound.openedStreets; street++)
             {
@@ -381,10 +383,10 @@ namespace SimWorld.Building
             foreach ((CellRect plot, Rot4 rot) in compound.BackStreetPlots(street, map.Size))
             {
                 CellRect footprint = FootprintOn(plot, rot, size);
-                if (Overlaps(map, footprint)) continue;
+                if (Overlaps(map, footprint) || DwellingDoorway.CoversADoorway(map, footprint)) continue;
                 if (!Open(map, footprint, within, band) || OnAZone(map, plot)) continue;
                 var dwelling = new Dwelling(def, footprint, rot);
-                if (CanPlaceAll(map, dwelling)) return dwelling;
+                if (CanPlaceAll(map, dwelling) && DwellingDoorway.OpensOntoOpenGround(map, dwelling)) return dwelling;
             }
             return null;
         }

@@ -370,7 +370,41 @@ namespace SimWorld.Pawns
         /// day 60 (backlog 88). The yearly rate is unchanged: the roll, its odds and the household's spacing
         /// (stamped now, when the child is conceived in effect) are exactly as before; only the day moves.
         /// </summary>
-        private void RollBirths(List<Pawn> population, bool spread, float storesBirthFactor = 1f)
+        /// <summary>
+        /// The founding year's birth roll for a band just founded (<c>World.SettlementFounder.Found</c>). The yearly
+        /// sweep (<see cref="DemographyTick(List{Pawn}, float)"/>) rolls each year's births at the year's turn and
+        /// spreads them over the year after it, so a band founded after a turn waited until the next turn for its
+        /// first roll and had no child at all in its first year, whatever its couples (release verify, Dec 18: no
+        /// birth in 61 days of a new game; the build before births were spread had three). A real band of ten
+        /// couples does not arrive childless for a year: some of its women are already with child when it settles.
+        /// So the band rolls the rest of the current year at founding, each couple's chance scaled by the share of
+        /// the year left, and its births fall in that remainder. The next turn rolls as every year does.
+        /// </summary>
+        public void RollFoundingYear(List<Pawn> founders)
+        {
+            if (founders == null) throw new ArgumentNullException(nameof(founders));
+            int now = Find.TickManager.TicksGame;
+            int left = DemographyTuning.DemographyIntervalTicks - (now % DemographyTuning.DemographyIntervalTicks);
+            if (left <= 1 || founders.Count == 0) return;
+            // On a stream of its own, seeded from the game seed and the band, so founding a town moves no other draw of
+            // the game (a seed founds the same world, map and band it always did).
+            int seed = Rand.HashInt(Rand.Seed ^ Rand.HashInt(now) ^ Rand.HashInt(founders[0].thingIDNumber));
+            Rand.PushState(seed);
+            try
+            {
+                RollBirths(founders, spread: true, storesBirthFactor: 1f, windowTicks: left);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+        }
+
+        /// <summary>Drops every birth not yet delivered. For a test that isolates another system from demography (a
+        /// founding band now has children due in its first year, and a newborn's draws reshuffle a short run).</summary>
+        internal void CancelPendingBirthsForTest() => pendingBirths.Clear();
+
+        private void RollBirths(List<Pawn> population, bool spread, float storesBirthFactor = 1f, int windowTicks = DemographyTuning.DemographyIntervalTicks)
         {
             Dictionary<int, Pawn> byId = population.ToDictionary(p => p.thingIDNumber);
             List<Pawn> ordered = population.OrderBy(p => p.thingIDNumber).ToList();
@@ -392,6 +426,9 @@ namespace SimWorld.Pawns
                 if (Find.TickManager.TicksGame - family.lastBirthTick < DemographyTuning.MinBirthIntervalTicks) continue;
 
                 float chance = BirthChanceFor(a, b);
+                // A roll over part of a year (the founding year's remainder) is that share of a year's chance.
+                if (windowTicks < DemographyTuning.DemographyIntervalTicks)
+                    chance *= windowTicks / (float)DemographyTuning.DemographyIntervalTicks;
                 // Fewer children where nothing is put by (Economy.PreventiveCheck); untouched at 1.
                 if (storesBirthFactor < 1f) chance *= Math.Max(0f, storesBirthFactor);
                 if (!Rand.Chance(chance)) continue;
@@ -410,7 +447,7 @@ namespace SimWorld.Pawns
                         familyId = family.id,
                         parentIdA = a.thingIDNumber,
                         parentIdB = b.thingIDNumber,
-                        dueTick = now + Rand.Range(1, DemographyTuning.DemographyIntervalTicks),
+                        dueTick = now + Rand.Range(1, windowTicks),
                         stillborn = stillborn,
                         motherLost = motherLost,
                         parentA = a,
@@ -582,7 +619,7 @@ namespace SimWorld.Pawns
             return DemographyTuning.BaseBirthChancePerInterval * (0.5f + averageMood) * foodFactor;
         }
 
-        private Pawn DoBirth(Family family, Pawn parentA, Pawn parentB, bool stamp)
+        internal Pawn DoBirth(Family family, Pawn parentA, Pawn parentB, bool stamp)
         {
             PawnKindDef kind = parentA.kindDef ?? parentB.kindDef ?? PawnKindDefOf.Colonist;
 
@@ -680,27 +717,47 @@ namespace SimWorld.Pawns
         {
             if (!(baby.Name is NameTriple born)) return null;
             Factions.Faction? faction = baby.Faction;
-            HashSet<string> taken = faction != null
-                ? TownNames.LivingNicks(faction, baby)
-                : new HashSet<string>(StringComparer.Ordinal);
+            // Never the name of somebody living, of any people: a raider in the yard, a captive, a neighbour's chief
+            // (backlog 105). The town's own living are read in through every settlement's roster.
+            HashSet<string> living = TownNames.EveryLivingNick(baby);
+            if (faction != null) living.UnionWith(TownNames.LivingNicks(faction, baby));
+            // And, unless named for them on purpose, not the name of one of our dead the town still remembers.
+            HashSet<string> remembered = TownNames.RememberedNicks(faction, baby);
+            remembered.UnionWith(living);
 
             RememberedDead? namesake = null;
-            List<RememberedDead> candidates = NamesakesFor(baby, parentA, parentB, taken);
+            List<RememberedDead> candidates = NamesakesFor(baby, parentA, parentB, living);
             if (candidates.Count > 0 && Rand.Chance(NamedForTheDeadChance))
             {
                 namesake = candidates[Rand.Range(0, candidates.Count)];
             }
 
-            string first = namesake?.first ?? born.first;
             string last = string.IsNullOrEmpty(family.surname) ? born.last : family.surname;
-            string nick = !taken.Contains(first)
-                ? first
-                : !taken.Contains(born.nick) && born.nick != born.last ? born.nick
-                : TownNames.Byname(first, last, 0f, taken, f => faction != null ? TownNames.EldestBearerAge(faction, f) : null);
+            string first;
+            string nick;
+            Func<string, float?> eldest = f => faction != null ? TownNames.EldestBearerAge(faction, f) : null;
+            if (namesake != null)
+            {
+                first = namesake.first;
+                nick = !living.Contains(first) ? first : TownNames.Byname(first, last, 0f, living, eldest);
+            }
+            else
+            {
+                first = !remembered.Contains(born.first)
+                    ? born.first
+                    : PawnBioAndNameGenerator.FreeFirstName(baby.gender, remembered) ?? born.first;
+                nick = !remembered.Contains(first)
+                    ? first
+                    : !remembered.Contains(born.nick) && born.nick != born.last ? born.nick
+                    : TownNames.Byname(first, last, 0f, remembered, eldest);
+            }
 
             var named = new NameTriple(first, nick, last);
             NameUseChecker.AddName(named);
             baby.Name = named;
+            // Kept among the names the player's people have gone by, so a raider or a newcomer later never takes it,
+            // even after the child is dead (NameUseChecker.PlayerNicks).
+            if (faction != null && ReferenceEquals(faction, Find.FactionManager?.OfPlayer)) NameUseChecker.AddPlayerNick(nick);
             return namesake;
         }
 

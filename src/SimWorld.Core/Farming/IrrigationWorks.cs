@@ -147,7 +147,8 @@ namespace SimWorld.Farming
 
         /// <summary>
         /// The run from open water of each cell in <paramref name="channelCells"/> that water reaches through them: 1
-        /// beside water, one more for each channel cell after it, side by side, never past
+        /// beside water (beside a well, further along: <see cref="Building.WellWater.RunStartBesideWell"/>), one more
+        /// for each channel cell after it, the shortest where two sources reach it, side by side, never past
         /// <see cref="IrrigationTuning.MaxRun"/>. A cell not in the result is cut off.
         /// </summary>
         public static Dictionary<int, int> RunsFromWater(Map.Map map, HashSet<int> channelCells)
@@ -158,8 +159,12 @@ namespace SimWorld.Farming
             starts.Sort(); // map order, so the walk is a pure function of the map
             foreach (int i in starts)
             {
-                if (!BesideWater(map, map.cellIndices.IndexToCell(i))) continue;
-                run[i] = 1;
+                IntVec3 cell = map.cellIndices.IndexToCell(i);
+                // Open water starts a channel at the head of its run; a well part-way along it, so it feeds a short
+                // run only (works lane, Building.WellWater).
+                int start = BesideWater(map, cell) ? 1 : Building.WellWater.RunStartBesideWell(map, cell);
+                if (start == 0) continue;
+                run[i] = start;
                 queue.Enqueue(i);
             }
             while (queue.Count > 0)
@@ -173,7 +178,8 @@ namespace SimWorld.Farming
                     IntVec3 n = c + GenAdj.CardinalDirections[k];
                     if (!GenGrid.InBounds(n, map)) continue;
                     int ni = map.cellIndices.CellToIndex(n);
-                    if (!channelCells.Contains(ni) || run.ContainsKey(ni)) continue;
+                    // Sources start at different runs, so a cell a nearer source reaches is shortened when found again.
+                    if (!channelCells.Contains(ni) || (run.TryGetValue(ni, out int had) && had <= d + 1)) continue;
                     run[ni] = d + 1;
                     queue.Enqueue(ni);
                 }
@@ -429,6 +435,8 @@ namespace SimWorld.Farming
                 IntVec3 w = map.cellIndices.IndexToCell(i);
                 for (int k = 0; k < GenAdj.CardinalDirections.Length; k++) Consider(w + GenAdj.CardinalDirections[k]);
             }
+            // A new channel beside a well or a pump (works lane).
+            foreach (IntVec3 c in Building.WellWater.CellsBesideWells(map)) Consider(c);
             found = best;
             return bestGain > 0;
         }

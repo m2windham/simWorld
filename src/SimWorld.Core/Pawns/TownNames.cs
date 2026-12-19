@@ -140,6 +140,82 @@ namespace SimWorld.Pawns
         private static bool Counts(Pawn? p) => p != null && !p.Dead && p.RaceProps.Humanlike;
 
         /// <summary>
+        /// How long the town remembers one of its dead by name for a child's naming (backlog 105): twenty years, about
+        /// a generation, the span over which most of the living knew them. A baby given the name of a neighbour buried
+        /// last spring reads in every later line as the dead come back; one given the name of somebody nobody living
+        /// remembers is simply a name. A child named on purpose for a dead grandparent or sibling is the exception
+        /// (<see cref="FamilyManager.NamedForTheDeadChance"/>), and the birth line says whom they were named for.
+        /// This port's own figure for "a generation".
+        /// </summary>
+        public const int RemembranceYears = 20;
+
+        /// <summary>
+        /// The names every living humanlike person this game holds goes by, of every people: on any settlement's roster
+        /// or on any live map (<see cref="LivingMembers"/> over every people, plus anyone of no people on a map),
+        /// <paramref name="except"/> left out. A baby born in the town avoids them all, so no child of ours takes the
+        /// name of a raider in the yard, a captive in the stockade, or a neighbour people's chief (backlog 105).
+        /// </summary>
+        public static HashSet<string> EveryLivingNick(Pawn? except = null)
+        {
+            var nicks = new HashSet<string>(StringComparer.Ordinal);
+            void Add(Pawn p)
+            {
+                if (ReferenceEquals(p, except) || !Counts(p)) return;
+                string? nick = p.Name?.ToStringShort;
+                if (!string.IsNullOrEmpty(nick)) nicks.Add(nick!);
+            }
+
+            World.World? world = Find.World;
+            if (world != null)
+            {
+                IReadOnlyList<World.WorldObject> objects = world.worldObjects;
+                for (int i = 0; i < objects.Count; i++)
+                {
+                    if (!(objects[i] is World.Settlement s)) continue;
+                    IReadOnlyList<Pawn> citizens = s.Citizens;
+                    for (int c = 0; c < citizens.Count; c++) Add(citizens[c]);
+                }
+            }
+            Game? game = Find.CurrentGame;
+            if (game != null)
+            {
+                foreach (Map.Map map in game.Maps)
+                {
+                    IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawns;
+                    for (int i = 0; i < pawns.Count; i++) Add(pawns[i]);
+                }
+            }
+            int now = Now();
+            for (int i = 0; i < recent.Count; i++)
+            {
+                (Pawn p, int tick) = recent[i];
+                if (tick <= now && now - tick <= PendingTicks) Add(p);
+            }
+            return nicks;
+        }
+
+        /// <summary>
+        /// The names a baby of <paramref name="faction"/> should not be given: every living person's
+        /// (<see cref="EveryLivingNick"/>) and, for the player's own people, the names of its dead still remembered
+        /// (<see cref="RemembranceYears"/>, read off <see cref="FamilyManager.RememberedDeadList"/>).
+        /// </summary>
+        public static HashSet<string> RememberedNicks(Faction? faction, Pawn? except = null)
+        {
+            HashSet<string> nicks = EveryLivingNick(except);
+            Faction? player = Find.FactionManager?.OfPlayer;
+            if (faction == null || !ReferenceEquals(faction, player)) return nicks;
+            int now = Now();
+            IReadOnlyList<RememberedDead> dead = Find.FamilyManager.RememberedDeadList;
+            for (int i = 0; i < dead.Count; i++)
+            {
+                RememberedDead d = dead[i];
+                if (now - d.deathTick > RemembranceYears * GenDate.TicksPerYear) continue;
+                if (!string.IsNullOrEmpty(d.nick)) nicks.Add(d.nick);
+            }
+            return nicks;
+        }
+
+        /// <summary>
         /// A byname for <paramref name="first"/> when every plain choice is taken: "Corrin the Younger" when
         /// every living Corrin is older than <paramref name="ageYears"/>, else "Corrin Ashgrove" (the full name
         /// said in full, as a village tells two Corrins apart), else "Corrin the Third", "the Fourth" and on.

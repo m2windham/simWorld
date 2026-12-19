@@ -11,11 +11,9 @@
     materials that could not exist: seed 777 of the storyteller bench had no wood on its map at all and built
     no bed in 45 days.
 
-    ONE SPECIES. RimWorld scatters a biome's own trees (oak and poplar in a temperate forest, pine in a boreal
-    one, teak in a jungle). This port has one generic undergrowth marker (Plants_Wild.xml) rather than per-biome
-    plant lists, so it gets one tree to match, placed at the density the tile's Timber deposit promises
-    (MapGen.GenStep_Trees). Poplar is the one RimWorld grows in the most biomes (temperate forest, boreal
-    forest and grassland).
+    ONE OF MANY. The poplar was this port's only tree until the trees lane; every biome now grows its own mix
+    (Plants_Trees_Species.xml, Building.TreeSpecies). The poplar stays the fallback tree (TreeDefOf) for a map on no
+    world tile, and the tree farm's crop where the land names none.
 
     THE NUMBERS are RimWorld's, from the wiki's poplar page: harvest yield 27 wood, 15.05 days to grow, path
     cost 42, pass-through-only, 200 hit points, 80% flammability, 25% cover. harvestMinGrowth 0.4 is the wiki's
@@ -60,6 +58,17 @@
       </sowTags>
       <sowMinSkill>6</sowMinSkill>
       <sowMinFertility>0.7</sowMinFertility>
+      <!-- Where poplars grow wild (Building.TreeSpecies; the other trees are in Plants_Trees_Species.xml): the
+           temperate forest and its swamps, aspen (a poplar) through the boreal forest, and cottonwoods and the
+           Euphrates poplar along rivers in dry country, where the waterside factor keeps them to the banks. -->
+      <wildWatersideFactor>2</wildWatersideFactor>
+      <wildBiomes>
+        <li><biome>TemperateForest</biome><commonality>0.6</commonality></li>
+        <li><biome>TemperateSwamp</biome><commonality>0.7</commonality></li>
+        <li><biome>BorealForest</biome><commonality>0.4</commonality></li>
+        <li><biome>AridShrubland</biome><commonality>0.15</commonality></li>
+        <li><biome>Desert</biome><commonality>0.15</commonality></li>
+      </wildBiomes>
     </plant>
   </ThingDef>
 

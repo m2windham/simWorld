@@ -12,6 +12,9 @@ namespace SimWorld.Bench
         public double GuardSeconds { get; set; } = 120.0;
         public int[] ScalingNs { get; set; } = { 100, 250, 500, 1000, 2500, 5000, 10000 };
         public int[] Subdivisions { get; set; } = { 3, 4, 5, 6 };
+
+        /// <summary>--suite founding: the seeds to found on (default 1 to 40).</summary>
+        public int[] Seeds { get; set; } = System.Array.Empty<int>();
         public int[] PathingNs { get; set; } = { 100, 400, 1000 };
 
         /// <summary>Ticks per trial for the constant-think-tree A/B (--suite interrupts). A tenth of an

@@ -41,6 +41,9 @@ namespace SimWorld.Director
         private int deaths;
         private int newcomers;
         private int raids;
+        private int cameHome;
+        private int takenCaptive;
+        private int left;
         private int discoveryCount;
         private List<string> notableDiscoveries = new List<string>();
 
@@ -90,6 +93,9 @@ namespace SimWorld.Director
             deaths += tally.Deaths;
             newcomers += tally.Newcomers;
             raids += tally.Raids;
+            cameHome += tally.CameHome;
+            takenCaptive += tally.TakenCaptive;
+            left += tally.Left;
             if (!winterEnded) return;
             if (now - yearStartTick < MinYearTicks) return;
             Close(now);
@@ -110,6 +116,7 @@ namespace SimWorld.Director
             yearNumber++;
             yearStartTick = now;
             births = deaths = newcomers = raids = discoveryCount = 0;
+            cameHome = takenCaptive = left = 0;
             notableDiscoveries.Clear();
             mostHungry = 0;
             hungerDeathsAtStart = Economy.FoodForecast.HungerDeaths();
@@ -136,7 +143,7 @@ namespace SimWorld.Director
             {
                 people += (end.People > peopleAtStart ? ", up from " : ", down from ") + N(peopleAtStart);
             }
-            var counts = new SeasonTally(births, deaths, newcomers, 0).Sentence();
+            var counts = new SeasonTally(births, deaths, newcomers, 0, cameHome, takenCaptive, left).Sentence();
             people += counts != null ? " (" + counts.TrimEnd('.').ToLowerInvariant() + ")." : ".";
             parts.Add(people);
 
@@ -428,6 +435,9 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref deaths, "deaths");
             Scribe_Values.Look(ref newcomers, "newcomers");
             Scribe_Values.Look(ref raids, "raids");
+            Scribe_Values.Look(ref cameHome, "cameHome");
+            Scribe_Values.Look(ref takenCaptive, "takenCaptive");
+            Scribe_Values.Look(ref left, "left");
             Scribe_Values.Look(ref discoveryCount, "discoveryCount");
             List<string>? notable = notableDiscoveries;
             Scribe_Collections.Look(ref notable, "notableDiscoveries", LookMode.Value);
