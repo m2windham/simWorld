@@ -161,7 +161,9 @@ namespace SimWorld.Research
             // line read "40 made so far" and named nothing (bronze lane). The work is under way only if a batch can
             // be made: from what is held, or from a vein a miner can reach.
             List<ThingDef> ores = RawInputs(makers);
-            if (ores.Count > 0 && !AnyBatchInReach(makers, context)) return OreBlocker(ores, context);
+            // A batch the town can buy by caravan is in reach too: round 6, builder seed 99 bought 300 iron ore every
+            // 30 days while the line said no iron ore was within reach.
+            if (ores.Count > 0 && !AnyBatchInReach(makers, context) && !Market(ores, context).Affordable) return OreBlocker(ores, context);
             if (ordered) return EraConditionBlocker.None;
 
             return new EraConditionBlocker(
@@ -245,22 +247,7 @@ namespace SimWorld.Research
                 return new EraConditionBlocker(text, lever, "ore");
             }
 
-            bool sold = false, affordable = false, woodTooFar = false;
-            World.WorldGrid? grid = Find.World?.grid;
-            for (int s = 0; grid != null && s < context.Settlements.Count; s++)
-            {
-                World.Settlement town = context.Settlements[s];
-                Map.Map map = town.InteriorMap!;
-                bool spareWood = Economy.TimberPayment.Spare(town, map) > 0;
-                for (int i = 0; i < ores.Count; i++)
-                {
-                    if (Economy.MetalImport.CheapestSupplier(grid, town, ores[i], out Economy.TradeRouteAccess route) == null) continue;
-                    sold = true;
-                    float unit = route.UnitCostFor(ores[i]) * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
-                    if (Economy.MetalImport.Purse(town, map, route) >= unit * BatchOf(ores[i])) affordable = true;
-                    else if (spareWood && Economy.TimberPayment.PriceOver(route) <= 0f) woodTooFar = true;
-                }
-            }
+            (bool sold, bool affordable, bool woodTooFar) = Market(ores, context);
             if (sold && !affordable && woodTooFar)
                 text += ", and the town has no silver or food to spare to buy a batch from its neighbours, and those that sell it are too far off to take its timber: not worth the carting";
             else if (sold && !affordable) text += ", and the town has no silver, food or timber to spare to buy a batch from its neighbours";
@@ -278,6 +265,32 @@ namespace SimWorld.Research
                         "Peace with a neighbour brings their caravans, and the ore they carry", "ore");
             }
             return new EraConditionBlocker(text, null, "ore");
+        }
+
+        /// <summary>What the town's neighbours sell of <paramref name="ores"/>: whether any town in trading reach sells
+        /// one, whether the town can pay for a batch of it (<see cref="Economy.MetalImport.Purse"/>), and whether only
+        /// its timber could pay and the sellers are too far off to take it. False throughout before the town can send
+        /// caravans (<see cref="Economy.MetalImport.CanTrade"/>).</summary>
+        private static (bool Sold, bool Affordable, bool WoodTooFar) Market(List<ThingDef> ores, EraConditionContext context)
+        {
+            bool sold = false, affordable = false, woodTooFar = false;
+            if (!Economy.MetalImport.CanTrade()) return (false, false, false);
+            World.WorldGrid? grid = Find.World?.grid;
+            for (int s = 0; grid != null && s < context.Settlements.Count; s++)
+            {
+                World.Settlement town = context.Settlements[s];
+                Map.Map map = town.InteriorMap!;
+                bool spareWood = Economy.TimberPayment.Spare(town, map) > 0;
+                for (int i = 0; i < ores.Count; i++)
+                {
+                    if (Economy.MetalImport.CheapestSupplier(grid, town, ores[i], out Economy.TradeRouteAccess route) == null) continue;
+                    sold = true;
+                    float unit = route.UnitCostFor(ores[i]) * (Find.God?.EraPaths.ImportCostFactor ?? 1f);
+                    if (Economy.MetalImport.Purse(town, map, route) >= unit * BatchOf(ores[i])) affordable = true;
+                    else if (spareWood && Economy.TimberPayment.PriceOver(route) <= 0f) woodTooFar = true;
+                }
+            }
+            return (sold, affordable, woodTooFar);
         }
 
         /// <summary>Whether any people the town could trade with is not hostile to it.</summary>

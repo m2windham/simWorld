@@ -276,12 +276,12 @@ namespace SimWorld.Tests.Crafting
             Assert.Equal("ore", broke.Key);
             Assert.EndsWith("and the town has no silver, food or timber to spare to buy a batch from its neighbours", broke.Blocker);
 
-            // Silver enough for a batch: the purchase is the town's to make, and the line no longer says it cannot pay.
+            // Silver enough for a batch: the town buys its ore by caravan, so ore is no longer what holds the age
+            // back (round 6, builder seed 99: 300 iron ore bought every 30 days while the line said none was in reach).
             town.AddStore(EconomyThingDefOf.Silver, 5000);
             EraConditionBlocker rich = EraConditionBlockers.Explain(FiftyBronze(), EraConditionContext.Now());
-            Assert.Equal("ore", rich.Key);
-            Assert.DoesNotContain("to spare", rich.Blocker);
-            Assert.DoesNotContain("has it to sell", rich.Blocker);
+            Assert.NotEqual("ore", rich.Key);
+            Assert.DoesNotContain("within the town's reach", rich.Blocker ?? "");
         }
 
         [Fact]
