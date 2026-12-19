@@ -120,8 +120,12 @@ namespace SimWorld.Tests.AI
             var inMentalState = (ThinkNode_ConditionalInMentalState)root.subNodes[1];
             Assert.IsType<JobGiver_SocialFighting>(inMentalState.subNodes[0]);
             // A starving pawn in any other state of mind still eats (Tests.AI.BrokenStillEatTests).
-            Assert.IsType<ThinkNode_ConditionalStarving>(inMentalState.subNodes[1]);
-            Assert.IsType<JobGiver_WanderAnywhere>(inMentalState.subNodes[2]);
+            // The violent breaks act on their letters (Tests.MindState.ViolentBreakTests).
+            Assert.IsType<JobGiver_Berserk>(inMentalState.subNodes[1]);
+            Assert.IsType<JobGiver_Grudge>(inMentalState.subNodes[2]);
+            Assert.IsType<JobGiver_FireStartingSpree>(inMentalState.subNodes[3]);
+            Assert.IsType<ThinkNode_ConditionalStarving>(inMentalState.subNodes[4]);
+            Assert.IsType<JobGiver_WanderAnywhere>(inMentalState.subNodes[5]);
         }
 
         [Fact]

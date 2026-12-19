@@ -274,7 +274,7 @@ namespace SimWorld.Research
                 if (AnyPeopleAtPeace())
                     text += "; an ore caravan may still bring some when one visits";
                 else
-                    return new EraConditionBlocker(text + "; with every people in reach hostile, no caravan comes to sell it",
+                    return new EraConditionBlocker(text + "; with every people in reach hostile, no ore caravan comes to sell it, though a neighbour not at war may sell a batch once it has some to spare",
                         "Peace with a neighbour brings their caravans, and the ore they carry", "ore");
             }
             return new EraConditionBlocker(text, null, "ore");

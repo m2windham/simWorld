@@ -115,6 +115,17 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
+        public void The_letter_promises_only_that_plunder_raids_stop()
+        {
+            (CivilizationTarget civ, Faction band) = Pose(10);
+            Assert.False(Draw(civ, 20_000f));
+            Letter told = Find.LetterStack.LettersListForReading.First(l => l.label.StartsWith("Too few to come"));
+            // Round 6: "they keep to their own lands" was followed by a reprisal raid and a captive taken on the roads.
+            Assert.DoesNotContain("keep to their own lands", told.text);
+            Assert.Contains("revenge or a war can still bring them", told.text);
+        }
+
+        [Fact]
         public void Scribe_round_trip_keeps_who_has_been_told()
         {
             (CivilizationTarget civ, Faction band) = Pose(10);

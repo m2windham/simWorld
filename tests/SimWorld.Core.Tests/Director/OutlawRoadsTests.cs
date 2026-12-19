@@ -177,6 +177,28 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
+        public void What_was_taken_is_told_against_the_whole_town_s_eating()
+        {
+            float perDay = PunitiveStrike.NutritionPerHeadPerDay;
+            Assert.Equal(", less than a day's eating for the town", OutlawRoads.TownShare(new OutlawRoads.Robbery(5, 60f * perDay, 0), 70));
+            Assert.Equal(", about 1 day's eating for the town", OutlawRoads.TownShare(new OutlawRoads.Robbery(5, 30f * perDay, 0), 26));
+            Assert.Equal(", about 3 days' eating for the town", OutlawRoads.TownShare(new OutlawRoads.Robbery(5, 30f * perDay, 0), 10));
+            Assert.Equal("", OutlawRoads.TownShare(new OutlawRoads.Robbery(5, 0f, 40), 26));
+            Assert.Equal("", OutlawRoads.TownShare(new OutlawRoads.Robbery(5, 30f * perDay, 0), 0));
+        }
+
+        [Fact]
+        public void The_robbery_letter_says_what_the_loss_means_to_the_town()
+        {
+            ChoicePose pose = Stocked();
+            OutlawRoads.Robbery robbery = OutlawRoads.Rob(pose.Home, 5);
+            Assert.True(robbery.PersonDays > 1f && pose.Home.TotalPopulation > 0, "the pose has food and people");
+            Letter letter = Find.LetterStack.LettersListForReading.First(l => l.label == "Outlaws on the road");
+            Assert.Contains(OutlawRoads.Lost(robbery) + OutlawRoads.TownShare(robbery, pose.Home.TotalPopulation), letter.text);
+            Assert.Contains("eating for the town", letter.text);
+        }
+
+        [Fact]
         public void A_robbery_never_takes_more_silver_than_the_town_has()
         {
             ChoicePose pose = ChoicePose.New();
