@@ -37,7 +37,8 @@ namespace SimWorld.Tests.Director
 
         private static (CivilizationTarget civ, Faction band) Pose(int people)
         {
-            Game game = Game.NewGame(SimWorld.Scenario.ScenarioDefOf.TribalStart.scenario, "1", subdivisionOverride: 3, soloStart: false, bandSize: 20);
+            Game game = Game.NewGame(SimWorld.Scenario.ScenarioDefOf.TribalStart.scenario, "1", subdivisionOverride: 3, soloStart: false,
+                startTile: global::SimWorld.Tests.Content.WrittenOnSite.OfPopulated("1"), bandSize: 20);
             Faction player = Find.FactionManager.OfPlayer!;
             foreach (Faction f in Find.FactionManager.AllFactionsListForReading)
             {
