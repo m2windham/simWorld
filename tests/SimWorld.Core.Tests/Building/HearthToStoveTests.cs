@@ -133,6 +133,33 @@ namespace SimWorld.Tests.Building
             Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
         }
 
+        /// <summary>The town's works come before a stove: while a generator's site waits for steel the town does not
+        /// hold, no stove is ordered over an old hearth, and once the steel is to hand the stoves come again. Seed 101,
+        /// with no ore of its own, put 840 of its 1,070 iron into 14 stoves while its generator waited for 100 steel from
+        /// day 570 to the end of the arc.</summary>
+        [Fact]
+        public void No_stove_is_ordered_while_a_works_site_waits_for_metal_the_town_lacks()
+        {
+            Town t = OldTown(1, todayMean: 20f);
+            Finish("CokeSmelting");
+            LayIron(t.Map, 100);
+            ThingDef generator = Def("WoodFiredGenerator");
+            Assert.True(generator.costList!.Any(c => c.thingDef.defName == "Steel"), "precondition: the generator is built of steel");
+            GenSpawn.Spawn(ThingMaker.MakeThing(GenConstruct.BlueprintDefFor(generator)!), new IntVec3(2, 0, 2), t.Map);
+
+            Assert.True(HearthToStove.WorksShortOfMetal(t.Map));
+            Assert.Equal(0, HearthToStove.Tick(t.Settlement, t.Map));
+            Assert.Null(StoveOrder(t.Map, t.Houses[0]));
+
+            // The steel comes in: the works are covered, and the stove follows.
+            Thing steel = ThingMaker.MakeThing(Def("Steel"));
+            steel.stackCount = 100;
+            GenSpawn.Spawn(steel, new IntVec3(3, 0, 25), t.Map);
+            Assert.False(HearthToStove.WorksShortOfMetal(t.Map));
+            Assert.Equal(1, HearthToStove.Tick(t.Settlement, t.Map));
+            Assert.NotNull(StoveOrder(t.Map, t.Houses[0]));
+        }
+
         [Fact]
         public void Without_the_research_the_hearth_stays()
         {

@@ -100,6 +100,10 @@ namespace SimWorld.Bench
         /// "none" (default) issues none, as every arc run before it.</summary>
         public bool AutoEdicts { get; set; }
 
+        /// <summary>--suite arc: "follow" lets a stand-in player set the research the age's conditions name
+        /// (<see cref="Suites.ResearchStandIn"/>); "none" (default) leaves research to the town, as every arc run before it.</summary>
+        public bool FollowResearch { get; set; }
+
         /// <summary>For --suite arc: a stand-in player accepts every tribute demand (<c>--tribute pay</c>, backlog 68).</summary>
         public bool PayTribute { get; set; }
 

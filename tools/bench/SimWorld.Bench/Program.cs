@@ -250,6 +250,14 @@ namespace SimWorld.Bench
                             else throw new ArgumentException("--edicts takes auto or none, not " + v);
                         }
                         break;
+                    case "--research":
+                        {
+                            string v = Next(args, ref i);
+                            if (v == "follow") opt.FollowResearch = true;
+                            else if (v == "none") opt.FollowResearch = false;
+                            else throw new ArgumentException("--research takes follow or none, not " + v);
+                        }
+                        break;
                     case "--tribute":
                         {
                             string v = Next(args, ref i);
@@ -421,6 +429,8 @@ OPTIONS
   --arc-every <N>         for --suite arc: sample interval in days (default 60, one game year).
   --edicts <auto|none>    for --suite arc: auto lets a stand-in player issue edicts (newest age first,
                           one change every 5 days); none (default) issues none.
+  --research <follow|none>  for --suite arc: follow lets a stand-in player set the research the age's
+                          conditions name (checked every 5 days); none (default) leaves research to the town.
   --tribute <pay|ignore>  for --suite arc: pay lets a stand-in player accept every tribute demand; ignore
                           (default) answers none, so each lapses and brings its reprisal.
   --temperature <name>    for --suite arc and playstyle: the world's overall temperature (VeryCold, Cold,

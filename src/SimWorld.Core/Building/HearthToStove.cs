@@ -35,6 +35,12 @@ namespace SimWorld.Building
     /// (<see cref="Crafting.MaterialLadder.ConstructionMetalWanted"/>), as a household's order reached the foundry. At
     /// most <see cref="SwapsUnderWay"/> houses wait on a stove at once, so the iron spoken for stays small beside the
     /// armoury's. Houses go in the order the town lists them. No roll.
+    /// <para/><b>The town's works first.</b> No new stove is planned while another building site still waits for smelted
+    /// metal the town does not hold (<see cref="WorksShortOfMetal"/>): a stove replaces a fire that works, and a
+    /// generator, a smelter or a mill is what the age turns on. Measured on seed 101, a town with no ore of its own: from
+    /// day 570 to 900 its generator waited for 100 steel while 14 stoves took 840 of the 1,070 iron it smelted, and the
+    /// Industrial age never ended. A foundry with one big works order and a queue of stove orders fills the works
+    /// first; the stoves already ordered are built as before, so a house is never left mid-change.
     /// </summary>
     public static class HearthToStove
     {
@@ -61,6 +67,8 @@ namespace SimWorld.Building
                 }
             }
 
+            if (underWay >= SwapsUnderWay || WorksShortOfMetal(map)) return 0;
+
             int planned = 0;
             for (int i = 0; i < dwellings.Count && underWay < SwapsUnderWay; i++)
             {
@@ -77,6 +85,17 @@ namespace SimWorld.Building
                 }
             }
             return planned;
+        }
+
+        /// <summary>Whether a building site other than a stove's still needs smelted metal beyond what lies on the map
+        /// and in the town's store.</summary>
+        public static bool WorksShortOfMetal(Map.Map map)
+        {
+            foreach (KeyValuePair<ThingDef, int> want in Crafting.MaterialLadder.ConstructionMetalWanted(map, HeatThingDefOf.IronStove))
+            {
+                if (want.Value > Crafting.MaterialLadder.OnMap(map, want.Key)) return true;
+            }
+            return false;
         }
 
         /// <summary>Whether a stove blueprint or frame stands on <paramref name="cell"/>.</summary>
