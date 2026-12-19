@@ -30,8 +30,11 @@ namespace SimWorld.Director
     /// </summary>
     public sealed class YearReckoning : IExposable
     {
-        /// <summary>A year must have run this long to be reckoned alone; a shorter one joins the next.</summary>
-        public const int MinYearTicks = GenDate.TicksPerYear / 2;
+        /// <summary>A year must have run this long to be reckoned alone; a shorter one joins the next. Half a year, less
+        /// the day the dispatch may take to first tick: a town founded as autumn opens has seen two full seasons by its
+        /// first winter's end, and carrying that into the next made a first "year" of 90 days whose dispatches said
+        /// "Autumn, year 1" twice (round 6 blind review, rusher seed 101, days 15 and 75).</summary>
+        public const int MinYearTicks = GenDate.TicksPerYear / 2 - GenDate.TicksPerDay;
 
         private bool begun;
         private int yearNumber = 1;
