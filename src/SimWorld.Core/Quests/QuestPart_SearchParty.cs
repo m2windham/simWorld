@@ -145,6 +145,10 @@ namespace SimWorld.Quests
         public int silverPaid;
         public int goodwillGiven;
 
+        /// <summary>The people was at war with us when the party came home (we turned on them while we searched for
+        /// their caravan): nobody pays thanks to an enemy (round 4 militarist 101, day 64).</summary>
+        public bool atWarOnReturn;
+
         /// <summary>The survivor who joined, for tests and the view. Not saved: the roster owns them.</summary>
         public Pawn? Recruit { get; private set; }
 
@@ -272,6 +276,12 @@ namespace SimWorld.Quests
                 SearchOutcome.FoundTooLate => GoodwillFoundTooLate,
                 _ => GoodwillNotFound,
             };
+            // A people we went to war with while we searched for its caravan sends no silver: thanks are not paid to
+            // an enemy. The goodwill of the rescue still counts, as a kindness remembered.
+            Faction? owed = People();
+            Faction? us = Find.FactionManager.OfPlayer;
+            atWarOnReturn = owed != null && us != null && owed.HostileTo(us);
+            if (atWarOnReturn) silver = 0f;
             Pay(town, silver, goodwill);
 
             // A survivor who asks to stay weighs the town's stores as a wanderer does (Economy.TownIntake, backlog
@@ -452,6 +462,11 @@ namespace SimWorld.Quests
             if (silverPaid > 0) gains.Add(Num(silverPaid) + " silver");
             if (goodwillGiven > 0) gains.Add(Num(goodwillGiven) + " goodwill with " + PeopleLabel);
             string paid = gains.Count == 0 ? "" : " " + PeopleLabel + " gave " + string.Join(" and ", gains) + " in thanks.";
+            if (atWarOnReturn && outcome != SearchOutcome.NotFound)
+            {
+                paid = " " + PeopleLabel + " is at war with " + Place + " now, and sent no thanks"
+                    + (goodwillGiven > 0 ? ", though the rescue softened them by " + Num(goodwillGiven) + " goodwill." : ".");
+            }
             string joined = recruitName.Length > 0 ? " " + recruitName + ", one of the survivors, asked to stay and has joined " + Place + "."
                 : wentHome ? " One of the survivors had thought to stay, but with so little food put by in " + Place
                     + " went home with " + PeopleLabel + " instead." : "";
@@ -512,6 +527,7 @@ namespace SimWorld.Quests
             Scribe_Values.Look(ref wentHome, "wentHome");
             Scribe_Values.Look(ref silverPaid, "silverPaid");
             Scribe_Values.Look(ref goodwillGiven, "goodwillGiven");
+            Scribe_Values.Look(ref atWarOnReturn, "atWarOnReturn");
         }
     }
 

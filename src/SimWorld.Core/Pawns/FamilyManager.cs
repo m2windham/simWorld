@@ -666,9 +666,20 @@ namespace SimWorld.Pawns
             string child = baby.gender == Gender.Female ? "daughter" : baby.gender == Gender.Male ? "son" : "child";
             Pawn mother = ChildbirthRisk.MotherOf(parentA, parentB) ?? parentA;
             Pawn other = ReferenceEquals(mother, parentA) ? parentB : parentA;
-            string full = baby.Name is NameTriple t && t.last.Length > 0 && t.last != baby.Label ? baby.Label + " " + t.last : baby.Label;
+            // A baby whose first name is already in use is known by first and last name ("Leon Woodhouse"), and the
+            // line once added the surname again: "Birth: Leon Woodhouse Woodhouse" (round 4, militarist seed 99 day 223).
+            string full = baby.Name is NameTriple t && t.last.Length > 0 && t.last != baby.Label
+                && !baby.Label.EndsWith(" " + t.last, StringComparison.Ordinal)
+                ? baby.Label + " " + t.last
+                : baby.Label;
 
-            string line = "Birth: " + full + ", " + child + " of " + mother.Label + " and " + other.Label;
+            // The parent the surname comes from is named with it: "son of Fernley and Quentin Eastwick". Parents known by
+            // first name alone left a reader with a baby surnamed like nobody in the line, and like the elder who goes
+            // by "Eastwick" (round 4, hands-off seed 101 day 63). A parish register names the father in full the same way.
+            string surname = baby.Name is NameTriple bt ? bt.last : string.Empty;
+            string otherName = WithSurname(other, surname);
+            string motherName = otherName == other.Label ? WithSurname(mother, surname) : mother.Label;
+            string line = "Birth: " + full + ", " + child + " of " + motherName + " and " + otherName;
             if (other.Dead) line += ", born after " + Possessive(baby) + " father's death";
             line += ".";
             if (namesake != null)
@@ -677,6 +688,16 @@ namespace SimWorld.Pawns
                     + RememberedDead.WhenText(namesake.deathTick) + ".";
             }
             return line;
+        }
+
+        /// <summary><paramref name="parent"/>'s label, with <paramref name="surname"/> after it when the parent bears
+        /// that surname and the label does not already show it; the label itself, unchanged, otherwise.</summary>
+        private static string WithSurname(Pawn parent, string surname)
+        {
+            string label = parent.Label;
+            if (surname.Length == 0 || !(parent.Name is NameTriple t) || t.last != surname) return label;
+            if (label == surname || label.EndsWith(" " + surname, StringComparison.Ordinal)) return label;
+            return label + " " + surname;
         }
 
         private static string Possessive(Pawn baby) =>

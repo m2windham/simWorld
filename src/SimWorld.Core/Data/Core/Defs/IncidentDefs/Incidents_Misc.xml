@@ -44,6 +44,9 @@
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_VisitorGroup</workerClass>
     <baseChance>0.5</baseChance>
+    <!-- Two visiting parties two days apart, both talking through the same idea, read as one letter sent twice
+         (engagement round 4, builder seed 99, days 81 and 83). UNSOURCED spacing, pinned by VisitorSpacingTests. -->
+    <minRefireDays>6</minRefireDays>
   </IncidentDef>
 
   <IncidentDef>

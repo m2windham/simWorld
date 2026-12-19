@@ -123,6 +123,7 @@ namespace SimWorld.Factions
             if (actor.WarWith(target)) return;
             if (actor.RelationKindWith(target) != FactionRelationKind.Hostile) return; // "bad enough goodwill" — Faction's own threshold, not re-derived.
             if (actor.HasNonAggressionPactWith(target)) return; // DeclareWar would refuse anyway; skip the roll entirely.
+            if (actor.InTruceWith(target)) return; // a peace or a tribute just bought a season without war (PeaceTerms).
 
             float actorStrength = StrengthOf(actor, world);
             float targetStrength = StrengthOf(target, world);

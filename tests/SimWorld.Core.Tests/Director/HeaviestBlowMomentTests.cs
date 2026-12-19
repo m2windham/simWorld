@@ -38,6 +38,18 @@ namespace SimWorld.Tests.Director
             new ChronicleEntry(day * GenDate.TicksPerDay, "Earthquake", "Ashford", 0f);
 
         [Fact]
+        public void A_blow_on_the_whole_civilization_does_not_name_it_after_the_line()
+        {
+            var curator = new MomentCurator();
+            var quake = new ChronicleEntry(3 * GenDate.TicksPerDay, "Earthquake", Storyteller.CivilizationTargetLabel, 0f);
+            ChronicleEntry? line = curator.ConsiderStructureToll(quake, 0, "earthquake");
+            Assert.Null(line); // nothing brought down
+            line = curator.ConsiderStructureToll(quake, 12, "earthquake");
+            Assert.NotNull(line);
+            Assert.Equal("", line!.targetLabel);
+        }
+
+        [Fact]
         public void Only_a_new_heaviest_blow_is_written_and_a_tie_is_not()
         {
             var curator = new MomentCurator();

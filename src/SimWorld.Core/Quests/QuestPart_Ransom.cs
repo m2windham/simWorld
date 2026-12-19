@@ -37,6 +37,10 @@ namespace SimWorld.Quests
         /// <summary>The road from the camp to the town, in ticks.</summary>
         public int travelTicks;
 
+        /// <summary>How many ransoms these captors had been paid by us before this one (<see cref="RansomTerms.PaidTo"/>),
+        /// as it stood when they asked.</summary>
+        public int paidBefore;
+
         /// <summary>Whether the ransom was handed over (for the view and tests).</summary>
         public bool paid;
 
@@ -145,6 +149,7 @@ namespace SimWorld.Quests
             Scribe_Values.Look(ref homeName, "homeName", "");
             Scribe_Values.Look(ref ransom, "ransom");
             Scribe_Values.Look(ref travelTicks, "travelTicks");
+            Scribe_Values.Look(ref paidBefore, "paidBefore");
             Scribe_Values.Look(ref paid, "paid");
             Scribe_Values.Look(ref handedOver, "handedOver", "");
         }
@@ -171,11 +176,12 @@ namespace SimWorld.Quests
                 homeName = slate.Get<string>(RansomTerms.HomeNameKey) ?? "",
                 ransom = slate.Get(RansomTerms.RansomKey, 0),
                 travelTicks = slate.Get(RansomTerms.TravelTicksKey, GenDate.TicksPerDay),
+                paidBefore = slate.Get(RansomTerms.PaidBeforeKey, 0),
             };
             QuestGen.AddPart(part);
             QuestGen.quest.name = "Ransom for " + part.captiveName;
             QuestGen.quest.description = part.captiveName + " was seized outside " + part.homeName + " by " + part.captorName
-                + ", who hold them and ask a ransom.";
+                + ", who hold them and ask a ransom." + RansomTerms.PaidBeforeText(part.captorName, part.paidBefore);
         }
     }
 
@@ -192,6 +198,7 @@ namespace SimWorld.Quests
         internal const string HomeNameKey = "captiveHome";
         internal const string RansomKey = "ransom";
         internal const string TravelTicksKey = "ransomTravelTicks";
+        internal const string PaidBeforeKey = "ransomsPaidBefore";
 
         /// <summary>What a captive of no particular skill is held for, in silver's worth.</summary>
         public const int BaseRansom = 100;
@@ -202,10 +209,18 @@ namespace SimWorld.Quests
 
         /// <summary>
         /// The ransom for <paramref name="captive"/>: <see cref="BaseRansom"/> and <see cref="RansomPerSkillLevel"/> for
-        /// each level of their best skill, rounded to tens. Captors priced a captive by what the captive was worth to
-        /// those who would pay, not by the size of the town's treasury, so a poor town may be asked more than it holds.
+        /// each level of their best skill, raised by <see cref="TributeBurden.Escalation"/> for each ransom these captors
+        /// were paid by us before (<paramref name="paidBefore"/>), rounded to tens. Captors priced a captive by what the
+        /// captive was worth to those who would pay, not by the size of the town's treasury, so a poor town may be asked
+        /// more than it holds.
+        /// <para/>
+        /// <b>Paying teaches the takers.</b> The Barbary corsairs raised their prices as the redemptionist orders and the
+        /// parish collections paid them, and the coasts that paid were the coasts they came back to; the Danes did the same
+        /// with Danegeld, which is why the tribute's escalation is used here too. Round 4 review, chaotic seed 101: one band
+        /// seized three people in 180 days and was paid at once each time, for 340, 190 and 370 silver's worth, so paying
+        /// was never a decision.
         /// </summary>
-        public static int Price(Pawn captive)
+        public static int Price(Pawn captive, int paidBefore = 0)
         {
             int best = 0;
             if (captive?.skills != null)
@@ -215,8 +230,33 @@ namespace SimWorld.Quests
                     if (s.Level > best) best = s.Level;
                 }
             }
-            int raw = BaseRansom + RansomPerSkillLevel * best;
+            double raw = (BaseRansom + RansomPerSkillLevel * best) * (double)TributeBurden.Escalation(paidBefore);
             return (int)(Math.Round(raw / 10.0, MidpointRounding.AwayFromZero) * 10);
+        }
+
+        /// <summary>How many ransoms <paramref name="captors"/> have been paid by us: every ransom quest naming them that
+        /// was handed over.</summary>
+        public static int PaidTo(Faction captors)
+        {
+            if (captors == null) throw new ArgumentNullException(nameof(captors));
+            int n = 0;
+            foreach (Quest q in Find.QuestManager.QuestsListForReading)
+            {
+                foreach (QuestPart part in q.PartsListForReading)
+                {
+                    if (part is QuestPart_Ransom r && r.paid && r.captorLoadId == captors.loadID) n++;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>" They have been paid for 2 of ours before, and ask more each time." when they have; "" otherwise.</summary>
+        internal static string PaidBeforeText(string captorName, int paidBefore)
+        {
+            if (paidBefore <= 0) return "";
+            string who = string.IsNullOrEmpty(captorName) ? "They" : captorName;
+            return " " + who + " have been paid for " + (paidBefore == 1 ? "one of ours" : paidBefore.ToString(CultureInfo.InvariantCulture) + " of ours")
+                + " before, and ask more each time.";
         }
 
         /// <summary><paramref name="asks"/>, followed by what paying <paramref name="value"/> would hand over out of

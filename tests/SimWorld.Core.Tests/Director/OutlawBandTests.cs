@@ -179,7 +179,9 @@ namespace SimWorld.Tests.Director
             {
                 if (Worker.TryExecute(new IncidentParms { target = pose.Civ, points = 20_000f }) && Worker.LastOutlaws)
                 {
-                    Assert.InRange(Worker.LastRaidPawns!.Count, 1, cap);
+                    // A band too small for the town keeps to the roads and robs its carts instead (OutlawRoads).
+                    int band = Worker.LastRaidPawns?.Count ?? Worker.LastRoadRobbery!.Value.Band;
+                    Assert.InRange(band, 1, cap);
                     seen++;
                 }
             }

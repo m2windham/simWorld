@@ -130,6 +130,36 @@ namespace SimWorld.Tests.AI
             Assert.Null(ProspectingInitiative.TryProspect(town, map, new RandomStream(8)));
         }
 
+        [Fact]
+        public void A_find_of_the_same_ore_is_chronicled_once_a_year_and_the_seam_is_still_found()
+        {
+            // Round 4 review: one 600-day run chronicled "found iron ore in the hills" 28 times.
+            CoreMap map = Hills();
+            Settlement town = Town();
+            Learn("Iron");
+            var storyteller = new global::SimWorld.Director.Storyteller();
+            Find.Storyteller = storyteller;
+            int Told() => storyteller.Chronicle.Count(e => e.incidentDefName.StartsWith(ProspectingInitiative.ChronicleCategory, System.StringComparison.Ordinal));
+            void MineOut()
+            {
+                foreach (Thing t in map.listerThings.ThingsOfDef(IronVein).Where(t => t.Spawned).ToList()) t.Destroy();
+            }
+
+            Find.TickManager.DebugSetTicksGame(GenDate.TicksPerDay);
+            Assert.Same(IronVein, ProspectingInitiative.TryProspect(town, map, new RandomStream(7)));
+            Assert.Equal(1, Told());
+
+            MineOut();
+            Find.TickManager.DebugSetTicksGame(20 * GenDate.TicksPerDay);
+            Assert.Same(IronVein, ProspectingInitiative.TryProspect(town, map, new RandomStream(9)));
+            Assert.Equal(1, Told());
+
+            MineOut();
+            Find.TickManager.DebugSetTicksGame((2 + ProspectingInitiative.RetellDays) * GenDate.TicksPerDay);
+            Assert.Same(IronVein, ProspectingInitiative.TryProspect(town, map, new RandomStream(11)));
+            Assert.Equal(2, Told());
+        }
+
         private static System.Func<string, string> MomentCurator() => global::SimWorld.Director.MomentCurator.CategoryForFreeform;
 
         [Fact]

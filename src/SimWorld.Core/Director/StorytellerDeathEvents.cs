@@ -100,7 +100,7 @@ namespace SimWorld.Director
             // keyed on the dead citizen's id, so HandleDeath's own call afterwards does not count them twice.
             if (ours)
             {
-                Find.Storyteller.RecordDeath(pawn, pawn.health.CauseOfDeath, culprit?.Label ?? dinfo?.Def.label ?? "");
+                Find.Storyteller.RecordDeath(pawn, pawn.health.CauseOfDeath, DeathDetail(dinfo, culprit));
                 // And why, in a sentence, while the blow, the wound and whoever struck it are still here to
                 // read: once this returns, nothing keeps them (DeathReason).
                 ChronicleEntry? entry = DeathEntryFor(pawn.thingIDNumber);
@@ -238,6 +238,21 @@ namespace SimWorld.Director
             letter.location = Letters.EventLocation.Of(pawn);
         }
 
+        /// <summary>The short tag a death line carries: the wound, or the blow where the wound is only how that blow
+        /// shows on skin or bone. A crush lands on skin as a cut (the damage's <c>hediffSkin</c>), so a baby killed
+        /// in an earthquake was chronicled "(cut)" beside a letter that said "crushed" (round 4 review, hands-off
+        /// seed 101, day 78).</summary>
+        internal static string DeathDetail(DamageInfo? dinfo, Hediff? culprit)
+        {
+            if (dinfo?.Def != null && !string.IsNullOrEmpty(dinfo.Def.label) && culprit?.def != null
+                && culprit.def != dinfo.Def.hediff
+                && (culprit.def == dinfo.Def.hediffSkin || culprit.def == dinfo.Def.hediffSolid))
+            {
+                return dinfo.Def.label!;
+            }
+            return culprit?.Label ?? dinfo?.Def.label ?? "";
+        }
+
         /// <summary>
         /// The whole death letter: what killed them, the occasion behind it, and who they were (lane L4). The
         /// first sentence is the one this letter always had, less the severity tag a hediff's own label carries
@@ -261,7 +276,15 @@ namespace SimWorld.Director
             }
             else
             {
-                text = pawn.Label + " has died.";
+                // No wound and no illness: the cause the killing site declared, where it said one. "Cecily has died."
+                // was a mother lost in childbirth (round 4 review, hands-off seed 101, day 105), and an old life's end
+                // read the same.
+                text = pawn.health.CauseOfDeath switch
+                {
+                    Pawns.DeathCause.Childbirth => pawn.Label + " died in childbirth.",
+                    Pawns.DeathCause.Age => pawn.Label + " has died of old age.",
+                    _ => pawn.Label + " has died.",
+                };
             }
 
             string provenance = Eulogy.ProvenanceSentence(pawn, dinfo, culprit);

@@ -146,7 +146,9 @@ namespace SimWorld.Tests.Director
             Assert.False(RaidReach.Reaches(tribe, pose.Home));
             Assert.False(CanFire(pose.Civ), "the only enemy has no boat for the sea between, so no raid can fire");
 
-            Faction empire = Raider(pose, Def("OutlanderCivilization"), "Empire", strait);
+            // An empire large enough to keep sending war parties after the first ones are bled (WarBandRestraint:
+            // a people of thirty, beaten back raid after raid, stops coming).
+            Faction empire = Raider(pose, Def("OutlanderCivilization"), "Empire", strait, people: 300);
             Assert.True(RaidReach.Reaches(empire, pose.Home));
             Assert.True(CanFire(pose.Civ));
 

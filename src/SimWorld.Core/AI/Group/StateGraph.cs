@@ -136,5 +136,22 @@ namespace SimWorld.AI.Group
             if (plural.Length == 0) return plural;
             return char.ToUpperInvariant(plural[0]) + plural.Substring(1);
         }
+
+        /// <summary>
+        /// Who a raid message is about: "Clansfolk from Theirs", or, where the people's name already says what they
+        /// are, "The outlaws" (round 4 play-style log, hands-off 99 day 34: "Outlaws from outlaws are fleeing").
+        /// SimWorld's own: RimWorld's factions always carry a proper name, but an outlaw band has none.
+        /// </summary>
+        public static string RaidersOf(Faction faction)
+        {
+            string plural = PawnsPluralCap(faction);
+            string name = faction.name ?? string.Empty;
+            if (name.Length == 0 || string.Equals(name, plural, System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, faction.def.label, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "The " + plural.ToLowerInvariant();
+            }
+            return plural + " from " + name;
+        }
     }
 }

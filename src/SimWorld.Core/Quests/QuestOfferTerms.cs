@@ -245,6 +245,14 @@ namespace SimWorld.Quests
             QuestPart_Tribute? demand = Demand(quest);
             string reprisal = demand != null ? Reprisal(quest, demand) : "";
             string text = reprisal.Length > 0 ? reprisal + "; ignoring the offer counts as refusing" : "nothing happens";
+            // A demand whose people was broken since it was sent (its last camp burned the same day, round 4
+            // militarist 101 day 151) still reads "or threatens reprisal": say why the threat is empty.
+            if (reprisal.Length == 0 && demand != null && demand.DemanderGone())
+            {
+                string who = SenderText(quest);
+                text = "nothing happens: " + (who.Length > 0 ? who : "the people that sent it") + " has been broken since,"
+                    + " and has nobody left to send";
+            }
             float days = quest.root != null ? quest.root.declinedRefireDays : 0f;
             if (days > 0f)
             {

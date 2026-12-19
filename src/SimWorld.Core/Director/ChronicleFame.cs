@@ -95,6 +95,12 @@ namespace SimWorld.Director
             if (citizens == null) throw new ArgumentNullException(nameof(citizens));
 
             Pawn? doyen = OldestLiving(citizens);
+            // The civilization has one eldest, not one per town. Each settlement sweeps its own roster on the same
+            // tick, so asking only this roster let a small town name its oldest at 68 and a larger one name its own
+            // at 71 an hour later, both as "outlived every life the civilization has known" (round 4, trader 99,
+            // day 60). Looking across every town of the same people names the true eldest once; the later sweeps
+            // that day find them already named and only carry the record on.
+            doyen = OlderOf(doyen, OldestInOtherTowns(citizens, doyen));
             if (doyen == null) return null;
 
             MomentCurator curator = Find.Storyteller.moments;
@@ -139,6 +145,34 @@ namespace SimWorld.Director
                 }
             }
             return best;
+        }
+
+        /// <summary>The oldest living citizen in the other settlements of <paramref name="candidate"/>'s
+        /// people (the player's own when there is no candidate), or null with no world. Costs no random draw.</summary>
+        private static Pawn? OldestInOtherTowns(IReadOnlyList<Pawn> swept, Pawn? candidate)
+        {
+            SimWorld.World.World? world = Find.World;
+            if (world == null) return null;
+            SimWorld.Factions.Faction? people = candidate?.Faction;
+            Pawn? best = null;
+            foreach (SimWorld.World.Settlement town in world.Settlements)
+            {
+                IReadOnlyList<Pawn> roster = town.Citizens;
+                if (ReferenceEquals(roster, swept) || roster.Count == 0) continue;
+                if (people != null ? !ReferenceEquals(town.faction, people) : town.faction == null || !town.faction.def.isPlayer) continue;
+                best = OlderOf(best, OldestLiving(roster));
+            }
+            return best;
+        }
+
+        /// <summary>The older of two, the lower thing id on a tie (the same tie-break as <see cref="OldestLiving"/>).</summary>
+        private static Pawn? OlderOf(Pawn? a, Pawn? b)
+        {
+            if (a == null) return b;
+            if (b == null) return a;
+            float ageA = a.ageTracker.AgeBiologicalYearsFloat, ageB = b.ageTracker.AgeBiologicalYearsFloat;
+            if (ageA != ageB) return ageA > ageB ? a : b;
+            return a.thingIDNumber <= b.thingIDNumber ? a : b;
         }
 
         /// <summary>"Category: detail", the shape every free-form chronicle line in this codebase uses and

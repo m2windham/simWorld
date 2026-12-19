@@ -124,6 +124,9 @@ namespace SimWorld.Director
                 parms.location = TurnAmong(pack, map, rand);
                 if (settlement != null) parms.location.tile = settlement.tile;
                 SendLetter(settlement, kind, pack.Count, watched: true, parms.location, pack, first);
+                // The account that tells how it ended, once the beasts are dead or calm (PackAccounts).
+                Find.Storyteller?.raidAftermath.Packs.OpenFor(settlement, def?.defName, kind.LabelFor(pack.Count), pack,
+                    Find.TickManager?.TicksGame ?? 0);
                 return true;
             }
 
@@ -136,14 +139,30 @@ namespace SimWorld.Director
                 // from the outcome's CitizensKilled instead was the first attempt and was wrong — it counted
                 // deaths the ledger itself had declined to count, and reported four kills against a total of
                 // zero. The resolver reads its own ledger delta, so the two axes cannot drift apart.
-                SettlementRaidResolver.Resolve(settlement, pack, null, rand);
+                SettlementRaidOutcome outcome = SettlementRaidResolver.Resolve(settlement, pack, null, rand);
 
                 parms.location = new Letters.EventLocation(settlement.tile);
-                SendLetter(settlement, kind, pack.Count, watched: false, parms.location, null, first);
+                SendLetter(settlement, kind, pack.Count, watched: false, parms.location, null, first, UnwatchedOutcome(outcome, pack.Count));
                 return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// How an unwatched pack ended, told in the same letter that reports it (round 4 blind review: a maddened
+        /// pack's letters never said how it ended). The resolver has already reckoned it, so the facts are in hand.
+        /// </summary>
+        internal static string UnwatchedOutcome(SettlementRaidOutcome outcome, int came)
+        {
+            if (!outcome.Resolved) return "";
+            int killed = Math.Min(came, outcome.RaidersKilled);
+            string beasts = killed <= 0 ? "None of the beasts was killed"
+                : killed >= came ? (came == 1 ? "The beast was killed" : "All " + killed + " beasts were killed")
+                : killed + (killed == 1 ? " of the beasts was killed" : " of the beasts were killed");
+            int lost = outcome.TotalLivesLost;
+            string ours = lost <= 0 ? "we lost nobody" : lost == 1 ? "we lost one person" : "we lost " + lost + " people";
+            return beasts + ", and " + ours + ".";
         }
 
         /// <summary>The pack this worker last composed, for a test that wants to assert about it without
@@ -316,12 +335,13 @@ namespace SimWorld.Director
         /// feed.
         /// </summary>
         private static void SendLetter(SimWorld.World.Settlement? settlement, PawnKindDef kind, int count, bool watched, Letters.EventLocation location,
-            IReadOnlyList<Pawn>? present, bool first)
+            IReadOnlyList<Pawn>? present, bool first, string? outcome = null)
         {
             string where = string.IsNullOrEmpty(settlement?.name) ? "a settlement" : settlement!.name;
             string text = watched
                 ? $"A pack of {count} {kind.LabelFor(count)} has been driven mad at {where}."
                 : Letters.Letter.LatePrefix + $"a pack of {count} {kind.LabelFor(count)} was driven mad at {where}.";
+            if (!string.IsNullOrEmpty(outcome)) text += " " + outcome;
             if (first) text += FirstLesson(settlement, where, watched);
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Maddened beasts: " + where, text, LetterDefOf.ThreatBig,

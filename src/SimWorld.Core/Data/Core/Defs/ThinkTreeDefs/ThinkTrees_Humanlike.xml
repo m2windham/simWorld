@@ -45,6 +45,14 @@
         <li Class="SimWorld.AI.ThinkNode_ConditionalInMentalState">
           <subNodes>
             <li Class="SimWorld.AI.JobGiver_SocialFighting" />
+            <!-- Someone wandering in grief or shut away still eats once they are starving: a person in a bad state
+                 skips meals, not every meal until the body fails. Round 4 review, builder seed 99 (days 281 and
+                 366): one person "starving" with three weeks of food in store, in a daze beside it. -->
+            <li Class="SimWorld.AI.ThinkNode_ConditionalStarving">
+              <subNodes>
+                <li Class="SimWorld.AI.JobGiver_GetFood" />
+              </subNodes>
+            </li>
             <li Class="SimWorld.AI.JobGiver_WanderAnywhere" />
           </subNodes>
         </li>
