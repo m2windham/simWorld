@@ -61,6 +61,7 @@ namespace SimWorld.Bench.Suites
             Game game = Game.NewGame(
                 ScenarioDefOf.TribalStart.scenario,
                 opt.Seed.ToString(CultureInfo.InvariantCulture),
+                temperature: opt.Temperature,
                 subdivisionOverride: 3,
                 soloStart: opt.Solo,
                 bandSize: founded,
@@ -114,6 +115,8 @@ namespace SimWorld.Bench.Suites
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
+            SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
+            SimWorld.Sim.TickProfiler.Reset();
             var interval = Stopwatch.StartNew();
             int births = 0;
             int stillbirths = 0;
@@ -179,6 +182,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + OreTradeReading.Line(current));
                 Console.WriteLine("  " + neighbours.Line(current));
                 Console.WriteLine("  " + WildReading.Line(current));
+                Console.WriteLine("  " + HearthReading.Line(current));
                 Console.WriteLine("  " + power.Line(current));
                 Console.WriteLine("  " + wear.Line(current));
                 Console.WriteLine("  " + homeLife.Line(current));
@@ -193,6 +197,7 @@ namespace SimWorld.Bench.Suites
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
                 Console.WriteLine("  " + study.Line());
                 if (watch != null) Console.WriteLine(watch.CensusLine());
+                if (opt.Profile) ProfileReading.Print(day - samples[samples.Count - 2].Day, game, current);
                 IReadOnlyList<ChronicleEntry> moments = game.Storyteller.Moments;
                 for (int m = momentsSeen; m < moments.Count; m++) Console.WriteLine("  moment " + Moment(moments[m]));
                 momentsSeen = moments.Count;
@@ -225,7 +230,7 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine();
             Console.WriteLine(DwellingReading.Line(game.CivilizationTarget.Seat ?? home));
             Console.WriteLine();
-            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths));
+            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths, game.CivilizationTarget.Seat ?? home));
         }
 
         /// <summary>
@@ -236,7 +241,7 @@ namespace SimWorld.Bench.Suites
         /// </summary>
         private static string ResultLine(
             int seed, List<Sample> samples, List<(int Day, string From, string To)> derived, ResearchManager research,
-            RaidReading raids, HomeLifeReading homeLife, int births, int stillbirths)
+            RaidReading raids, HomeLifeReading homeLife, int births, int stillbirths, SimWorld.World.Settlement? seat)
         {
             Sample last = samples[samples.Count - 1];
             List<Sample> taken = samples.Skip(1).ToList();
@@ -280,6 +285,19 @@ namespace SimWorld.Bench.Suites
                 if (turned >= 0) parts.Add("eraDay." + era.defName + "=" + derived[turned].Day.ToString(CultureInfo.InvariantCulture));
             }
             parts.Add("moments=" + last.Moments.ToString(CultureInfo.InvariantCulture));
+            if (seat != null)
+            {
+                // The seat's own roster ledger (World.PopulationLedger, backlog 104): how its people came and went.
+                SimWorld.World.PopulationTotals l = seat.LedgerTotals();
+                parts.Add("ledger.founders=" + l.Founders.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.born=" + l.Born.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.newcomers=" + l.Newcomers.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.cameHome=" + l.CameHome.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.died=" + l.Died.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.captive=" + l.TakenCaptive.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.left=" + l.Left.ToString(CultureInfo.InvariantCulture));
+                parts.Add("ledger.living=" + l.Living.ToString(CultureInfo.InvariantCulture));
+            }
             return "arc-result: " + string.Join(" ", parts);
         }
 

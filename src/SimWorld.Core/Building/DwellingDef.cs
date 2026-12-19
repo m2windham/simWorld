@@ -46,7 +46,7 @@ namespace SimWorld.Building
     /// <c>B</c> a bed's head and <c>b</c> its foot (the cell behind it), <c>h</c> a hearth spot, <c>c</c> a cooler
     /// spot, <c>t</c> a table spot, <c>f</c> a furnishing spot, <c>.</c> floor, and <c>,</c> or a space for ground the house keeps clear but does not enclose.
     /// </summary>
-    public class DwellingDef : Def
+    public class DwellingDef : Def, IResearchUnlockable
     {
         /// <summary>Position on the ladder; the newest rung whose research is finished is the one built.</summary>
         public int rung;
@@ -58,6 +58,10 @@ namespace SimWorld.Building
         public List<string> layout = new List<string>();
 
         public List<ResearchProjectDef> researchPrerequisites = new List<ResearchProjectDef>();
+
+        /// <summary>A house plan is one of the things research puts in reach, so a project that opens one says so
+        /// (<see cref="ResearchFinishedLetter"/>) instead of being filed as a step that "opens nothing new".</summary>
+        IReadOnlyList<ResearchProjectDef>? IResearchUnlockable.ResearchPrerequisites => researchPrerequisites;
 
         /// <summary>The wall every <c>#</c> is built as. Null: the era's wall, the one
         /// <see cref="StoneWallMaterials.PreferredWallDef"/> chooses for the settlement's own ring.</summary>

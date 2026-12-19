@@ -4,6 +4,7 @@ using System.Linq;
 using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.God.View;
+using SimWorld.Health;
 using SimWorld.Map;
 using SimWorld.Pawns;
 using SimWorld.Scenario;
@@ -60,8 +61,18 @@ namespace SimWorld.Tests.PlayerIntervention
             {
                 food.Destroy(DestroyMode.Vanish);
             }
-            List<Pawn> people = home.Citizens.Where(p => p.Spawned && !p.Dead && p.needs.food != null).ToList();
-            Assert.NotEmpty(people);
+            // The scene is a famine, not a fight. The generated world can put an animal among the band in its
+            // first day (one seed's world had a citizen mauled, downed by his wounds for most of the next day and
+            // so never able to reach a bush): every animal leaves the map, and the citizens asked to forage are
+            // the ones standing and unwounded. A downed or bleeding citizen is a patient, fed by others, which
+            // is another test's subject.
+            foreach (Pawn animal in map.mapPawns.AllPawnsSpawned.Where(p => !p.RaceProps.Humanlike).ToList())
+            {
+                animal.DeSpawn();
+            }
+            List<Pawn> people = home.Citizens.Where(p => p.Spawned && !p.Dead && p.needs.food != null
+                && !p.Downed && !p.health.hediffSet.hediffs.OfType<Hediff_Injury>().Any()).ToList();
+            Assert.True(people.Count >= home.Citizens.Count / 2, "most of the band is hurt or down: " + people.Count + " of " + home.Citizens.Count);
             int bushes = 0;
             foreach (IntVec3 cell in GenRadial.RadialCellsAround(people[0].Position, 12, true))
             {

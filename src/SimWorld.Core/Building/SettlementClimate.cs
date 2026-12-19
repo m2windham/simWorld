@@ -55,7 +55,10 @@ namespace SimWorld.Building
     /// <b>The era is in what can be built.</b> A hearth (<see cref="ShelterThingDefOf.Campfire"/>) needs Fire, a
     /// passive cooler Windcatchers, and only a house with a spot for one gets one: the earth-sheltered rungs keep
     /// no cooler spot because they need none. A device is built only when it is first wanted, so a settlement in a
-    /// mild climate never pays for coolers.
+    /// mild climate never pays for coolers. A hearth is wanted by the household out of its coats
+    /// (<see cref="HomeHeat.HomeComfortMin"/>, heat lane), and on land whose coldest season falls below that it is
+    /// built as soon as the house stands; once coke-smelted iron makes it cheap, a new hearth spot gets the iron
+    /// stove (<see cref="HomeHeat.HearthDefFor"/>), which warms the same on a third of the wood.
     /// <para/>
     /// Nothing here draws from <see cref="Rand"/>.
     /// </summary>
@@ -79,6 +82,7 @@ namespace SimWorld.Building
         public static int Tick(Settlement settlement, Map.Map map)
         {
             ClimateOutlook outlook = Outlook(map);
+            float coldestSeason = HomeHeat.ColdestSeasonMean(map);
             int placed = TendDormitory(settlement, map, outlook);
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
             if (dwellings.Count == 0) return placed;
@@ -87,19 +91,23 @@ namespace SimWorld.Building
                 Dwelling d = dwellings[i];
                 if (d.householdId == Pawn_RelationsTracker.None) continue;
                 if (!TryComfortOf(settlement, d.householdId, out FloatRange comfy)) continue;
+                // The hearth is built for the household at home, out of its coats (heat lane, HomeHeat): on land whose
+                // coldest season falls below that, as soon as the house stands; elsewhere when the season turns.
+                HomeHeat.TryHomeComfortMinOf(settlement, d.householdId, out float homeMin);
+                bool coldSeason = outlook.DailyMean < homeMin || coldestSeason < homeMin;
                 if (!d.IsComplete(map))
                 {
-                    placed += TendDamaged(settlement, map, d, outlook.DailyMean < comfy.min);
+                    placed += TendDamaged(settlement, map, d, coldSeason);
                     continue;
                 }
                 // The season says a hearth will be needed, and it is built; whether it burns is the thermostat's.
-                bool coldSeason = outlook.DailyMean < comfy.min;
                 // A powered heater carries the house (power lane): the hearth stays as the fallback, lit only when the
                 // power fails or somebody is colder than comfortable even with the heater running.
                 bool heated = SettlementPower.HeatsHouse(map, d);
                 bool someoneCold = SomeoneHomeIsCold(settlement, map, d, lit: !heated && HearthWanted(map, d));
                 bool wantCool = outlook.DailyMean > comfy.max;
-                placed += Tend(map, d, DwellingPartKind.HearthSpot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
+                foreach (IntVec3 spot in d.Spots(DwellingPartKind.HearthSpot))
+                    placed += TendHearthSpot(settlement, map, spot, someoneCold, coldSeason || someoneCold);
                 placed += Tend(map, d, DwellingPartKind.CoolerSpot, ShelterThingDefOf.PassiveCooler, wantCool, wantCool);
             }
             return placed;
@@ -125,13 +133,13 @@ namespace SimWorld.Building
                 RoomGroup? room = map.roomTracker.RoomAt(spot)?.Group;
                 if (room == null || room.UsesOutdoorTemperature)
                 {
-                    placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, wanted: false, build: false);
+                    placed += TendHearthSpot(settlement, map, spot, wanted: false, build: false);
                     continue;
                 }
-                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                Thing? device = HomeHeat.HearthAt(map, spot);
                 bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
                 bool someoneCold = SomeoneHomeIsCold(settlement, map, dwelling, lit, room);
-                placed += TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
+                placed += TendHearthSpot(settlement, map, spot, someoneCold, coldSeason || someoneCold);
             }
             return placed;
         }
@@ -161,16 +169,24 @@ namespace SimWorld.Building
         public const float HomeHeatFloor = 18f;
 
         /// <summary>
-        /// The air <paramref name="p"/> needs before their home's hearth may go out. An unlit hearth is lit only for
-        /// somebody below their comfortable minimum, so the fire is not burnt for the merely cool; a lit one is fed
-        /// until they are <see cref="HearthWarmthMargin"/> above it, held inside the home band
-        /// (<see cref="HomeHeatFloor"/> to <see cref="HomeHeatCeiling"/>): a baby's hearth to 21 C, a robed adult's
-        /// to 18 C.
+        /// The air <paramref name="p"/> needs before their home's hearth may go out, read for them at home out of their
+        /// coat (<see cref="HomeHeat.HomeComfortMin"/>, heat lane: a parka is not a fire). A lit hearth is fed until
+        /// they are <see cref="HearthWarmthMargin"/> above that, held inside the home band (<see cref="HomeHeatFloor"/>
+        /// to <see cref="HomeHeatCeiling"/>): 21 C for a baby or an adult human, both comfortable from 16 C. An unlit
+        /// one is lit when the air falls to the band's floor (or, for somebody hardier, to a margin above their own
+        /// minimum): a household tending its fire puts a log on before the room is cold, not after. Lit only at the
+        /// comfortable minimum itself, the fire was relit a quarter of an hour after the room had already dropped
+        /// below it, and on a cold world the occupied houses stood under 16 C for two hours in five even with a fire in
+        /// every one (seed 14, day 60).
+        /// <para/>
+        /// The dormitory (<paramref name="atHome"/> false) is read as before, by the comfortable minimum as worn and lit
+        /// only below it: it is the shelter of those still waiting for a house, slept in dressed, and one hearth does not
+        /// hold forty beds' worth of room at a home's warmth (<see cref="WillWarm(Map.Map, Thing)"/>).
         /// </summary>
-        internal static float WarmEnoughAt(Pawn p, bool lit)
+        internal static float WarmEnoughAt(Pawn p, bool lit, bool atHome = true)
         {
-            float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
-            if (!lit) return comfyMin;
+            float comfyMin = atHome ? HomeHeat.HomeComfortMin(p) : TemperatureInjuryUtility.ComfortableTemperatureRange(p).min;
+            if (!lit) return atHome ? Math.Max(comfyMin, Math.Min(HomeHeatFloor, comfyMin + HearthWarmthMargin)) : comfyMin;
             return Math.Max(comfyMin, Math.Clamp(comfyMin + HearthWarmthMargin, HomeHeatFloor, HomeHeatCeiling));
         }
 
@@ -258,11 +274,27 @@ namespace SimWorld.Building
         /// hard frost (exposure4 lane: given that promise, two babies with no house were carried there at -20 C outside
         /// and froze at 5 C indoors). A dormitory bed is safe when its air is, as RimWorld judges every bed.
         /// </summary>
-        public static bool WillWarm(Map.Map map, Thing bed)
+        public static bool WillWarm(Map.Map map, Thing bed) => WillWarm(map, bed, DwellingUtility.DwellingOfBed(bed), null);
+
+        /// <summary>
+        /// <see cref="WillWarm(Map.Map, Thing)"/> for a bed whose house the caller has already found
+        /// (<see cref="DwellingUtility.DwellingOfBed"/>), remembering in <paramref name="houses"/> what it learns of each
+        /// house: whether it is finished, and if so whether it warms its beds, which is the same for every bed in it. A
+        /// search over every bed on the map asks about the same few houses again and again with nothing changing
+        /// between the asks, so the answer is the one the bed-by-bed asks give (backlog 120: a cold baby's search for a
+        /// safe bed walked every part of every house once per bed, on every carer's every job search). Value null:
+        /// unfinished, and decided room by room. Only for the length of one search.
+        /// </summary>
+        internal static bool WillWarm(Map.Map map, Thing bed, Dwelling? house, Dictionary<Dwelling, bool?>? houses)
         {
-            Dwelling? house = DwellingUtility.DwellingOfBed(bed);
             if (house == null || house.beingDemolished || house.householdId == Pawn_RelationsTracker.None) return false;
-            if (house.IsComplete(map)) return HasFueledHearth(map, house) || SettlementPower.HeatsHouse(map, house);
+            bool? whole;
+            if (houses == null || !houses.TryGetValue(house, out whole))
+            {
+                whole = house.IsComplete(map) ? HasFueledHearth(map, house) || SettlementPower.HeatsHouse(map, house) : (bool?)null;
+                houses?.Add(house, whole);
+            }
+            if (whole.HasValue) return whole.Value;
             // A damaged house warms a bed only in a sealed room with a fuelled hearth of its own (TendDamaged).
             RoomGroup? room = map.roomTracker.RoomAt(AI.BedUtility.GetSleepingSlotPos(bed))?.Group;
             return room != null && !room.UsesOutdoorTemperature && HasFueledHearth(map, house, room);
@@ -277,7 +309,7 @@ namespace SimWorld.Building
             foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
             {
                 if (within != null && !ReferenceEquals(map.roomTracker.RoomAt(spot)?.Group, within)) continue;
-                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                Thing? device = HomeHeat.HearthAt(map, spot);
                 if ((device as ThingWithComps)?.GetComp<CompRefuelable>()?.HasFuel == true) return true;
             }
             return false;
@@ -299,7 +331,7 @@ namespace SimWorld.Building
             if (compound == null) return 0;
             IntVec3 spot = compound.HearthCell;
             if (!GenGrid.InBounds(spot, map)) return 0;
-            Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+            Thing? device = HomeHeat.HearthAt(map, spot);
             bool lit = (device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true;
             bool someoneCold = SomeoneInDormitoryIsCold(settlement, map, compound, lit);
             bool coldSeason = TryColdestComfort(settlement, out float comfyMin) && outlook.DailyMean < comfyMin;
@@ -307,7 +339,7 @@ namespace SimWorld.Building
             // outdoors and eat the wood (warmth lane; TendDamaged).
             if (device != null && map.roomTracker.RoomAt(spot)?.Group is RoomGroup room && room.UsesOutdoorTemperature) someoneCold = false;
             if (device == null && (coldSeason || someoneCold) && ShelterThingDefOf.Campfire.IsResearchFinished) ClearHearthCell(map, spot);
-            return TendSpot(map, spot, ShelterThingDefOf.Campfire, someoneCold, coldSeason || someoneCold);
+            return TendHearthSpot(settlement, map, spot, someoneCold, coldSeason || someoneCold);
         }
 
         /// <summary>A dormitory raised before it kept a place for its hearth has a bed standing there
@@ -342,7 +374,7 @@ namespace SimWorld.Building
                     if (FreezingAway(p) && !HasFinishedHome(map, p)) return true;
                     continue;
                 }
-                if (TemperatureInjuryUtility.AmbientTemperature(p) < WarmEnoughAt(p, lit)) return true;
+                if (TemperatureInjuryUtility.AmbientTemperature(p) < WarmEnoughAt(p, lit, atHome: false)) return true;
             }
             return false;
         }
@@ -377,7 +409,7 @@ namespace SimWorld.Building
         {
             foreach (IntVec3 spot in dwelling.Spots(DwellingPartKind.HearthSpot))
             {
-                Thing? device = DeviceAt(map, spot, ShelterThingDefOf.Campfire);
+                Thing? device = HomeHeat.HearthAt(map, spot);
                 if ((device as ThingWithComps)?.GetComp<CompFlickable>()?.WantSwitchOn == true) return true;
             }
             return false;
@@ -410,6 +442,15 @@ namespace SimWorld.Building
             return placed;
         }
 
+        /// <summary>A hearth spot: the fire standing there, whichever it is, or the one the age and the iron allow
+        /// (<see cref="HomeHeat.HearthDefFor"/>) built when wanted.</summary>
+        private static int TendHearthSpot(Settlement settlement, Map.Map map, IntVec3 spot, bool wanted, bool build)
+        {
+            Thing? device = HomeHeat.HearthAt(map, spot);
+            ThingDef def = device?.def ?? (build ? HomeHeat.HearthDefFor(settlement, map) : ShelterThingDefOf.Campfire);
+            return TendSpot(map, spot, def, wanted, build);
+        }
+
         private static int TendSpot(Map.Map map, IntVec3 spot, ThingDef deviceDef, bool wanted, bool build)
         {
             Thing? device = DeviceAt(map, spot, deviceDef);
@@ -424,8 +465,10 @@ namespace SimWorld.Building
             }
             CompFlickable? flick = (device as ThingWithComps)?.GetComp<CompFlickable>();
             if (flick != null && flick.WantSwitchOn != wanted) flick.SetWantSwitchOn(wanted);
+            // Somebody in the room with the fire tends it there and then (heat lane, HomeHeat.TendByHand).
+            if (HomeHeat.IsHearth(deviceDef)) HomeHeat.TendByHand(map, device);
             // A hearth is fed to the home band's top, never to the campfire's own 28 C.
-            if (ReferenceEquals(deviceDef, ShelterThingDefOf.Campfire) && (device as ThingWithComps)?.GetComp<CompHeatPusherGated>() is CompHeatPusherGated heat)
+            if (HomeHeat.IsHearth(deviceDef) && (device as ThingWithComps)?.GetComp<CompHeatPusherGated>() is CompHeatPusherGated heat)
                 heat.TendedMaxTemperature = HomeHeatCeiling;
             return 0;
         }

@@ -65,6 +65,9 @@ namespace SimWorld.AI
             Thing? current = baby.CurrentBed();
             bool tooWarm = IsTooWarm(baby);
             FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(baby);
+            // Backlog 120: the baby's comfort and each house's warmth are asked once per search, not once per bed; nothing
+            // they read changes while the beds are walked, so every bed gets the answer it got before.
+            var houses = new Dictionary<Dwelling, bool?>();
             Thing? best = null;
             int bestRank = int.MaxValue;
             int bestDistSq = int.MaxValue;
@@ -73,11 +76,12 @@ namespace SimWorld.AI
             {
                 Thing bed = beds[i];
                 if (!bed.Spawned || ReferenceEquals(bed, current) || bed.IsBurning()) continue;
-                int rank = Belonging(baby, bed);
+                Dwelling? house = DwellingUtility.DwellingOfBed(bed);
+                int rank = Belonging(baby, house);
                 if (rank > bestRank) continue;
                 int distSq = (bed.Position - baby.Position).LengthHorizontalSquared;
                 if (rank == bestRank && distSq >= bestDistSq) continue;
-                if (!IsSafeFor(baby, bed, bed.GetSleepingSlotPos())) continue;
+                if (!IsSafeFor(baby, bed, bed.GetSleepingSlotPos(), comfy, house, houses)) continue;
                 // Out of a room that is only too warm, a baby goes where the air is comfortable now, never to a cold bed
                 // on the promise of a hearth (WillWarm): see IsTooWarm.
                 if (tooWarm && !comfy.Includes(RotUtility.AmbientTemperatureAt(map, bed.GetSleepingSlotPos()))) continue;
@@ -100,9 +104,12 @@ namespace SimWorld.AI
         /// (<see cref="NobodysBed"/>), a house no household lives in (<see cref="VacantHouse"/>), or another household's
         /// (<see cref="NeighboursHouse"/>).
         /// </summary>
-        internal static int Belonging(Pawn baby, Thing bed)
+        internal static int Belonging(Pawn baby, Thing bed) => Belonging(baby, DwellingUtility.DwellingOfBed(bed));
+
+        /// <summary><see cref="Belonging(Pawn, Thing)"/> for a bed whose house (<see cref="DwellingUtility.DwellingOfBed"/>)
+        /// the caller has already found.</summary>
+        private static int Belonging(Pawn baby, Dwelling? house)
         {
-            Dwelling? house = DwellingUtility.DwellingOfBed(bed);
             if (house == null) return NobodysBed;
             if (house.householdId == Pawn_RelationsTracker.None) return VacantHouse;
             int family = baby.relations?.familyId ?? Pawn_RelationsTracker.None;
@@ -236,17 +243,24 @@ namespace SimWorld.AI
         /// and is moved only when the heat would harm it. Cold is unchanged: a baby takes hypothermia it cannot shed
         /// below its comfortable minimum, and the exposure lanes' rules for it stand.
         /// </summary>
-        private static bool IsSafeFor(Pawn baby, Thing? bed, IntVec3 cell)
+        private static bool IsSafeFor(Pawn baby, Thing? bed, IntVec3 cell) =>
+            IsSafeFor(baby, bed, cell, TemperatureInjuryUtility.ComfortableTemperatureRange(baby), null, null);
+
+        /// <summary><see cref="IsSafeFor(Pawn, Thing, IntVec3)"/> with the baby's comfortable range in hand. Within a search
+        /// over beds, <paramref name="houses"/> holds the houses already asked about
+        /// (<see cref="SettlementClimate.WillWarm(Map.Map, Thing, Dwelling, Dictionary{Dwelling, bool?})"/>) and
+        /// <paramref name="house"/> is the bed's, already found; a lone ask (null) looks the house up only if it needs it.</summary>
+        private static bool IsSafeFor(Pawn baby, Thing? bed, IntVec3 cell, FloatRange comfy, Dwelling? house,
+            Dictionary<Dwelling, bool?>? houses)
         {
             Map.Map map = baby.Map!;
-            FloatRange comfy = TemperatureInjuryUtility.ComfortableTemperatureRange(baby);
             float air = RotUtility.AmbientTemperatureAt(map, cell);
             if (comfy.Includes(air)) return true;
             if (air > comfy.max)
                 return air <= TemperatureInjuryUtility.SafeTemperatureRange(baby).max
                     && baby.health.hediffSet.GetFirstHediffOfDef(TemperatureDefOf.Heatstroke) == null;
             if (bed == null) return false;
-            return SettlementClimate.WillWarm(map, bed);
+            return SettlementClimate.WillWarm(map, bed, houses == null ? DwellingUtility.DwellingOfBed(bed) : house, houses);
         }
     }
 }

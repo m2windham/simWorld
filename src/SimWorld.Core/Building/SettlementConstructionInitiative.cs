@@ -134,6 +134,7 @@ namespace SimWorld.Building
             SettlementPower.Tick(settlement, map);
             SimWorld.Research.ScholarInitiative.Tick(settlement, map);
             SettlementClimate.Tick(settlement, map);
+            HearthToStove.Tick(settlement, map);
             DormitoryPackUp.Tick(settlement, map);
             HouseFurnishing.Tick(settlement, map);
 
@@ -156,6 +157,13 @@ namespace SimWorld.Building
                 int shortfall = Shortfall(map, need);
                 for (int u = 0; u < shortfall && placed < ConstructionInitiativeTuning.MaxBlueprintsPerTick; u++)
                 {
+                    // A store larger than the hut goes on its own ground at the edge of the village (works lane).
+                    if (IsStorageNeed(need.EntityDef) && StoreSiting.HasOwnSite(StorageForms.Newest()))
+                    {
+                        if (StoreSiting.TryPlace(map, StorageForms.Newest(), null) == null) break;
+                        placed++;
+                        continue;
+                    }
                     if (!TryFindPlacementCell(map, need.EntityDef, out IntVec3 cell)) break;
                     // A site of the compound comes with the way it is turned; a drawn cell is never one
                     // (Fits keeps the draw off the compound's ground) and stays North.
@@ -257,6 +265,10 @@ namespace SimWorld.Building
             }
             return need.Target - CountBuiltOrPlanned(map, need.EntityDef);
         }
+
+        /// <summary>Whether <paramref name="entityDef"/> names the storage need (<see cref="ComputeNeeds"/> names it by
+        /// the hut whatever form the era builds).</summary>
+        private static bool IsStorageNeed(ThingDef entityDef) => ReferenceEquals(entityDef, ConstructionThingDefOf.StorageHut);
 
         private static bool OnlyOnTheRing(ThingDef entityDef) =>
             ReferenceEquals(entityDef, CompoundThingDefOf.Door) || StoneWallMaterials.IsWall(entityDef);
@@ -592,10 +604,16 @@ namespace SimWorld.Building
             {
                 int shortfall = Shortfall(map, need);
                 if (shortfall <= 0) continue;
-                if (map.settlementCompound != null && map.settlementCompound.TryFindCell(map, need.EntityDef, home, out _)) continue;
-                if (CountFitting(map, need.EntityDef, map.AllCells, home) > 0) continue;
+                if (IsStorageNeed(need.EntityDef) && StoreSiting.HasOwnSite(StorageForms.Newest()))
+                {
+                    // A sited store claims its own ground; it waits only when the map has none open.
+                    if (StoreSiting.TryFindSite(map, StorageForms.Newest(), out _)) continue;
+                }
+                else if (map.settlementCompound != null && map.settlementCompound.TryFindCell(map, need.EntityDef, home, out _)) continue;
+                else if (CountFitting(map, need.EntityDef, map.AllCells, home) > 0) continue;
                 waiting ??= new List<string>();
-                waiting.Add(shortfall + " " + need.EntityDef.label + (shortfall == 1 ? "" : "s"));
+                ThingDef shown = IsStorageNeed(need.EntityDef) ? StorageForms.Newest() : need.EntityDef;
+                waiting.Add(shortfall + " " + shown.label + (shortfall == 1 ? "" : "s"));
             }
             if (waiting == null) return null;
 
@@ -670,7 +688,9 @@ namespace SimWorld.Building
                 // in wood over a wooden bench is no renewal, and renewal would plan it again in the better stuff the
                 // day after, for ever. It is called off; renewal plans it again once its material is held.
                 bool renewal = GenConstruct.ThingToReplace(site) != null;
-                ThingDef? replacement = renewal ? null : GenStuff.AffordableStuffFor(map, entity);
+                // A pit house's bed waiting on timber is laid in hides the town holds (HideBedding).
+                ThingDef? replacement = renewal ? null
+                    : HideBedding.StuffForStalledBed(map, site, entity, stuff) ?? GenStuff.AffordableStuffFor(map, entity);
                 if (!renewal && (replacement == null || ReferenceEquals(replacement, stuff))) continue;
 
                 IntVec3 cell = site.Position;

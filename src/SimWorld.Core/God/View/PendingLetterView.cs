@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 
+using SimWorld.Sim;
+
 namespace SimWorld.God.View
 {
     /// <summary>
@@ -11,11 +13,22 @@ namespace SimWorld.God.View
     /// </summary>
     public sealed class PendingLetterChoiceView
     {
-        internal PendingLetterChoiceView(int index, string label)
+        internal PendingLetterChoiceView(int index, string label, string? refusal = null, bool acceptsQuest = false, bool declinesQuest = false)
         {
             Index = index;
             Label = label;
+            Refusal = refusal;
+            AcceptsQuest = acceptsQuest;
+            DeclinesQuest = declinesQuest;
         }
+
+        /// <summary>True for the answer that accepts the letter's quest, whatever its label says ("Accept", "Pay for the
+        /// harm", "Pay the ransom"): find the accept by this, never by the words. Release verify, Dec 18: a border price
+        /// whose accept reads "Pay for the harm" was skipped by a host looking for "Accept".</summary>
+        public bool AcceptsQuest { get; }
+
+        /// <summary>True for the answer that turns the letter's quest down, whatever its label says.</summary>
+        public bool DeclinesQuest { get; }
 
         /// <summary>What to pass as <c>choiceIndex</c> to <see cref="GodCommands.ResolveLetterChoice"/> to pick
         /// this option. The position in <see cref="PendingLetterView.Choices"/>, not a separately-tracked id —
@@ -26,6 +39,17 @@ namespace SimWorld.God.View
         public int Index { get; }
 
         public string Label { get; }
+
+        /// <summary>Why this answer cannot be given now, in the core's words ("nobody fit to march is at home",
+        /// "the treasury holds 80 of the 140 asked"), or null when it can. The same check
+        /// <see cref="GodCommands.ResolveLetterChoice"/> runs before it answers, read at capture: a host can show the
+        /// answer closed, with this reason, instead of letting the player press it and be refused. Conditions move
+        /// while a letter waits (fighters leave on another campaign, silver is spent), so it is read fresh with every
+        /// snapshot. A refused answer is still offered: nothing here removes a choice.</summary>
+        public string? Refusal { get; }
+
+        /// <summary>True when <see cref="Refusal"/> is null: the answer can be given now.</summary>
+        public bool CanChooseNow => Refusal == null;
     }
 
     /// <summary>
@@ -44,13 +68,14 @@ namespace SimWorld.God.View
     public sealed class PendingLetterView
     {
         internal PendingLetterView(string letterID, string label, string text, IReadOnlyList<PendingLetterChoiceView> choices,
-            QuestOfferView? quest = null)
+            QuestOfferView? quest = null, int? ticksLeftToAnswer = null)
         {
             LetterID = letterID;
             Label = label;
             Text = text;
             Choices = choices;
             Quest = quest;
+            TicksLeftToAnswer = quest != null ? quest.TicksLeftToAnswer : ticksLeftToAnswer;
         }
 
         /// <summary>The handle to pass back to <see cref="GodCommands.ResolveLetterChoice"/>. Stable across a
@@ -73,6 +98,15 @@ namespace SimWorld.God.View
         /// for a quest no longer waiting (ended, or gone across a save).</summary>
         public QuestOfferView? Quest { get; }
 
+        /// <summary>Game ticks before the question answers itself (a quest offer lapses, an ally's call is taken as a
+        /// refusal, a letter's own timeout runs); null when it waits for as long as it takes. For a quest this is
+        /// <see cref="QuestOfferView.TicksLeftToAnswer"/>; an ally's call to arms, which carries no quest, reads its
+        /// own deadline here.</summary>
+        public int? TicksLeftToAnswer { get; }
+
+        /// <summary>"3 days", "5 hours": <see cref="TicksLeftToAnswer"/> in words; null when it never lapses.</summary>
+        public string? TimeLeftText => TicksLeftToAnswer.HasValue ? GenDate.ToStringTicksToPeriod(TicksLeftToAnswer.Value) : null;
+
         /// <summary>Every <see cref="Letters.ChoiceLetter"/> currently on <paramref name="stack"/>, in stack
         /// order. A <see cref="Letters.StandardLetter"/> — or any other non-choice letter — is not a pending
         /// decision and is left out, the same way <see cref="ConditionLine"/> and <see cref="ChronicleLine"/>
@@ -88,16 +122,31 @@ namespace SimWorld.God.View
                     var choiceViews = new List<PendingLetterChoiceView>(choice.choices.Count);
                     for (int c = 0; c < choice.choices.Count; c++)
                     {
-                        choiceViews.Add(new PendingLetterChoiceView(c, choice.choices[c].label));
+                        Letters.LetterChoiceKind kind = choice.choices[c].kind;
+                        choiceViews.Add(new PendingLetterChoiceView(c, choice.choices[c].label,
+                            GodCommands.ChoiceRefusal(choice, c),
+                            acceptsQuest: kind == Letters.LetterChoiceKind.AcceptQuest,
+                            declinesQuest: kind == Letters.LetterChoiceKind.RejectQuest));
                     }
                     Quests.Quest? quest = choice.quest;
                     QuestOfferView? offer = quest != null && quest.State == Quests.QuestState.NotYetAccepted
                         ? QuestOfferView.Of(quest)
                         : null;
-                    views.Add(new PendingLetterView(choice.letterID, choice.label, choice.text, choiceViews, offer));
+                    views.Add(new PendingLetterView(choice.letterID, choice.label, choice.text, choiceViews, offer,
+                        TicksLeftFor(choice)));
                 }
             }
             return views;
+        }
+
+        // The letter's own timeout when one is armed, else an ally's call's deadline; null when neither applies.
+        private static int? TicksLeftFor(Letters.ChoiceLetter choice)
+        {
+            if (choice.TimeoutActive) return choice.TimeoutTicks;
+            Factions.AllyCall? call = Find.Storyteller?.allyCalls?.CallByLetter(choice.letterID);
+            if (call == null) return null;
+            int now = Find.TickManager?.TicksGame ?? 0;
+            return System.Math.Max(0, call.deadlineTick - now);
         }
     }
 }

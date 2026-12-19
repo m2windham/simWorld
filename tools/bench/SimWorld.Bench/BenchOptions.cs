@@ -12,6 +12,9 @@ namespace SimWorld.Bench
         public double GuardSeconds { get; set; } = 120.0;
         public int[] ScalingNs { get; set; } = { 100, 250, 500, 1000, 2500, 5000, 10000 };
         public int[] Subdivisions { get; set; } = { 3, 4, 5, 6 };
+
+        /// <summary>--suite founding: the seeds to found on (default 1 to 40).</summary>
+        public int[] Seeds { get; set; } = System.Array.Empty<int>();
         public int[] PathingNs { get; set; } = { 100, 400, 1000 };
 
         /// <summary>Ticks per trial for the constant-think-tree A/B (--suite interrupts). A tenth of an
@@ -88,6 +91,11 @@ namespace SimWorld.Bench
         /// (<see cref="Suites.ExposureWatch"/>). Read-only: the run is the same run without it.</summary>
         public bool DeathDetail { get; set; }
 
+        /// <summary>--suite arc: time every tick hook, tick list and pawn subsystem (<see cref="SimWorld.Sim.TickProfiler"/>)
+        /// and print the table and the accumulator counts after every sample (<see cref="Suites.ProfileReading"/>,
+        /// backlog 120). Read-only: the run is the same run without it, apart from those lines and its wall clock.</summary>
+        public bool Profile { get; set; }
+
         /// <summary>--suite arc: "auto" lets a stand-in player issue edicts (<see cref="Suites.EdictStandIn"/>);
         /// "none" (default) issues none, as every arc run before it.</summary>
         public bool AutoEdicts { get; set; }
@@ -115,6 +123,12 @@ namespace SimWorld.Bench
         /// <see cref="Days"/> days: two cold snaps at once (-40 C between them; condition offsets add, as RimWorld's
         /// do). The arc's quake-in-a-frost fell in a winter that a resumed run may not be in. Negative: none.</summary>
         public double FrostAt { get; set; } = -1;
+
+        /// <summary>--suite arc and playstyle: the new world's overall temperature, as the player picks it on the
+        /// new-game screen (default Normal). The founding tile is chosen for its growing season, so on a Normal world
+        /// the seat lands near the equator with no winter; a Cold world puts it on land with one, which is the only
+        /// way a bench run reaches a frost-bound field (Dec 15: 44 seeds scanned on Normal, none had a frost).</summary>
+        public SimWorld.World.OverallTemperature Temperature { get; set; } = SimWorld.World.OverallTemperature.Normal;
 
         /// <summary>In-game days on which --suite mapdump writes the settlement's map, e.g. 0,6,20.</summary>
         public int[] CaptureDays { get; set; } = { 0 };

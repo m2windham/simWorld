@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 
 using SimWorld.AI;
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Research;
 using SimWorld.Sim;
@@ -25,8 +26,9 @@ namespace SimWorld.Economy
         /// floor <see cref="CoalSupply.LocalCoalFloor"/> sets for coal.</summary>
         public const float SupplierOreFloor = CoalSupply.LocalCoalFloor;
 
-        /// <summary>Days of eating the town keeps back when it pays in food. Not sourced: a season's worth, so a
-        /// caravan is never paid with the town's winter.</summary>
+        /// <summary>Days of eating a town with no map keeps back when it pays in food. Not sourced: a season's worth,
+        /// so a caravan is never paid with the town's winter. A town with a map keeps back what its own fields are
+        /// sown to hold instead (<see cref="MetalImport.FoodReserve(Settlement, Map.Map)"/>).</summary>
         public const float FoodReserveDays = 30f;
 
         /// <summary>Nutrition a citizen eats in a day. Recalled from RimWorld (a human's food need falls about 1.6
@@ -36,7 +38,7 @@ namespace SimWorld.Economy
 
     /// <summary>
     /// Trade for ore: a town short of an ore it knows how to smelt sends a caravan to the nearest settlement it is
-    /// not at war with that has ore, and buys a load, paying in silver and then in surplus food (Doug's rule for
+    /// not at war with that has ore, and buys a load, paying in silver, then in surplus food, then in spare timber (Doug's rule for
     /// the metal lane: "Trade, Discovery Mining, etc. Normal aspects of receiving metal").
     /// <para/>
     /// <b>Why.</b> A map's ore is what map generation placed, and a town on a plain has none at all. Prospecting
@@ -93,7 +95,7 @@ namespace SimWorld.Economy
                 if (supplier == null) continue;
                 // The era's path can cheapen the haul (EraPathDef.importCostFactor: canals).
                 float unitCost = route.UnitCostFor(ore) * Find.God.EraPaths.ImportCostFactor;
-                int bought = Buy(settlement, supplier, ore, shortBy, unitCost);
+                int bought = Buy(settlement, supplier, ore, shortBy, unitCost, map, route);
                 if (bought > 0) return (ore, bought);
             }
             return null;
@@ -133,18 +135,21 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// Buys up to <paramref name="wanted"/> of <paramref name="ore"/> at <paramref name="unitCost"/> silver each,
-        /// paying from <paramref name="buyer"/>'s silver and then its food above
-        /// <see cref="MetalImportTuning.FoodReserveDays"/> of eating, sold at <see cref="TradeUtility.GetPricePlayerSell"/>.
+        /// paying from <paramref name="buyer"/>'s silver, then its food above
+        /// <see cref="MetalImportTuning.FoodReserveDays"/> of eating, each sold at
+        /// <see cref="TradeUtility.GetPricePlayerSell"/>, then its spare timber (<see cref="TimberPayment"/>) at what
+        /// <paramref name="supplier"/> gives for a log over <paramref name="route"/> (nothing with no route known).
         /// The payment goes into <paramref name="supplier"/>'s ledger; the ore comes out of it as far as it holds
-        /// any and out of its ground for the rest. Returns the units bought.
+        /// any and out of its ground for the rest. Returns the units bought, and records what was paid in the chronicle.
         /// </summary>
-        public static int Buy(Settlement buyer, Settlement supplier, ThingDef ore, int wanted, float unitCost)
+        public static int Buy(Settlement buyer, Settlement supplier, ThingDef ore, int wanted, float unitCost, Map.Map? map = null,
+            TradeRouteAccess? route = null)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
             if (supplier == null) throw new ArgumentNullException(nameof(supplier));
             if (wanted <= 0 || unitCost <= 0f) return 0;
 
-            float purse = buyer.StoreCountOf(EconomyThingDefOf.Silver) + SurplusFoodValue(buyer);
+            float purse = Purse(buyer, map, route);
             int units = wanted * unitCost <= purse ? wanted : Math.Min(wanted, (int)Math.Floor(purse / unitCost));
             if (units <= 0) return 0;
 
@@ -156,23 +161,77 @@ namespace SimWorld.Economy
                 supplier.AddStore(EconomyThingDefOf.Silver, silver);
                 owed -= silver;
             }
-            if (owed > 0f) PayInFood(buyer, supplier, owed);
+            var paid = new List<(ThingDef def, int count)>();
+            if (silver > 0) paid.Add((EconomyThingDefOf.Silver, silver));
+            if (owed > 0f) owed = PayInFood(buyer, supplier, owed, map, paid);
+            int logs = 0;
+            if (owed > 0f) TimberPayment.Pay(buyer, supplier, owed, map, route, out logs);
+            if (logs > 0) paid.Add((StuffDefOf.WoodLog, logs));
 
             int fromStores = Math.Min(units, supplier.StoreCountOf(ore));
             if (fromStores > 0) supplier.AddStore(ore, -fromStores);
             buyer.AddStore(ore, units);
+            Find.Storyteller?.RecordChronicle(Describe(buyer, supplier, ore, units, wanted, paid, route, map));
             return units;
         }
 
-        /// <summary>Nutrition the town keeps back: <see cref="MetalImportTuning.FoodReserveDays"/> of eating for
-        /// every citizen.</summary>
+        /// <summary>
+        /// The chronicle line for a load of ore bought: what came and what was paid, and, true to the payment, when
+        /// the seller took the town's timber at a discount for the carting or would not take its spare timber at all.
+        /// </summary>
+        private static string Describe(Settlement buyer, Settlement supplier, ThingDef ore, int units, int wanted,
+            List<(ThingDef def, int count)> paid, TradeRouteAccess? route, Map.Map? map)
+        {
+            ThingDef wood = StuffDefOf.WoodLog;
+            var parts = paid.ConvertAll(p => p.count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (p.def.label ?? p.def.defName));
+            string text = "Ore bought: " + buyer.name + " sent to " + supplier.name + " for "
+                + units.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (ore.label ?? ore.defName)
+                + (parts.Count > 0 ? ", paying " + Words(parts) : "") + ".";
+            bool woodPaid = paid.Exists(p => ReferenceEquals(p.def, wood));
+            float share = PaymentInKind.NetShare(wood, route);
+            if (woodPaid && share < 1f) text += " " + supplier.name + " took the wood at a discount, for the carting.";
+            else if (!woodPaid && units < wanted && share <= 0f && TimberPayment.Spare(buyer, map) > 0)
+                text += " " + supplier.name + " would not take the town's spare wood: not worth the carting that far.";
+            return text;
+        }
+
+        private static string Words(List<string> parts) =>
+            parts.Count == 1 ? parts[0] : string.Join(", ", parts.GetRange(0, parts.Count - 1)) + " and " + parts[parts.Count - 1];
+
+        /// <summary>Nutrition a town with no map keeps back: <see cref="MetalImportTuning.FoodReserveDays"/> of
+        /// eating for every citizen.</summary>
         public static float FoodReserve(Settlement settlement) =>
             settlement.TotalPopulation * MetalImportTuning.NutritionPerCitizenPerDay * MetalImportTuning.FoodReserveDays;
 
-        /// <summary>What the town's food above its reserve would fetch.</summary>
-        public static float SurplusFoodValue(Settlement settlement)
+        /// <summary>
+        /// Nutrition the town keeps back when it pays in food: with a map, what its fields are sown to hold today
+        /// (<see cref="Building.FarmingInitiative.StoreTarget"/>: the harvest after the next lean season, and a lean
+        /// month over); without one, <see cref="FoodReserve(Settlement)"/>.
+        /// <para/>
+        /// Why one figure. The flat thirty days was set when the fields were sown to hold a year, so it sat at half
+        /// the store. Once the sowing stop became the season (the store shrinkage pass), the town held fifteen to
+        /// twenty days and thirty stood above it all year: a Classical town with no ore underfoot had no food to
+        /// spare for 435 days and smelted no iron, for want of a load that cost less than a day's eating (arc, seed
+        /// 101). A real town sold the grain its winter did not need, and kept the rest.
+        /// </summary>
+        public static float FoodReserve(Settlement settlement, Map.Map? map) =>
+            map == null ? FoodReserve(settlement) : Building.FarmingInitiative.StoreTarget(settlement, map);
+
+        /// <summary>Nutrition the town could sell without eating into its reserve: what it holds on its map and in
+        /// its ledger over <see cref="FoodReserve(Settlement, Map.Map)"/> (its ledger alone without a map), and no more
+        /// than its ledger holds, since a load is paid out of the ledger.</summary>
+        public static float SpareNutrition(Settlement settlement, Map.Map? map)
         {
-            float spare = SettlementLarder.StoredNutrition(settlement) - FoodReserve(settlement);
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            float ledger = SettlementLarder.StoredNutrition(settlement);
+            if (map == null) return ledger - FoodReserve(settlement);
+            return Math.Min(ledger, HuntingInitiative.NutritionAvailable(settlement, map) - FoodReserve(settlement, map));
+        }
+
+        /// <summary>What the town's food above its reserve would fetch.</summary>
+        public static float SurplusFoodValue(Settlement settlement, Map.Map? map = null)
+        {
+            float spare = SpareNutrition(settlement, map);
             if (spare <= 0f) return 0f;
             float value = 0f;
             foreach ((ThingDef food, int count) in FoodsByDefName(settlement))
@@ -187,9 +246,19 @@ namespace SimWorld.Economy
             return value;
         }
 
-        private static void PayInFood(Settlement buyer, Settlement supplier, float owed)
+        /// <summary>What <paramref name="settlement"/> can pay a neighbour at the far end of <paramref name="route"/>
+        /// for ore: its silver, its food above its reserve (<see cref="SurplusFoodValue"/>), and its timber beyond what
+        /// its woodpile is kept for at what that neighbour gives for a log over the road
+        /// (<see cref="TimberPayment.SpareValue"/>; nothing with no route known), paid in that order.</summary>
+        public static float Purse(Settlement settlement, Map.Map? map, TradeRouteAccess? route)
         {
-            float spare = SettlementLarder.StoredNutrition(buyer) - FoodReserve(buyer);
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            return settlement.StoreCountOf(EconomyThingDefOf.Silver) + SurplusFoodValue(settlement, map) + TimberPayment.SpareValue(settlement, map, route);
+        }
+
+        private static float PayInFood(Settlement buyer, Settlement supplier, float owed, Map.Map? map, List<(ThingDef def, int count)> paid)
+        {
+            float spare = SpareNutrition(buyer, map);
             foreach ((ThingDef food, int count) in FoodsByDefName(buyer))
             {
                 if (owed <= 0f || spare <= 0f) break;
@@ -200,9 +269,11 @@ namespace SimWorld.Economy
                 if (units <= 0) continue;
                 buyer.AddStore(food, -units);
                 supplier.AddStore(food, units);
+                paid.Add((food, units));
                 owed -= units * price;
                 spare -= units * nutrition;
             }
+            return owed;
         }
 
         internal static List<(ThingDef, int)> FoodsByDefName(Settlement settlement)

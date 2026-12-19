@@ -54,15 +54,26 @@ namespace SimWorld.Farming
         /// not open onto a farm it must fell first. This port's own.</summary>
         public const int StreetsAhead = 2;
 
+        /// <summary>
+        /// The tree this town plants: the one native to its land that gives the most wood a day for how common it is
+        /// there (<see cref="TreeSpecies.BestToPlant"/>), so a northern town plants pine and a town in dry warm country
+        /// acacia, as foresters do, and never a tree its winters or its droughts would kill. The def's own crop, the
+        /// poplar, where the map sits on no tile or the land names no tree.
+        /// </summary>
+        public override ThingDef CropFor(Map.Map map) => TreeSpecies.BestToPlant(TreeSpecies.BiomeOf(map)) ?? def.crop;
+
         public override int CellsWanted(Map.Map map, Settlement? settlement)
         {
-            PlantProperties? plant = def.crop.plant;
+            ThingDef crop = CropFor(map);
+            PlantProperties? plant = crop.plant;
             ThingDef? wood = plant?.harvestedThingDef;
             if (settlement == null || plant == null || wood == null || plant.harvestYield <= 0) return 0;
             IntVec3? band = BandCell(settlement, map);
-            if (band == null || !AnyoneCanSow(map, def.crop)) return 0;
+            if (band == null || !AnyoneCanSow(map, crop)) return 0;
 
-            float deficit = WoodWantedPerDay(map, wood) - WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value) * plant.harvestYield;
+            // A regrown wild tree is worth the land's own trees' wood, not the farm tree's (TreeSpecies.MeanWildYield).
+            float wildYield = TreeSpecies.MeanWildYield(TreeSpecies.BiomeOf(map), plant.harvestYield);
+            float deficit = WoodWantedPerDay(map, wood) - WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value) * wildYield;
             if (deficit <= 0f) return 0;
             if (WoodInHand(settlement, map, wood, band.Value) >= deficit * GenDate.DaysPerYear) return 0;
             return (int)Math.Ceiling(deficit * plant.growDays / plant.harvestYield);
@@ -121,7 +132,8 @@ namespace SimWorld.Farming
                 if (!GenGrid.InBounds(c, map)) continue;
                 if (map.edificeGrid[c] != null) return false;
                 Zone? zone = map.zoneManager.ZoneAt(c);
-                if (zone != null && !(zone is Zone_Growing g && g.plantDefToGrow == def.crop)) return false;
+                // This field itself, whichever tree it grows; any other zone keeps its distance.
+                if (zone != null && !(zone is Zone_Growing g && g.label == def.fieldLabel)) return false;
             }
             return true;
         }

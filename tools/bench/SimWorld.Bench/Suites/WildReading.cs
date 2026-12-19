@@ -29,10 +29,12 @@ namespace SimWorld.Bench.Suites
             List<Plant> berriesInReach = berries.Where(b => SettlementReach.CanReach(map, band, b.Position)).ToList();
 
             int farmCells = 0, farmSown = 0;
+            string farmTree = "";
             foreach (Zone zone in map.zoneManager.AllZones)
             {
                 if (zone is not Zone_Growing growing || growing.plantDefToGrow?.plant?.IsTree != true) continue;
                 farmCells += growing.CellCount;
+                farmTree = growing.plantDefToGrow.label ?? growing.plantDefToGrow.defName;
                 farmSown += growing.Cells.Count(c => map.thingGrid.ThingsListAt(c).Any(t => t.def == growing.plantDefToGrow));
             }
 
@@ -54,9 +56,15 @@ namespace SimWorld.Bench.Suites
             return "wild: trees " + trees.Count + " (in reach " + treesInReach.Count + ", fellable " + treesInReach.Count(t => t.HarvestableNow)
                 + "), berries " + berries.Count + " (in reach " + berriesInReach.Count + ", ripe " + berriesInReach.Count(b => b.HarvestableNow)
                 + "), scrub " + scrub.Count + " (in reach " + scrub.Count(s => SettlementReach.CanReach(map, band, s.Position))
-                + "); tree farm " + farmSown + "/" + farmCells + "; wood fires " + fires + ", lit " + lit + ", lit and empty " + litEmpty
+                + "); tree farm " + farmSown + "/" + farmCells + (farmTree.Length > 0 ? " " + farmTree : "")
+                + "; species " + Species(trees) + "; wood fires " + fires + ", lit " + lit + ", lit and empty " + litEmpty
                 + ", fuel " + Report.Num(fuel, 0) + "/" + Report.Num(tanks, 0);
         }
+
+        /// <summary>The trees by species, commonest first (trees lane: each land grows its own).</summary>
+        private static string Species(List<Plant> trees) =>
+            trees.Count == 0 ? "none" : string.Join(", ", trees.GroupBy(t => t.def.defName.Replace("Plant_Tree", ""))
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, System.StringComparer.Ordinal).Select(g => g.Key + " " + g.Count()));
 
         private static List<Plant> Plants(Map.Map map, System.Func<Plant, bool> which) =>
             map.listerThings.ThingsInGroup(ThingRequestGroup.Plant).OfType<Plant>().Where(p => p.Spawned && which(p)).ToList();

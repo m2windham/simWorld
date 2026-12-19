@@ -71,7 +71,10 @@ namespace SimWorld.Tests.Map
                 foreach (IntVec3 c in CellRect.CenteredOn(near, r).EdgeCells)
                 {
                     if (!GenGrid.InBounds(c, map) || !GenConstruct.CanPlaceBlueprintAt(def, c, map, out _)) continue;
-                    if (GenAdj.OccupiedRect(c, Rot4.North, def.size).Cells.Any(x => map.thingGrid.ThingsListAt(x).Count > 0)) continue;
+                    // Clear of pawns and standing structures; plants and loose things may lie under a blueprint (a 20x8 tithe
+                    // barn finds no ground near the band bare of every blade of grass).
+                    if (GenAdj.OccupiedRect(c, Rot4.North, def.size).Cells.Any(x => map.thingGrid.ThingsListAt(x)
+                        .Any(t => t is Pawn || t.def.category == ThingCategory.Building))) continue;
                     return c;
                 }
             }

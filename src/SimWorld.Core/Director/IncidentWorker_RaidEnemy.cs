@@ -72,6 +72,28 @@ namespace SimWorld.Director
         /// <see cref="Quests.BandTribute"/>); null when the firing raided or was kept home.</summary>
         public Faction? LastDemanded { get; private set; }
 
+        /// <summary>The people whose war party the most recent firing reported sighted (RaidForewarning) in place of
+        /// landing it, or null. A diagnostic like the other <c>Last*</c> members.</summary>
+        public Faction? LastWarned { get; private set; }
+
+        /// <summary>Whether the most recent firing sent outlaws (<see cref="OutlawBand"/>) because no people could
+        /// raid. A diagnostic like the other <c>Last*</c> members.</summary>
+        public bool LastOutlaws { get; private set; }
+
+        /// <summary>Whether any people hostile to the player, able to raid yet, in reach and not sworn to peace exists:
+        /// the same test <see cref="ResolveFaction"/>'s draw applies, without the draw.</summary>
+        private static bool AnyRaiderInReach(IncidentParms parms)
+        {
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (player == null) return false;
+            foreach (Faction f in Find.FactionManager.GetFactions())
+            {
+                if (ReferenceEquals(f, player) || !f.HostileTo(player)) continue;
+                if (FactionRaidRules.CanRaidYet(f) && RaidReach.CanRaid(f, parms.target) && !Sworn(f)) return true;
+            }
+            return false;
+        }
+
         /// <summary>The tactic the most recent successful firing picked.</summary>
         public RaidStrategyDef? LastRaidStrategy { get; private set; }
 
@@ -105,7 +127,8 @@ namespace SimWorld.Director
         protected override bool CanFireNowSub(IncidentParms parms) =>
             parms.points > 0f
             && (parms.forced || !InLull(parms.target))
-            && ResolveFaction(parms) != null;
+            && (ResolveFaction(parms) != null
+                || (!parms.forced && parms.faction == null && OutlawBand.CanCome(parms.target)));
 
         /// <summary>Whether any of the raid lulls holds for <paramref name="target"/> now.</summary>
         public static bool InLull(IIncidentTarget? target)
@@ -120,11 +143,52 @@ namespace SimWorld.Director
             // The draw runs over every people able to raid, sworn ones included, and a sworn pick stays home: a
             // town that has bought off one of three raiding neighbours is raided about a third less, not raided
             // as often by the other two (backlog 68). With nobody sworn this is the same draw as before.
+            bool unforced = parms.faction == null;
             Faction? faction = ResolveFaction(parms, includeSworn: true);
             LastKeptHome = null;
             LastDemanded = null;
+            LastWarned = null;
+            LastOutlaws = false;
+            // No people can raid this town (every one in reach is sworn to peace, or none is hostile): outlaws may
+            // come instead (OutlawBand, backlog 127). The roll is made only here, so a town with an enemy in reach
+            // draws exactly as it did before.
+            if (unforced && !AnyRaiderInReach(parms) && OutlawBand.CanCome(parms.target))
+            {
+                if (!Rand.Chance(OutlawBand.Chance))
+                {
+                    LastKeptHome = faction;
+                    return false;
+                }
+                faction = OutlawBand.GetOrMake();
+                parms.points *= OutlawBand.PointsFactor;
+                LastOutlaws = true;
+            }
             if (faction == null) return false;
-            if (parms.faction == null && Sworn(faction))
+            bool outlaws = OutlawBand.Is(faction);
+            int now = Find.TickManager.TicksGame;
+            RaidAftermath aftermath = Find.Storyteller.raidAftermath;
+
+            // A war party that was seen coming arrives (RaidForewarning, lane L3) — unless it is bound by a truce made
+            // since it set out, or is no longer our enemy, in which case it turns for home and the town is told.
+            PendingWarParty? arriving = unforced ? null : aftermath.Forewarning.ClaimArrival(faction, now);
+            if (arriving != null)
+            {
+                string? turnedBack = RaidForewarning.WhyTurnedBack(faction);
+                if (turnedBack != null)
+                {
+                    RaidForewarning.TellTurnedBack(arriving, faction, turnedBack);
+                    return false;
+                }
+            }
+            bool campaign = !unforced && arriving == null && WarCampaign.IsFiring(faction);
+            // One war party on the road at a time: while one is coming, or a raid already aimed at the town (a
+            // reprisal) waits to land, an ordinary raid waits behind it.
+            if (unforced && (aftermath.Forewarning.AnyOnTheRoad(now) || Find.Storyteller.incidentQueue.AnyRaidQueued()))
+            {
+                LastKeptHome = faction;
+                return false;
+            }
+            if (parms.faction == null && !outlaws && Sworn(faction))
             {
                 LastKeptHome = faction;
                 return false;
@@ -132,7 +196,7 @@ namespace SimWorld.Director
             // A raiding band that has not asked this year sends its demand instead of its war party, and raids only if
             // it is refused (Quests.BandTribute, backlog 74). A raid someone already aimed, a reprisal among them, is
             // not turned back into a demand.
-            if (parms.faction == null && Quests.BandTribute.TryDemand(faction, parms.points, out _))
+            if (parms.faction == null && !outlaws && Quests.BandTribute.TryDemand(faction, parms.points, out _))
             {
                 LastDemanded = faction;
                 return false;
@@ -157,6 +221,10 @@ namespace SimWorld.Director
             List<Pawn> pawns = PawnGroupMakerUtility.GeneratePawns(groupParms);
             // A war party is the raiders' own fighting men, however rich the town they come for (WarBand, backlog 68).
             WarBand.HoldToBand(pawns, faction);
+            // A war party that was seen coming arrives as large as it was seen, not as a fresh muster draws it (backlog 129).
+            RaidForewarning.HoldToSighted(pawns, arriving);
+            // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).
+            if (outlaws) OutlawBand.HoldToBand(pawns, parms.target);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's
@@ -174,7 +242,9 @@ namespace SimWorld.Director
             // frontier facing them, not the capital behind it). Watched or not is still no part of it — the fix
             // for "raids land where nobody is looking" is to make those raids real, not to aim them at the camera.
             var civ = parms.target as CivilizationTarget;
-            LastRaidSettlement = civ == null ? null : RaidReach.ChooseTargetSettlement(civ, faction, Rand.Current);
+            // A war party that was seen coming falls on the town it was seen coming for, if that town still stands.
+            SimWorld.World.Settlement? warnedFor = arriving == null || civ == null ? null : SettlementAt(civ, arriving.settlementTile);
+            LastRaidSettlement = civ == null ? null : warnedFor ?? RaidReach.ChooseTargetSettlement(civ, faction, Rand.Current);
             LastRaidOutcome = null;
 
             // Why they came and why this many, read before anybody is hurt: the abstract fight below changes
@@ -184,23 +254,58 @@ namespace SimWorld.Director
             Map.Map? map = ArrivalMapFor(civ, LastRaidSettlement);
             if (map != null)
             {
-                parms.location = Arrive(pawns, faction, map, LastRaidSettlement, Rand.Current);
-                if (LastRaidSettlement != null) parms.location.tile = LastRaidSettlement.tile;
-                SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, null, parms.location, pawns, why);
+                // The watch sees the band before it lands (RaidForewarning, lane L3): the raid is queued for when it
+                // arrives and nothing spawns now. Only a raid of the storyteller's own choosing, or a war campaign, on a
+                // real settlement; a band that slips past the watch lands now, as before.
+                if ((unforced || campaign) && arriving == null && LastRaidSettlement != null)
+                {
+                    int side = RaidForewarning.SideOf(FindEntryCell(map, faction, LastRaidSettlement, Rand.Current, -1), map);
+                    if (aftermath.Forewarning.TryWarn(def!, parms, faction, LastRaidSettlement, pawns.Count, side, why, campaign, Rand.Current))
+                    {
+                        LastWarned = faction;
+                        return false;
+                    }
+                }
+                // What they came for, read from the odds now that the band stands at the edge (RaidShapes, backlog 82).
+                strategy = RaidShapes.Choose(strategy, faction, pawns, LastRaidSettlement, map, Rand.Current);
+                parms.location = Arrive(pawns, faction, map, LastRaidSettlement, Rand.Current, arriving?.side ?? -1, strategy, out SimWorld.AI.Group.Lord lord);
+                if (LastRaidSettlement != null)
+                {
+                    parms.location.tile = LastRaidSettlement.tile;
+                    // The raid's account opens as it lands, and is written once the band is gone (RaidAccounts).
+                    aftermath.Accounts.OpenFor(faction, lord, LastRaidSettlement, pawns.Count, arriving != null);
+                }
+                SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, null, parms.location, pawns,
+                    arriving == null ? why : "", arriving);
             }
             else if (LastRaidSettlement != null)
             {
+                int ledgerBefore = Find.Storyteller.deaths.AttributedTo(def?.defName);
                 LastRaidOutcome = SettlementRaidResolver.Resolve(LastRaidSettlement, pawns, faction, Rand.Current);
+                // Its dead are charged to this people here, so the accounts do not charge them again (lane L3).
+                aftermath.Accounts.Absorb(Find.Storyteller.deaths.AttributedTo(def?.defName) - ledgerBefore);
                 // The raiders who fell were the band's own men (WarBand). On a watched map the death funnel charges
                 // each one as he falls; here the fight was one engagement, so it is charged once.
                 WarBand.ChargeLosses(faction, LastRaidSettlement.tile, LastRaidOutcome.Value.RaidersKilled);
                 // Held, and at a price the neighbours would call a defence: a town that kept the band out but buried
                 // more of its own than it killed is not one raiders learn to leave alone (LordJob_AssaultColony.BeatenOff).
                 SettlementRaidOutcome held = LastRaidOutcome.Value;
-                if (held.Repelled && held.TotalLivesLost <= held.RaidersKilled)
-                    Find.Storyteller.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, faction.name);
+                bool beaten = held.Repelled && held.TotalLivesLost <= held.RaidersKilled;
+                // The renown goes into this raid's own letter, not a letter of its own (lane L3, boredom C5).
+                string? renown = beaten
+                    ? Find.Storyteller.raidReputation.Notify_RaidRepulsed(now, faction.name, sendLetter: false)
+                    : null;
+                // The blood between us (BloodLedger): their dead and ours, and whether this pays back an older debt.
+                Factions.BloodLedger blood = aftermath.Blood;
+                int owedBefore = blood.Owed(faction);
+                blood.CreditOurDead(faction, held.TotalLivesLost, null, now);
+                blood.CreditTheirDead(faction, held.RaidersKilled);
+                string? avenged = beaten && owedBefore > 0 && held.RaidersKilled > held.TotalLivesLost
+                    ? blood.Avenge(faction, "beating off their raid on " + (LastRaidSettlement.name ?? "the town") + ", where " + held.RaidersKilled + " of them fell,", now)
+                    : null;
                 parms.location = new Letters.EventLocation(LastRaidSettlement.tile);
-                SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why);
+                string after = (renown == null ? "" : " " + renown) + (avenged == null ? "" : " " + avenged);
+                SendLetter(LastRaidSettlement, faction, strategy, pawns.Count, LastRaidOutcome, parms.location, null, why, null, after);
             }
 
             // Neither path taken means the target has no settlement and no map hook — a bare
@@ -222,27 +327,61 @@ namespace SimWorld.Director
         /// </summary>
         private static void SendLetter(SimWorld.World.Settlement? settlement, Faction faction, RaidStrategyDef strategy,
             int raiders, SettlementRaidOutcome? outcome, Letters.EventLocation location, IReadOnlyList<Pawn>? present,
-            string why)
+            string why, PendingWarParty? warned = null, string after = "")
         {
             string where = string.IsNullOrEmpty(settlement?.name) ? "a settlement" : settlement!.name;
             string squad = raiders == 1 ? "A lone raider" : $"A band of {raiders} raiders";
             string text;
-            if (outcome == null)
+            if (outcome == null && warned != null)
+            {
+                // The band the watch reported is here: the true count now, against the scouts' estimate.
+                text = $"The war party seen coming from the {RaidForewarning.SideName(warned.side)} is here: {squad.ToLowerInvariant()} from {faction.name} has come for {where}"
+                    + (warned.toldSize != raiders ? $" (the scouts said about {warned.toldSize})." : ".");
+                if (strategy.Worker.ChosenByOdds) text += " " + strategy.description;
+            }
+            else if (outcome == null)
             {
                 text = $"{squad} from {faction.name} has come for {where}. {strategy.description}";
             }
             else
             {
                 string ending = outcome.Value.Repelled ? "The settlement held." : "They broke in.";
-                text = $"Word reaches you late: {squad.ToLowerInvariant()} from {faction.name} fell on {where} while your attention was elsewhere. "
-                    + $"{ending} Dead: {outcome.Value.TotalLivesLost} of the settlement, {outcome.Value.RaidersKilled} of the raiders.";
+                text = Letters.Letter.LatePrefix + $"{squad.ToLowerInvariant()} from {faction.name} fell on {where}. "
+                    + $"{ending} Dead: {outcome.Value.TotalLivesLost} of the settlement, {outcome.Value.RaidersKilled} of the raiders."
+                    + after;
             }
 
             // The why goes last, on its own line: what happened first, then what brought it on.
             if (!string.IsNullOrEmpty(why)) text += "\n\n" + why;
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Raid: " + where, text, LetterDefOf.ThreatBig, LoadIdsOf(present));
-            if (letter != null) letter.location = location;
+            if (letter != null)
+            {
+                letter.location = location;
+                letter.reportedLate = outcome != null;
+                letter.subjectDefName = faction.def?.defName;
+                letter.headline = Headline(raiders, faction);
+                letter.cause = string.IsNullOrEmpty(why) ? null : why;
+            }
+        }
+
+        /// <summary>A raid letter in a line: "7 raiders from the Ashfell", "A lone raider from the Ashfell". The
+        /// count is the true one; the scouts' guess stays in the text.</summary>
+        internal static string Headline(int raiders, Faction faction)
+        {
+            string squad = raiders == 1 ? "A lone raider" : $"{raiders} raiders";
+            return string.IsNullOrEmpty(faction.name) ? squad : squad + " from " + faction.name;
+        }
+
+        /// <summary>The civilization's settlement at <paramref name="tile"/>, or null if none stands there now.</summary>
+        private static SimWorld.World.Settlement? SettlementAt(CivilizationTarget civ, int tile)
+        {
+            IReadOnlyList<SimWorld.World.Settlement> all = civ.Settlements;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].tile == tile) return all[i];
+            }
+            return null;
         }
 
         /// <summary>The letter's look targets (RimWorld: the raid letter's <c>LookTargets</c> are the raiders),
@@ -303,7 +442,7 @@ namespace SimWorld.Director
         private static RaidStrategyDef ChooseStrategy(Faction faction)
         {
             List<RaidStrategyDef> usable = DefDatabase<RaidStrategyDef>.AllDefsListForReading
-                .Where(s => s.Worker.CanUseWith(faction))
+                .Where(s => !s.Worker.ChosenByOdds && s.Worker.CanUseWith(faction))
                 .ToList();
             if (usable.Count == 0) return RaidStrategyDefOf.ImmediateAttack;
             return GenCollection.TryRandomElementByWeight((IReadOnlyList<RaidStrategyDef>)usable, s => s.selectionWeight, Rand.Current, out RaidStrategyDef picked)
@@ -343,9 +482,9 @@ namespace SimWorld.Director
         /// simplification: a raid arrived as one stack of pawns standing inside each other.
         /// </summary>
         private static Letters.EventLocation Arrive(IReadOnlyList<Pawn> pawns, Faction faction, Map.Map map,
-            SimWorld.World.Settlement? settlement, RandomStream rand)
+            SimWorld.World.Settlement? settlement, RandomStream rand, int side, RaidStrategyDef strategy, out SimWorld.AI.Group.Lord lord)
         {
-            IntVec3 entry = FindEntryCell(map, faction, settlement, rand);
+            IntVec3 entry = FindEntryCell(map, faction, settlement, rand, side);
             // Where the god view marks it: the entry cell, and where each raider came in.
             Letters.EventLocation location = Letters.EventLocation.On(map, entry);
             for (int i = 0; i < pawns.Count; i++)
@@ -362,9 +501,9 @@ namespace SimWorld.Director
             // (RaidStrategyWorker.MakeLords): the squad becomes one Lord running LordJob_AssaultColony, whose
             // first toil hands every member the assault duty — and which, unlike the bare duty this used to
             // hand out, remembers how many it came with, so it can break and run (SimWorld.AI.Group.Lord).
-            // Every strategy gets the assault job: RimWorld's siege has a lord job of its own, and this port's
-            // Siege strategy has never behaved as anything but an assault.
-            SimWorld.AI.Group.LordMaker.MakeNewLord(faction, new SimWorld.AI.Group.LordJob_AssaultColony(faction), map, pawns);
+            // The strategy makes the lord job (RaidStrategyWorker.MakeLordJob): an assault, or the raid shape the odds
+            // picked (RaidShapes). This port's Siege strategy still runs as an assault.
+            lord = SimWorld.AI.Group.LordMaker.MakeNewLord(faction, strategy.Worker.MakeLordJob(faction, map, settlement), map, pawns);
             return location;
         }
 
@@ -406,14 +545,16 @@ namespace SimWorld.Director
         /// Falls back, in order, to an open-sky standable edge cell that reaches nobody (an enclosed town still
         /// gets raided), a roofed standable one, and only then any edge cell.
         /// </summary>
-        private static IntVec3 FindEntryCell(Map.Map map, Faction faction, SimWorld.World.Settlement? settlement, RandomStream rand)
+        private static IntVec3 FindEntryCell(Map.Map map, Faction faction, SimWorld.World.Settlement? settlement, RandomStream rand, int side)
         {
             IntVec3? target = RaidTarget(map, faction, settlement);
             IntVec3? openSky = null;
             IntVec3? roofed = null;
             for (int i = 0; i < EntryTries; i++)
             {
-                IntVec3 c = RandomEdgeCell(map, rand);
+                // A band seen coming from one side comes in on that side (RaidForewarning): the first half of the tries
+                // keep to it, and only then is any edge taken, so a sealed edge still lets the raid in.
+                IntVec3 c = side >= 0 && i < EntryTries / 2 ? EdgeCell(map, side, rand) : RandomEdgeCell(map, rand);
                 if (!GenGrid.Standable(c, map)) continue;
                 if (GenGrid.Roofed(c, map))
                 {
@@ -488,9 +629,12 @@ namespace SimWorld.Director
 
         /// <summary>A random cell on one of the four map edges (RimWorld's usual raid entry point) — the
         /// group's entry point, which <see cref="Arrive"/> then scatters around.</summary>
-        private static IntVec3 RandomEdgeCell(Map.Map map, RandomStream rand)
+        private static IntVec3 RandomEdgeCell(Map.Map map, RandomStream rand) => EdgeCell(map, rand.Range(0, 4), rand);
+
+        /// <summary>A random cell on edge <paramref name="side"/>: 0 west, 1 east, 2 south, 3 north.</summary>
+        private static IntVec3 EdgeCell(Map.Map map, int side, RandomStream rand)
         {
-            switch (rand.Range(0, 4))
+            switch (side)
             {
                 case 0: return new IntVec3(0, rand.Range(0, map.Size.z));
                 case 1: return new IntVec3(map.Size.x - 1, rand.Range(0, map.Size.z));

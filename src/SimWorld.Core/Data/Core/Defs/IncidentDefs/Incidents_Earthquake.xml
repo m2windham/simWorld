@@ -26,6 +26,11 @@
          among the other misc events, a run sees one or two, and each is a story. This port's own numbers. -->
     <baseChance>0.1</baseChance>
     <minRefireDays>240</minRefireDays>
+    <!-- No quake in a band's first two months (lane L7, onboarding C5). A playtest brought one down on day 2 in
+         every seed-99 run, on thirteen structures that were the band's whole camp: a once-in-decades disaster in
+         week one teaches nothing. Jamestown and Plymouth were tested by hunger, sickness and their first winter,
+         not by the ground. The rarity above is unchanged; this only keeps the first one out of the opening. -->
+    <earliestDay>60</earliestDay>
   </IncidentDef>
 
 </Defs>

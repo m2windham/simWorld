@@ -18,8 +18,12 @@ namespace SimWorld.Farming
     /// </summary>
     public class CropDemandDef : Def
     {
-        /// <summary>The plant sown in this field.</summary>
+        /// <summary>The plant sown in this field, unless its worker picks one by the land
+        /// (<see cref="CropOn"/>); then the fallback where the land names none.</summary>
         public ThingDef crop = null!;
+
+        /// <summary>The plant this field sows on <paramref name="map"/> (<see cref="CropDemandWorker.CropFor"/>).</summary>
+        public ThingDef CropOn(Map.Map map) => Worker.CropFor(map);
 
         /// <summary>The growing zone's label, unique per def.</summary>
         public string fieldLabel = "";

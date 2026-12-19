@@ -147,14 +147,31 @@ namespace SimWorld.Tests.God
         }
 
         [Fact]
-        public void No_default_path_changes_research_speed_before_the_last_era()
+        public void No_default_path_speeds_research_or_slows_it_by_more_than_a_twentieth_before_the_last_era()
         {
-            // The defaults are what an unwatched run lives under; keeping them off research keeps its era pace.
+            // The defaults are what an unwatched run lives under. None may speed research (doing nothing would then
+            // be the rush), and none may slow it by more than 5 in 100, so an unwatched run's era pace moves by little
+            // (lane L6, decisions C3: every default, like every other path, costs something).
             foreach (EraPathDef p in DefDatabase<EraPathDef>.AllDefsListForReading.Where(p => p.isDefault))
             {
                 if (p.era == ResearchManager.OrderedEras().Last()) continue;
                 Assert.DoesNotContain(p.statFactors, m => m.stat!.defName == "ResearchSpeed");
-                Assert.Equal(1f, p.researchCostFactor);
+                Assert.InRange(p.researchCostFactor, 1f, 1.05f);
+            }
+        }
+
+        [Fact]
+        public void No_default_path_carries_two_gains_and_only_a_mood_cost()
+        {
+            // Decisions F3: a default that gave a decree and wider fields for a small mood cost was pure upside. Every
+            // default with a mood cost as its only cost now gives exactly one edge.
+            foreach (EraPathDef p in DefDatabase<EraPathDef>.AllDefsListForReading.Where(p => p.isDefault))
+            {
+                List<EraPathEffect> lines = EraPathOption.EffectsOf(p);
+                int gains = lines.Count(l => l.Side == EffectSide.Gain);
+                int costs = lines.Count(l => l.Side == EffectSide.Cost);
+                Assert.True(costs >= 1, p.defName + " costs nothing");
+                if (costs == 1 && EdictOption.MoodOf(p.moodThought) < 0f) Assert.True(gains <= 1, p.defName + " gives " + gains + " for a mood cost alone");
             }
         }
 

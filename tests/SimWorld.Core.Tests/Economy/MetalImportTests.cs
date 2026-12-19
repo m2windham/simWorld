@@ -211,6 +211,60 @@ namespace SimWorld.Tests.Economy
             Assert.Equal(0f, MetalImport.SurplusFoodValue(lean));
         }
 
+        /// <summary>A town of <paramref name="people"/> citizens with a map of plain soil, short of iron, with a
+        /// neighbour three hops off that has ore, and no silver.</summary>
+        private (Settlement Town, Settlement Mine, CoreMap Map) TownWithFields(int people)
+        {
+            (CoreWorld world, Settlement town) = PosedWorld();
+            int far = TileHopsAway(world.grid, 0, 3);
+            OreUnder(world.grid, far);
+            Settlement mine = Add(world, "Orehold", far, null);
+            Learn("Iron");
+            Learn("PackAnimals");
+            for (int i = 0; i < people; i++) town.AddCitizen(NewHuman("Citizen" + i));
+            return (town, mine, Plain());
+        }
+
+        [Fact]
+        public void A_town_with_fields_trades_the_food_above_what_its_fields_are_sown_to_hold()
+        {
+            (Settlement town, Settlement mine, CoreMap map) = TownWithFields(20);
+            ThingDef rice = Def("RawRice");
+            float target = SimWorld.Building.FarmingInitiative.StoreTarget(town, map);
+            float flat = MetalImport.FoodReserve(town);
+            // The measured stall (arc, seed 101): a town holding its season's store, which is less than the flat
+            // thirty days, had nothing to spare under the flat reserve and bought no ore for the rest of the run.
+            Assert.True(target > 0f && target < flat, "store target " + target + ", flat reserve " + flat);
+            int riceHeld = (int)System.Math.Ceiling((target + 200f) / rice.ingestible!.nutrition);
+            town.AddStore(rice, riceHeld);
+            Assert.Equal(0f, MetalImport.SurplusFoodValue(town));
+
+            Assert.Equal(MetalImport.FoodReserve(town, map), target);
+            Assert.True(MetalImport.SurplusFoodValue(town, map) > 0f);
+            (ThingDef Ore, int Count)? bought = MetalImport.TryImport(town, map);
+
+            Assert.NotNull(bought);
+            Assert.True(bought!.Value.Count > 0);
+            Assert.True(town.StoreCountOf(rice) < riceHeld, "paid in food");
+            Assert.Equal(riceHeld - town.StoreCountOf(rice), mine.StoreCountOf(rice));
+            Assert.True(HuntingInitiative.NutritionAvailable(town, map) >= target - rice.ingestible.nutrition,
+                "what carries the town to its next harvest is kept");
+        }
+
+        [Fact]
+        public void A_town_holding_no_more_than_its_fields_are_sown_to_hold_sells_no_food()
+        {
+            (Settlement town, Settlement _, CoreMap map) = TownWithFields(20);
+            ThingDef rice = Def("RawRice");
+            float target = SimWorld.Building.FarmingInitiative.StoreTarget(town, map);
+            town.AddStore(rice, (int)(target / rice.ingestible!.nutrition));
+
+            Assert.True(MetalImport.SpareNutrition(town, map) <= 0f);
+            Assert.Equal(0f, MetalImport.SurplusFoodValue(town, map));
+            Assert.Null(MetalImport.TryImport(town, map));
+            Assert.Equal(0, town.StoreCountOf(IronOre));
+        }
+
         [Fact]
         public void A_town_buys_only_what_it_can_afford()
         {

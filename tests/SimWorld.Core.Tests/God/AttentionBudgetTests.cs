@@ -406,16 +406,18 @@ namespace SimWorld.Tests.God
         /// budget several times over. The conclusion — the Full tier never exceeds the budget, and goes flat
         /// once it reaches it — is asked of every one of them, which is strictly more than before.
         /// <para/>
-        /// Years are advanced with the same <c>AgeTickMothballed</c> shortcut <c>SettlementTests</c> and
-        /// <c>DemographyTests</c> use rather than by single-stepping 6,000,000 ticks, and
-        /// <c>SyncCitizenSpawns</c> is called each year for the pruning half of what <c>Settlement.Tick</c>
-        /// would do (a settlement with no interior map has nothing else to sync) — without it the roster keeps
-        /// counting the dead, who are no longer anybody's simulation cost.
+        /// Days are advanced with the same <c>AgeTickMothballed</c> shortcut <c>SettlementTests</c> and
+        /// <c>DemographyTests</c> use rather than by single-stepping 6,000,000 ticks, calling the settlement's
+        /// own <c>Settlement.Tick</c> once a day so a birth arrives on its day of the year as it does in play
+        /// (lane L4 spread births through the year; a harness that jumped a year at a time delivered every
+        /// child a year late). <c>SyncCitizenSpawns</c> is called each year for the pruning half of what
+        /// <c>Settlement.Tick</c> would do (a settlement with no interior map has nothing else to sync) — without
+        /// it the roster keeps counting the dead, who are no longer anybody's simulation cost.
         /// </summary>
         [Fact]
         public void A_century_of_demography_holds_the_Full_tier_flat_instead_of_doubling_it()
         {
-            List<CenturyRun> runs = new[] { 905, 906, 907, 908, 909 }.Select(RunOneCentury).ToList();
+            List<CenturyRun> runs = new[] { 905, 906, 907, 908, 909, 910, 911, 912 }.Select(RunOneCentury).ToList();
 
             // The conclusion, asked of every century: the Full tier never overran the budget, nobody was
             // spilled into the bare Statistical cohort, and the roster only ever grew.
@@ -430,12 +432,20 @@ namespace SimWorld.Tests.God
             }
 
             // The premise of the lane, asked of the set rather than of one seed: a century of demography really
-            // does outgrow the budget several times over. If this ever fails for every seed at once, demography
-            // changed and the rest of this test proves nothing.
+            // does outgrow the budget — the typical century ends past it and the largest well past it. If this
+            // ever fails, demography changed and the rest of this test proves nothing.
+            // It once asked one century to reach twice the budget. Lane L4 made marriages wait for courtship
+            // until the early twenties, and a founding band of 24 now ends a century with roughly 430 to 890
+            // people across these seeds, about 3% a year: the rate of the fastest-growing real populations
+            // (colonial North America doubled every 25 years or so), where the old roughly 3.5% outran them. The
+            // widower funnel that also slowed it was a bug and is fixed (FamilyManager.ArrangedMatchMaxAgeGapYears).
+            string rosters = string.Join(", ", runs.Select(r => r.Seed + ":" + r.FinalRoster));
+            List<int> finals = runs.Select(r => r.FinalRoster).OrderBy(n => n).ToList();
+            Assert.True(finals[finals.Count / 2] > TieringTuning.FullTierBudget,
+                "expected the typical century to grow the roster past the budget; got " + rosters);
             CenturyRun biggest = runs.OrderByDescending(r => r.FinalRoster).First();
-            Assert.True(biggest.FinalRoster > TieringTuning.FullTierBudget * 2,
-                "expected at least one century to grow the roster well past the budget; got "
-                + string.Join(", ", runs.Select(r => r.Seed + ":" + r.FinalRoster)));
+            Assert.True(biggest.FinalRoster > TieringTuning.FullTierBudget * 3 / 2,
+                "expected at least one century to grow the roster well past the budget; got " + rosters);
             Assert.True(biggest.FinalRoster > biggest.StartingRoster * 8,
                 $"expected demographic growth over a century; {biggest.StartingRoster} -> {biggest.FinalRoster}");
 
@@ -503,14 +513,20 @@ namespace SimWorld.Tests.God
             int tick = 0;
             for (int year = 1; year <= 100; year++)
             {
-                foreach (Pawn p in home.Citizens.ToList())
+                // A day at a time through the settlement's own tick: births come due on their own day of the
+                // year (FamilyManager.DeliverDueBirths), so a harness that jumped a whole year delivered every
+                // child a year late and aged it from the wrong day.
+                for (int day = 0; day < GenDate.DaysPerYear; day++)
                 {
-                    if (!p.Dead) p.ageTracker.AgeTickMothballed(DemographyTuning.DemographyIntervalTicks);
-                }
+                    foreach (Pawn p in home.Citizens.ToList())
+                    {
+                        if (!p.Dead) p.ageTracker.AgeTickMothballed(GenDate.TicksPerDay);
+                    }
 
-                tick += DemographyTuning.DemographyIntervalTicks;
-                Find.TickManager.DebugSetTicksGame(tick);
-                home.GrowthTick();
+                    tick += GenDate.TicksPerDay;
+                    Find.TickManager.DebugSetTicksGame(tick);
+                    home.Tick(world);
+                }
                 home.SyncCitizenSpawns();
                 Find.God.Attention.Reconcile();
 

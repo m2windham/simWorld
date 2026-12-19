@@ -5,6 +5,7 @@ using System.Linq;
 
 using SimWorld.Defs;
 using SimWorld.God.View;
+using SimWorld.Health;
 using SimWorld.Pawns;
 using SimWorld.Research;
 using SimWorld.Scenario;
@@ -45,6 +46,7 @@ namespace SimWorld.Bench.Suites
             Game game = Game.NewGame(
                 ScenarioDefOf.TribalStart.scenario,
                 opt.Seed.ToString(CultureInfo.InvariantCulture),
+                temperature: opt.Temperature,
                 subdivisionOverride: 3,
                 soloStart: opt.Solo,
                 bandSize: founded,
@@ -68,16 +70,62 @@ namespace SimWorld.Bench.Suites
             int quietStreak = 0, quietLongest = 0;
             int lettersAll = 0, lettersChoice = 0, raidsSeen = 0;
             var monthly = new List<string>();
+            var rosterYesterday = new Dictionary<int, Pawn>();
+            int statisticalYesterday = -1;
 
+            ExposureWatch? watch = opt.DeathDetail ? new ExposureWatch() : null;
             Console.WriteLine("t d0 start: " + home.name + ", band " + founded + ", era " + lastEra);
+            SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
+            SimWorld.Sim.TickProfiler.Reset();
+            int profiledFrom = 0;
+            long benchDay = 0;
             for (day = 1; day <= opt.Days; day++)
             {
-                for (int i = 0; i < GenDate.TicksPerDay; i++) game.TickManager.DoSingleTick();
+                for (int i = 0; i < GenDate.TicksPerDay; i++)
+                {
+                    game.TickManager.DoSingleTick();
+                    if (watch == null) continue;
+                    // Read-only, as on the arc: a run with --death-detail is the same run without it.
+                    SimWorld.World.Settlement watched = game.CivilizationTarget.Seat ?? home;
+                    int now = Find.TickManager.TicksGame;
+                    if (now % ExposureWatch.Every == 0) watch.Sample(watched, now);
+                    if (now % 2500 == 0) watch.SampleBabies(watched);
+                }
+                benchDay = SimWorld.Sim.TickProfiler.Begin();
                 raids.DayTick();
 
+                long captured = SimWorld.Sim.TickProfiler.Begin();
                 GodViewSnapshot snap = GodViewSnapshot.Capture(200);
+                SimWorld.Sim.TickProfiler.End("bench/GodViewSnapshot.Capture", captured);
                 SimWorld.World.Settlement current = game.CivilizationTarget.Seat ?? home;
                 int eventsToday = 0;
+
+                // Who joined or left the roster today, and how (backlog 104: year summaries short of the count).
+                var rosterToday = new Dictionary<int, Pawn>();
+                foreach (Pawn p in current.Citizens) rosterToday[p.thingIDNumber] = p;
+                if (statisticalYesterday >= 0)
+                {
+                    foreach (KeyValuePair<int, Pawn> kv in rosterYesterday)
+                    {
+                        if (rosterToday.ContainsKey(kv.Key)) continue;
+                        Pawn p = kv.Value;
+                        Console.WriteLine("x d" + day + " roster left: " + p.Label + (p.Dead ? " dead " + p.health.CauseOfDeath.ToString() : " alive")
+                            + " faction " + (p.Faction?.name ?? "none") + (p.Spawned ? " on map" : " off map"));
+                    }
+                    foreach (KeyValuePair<int, Pawn> kv in rosterToday)
+                    {
+                        if (rosterYesterday.ContainsKey(kv.Key)) continue;
+                        Pawn p = kv.Value;
+                        Console.WriteLine("x d" + day + " roster joined: " + p.Label + " age "
+                            + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture));
+                    }
+                    if (current.StatisticalPopulation != statisticalYesterday)
+                    {
+                        Console.WriteLine("x d" + day + " roster statistical: " + statisticalYesterday + " -> " + current.StatisticalPopulation);
+                    }
+                }
+                rosterYesterday = rosterToday;
+                statisticalYesterday = current.StatisticalPopulation;
 
                 foreach (ChronicleLine line in snap.RecentHistory.Where(l => l.Tick > lastTick).OrderBy(l => l.Tick))
                 {
@@ -110,7 +158,9 @@ namespace SimWorld.Bench.Suites
                     eventsToday++;
                 }
 
+                long acted = SimWorld.Sim.TickProfiler.Begin();
                 eventsToday += player.Act(day, snap, current, raids.Count);
+                SimWorld.Sim.TickProfiler.End("bench/player.Act", acted);
 
                 SettlementSummary? s = snap.Settlements.FirstOrDefault(x => x.Tile == current.tile) ?? snap.Settlements.FirstOrDefault();
                 int pop = s?.TotalPopulation ?? 0;
@@ -139,7 +189,28 @@ namespace SimWorld.Bench.Suites
                             + " job " + (p.jobs?.curJob?.def.defName ?? "-")
                             + " at " + p.Position
                             + " hediffs " + string.Join(",", p.health.hediffSet.hediffs.Select(h => h.def.defName).Distinct())
-                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture));
+                            + " stores " + food.ToString("0", CultureInfo.InvariantCulture)
+                            + " " + StarvingDetail(p, interior));
+                    }
+                    // Heat and cold that have started to hurt (backlog 107 and 94): who, how far along, the air they
+                    // stand in against the outdoors, whether there is a roof over them and what they are doing.
+                    foreach (Pawn p in interior.mapPawns.AllPawnsSpawned)
+                    {
+                        if (p.Faction != current.faction || p.Dead) continue;
+                        foreach (Hediff h in p.health.hediffSet.hediffs)
+                        {
+                            if (h.def != Health.TemperatureDefOf.Heatstroke && h.def != Health.TemperatureDefOf.Hypothermia) continue;
+                            if (h.CurStageIndex < (int)Health.TemperatureInjuryStage.Minor) continue;
+                            Console.WriteLine("x d" + day + " " + h.def.defName.ToLowerInvariant() + ": " + p.Label
+                                + " age " + p.ageTracker.AgeBiologicalYearsFloat.ToString("0", CultureInfo.InvariantCulture)
+                                + " sev " + h.Severity.ToString("0.00", CultureInfo.InvariantCulture)
+                                + " air " + Health.TemperatureInjuryUtility.AmbientTemperature(p).ToString("0", CultureInfo.InvariantCulture)
+                                + " outdoor " + interior.outdoorTemperature.ToString("0", CultureInfo.InvariantCulture)
+                                + (interior.roofGrid.Roofed(p.Position) ? " roofed" : " open")
+                                + (p.Downed ? " downed" : "")
+                                + " job " + (p.jobs?.curJob?.def.defName ?? "-")
+                                + (h.def == Health.TemperatureDefOf.Hypothermia && p.ageTracker.AgeBiologicalYears < 13 ? KeeperDetail(p, interior) : ""));
+                        }
                     }
                 }
 
@@ -155,9 +226,23 @@ namespace SimWorld.Bench.Suites
                         + " edicts [" + string.Join(",", snap.Edicts.Where(e => e.IsActive).Select(e => e.DefName)) + "]"
                         + " deaths " + Find.Storyteller.deaths.Total
                         + " war " + snap.Civilizations.Count(c => c.AtWar) + "/" + snap.Civilizations.Count
-                        + " silver " + (snap.VisitingTraders.FirstOrDefault()?.SettlementSilver.ToString(CultureInfo.InvariantCulture) ?? "?");
+                        + " silver " + current.StoreCountOf(SimWorld.Economy.EconomyThingDefOf.Silver).ToString(CultureInfo.InvariantCulture);
                     Console.WriteLine(line);
+                    if (watch != null) Console.WriteLine(watch.CensusLine());
+                    Console.WriteLine("  " + HousingLine(current));
                     monthly.Add(line);
+                    SimWorld.Sim.TickProfiler.End("bench/day", benchDay);
+                    benchDay = 0;
+                    if (opt.Profile) ProfileReading.Print(day - profiledFrom, game, current);
+                    profiledFrom = day;
+                }
+                SimWorld.Sim.TickProfiler.End("bench/day", benchDay);
+                // --save-at, as the arc does: the game at the end of that day, for --suite resume (a late-game profile from
+                // a save, backlog 120). Saving reads the game and changes nothing in it.
+                if (opt.SaveAtDay > 0 && day == opt.SaveAtDay && opt.SavePath != null)
+                {
+                    Scribe.SaveToFile(game, "game", opt.SavePath);
+                    Console.WriteLine("saved day " + day + " to " + opt.SavePath);
                 }
                 if (pop == 0)
                 {
@@ -193,7 +278,195 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
         }
 
+        /// <summary>What the "under their own roof" share rests on, for a status line: households, the houses standing
+        /// and going up (each as its plan, finished or not, and its household's members against its beds), and the
+        /// dormitory's beds against the people no house sleeps. A run that stalls on housing is read from this.</summary>
+        private static string HousingLine(SimWorld.World.Settlement town)
+        {
+            Map.Map? map = town.InteriorMap;
+            if (map == null) return "housing: (no map)";
+            IReadOnlyList<SimWorld.Building.Dwelling> dwellings = SimWorld.Building.DwellingUtility.DwellingsOn(map);
+            SortedDictionary<int, int> households = SimWorld.Building.DwellingUtility.Households(town);
+            int citizens = town.Citizens.Count;
+            int housed = SimWorld.Building.DwellingUtility.HousedCitizens(town, map);
+            int dormBeds = map.listerThings.ThingsOfDef(SimWorld.Building.ConstructionThingDefOf.Bed).Count(b => !SimWorld.Building.DwellingUtility.IsDwellingBed(b));
+            var sizes = households.Values.GroupBy(v => v).OrderBy(g => g.Key).Select(g => g.Key + "x" + g.Count());
+            var houses = dwellings.Select(d =>
+            {
+                households.TryGetValue(d.householdId, out int members);
+                return d.def.defName.Replace("House_", "", StringComparison.Ordinal)
+                    + (d.IsComplete(map) ? "" : d.IsHabitable(map) ? "~" : "?")
+                    + (d.beingDemolished ? "-" : "")
+                    + ":" + members + "/" + d.Beds(map).Count;
+            });
+            var unfinished = dwellings.Where(d => !d.beingDemolished && !d.IsComplete(map)).Select(d => PartsLine(map, d));
+            return "housing: housed " + housed + "/" + citizens + ", households " + households.Count + " [sizes " + string.Join(" ", sizes) + "]"
+                + ", going up " + SimWorld.Building.DwellingUtility.CountUnderway(map) + ", dorm beds " + dormBeds
+                + ", houses [" + string.Join(" ", houses) + "]"
+                + (unfinished.Any() ? "; unfinished " + string.Join(" | ", unfinished) : "")
+                + "; " + WoodLine(town, map) + "; " + IrrigationLine(town, map) + "; " + JobsLine(town, map);
+        }
+
+        /// <summary>The town's irrigation: channels finished (of them clear of silt) and being dug, cells of irrigated
+        /// ground, and the food field against what it wants and how short of ground the map leaves it.</summary>
+        private static string IrrigationLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            var (channels, clear, underway, cells) = SimWorld.Farming.IrrigationWorks.Census(map);
+            int wanted = SimWorld.Building.FarmingInitiative.FieldCellsWantedFor(town, map);
+            int field = SimWorld.Building.FarmingInitiative.FieldOf(map)?.CellCount ?? 0;
+            return "irrigation: channels " + channels + " (clear " + clear + ", digging " + underway + "), irrigated cells " + cells
+                + ", food field " + field + " of " + wanted + ", short of ground " + Math.Max(0, SimWorld.Farming.IrrigationWorks.GroundShortfall(map, wanted));
+        }
+
+        /// <summary>The town's logs: on the map, in the ledger, what it wants held (its sites' lack, its fires' want and
+        /// a season's burn), and the trees left to fell.</summary>
+        private static string WoodLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            ThingDef wood = SimWorld.Crafting.StuffDefOf.WoodLog;
+            int onMap = map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount);
+            int trees = map.listerThings.ThingsInGroup(Map.ThingRequestGroup.Plant)
+                .Count(t => t.def.plant != null && t.def.plant.IsTree && ReferenceEquals(t.def.plant.harvestedThingDef, wood));
+            ThingDef bed = SimWorld.Building.ConstructionThingDefOf.Bed;
+            var stuffs = DefDatabase<ThingDef>.AllDefsListForReading
+                .Where(d => SimWorld.Crafting.GenStuff.CanMake(d, bed))
+                .Select(d => (d.defName, Map: map.listerThings.ThingsOfDef(d).Where(t => t.Spawned).Sum(t => t.stackCount), Ledger: town.StoreCountOf(d)))
+                .Where(s => s.Map + s.Ledger > 0)
+                .Select(s => s.defName + " " + s.Map + "+" + s.Ledger);
+            var bedStuff = map.listerThings.ThingsOfDef(bed).GroupBy(b => b.Stuff?.defName ?? "-").Select(g => g.Key + "x" + g.Count());
+            int farm = map.zoneManager.AllZones.OfType<SimWorld.Building.Zone_Growing>()
+                .Where(z => z.plantDefToGrow?.plant?.IsTree == true).Sum(z => z.CellCount);
+            SimWorld.Farming.CropDemandDef? treeDemand = DefDatabase<SimWorld.Farming.CropDemandDef>.GetNamedSilentFail("TreesForWood");
+            string farmWhy = "";
+            if (treeDemand != null)
+            {
+                ThingDef crop = treeDemand.crop;
+                int bestPlants = map.mapPawns.AllPawnsSpawned.Where(p => p.RaceProps.Humanlike && p.Faction == town.faction)
+                    .Select(p => p.skills?.GetSkill(SimWorld.Work.SkillDefOf.Plants)?.Level ?? 0).DefaultIfEmpty(0).Max();
+                int sowable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop));
+                int farmable = map.AllCells.Count(c => SimWorld.Building.FarmingInitiative.CanSowIn(map, c, crop)
+                    && treeDemand.Worker.AllowsCell(map, c)
+                    && (map.settlementCompound == null || !map.settlementCompound.Reserves(Map.CellRect.SingleCell(c))));
+                int foodField = SimWorld.Building.FarmingInitiative.FieldOf(map)?.CellCount ?? 0;
+                Map.IntVec3? band = SimWorld.Building.SettlementReach.BandCell(map);
+                float regrown = band == null ? 0f : SimWorld.Building.WildPlantSpawner.TreesRegrownPerDayNear(map, band.Value);
+                farmWhy = " (wanted " + treeDemand.Worker.CellsWanted(map, town) + ", wood/day "
+                    + SimWorld.Farming.CropDemandWorker_Wood.WoodWantedPerDay(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
+                    + ", regrown trees/day " + regrown.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", best Plants " + bestPlants + " of " + crop.plant!.sowMinSkill + ", sowable cells " + sowable + ", farm may take " + farmable + ", food field " + foodField + ")";
+            }
+            return "bed stuffs held [" + string.Join(", ", stuffs) + "], beds by stuff [" + string.Join(" ", bedStuff) + "], tree farm " + farm + farmWhy
+                + "; wood map " + onMap + " ledger " + town.StoreCountOf(wood)
+                + " target " + SimWorld.Building.WoodStock.Target(map, wood)
+                + " (sites " + SimWorld.Building.WoodStock.SitesLack(map, wood)
+                + ", fuel " + SimWorld.Building.WorkGiver_ConstructChopWood.FuelWanted(map, wood)
+                + ", burn/day " + SimWorld.Building.WoodStock.DailyBurn(map, wood).ToString("0.0", CultureInfo.InvariantCulture)
+                + "), trees " + trees;
+        }
+
+        /// <summary>What the town's citizens on the map are doing right now, by job.</summary>
+        private static string JobsLine(SimWorld.World.Settlement town, Map.Map map)
+        {
+            var jobs = map.mapPawns.AllPawnsSpawned.Where(p => p.Faction == town.faction)
+                .GroupBy(p => p.jobs?.curJob?.def.defName ?? "-").OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.Key + "x" + g.Count());
+            return "jobs " + string.Join(" ", jobs);
+        }
+
+        /// <summary>One unfinished house's parts, by kind: built, framed (with the share of work done and whether its
+        /// materials are in), planned as a blueprint, or with nothing at all on the cell, and what else stands there.</summary>
+        private static string PartsLine(Map.Map map, SimWorld.Building.Dwelling d)
+        {
+            var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var notes = new List<string>();
+            foreach ((SimWorld.Building.DwellingPartKind kind, Map.IntVec3 cell, Map.Rot4 _) in d.Parts)
+            {
+                string state;
+                if (SimWorld.Building.Dwelling.IsBuilt(map, kind, cell)) state = "built";
+                else
+                {
+                    IReadOnlyList<Things.Thing> here = map.thingGrid.ThingsListAt(cell);
+                    var frame = here.OfType<SimWorld.Building.Frame>().FirstOrDefault();
+                    var bp = here.OfType<SimWorld.Building.Blueprint>().FirstOrDefault();
+                    if (frame != null)
+                    {
+                        state = "frame";
+                        if (notes.Count < 3)
+                        {
+                            notes.Add(kind + "@" + cell + " frame " + frame.EntityToBuild.defName + "/" + (frame.Stuff?.defName ?? "-")
+                                + " " + (frame.PercentComplete * 100f).ToString("0", CultureInfo.InvariantCulture) + "% mats " + (frame.MaterialsFullySatisfied() ? "in" : "short"));
+                        }
+                    }
+                    else if (bp != null) state = "bp";
+                    else state = "none";
+                    if (state != "frame" && notes.Count < 3)
+                    {
+                        notes.Add(kind + "@" + cell + " " + state + " " + (bp != null ? bp.EntityToBuild.defName + "/" + (bp.stuffToUse?.defName ?? "-") : "")
+                            + " on [" + string.Join(",", here.Where(t => !(t is SimWorld.Building.Blueprint)).Select(t => t.def.defName)) + "]");
+                    }
+                }
+                string key = kind.ToString().Substring(0, 1) + "." + state;
+                counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
+            }
+            return d.def.defName.Replace("House_", "", StringComparison.Ordinal) + "#" + d.id + " "
+                + string.Join(" ", counts.Select(kv => kv.Key + "=" + kv.Value)) + " {" + string.Join("; ", notes) + "}";
+        }
+
         internal static string Flat(string? s) => (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+
+        /// <summary>Why a starving citizen has not eaten: their age and life stage, the food lying on their map, how
+        /// much of it they could walk to and claim, and what the food-finder would hand them right now. Bench-only
+        /// diagnosis for backlog items 98 and 106 (starving beside full stores).</summary>
+        /// <summary>For a cold child (backlog 94/122): how warm being kept close makes it, its bed, and each parent
+        /// or household member on the map: on foot or down, hungry or fed, the cold insulation they wear, what they
+        /// are doing and how far away they are.</summary>
+        private static string KeeperDetail(Pawn child, Map.Map map)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(" kept ").Append(AI.KeptCloseUtility.WarmthFromKeeper(child).ToString("0", CultureInfo.InvariantCulture));
+            sb.Append(" bed ").Append(AI.RestUtility.CurrentBed(child) != null ? "yes" : "no");
+            sb.Append(" kin [");
+            bool first = true;
+            foreach (Pawn k in map.mapPawns.AllPawnsSpawned)
+            {
+                if (ReferenceEquals(k, child) || k.Dead || k.ageTracker == null || k.ageTracker.AgeBiologicalYears < AI.KeptCloseUtility.KeeperMinAgeYears) continue;
+                if (!AI.KeptCloseUtility.IsKin(k, child)) continue;
+                if (!first) sb.Append("; ");
+                first = false;
+                sb.Append(k.Label)
+                    .Append(k.Downed ? " down" : "")
+                    .Append(' ').Append(k.needs?.food?.CurCategory.ToString() ?? "-")
+                    .Append(" ins ").Append(AI.KeptCloseUtility.WornColdInsulation(k).ToString("0", CultureInfo.InvariantCulture))
+                    .Append(' ').Append(k.jobs?.curJob?.def.defName ?? "-")
+                    .Append(" dist ").Append(((int)(k.Position - child.Position).LengthHorizontal).ToString(CultureInfo.InvariantCulture));
+            }
+            return sb.Append(']').ToString();
+        }
+
+        private static string StarvingDetail(Pawn p, Map.Map map)
+        {
+            float onMap = 0f, reachable = 0f;
+            int items = 0, reserved = 0;
+            IReadOnlyList<Things.Thing> all = map.listerThings.ThingsInGroup(SimWorld.Map.ThingRequestGroup.Item);
+            for (int i = 0; i < all.Count; i++)
+            {
+                Things.Thing t = all[i];
+                if (!t.def.IsNutritionGivingIngestible) continue;
+                float n = t.def.ingestible!.nutrition * t.stackCount;
+                onMap += n;
+                items++;
+                if (!map.reservationManager.CanReserve(p, t)) { reserved++; continue; }
+                if (AI.Reachability.CanReach(p, t, AI.PathEndMode.OnCell)) reachable += n;
+            }
+            string give = "-";
+            try { give = new AI.JobGiver_GetFood().TryIssueJobPackage(p).Job?.def.defName ?? "none"; }
+            catch (Exception e) { give = "threw " + e.GetType().Name; }
+            return "age " + (p.ageTracker?.AgeBiologicalYearsFloat ?? 0f).ToString("0.0", CultureInfo.InvariantCulture)
+                + " stage " + (p.ageTracker?.CurLifeStage?.defName ?? "?")
+                + " mapfood " + onMap.ToString("0", CultureInfo.InvariantCulture) + "/" + items + " items"
+                + " reachable " + reachable.ToString("0", CultureInfo.InvariantCulture)
+                + " reserved " + reserved
+                + " getfood " + give;
+        }
 
         private static string Clip(string s, int n) => s.Length <= n ? s : s.Substring(0, n) + "…";
 
@@ -254,7 +527,26 @@ namespace SimWorld.Bench.Suites
                     int accept = letter.Choices.ToList().FindIndex(c => IsAccept(c.Label));
                     int decline = letter.Choices.ToList().FindIndex(c => !IsAccept(c.Label));
                     int pick;
-                    switch (style)
+                    if (style != "chaotic" && letter.Label.StartsWith("Call to arms:", StringComparison.Ordinal))
+                    {
+                        // An ally's call (AllianceObligation): the militarist and the builder send fighters, the trader
+                        // and the rusher pay in their place; anyone who can do neither refuses.
+                        var labels = letter.Choices.Select(x => x.Label).ToList();
+                        int send = labels.FindIndex(l => l.StartsWith("Send", StringComparison.Ordinal));
+                        int pay = labels.FindIndex(l => l.StartsWith("Pay", StringComparison.Ordinal));
+                        bool fights = style == "militarist" || style == "builder";
+                        pick = fights ? (send >= 0 ? send : pay) : (pay >= 0 ? pay : send);
+                        if (pick < 0) pick = labels.Count - 1;
+                    }
+                    else if (style != "chaotic" && letter.Quest?.DaysOfFoodWithThem is int withThem)
+                    {
+                        // Refugees at the gate (backlog 123): a player reads what the offer says they cost in days of
+                        // food and takes them in only if the stores would still hold the larder a town wants in hand.
+                        // Every played style used to take everyone in, so a builder town at empty stores grew from 54
+                        // to 74 on seed 99 and never put by the surplus the next age asks for.
+                        pick = withThem >= SimWorld.Economy.TownIntake.WelcomeDays ? accept : decline;
+                    }
+                    else switch (style)
                     {
                         case "chaotic":
                             pick = rng.Range(0, letter.Choices.Count);
@@ -277,6 +569,12 @@ namespace SimWorld.Bench.Suites
                 }
                 return acted;
             }
+
+            /// <summary>Whether <paramref name="text"/> names <paramref name="label"/> as a whole word or phrase.</summary>
+            private static bool Names(string text, string label) =>
+                label.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(text,
+                    @"\b" + System.Text.RegularExpressions.Regex.Escape(label) + @"\b",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
             private static bool IsAccept(string label)
             {
@@ -311,6 +609,27 @@ namespace SimWorld.Bench.Suites
                 ResearchOverview r = snap.Research;
                 List<ResearchProjectOption> open = r.Projects.Where(p => p.CanStartNow && !p.IsFinished && !p.IsCurrent).ToList();
                 if (open.Count == 0) return 0;
+                if (style != "chaotic" && day % 5 == 0)
+                {
+                    // A player who reads the age's condition does what it names: when a condition waits on research
+                    // ("no house can be raised yet: the first plan waits on Windbreak shelters research, which comes
+                    // after Woodworking"), they set the study it names, the cheapest one that can start now. Without
+                    // this the played styles kept studying whatever was suggested while the age waited on something
+                    // else, and a town left alone out-paced every played one (soak 2026-12-12).
+                    string blockers = string.Join(" ", snap.Era.Conditions.Where(c => !c.IsMet && c.Blocker != null).Select(c => c.Blocker));
+                    if (blockers.Length > 0)
+                    {
+                        ResearchProjectOption? cur = r.Projects.FirstOrDefault(p => p.IsCurrent);
+                        bool curNamed = cur != null && Names(blockers, cur.Label);
+                        ResearchProjectOption? named = open
+                            .Where(p => Names(blockers, p.Label))
+                            .OrderBy(p => p.Cost).FirstOrDefault();
+                        if (!curNamed && named != null)
+                        {
+                            return Do(day, "research -> " + named.DefName + " (the age waits on it)", () => GodCommands.SetResearchProject(named.DefName));
+                        }
+                    }
+                }
                 if (style == "rusher" && (r.AwaitingResearchPick || day % 5 == 0))
                 {
                     // Cheapest open project that gates the next era first, then the cheapest of all.

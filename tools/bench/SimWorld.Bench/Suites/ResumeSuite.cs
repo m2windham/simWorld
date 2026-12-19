@@ -58,6 +58,10 @@ namespace SimWorld.Bench.Suites
             int quakesBefore = Fired(game, "Earthquake");
             bool forced = false, frosted = false;
             int end = Find.TickManager.TicksGame + opt.Days * GenDate.TicksPerDay;
+            // --profile: the same tick table the arc prints (backlog 120), over the resumed days, so a late-game cost can be
+            // read from a save in minutes. Read-only, as there.
+            TickProfiler.Enabled = opt.Profile;
+            TickProfiler.Reset();
             while (Find.TickManager.TicksGame < end)
             {
                 game.TickManager.DoSingleTick();
@@ -74,8 +78,13 @@ namespace SimWorld.Bench.Suites
                     forced = true;
                     if (Fired(game, "Earthquake") == quakesBefore)
                     {
+                        int blueprintsBefore = map.listerThings.AllThings.Count(t => t is Blueprint);
                         bool ok = DefDatabase<IncidentDef>.GetNamed("Earthquake").Worker.TryExecute(new IncidentParms { target = game.CivilizationTarget });
                         Console.WriteLine("forced earthquake day " + Day(now) + ": " + ok);
+                        // What the player is told, and what the town lays out to rebuild (backlog 90).
+                        Letters.Letter? told = Find.LetterStack?.LettersListForReading.LastOrDefault();
+                        if (told != null) Console.WriteLine("  letter: " + told.label + " | " + told.text);
+                        Console.WriteLine("  blueprints on the map: " + blueprintsBefore + " before the quake, " + map.listerThings.AllThings.Count(t => t is Blueprint) + " after");
                     }
                 }
                 if (now % ExposureWatch.Every == 0) watch.Sample(home, now);
@@ -83,6 +92,7 @@ namespace SimWorld.Bench.Suites
                 if (now % (6 * GenDate.TicksPerHour) == 0) Console.WriteLine(Warmth(home, map));
                 if (now % GenDate.TicksPerDay == 0) { Console.WriteLine(OpenHouses(map)); Console.WriteLine(Wood(map)); }
             }
+            if (opt.Profile) ProfileReading.Print(opt.Days, game, home);
         }
 
         /// <summary>Every lived-in or planned house that is not whole: what of it is missing, and what stands on each

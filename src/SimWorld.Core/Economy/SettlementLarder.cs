@@ -120,6 +120,11 @@ namespace SimWorld.Economy
             if (world == null) return;
             if (Find.TickManager.TicksGame % SettlementLarderTuning.IntervalTicks != 0) return;
             foreach (Settlement settlement in world.Settlements) Run(settlement);
+            // Once a day (each self-gated to the day's first pass): food in the ledger spoils by its keeping
+            // (StoreShrinkage), then the player's towns read how fast their stores fall against the next
+            // harvest (FoodForecast), so the day's loss is in the day's reading.
+            StoreShrinkage.Tick();
+            FoodForecast.Tick();
         }
 
         /// <summary>One settlement, self-gated on the same cadence — for a caller that has a settlement in
@@ -229,6 +234,11 @@ namespace SimWorld.Economy
             IngestibleProperties b = incumbent.ingestible!;
 
             if (a.preferability != b.preferability) return a.preferability > b.preferability;
+            // Among equally good food, the one that will not keep goes first: a household eats the fresh
+            // meat this week and leaves the grain in the bin (StoreShrinkage.Perishability).
+            float pa = StoreShrinkage.Perishability(candidate);
+            float pb = StoreShrinkage.Perishability(incumbent);
+            if (pa != pb) return pa > pb;
             if (a.nutrition != b.nutrition) return a.nutrition > b.nutrition;
             return string.CompareOrdinal(candidate.defName, incumbent.defName) < 0;
         }

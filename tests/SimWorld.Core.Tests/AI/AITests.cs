@@ -96,20 +96,24 @@ namespace SimWorld.Tests.AI
             // A child gets indoors while raiders are on the map (Tests.AI.ChildTakeCoverTests).
             Assert.IsType<JobGiver_ChildTakeCover>(root.subNodes[6]);
             Assert.True(Assert.IsType<JobGiver_Work>(root.subNodes[7]).emergency);
-            Assert.IsType<ThinkNode_ConditionalHungry>(root.subNodes[8]);
-            Assert.IsType<ThinkNode_ConditionalTired>(root.subNodes[9]);
-            Assert.IsType<ThinkNode_ConditionalLowJoy>(root.subNodes[10]);
-            Assert.IsType<JobGiver_DirectedOrder>(root.subNodes[11]);
+            // The helpless are fed above everyone's own hunger (backlog 98, 106; Tests.AI.FeedTheHelplessTests).
+            Assert.IsType<JobGiver_FeedTheHelpless>(root.subNodes[8]);
+            Assert.IsType<ThinkNode_ConditionalHungry>(root.subNodes[9]);
+            Assert.IsType<ThinkNode_ConditionalTired>(root.subNodes[10]);
+            // Out of the heat after sleep and before recreation (backlog 107, Tests.Health.HeatReliefTests).
+            Assert.IsType<JobGiver_SeekShade>(root.subNodes[11]);
+            Assert.IsType<ThinkNode_ConditionalLowJoy>(root.subNodes[12]);
+            Assert.IsType<JobGiver_DirectedOrder>(root.subNodes[13]);
             // Dressing and arming between the directed order and the edicts (crafting.billcreators).
-            Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[12]);
+            Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[14]);
             // Mending (backlog item 34) just under dressing: change into a sound spare first, patch the old piece if none.
-            Assert.IsType<global::SimWorld.Crafting.JobGiver_MendApparel>(root.subNodes[13]);
-            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[14]);
-            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[15]);
-            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[16]).emergency);
-            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[17]);
-            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[18]);
-            Assert.Equal(19, root.subNodes.Count);
+            Assert.IsType<global::SimWorld.Crafting.JobGiver_MendApparel>(root.subNodes[15]);
+            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[16]);
+            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[17]);
+            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[18]).emergency);
+            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[19]);
+            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[20]);
+            Assert.Equal(21, root.subNodes.Count);
 
             // And the mental-state tier hands a brawling pawn a job rather than leaving the mental state to
             // swing a verb out of its own tick at range zero — see MentalState_SocialFighting.

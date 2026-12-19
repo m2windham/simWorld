@@ -16,9 +16,11 @@ namespace SimWorld.Building
     /// the builders raise it through the same blueprints and frames as everything else.
     /// <para/>
     /// <b>New houses.</b> Once every citizen has a bed, built or planned, a household without a house gets one, in
-    /// the newest rung the civilization knows (<see cref="DwellingUtility.PreferredDwellingDef"/>), on the first
+    /// the newest rung the civilization knows (<see cref="DwellingUtility.PreferredDwellingDef"/>), or of that rung's
+    /// era the one whose materials the town can get (<see cref="DwellingMaterials.PlanToRaise"/>), on the first
     /// plot along the street (<see cref="SettlementCompound.DwellingPlots"/>) where the whole plan fits, with at
-    /// most <see cref="DwellingTuning.MaxUnderway"/> houses going up at once. A rung learned later changes what is
+    /// most <see cref="DwellingTuning.MaxUnderway"/> houses going up at once, more when there are the builders and
+    /// the materials for them (<see cref="HouseRaising"/>). A rung learned later changes what is
     /// built next; nothing standing is rebuilt. When no plot on the street is left, the town opens a back street
     /// behind it (<see cref="TryOpenStreet"/>).
     /// <para/>
@@ -44,14 +46,18 @@ namespace SimWorld.Building
 
             compound.EnsureDwellingIds();
             NoteCompletions(map, compound);
+            // A house stalled on a material the town cannot get is given up for a plan it can raise, and comes down
+            // with the rest (DwellingMaterials: a band without timber digs).
+            DwellingMaterials.GiveUpStalled(settlement, map);
             Demolish(map, compound);
             SortedDictionary<int, int> households = DwellingUtility.Households(settlement);
             int placed = Repair(map, households);
 
-            DwellingDef? def = DwellingUtility.PreferredDwellingDef();
+            DwellingDef? def = DwellingMaterials.PlanToRaise(map);
             if (def == null || !dormitoryCovered) return placed;
             (List<int> waiting, int spokenFor) = HouseholdsWaiting(map, households);
-            while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && DwellingUtility.CountUnderway(map) < DwellingTuning.MaxUnderway)
+            // Two at a time, more when the hands and the stuff are there (HouseRaising, backlog 115).
+            while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && HouseRaising.MayStartAnother(settlement, map, def))
             {
                 Dwelling? dwelling = TryFindPlot(map, compound, def) ?? TryOpenStreet(map, compound, def);
                 if (dwelling == null) break;
@@ -168,6 +174,8 @@ namespace SimWorld.Building
             }
 
             var replacement = new Dwelling(def, footprint, plot.Value.Rot) { bedsRequired = bedsRequired };
+            // Its door must open onto open ground, and it must not stand in front of a neighbour's (DwellingDoorway).
+            if (!DwellingDoorway.OpensOntoOpenGround(map, replacement, old) || DwellingDoorway.CoversADoorway(map, footprint, old)) return null;
             compound.dwellings.Add(replacement);
             compound.EnsureDwellingIds();
             replacement.replacesId = old.id;
@@ -290,7 +298,8 @@ namespace SimWorld.Building
                 dwellings.RemoveAt(i);
                 Dwelling? replacement = compound.DwellingById(d.replacedById);
                 if (replacement != null) replacement.replacesId = 0;
-                RenewalInitiative.Notify_DwellingDemolished(map, d);
+                // A house given up half-built (DwellingMaterials.GiveUpStalled) never stood: no "last one pulled down".
+                if (d.completedTick != Building.UnknownBuiltTick) RenewalInitiative.Notify_DwellingDemolished(map, d);
             }
         }
 
@@ -310,10 +319,10 @@ namespace SimWorld.Building
             foreach ((CellRect plot, Rot4 rot) in compound.DwellingPlots(int.MaxValue, map.Size))
             {
                 CellRect footprint = FootprintOn(plot, rot, size);
-                if (Overlaps(map, footprint)) continue;
+                if (Overlaps(map, footprint) || DwellingDoorway.CoversADoorway(map, footprint)) continue;
                 if (!Open(map, footprint, homeBinds ? home : null, band)) continue;
                 var dwelling = new Dwelling(def, footprint, rot);
-                if (CanPlaceAll(map, dwelling)) return dwelling;
+                if (CanPlaceAll(map, dwelling) && DwellingDoorway.OpensOntoOpenGround(map, dwelling)) return dwelling;
             }
             for (int street = 1; street <= compound.openedStreets; street++)
             {
@@ -374,10 +383,10 @@ namespace SimWorld.Building
             foreach ((CellRect plot, Rot4 rot) in compound.BackStreetPlots(street, map.Size))
             {
                 CellRect footprint = FootprintOn(plot, rot, size);
-                if (Overlaps(map, footprint)) continue;
+                if (Overlaps(map, footprint) || DwellingDoorway.CoversADoorway(map, footprint)) continue;
                 if (!Open(map, footprint, within, band) || OnAZone(map, plot)) continue;
                 var dwelling = new Dwelling(def, footprint, rot);
-                if (CanPlaceAll(map, dwelling)) return dwelling;
+                if (CanPlaceAll(map, dwelling) && DwellingDoorway.OpensOntoOpenGround(map, dwelling)) return dwelling;
             }
             return null;
         }

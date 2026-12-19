@@ -1,3 +1,4 @@
+using System;
 using SimWorld.Pawns;
 using SimWorld.Sim;
 
@@ -21,6 +22,36 @@ namespace SimWorld.Needs
         public const float BaseFoodFallPerTick = 1.6f / GenDate.TicksPerDay;
 
         private int lastNonStarvingTick = -99999;
+
+        private float wellFedShare = 1f;
+
+        /// <summary>
+        /// How long the body remembers being fed, for <see cref="WellFedShare"/>: a season (a quadrum, 15 days
+        /// on this clock). Real fertility answers months of eating, not a meal: in the Dutch hunger winter of
+        /// 1944-45, and in the Leningrad siege, conceptions fell during the famine months and recovered within
+        /// a season or two of food returning. A season is the shortest span on this clock that reads as
+        /// "months", and the yearly birth roll then sees most of the year behind it. Not sourced as a number.
+        /// </summary>
+        public const int WellFedMemoryTicks = GenDate.TicksPerQuadrum;
+
+        /// <summary>
+        /// The share (0-1) of roughly the last season this person spent eating enough: a running average, over
+        /// <see cref="WellFedMemoryTicks"/>, of whether they were <see cref="HungerCategory.Fed"/> or only
+        /// <see cref="HungerCategory.Hungry"/> (normal hunger before a meal) rather than urgently hungry or
+        /// starving. One missed meal barely moves it; a famine month pulls it well down. Starts at 1, so a
+        /// newcomer, a newborn or an old save counts as having been fed.
+        /// <para/>The birth roll reads this (backlog 134). It used to read <see cref="Need.CurLevelPercentage"/>
+        /// at the single tick of the yearly roll, so a well-fed couple caught an hour before dinner counted as
+        /// food insecure, and only 0 to 2 of 8 to 10 couples on seed 42 ever counted as secure.
+        /// </summary>
+        public float WellFedShare => wellFedShare;
+
+        private void TrackWellFed(int elapsedTicks)
+        {
+            float sample = CurCategory <= HungerCategory.Hungry ? 1f : 0f;
+            float weight = 1f - (float)Math.Exp(-elapsedTicks / (double)WellFedMemoryTicks);
+            wellFedShare += (sample - wellFedShare) * weight;
+        }
 
         public Need_Food(Pawn pawn) : base(pawn)
         {
@@ -90,6 +121,7 @@ namespace SimWorld.Needs
             {
                 CurLevel -= FoodFallPerTick * IntervalTicks;
             }
+            TrackWellFed(IntervalTicks);
             if (!Starving)
             {
                 lastNonStarvingTick = Find.TickManager.TicksGame;
@@ -145,6 +177,7 @@ namespace SimWorld.Needs
             {
                 CurLevel -= FoodFallPerTick * elapsedTicks;
             }
+            TrackWellFed(elapsedTicks);
             if (!Starving)
             {
                 lastNonStarvingTick = Find.TickManager.TicksGame;
@@ -168,6 +201,7 @@ namespace SimWorld.Needs
         {
             base.ExposeData();
             Scribe_Values.Look(ref lastNonStarvingTick, "lastNonStarvingTick", -99999);
+            Scribe_Values.Look(ref wellFedShare, "wellFedShare", 1f);
         }
     }
 }

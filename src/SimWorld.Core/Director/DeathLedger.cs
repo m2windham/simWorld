@@ -40,6 +40,24 @@ namespace SimWorld.Director
         /// the readout never lists a threat the run never saw.</summary>
         private readonly Dictionary<string, int> bySource = new Dictionary<string, int>(StringComparer.Ordinal);
 
+        /// <summary>Deaths keyed by the hediff that ended them (<c>Hypothermia</c>, <c>Heatstroke</c>, <c>BloodLoss</c>...),
+        /// for a spell of weather that asks how many died of it (<see cref="Conditions.GameCondition.End"/>). Sparse,
+        /// like <see cref="bySource"/>: <see cref="DeathCause.Exposure"/> is cold and heat together, and a cold snap
+        /// asks about the cold alone.</summary>
+        private readonly Dictionary<string, int> byHediff = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>Notes the hediff a death already counted by <see cref="Record"/> came of. Never an extra death.</summary>
+        public void RecordDiedOf(string? hediffDefName)
+        {
+            if (string.IsNullOrEmpty(hediffDefName)) return;
+            byHediff.TryGetValue(hediffDefName!, out int existing);
+            byHediff[hediffDefName!] = existing + 1;
+        }
+
+        /// <summary>How many of ours have died of the hediff named <paramref name="hediffDefName"/>.</summary>
+        public int DiedOf(string? hediffDefName) =>
+            !string.IsNullOrEmpty(hediffDefName) && byHediff.TryGetValue(hediffDefName!, out int n) ? n : 0;
+
         /// <summary>How many have died of <paramref name="cause"/>.</summary>
         public int this[DeathCause cause] => counts[(int)cause];
 
@@ -153,6 +171,19 @@ namespace SimWorld.Director
                 if (sourceMap != null)
                 {
                     foreach (KeyValuePair<string, int> pair in sourceMap) bySource[pair.Key] = pair.Value;
+                }
+            }
+
+            // Keyed too; a save from before it loads empty, and a spell of weather running across that load counts
+            // only the deaths after it.
+            Dictionary<string, int>? hediffMap = new Dictionary<string, int>(byHediff, StringComparer.Ordinal);
+            Scribe_Collections.Look(ref hediffMap, "deathsByHediff", LookMode.Value, LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                byHediff.Clear();
+                if (hediffMap != null)
+                {
+                    foreach (KeyValuePair<string, int> pair in hediffMap) byHediff[pair.Key] = pair.Value;
                 }
             }
         }

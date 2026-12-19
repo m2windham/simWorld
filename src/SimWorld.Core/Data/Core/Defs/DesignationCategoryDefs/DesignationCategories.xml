@@ -82,6 +82,7 @@
     <order>50</order>
     <buildables>
       <li>Campfire</li>
+      <li>IronStove</li>
       <li>PassiveCooler</li>
       <li>Cooler</li>
       <li>Heater</li>
@@ -120,6 +121,7 @@
     <order>90</order>
     <buildables>
       <li>Grave</li>
+      <li>FuneralPyre</li>
     </buildables>
   </DesignationCategoryDef>
 </Defs>

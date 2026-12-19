@@ -28,11 +28,20 @@ namespace SimWorld.AI
     /// <c>RimWorld.JobGiver_GetFood</c>, trimmed). Best is RimWorld's food optimality
     /// (<see cref="IngestThoughtUtility.FoodOptimality"/>): nearer is better, and a meal that will leave a good
     /// memory is worth walking further for, so a hearty meal beats raw meat lying closer (comfort lane; before it
-    /// this picked the nearest item outright). Not ported: perishability and the desperate-only tiers.
+    /// this picked the nearest item outright). Not ported: perishability and the desperate-only tiers. A child
+    /// goes to leftovers before it opens a fresh meal it can eat only a third of (<see cref="FeedingPortion"/>).
     /// </summary>
     public sealed class JobGiver_GetFood : ThinkNode_JobGiver
     {
         protected override Job? TryGiveJob(Pawn pawn)
+        {
+            Thing? best = BestFoodFor(pawn);
+            return best != null ? new Job(JobDefOf.Ingest, best) : null;
+        }
+
+        /// <summary>The food <paramref name="pawn"/> would go and eat now, or null when there is none it can reserve
+        /// and reach.</summary>
+        internal static Thing? BestFoodFor(Pawn pawn)
         {
             Need_Food? food = pawn.needs.food;
             Map.Map? map = pawn.Map;
@@ -52,7 +61,36 @@ namespace SimWorld.AI
                 best = t;
                 bestScore = score;
             }
-            return best != null ? new Job(JobDefOf.Ingest, best) : null;
+            if (best == null || FeedingPortion.FitsTheMouth(pawn, best.def)) return best;
+            return OpenPotFor(pawn, best) ?? best;
+        }
+
+        /// <summary>
+        /// For an eater whose stomach is smaller than one unit of <paramref name="fresh"/> (a child before a fresh
+        /// meal), the best food it can take a portion of that leaves no worse a memory: leftovers in the pot before
+        /// a new meal is opened, never raw grain in place of a meal (kidfood lane, <see cref="FeedingPortion"/>).
+        /// Null when there is none.
+        /// </summary>
+        private static Thing? OpenPotFor(Pawn pawn, Thing fresh)
+        {
+            Map.Map map = pawn.Map!;
+            float freshMood = IngestThoughtUtility.MoodFromEating(pawn, fresh.def);
+            Thing? best = null;
+            float bestScore = float.MinValue;
+            IReadOnlyList<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
+            for (int i = 0; i < items.Count; i++)
+            {
+                Thing t = items[i];
+                if (!t.def.IsNutritionGivingIngestible || !FeedingPortion.FitsTheMouth(pawn, t.def)) continue;
+                if (IngestThoughtUtility.MoodFromEating(pawn, t.def) < freshMood) continue;
+                if (!map.reservationManager.CanReserve(pawn, t)) continue;
+                float score = IngestThoughtUtility.FoodOptimality(pawn, t, (t.Position - pawn.Position).LengthHorizontal);
+                if (score <= bestScore) continue;
+                if (!Reachability.CanReach(pawn, t, PathEndMode.OnCell)) continue;
+                best = t;
+                bestScore = score;
+            }
+            return best;
         }
     }
 
@@ -70,6 +108,8 @@ namespace SimWorld.AI
             // The household's own dwelling first, as RimWorld tries a pawn's owned bed first, while it is out of the
             // cold; then a bed that is (exposure4 lane, RestUtility.FindRestBedFor); then home anyway, then any bed.
             Thing? bed = RestUtility.FindRestBedFor(pawn, pawn);
+            // In a heat wave, the floor of a cool room or a patch of shade over a bed in the heat (backlog 107).
+            if (JobGiver_SeekShade.TryFindCoolerPlaceToSleep(pawn, bed, out IntVec3 cool)) return new Job(JobDefOf.LayDown, cool);
             return bed != null ? new Job(JobDefOf.LayDown, bed) : new Job(JobDefOf.LayDown, pawn.Position);
         }
     }
@@ -149,12 +189,18 @@ namespace SimWorld.AI
         /// costly ground draws exactly as it always did.</summary>
         private const int StrictTries = MaxTries / 2;
 
+        /// <summary>Whether a small child in a frost wanders only in air it can bear (<see cref="ChildColdPlay"/>).
+        /// True for an idle wander; false where running anywhere at all is the point
+        /// (<see cref="JobGiver_RunRandom"/>, a child on fire).</summary>
+        protected virtual bool KeepsChildrenInFromTheCold => true;
+
         protected override Job? TryGiveJob(Pawn pawn)
         {
             Map.Map? map = pawn.Map;
             if (map == null) return null;
             int count = GenRadial.NumCellsInRadius(WanderRadius);
             if (count <= 1) return null;
+            float coldest = KeepsChildrenInFromTheCold ? ChildColdPlay.ColdestPlayAir(pawn) : ChildColdWork.NoLimit;
 
             for (int i = 0; i < MaxTries; i++)
             {
@@ -167,9 +213,14 @@ namespace SimWorld.AI
                 // about (JobGiver_RunRandom), out of a fire instead of into it. The later tries drop the
                 // test, as RimWorld's do, so a pawn ringed by fire still moves. Recalled, not sourced.
                 if (i < StrictTries && map.pathGrid.PerceivedPathCostAt(candidate) > MaxPerceivedPathCostToWander) continue;
+                // A small child kept in from a frost wanders indoors (ChildColdPlay); everybody else passes.
+                if (ChildColdPlay.TooColdToPlayAt(map, candidate, coldest)) continue;
                 if (!Reachability.CanReach(pawn, candidate, PathEndMode.OnCell)) continue;
                 return new Job(JobDefOf.GotoWander, candidate);
             }
+            // Only frost round it: pace the warm room it is in, or go in to the nearest one. Draws nothing for
+            // anybody the cold does not keep in, so their wander is exactly as it was.
+            if (ChildColdPlay.TryFindWarmCell(pawn, coldest, out IntVec3 warm)) return new Job(JobDefOf.GotoWander, warm);
             return null;
         }
     }

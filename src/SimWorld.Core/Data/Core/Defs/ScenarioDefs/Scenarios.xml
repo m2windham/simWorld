@@ -91,6 +91,28 @@
           <def>StartingEra</def>
           <era>SticksAndStones</era>
         </li>
+        <!--
+          What the band brings (lane L7, onboarding C1). People had fire, speech, stone tools and the knowledge of
+          what to gather for a hundred thousand years before anyone settled, so a band that "has walked for days"
+          does not discover them on its first afternoon. A playtest opened every game with three "Research
+          finished" letters for exactly these. A scenario's grant sends no letter.
+        -->
+        <li Class="SimWorld.Scenario.ScenPart_StartingResearch">
+          <def>StartingResearch</def>
+          <project>Fire</project>
+        </li>
+        <li Class="SimWorld.Scenario.ScenPart_StartingResearch">
+          <def>StartingResearch</def>
+          <project>Foraging</project>
+        </li>
+        <li Class="SimWorld.Scenario.ScenPart_StartingResearch">
+          <def>StartingResearch</def>
+          <project>Language</project>
+        </li>
+        <li Class="SimWorld.Scenario.ScenPart_StartingResearch">
+          <def>StartingResearch</def>
+          <project>StoneTools</project>
+        </li>
         <li Class="SimWorld.Scenario.ScenPart_StartingIdeo">
           <def>StartingIdeo</def>
           <options>

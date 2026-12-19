@@ -67,7 +67,8 @@ namespace SimWorld.Tests.Building
             CoreMap.ResetMapIdCounter();
             var t = new Town
             {
-                Game = Game.NewGame(DefDatabase<ScenarioDef>.GetNamed("TribalStart").scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20),
+                Game = Game.NewGame(DefDatabase<ScenarioDef>.GetNamed("TribalStart").scenario, seed, subdivisionOverride: 3, soloStart: true, bandSize: 20,
+                    startTile: global::SimWorld.Tests.Content.WrittenOnSite.Of(seed)),
             };
             t.Settlement = t.Game.World!.worldObjects.OfType<Settlement>().First();
             Assert.Equal(GodCommandOutcome.Done, GodCommands.OpenSettlement(t.Settlement.tile).Outcome);
@@ -253,7 +254,7 @@ namespace SimWorld.Tests.Building
         // ---- stores and workbenches ----
 
         [Fact]
-        public void A_medieval_town_renews_its_storage_hut_and_rebuilds_a_wooden_smithy_from_what_its_ledger_holds()
+        public void A_medieval_town_raises_a_barn_beside_its_storage_hut_and_rebuilds_a_wooden_smithy_from_what_its_ledger_holds()
         {
             Town t = Founded("renewal2-structures", 2, "House_Chalco", "Medieval", spareBeds: 0, "GuildHalls", "Feudalism");
             CoreMap map = t.Map;
@@ -278,24 +279,35 @@ namespace SimWorld.Tests.Building
             GenSpawn.Spawn(smithy, smithyCell, map);
 
             // What the town holds is in its ledger: cut granite and steel, more than the map has.
-            t.Settlement.AddStore(Def("BlocksGranite"), 400);
-            t.Settlement.AddStore(Def("Steel"), 400);
+            // Enough for a tithe barn at its real size with the reserve renewal keeps (works lane).
+            t.Settlement.AddStore(Def("BlocksGranite"), 1000);
+            t.Settlement.AddStore(Def("Steel"), 1000);
+            // And food for the whole run, not just the founding fortnight: the town ran down to three days put by
+            // within a week, where a wanderer weighs whether to settle (Economy.TownIntake, backlog 123) and
+            // renewal itself waits on food. This test is about renewing from the ledger, so it keeps its
+            // people and its larder out of the question.
+            t.Settlement.AddStore(Def("MealSimple"), 1500);
 
             PassNow(t);
-            Assert.True(map.thingGrid.ThingsListAt(hutCell).FirstOrDefault(x => x.def.category == ThingCategory.Blueprint) is Thing site && GenConstruct.ThingToReplace(site) == hut, "no store planned over the hut");
+            // A barn is not raised over a hut: it goes up on ground of its own, and the hut comes down once it stands
+            // (works lane: stores at real size).
+            Blueprint? site = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).OfType<Blueprint>().FirstOrDefault(b => ReferenceEquals(b.EntityToBuild, barn));
+            Assert.True(site != null, "no barn planned");
+            Assert.Null(GenConstruct.ThingToReplace(site!));
 
+            Thing? store = null;
             for (int i = 0; i < 20 * GenDate.TicksPerDay; i++)
             {
                 t.Game.TickManager.DoSingleTick();
                 if (i % GenDate.TicksPerDay != 0) continue;
-                if (!StorageForms.IsStorage(map.edificeGrid[hutCell]?.def) || ReferenceEquals(map.edificeGrid[hutCell]!.def, ConstructionThingDefOf.StorageHut)) continue;
+                store = map.listerThings.ThingsOfDef(barn).FirstOrDefault();
+                if (store == null) continue;
                 if (map.edificeGrid[smithyCell] is Thing s && ReferenceEquals(s.def, smithyDef) && !ReferenceEquals(s.Stuff, Def("WoodLog"))) break;
             }
 
-            Thing? store = map.edificeGrid[hutCell];
             Thing? bench = map.edificeGrid[smithyCell];
             output.WriteLine("store " + store?.def.defName + " in " + store?.Stuff?.defName + "; smithy in " + bench?.Stuff?.defName + " on day " + Find.TickManager.TicksGame / GenDate.TicksPerDay);
-            Assert.True(store != null && StorageForms.IsStorage(store.def), "the store is gone, not renewed");
+            Assert.True(store != null && StorageForms.IsStorage(store.def), "the barn never stood");
             int now = Find.ResearchManager.CurrentEra!.order;
             Assert.True(StructureRenewal.FormEraOrder(store!) >= now - 1, "the store is still in an old form: " + store!.def.defName);
             Assert.True(bench != null && ReferenceEquals(bench.def, smithyDef), "the smithy is gone, not rebuilt");

@@ -107,7 +107,8 @@ namespace SimWorld.AI.Group
                 for (int i = 0; i < graph.lordToils.Count; i++)
                 {
                     var flee = new Transition(graph.lordToils[i], panicFlee);
-                    flee.AddPreAction(new TransitionAction_Message(
+                    // Chronicle only: the raid's account letter says what broke them (lane L3, RaidAccounts).
+                    flee.AddPreAction(new TransitionAction_Chronicle(
                         "Raiders fleeing",
                         TransitionAction_Message.PawnsPluralCap(faction) + " from " + faction.name + " are fleeing."));
                     flee.AddTrigger(new Trigger_FractionPawnsLost(FactionRaidRules.WithdrawAfterLosingFraction));

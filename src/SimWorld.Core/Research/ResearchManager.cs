@@ -19,12 +19,39 @@ namespace SimWorld.Research
         private ResearchProjectDef? currentProj;
         private bool currentChosenByPlayer;
         private int pickOpenUntilTick = -1;
+
+        /// <summary>The project a research focus named that could not be started when it was named, which
+        /// <see cref="currentProj"/> works toward one prerequisite at a time (<see cref="FocusOn"/>); null when
+        /// the focus could be studied straight away, or when there is none.</summary>
+        private ResearchProjectDef? focusGoal;
+
+        /// <summary>Whether <see cref="focusGoal"/> is the player's own pick rather than an edict's: every step on
+        /// the way to it is then theirs too (<see cref="CurrentChosenByPlayer"/>).</summary>
+        private bool focusGoalByPlayer;
+
+        /// <summary>The tick the last project finished (a scenario's grant included), or -1 before any has: the
+        /// start of the span <see cref="pointsSinceFinish"/> was earned over. Lane L7.</summary>
+        private int lastFinishTick = -1;
+
+        /// <summary>Raw research points earned since <see cref="lastFinishTick"/>, at the difficulty's rate and
+        /// before any project's cost factor: the town's research pace, which says how long the next project will
+        /// take (<see cref="DaysToResearch"/>). Lane L7.</summary>
+        private float pointsSinceFinish;
+
+        /// <summary>The pace the last finished span was earned at, raw points a tick: what a fresh span is judged by
+        /// until it has earned something of its own. Lane L7.</summary>
+        private float lastPacePerTick;
         private Dictionary<ResearchProjectDef, float> progress = new Dictionary<ResearchProjectDef, float>();
         private TechLevel researcherTechLevel = TechLevel.Neolithic;
 
         /// <summary>The era the civilization is in (<see cref="CurrentEra"/>). Null until first read, and then
         /// derived from research alone: a new game, or a save from before the era was kept.</summary>
         private EraDef? currentEra;
+
+        /// <summary>The tick the town entered <see cref="currentEra"/> by a turn (<see cref="TryAdvanceEra"/>), or -1
+        /// for the era a game starts in and a save from before this was kept: what <see cref="EraDwellEndsTick"/>
+        /// counts the season from.</summary>
+        private int eraEnteredTick = -1;
         private IndustryRecord industry = new IndustryRecord();
 
         /// <summary>What the civilization has made at its own benches and how long its grid has run: what the
@@ -52,8 +79,9 @@ namespace SimWorld.Research
         /// </summary>
         public event Action<EraDef?, EraDef>? EraReached;
 
-        /// <summary>The project being studied. Setting it directly (the agenda, an edict's focus) marks it as not
-        /// the player's own pick; <see cref="SetProjectByPlayer"/> is the player's route.</summary>
+        /// <summary>The project being studied. Setting it directly (the agenda) marks it as not the player's own
+        /// pick and drops any goal it was a step toward; <see cref="SetProjectByPlayer"/> is the player's route and
+        /// <see cref="FocusOn"/> a focus's.</summary>
         public ResearchProjectDef? CurrentProj
         {
             get => currentProj;
@@ -61,7 +89,53 @@ namespace SimWorld.Research
             {
                 currentProj = value;
                 currentChosenByPlayer = false;
+                focusGoal = null;
+                focusGoalByPlayer = false;
             }
+        }
+
+        /// <summary>
+        /// The project a research focus named and the town is still learning its way to, while
+        /// <see cref="CurrentProj"/> is one of the prerequisites it needs first; null when the focus is being
+        /// studied itself, or when there is no such goal. See <see cref="FocusOn"/>.
+        /// </summary>
+        public ResearchProjectDef? FocusGoal => focusGoal;
+
+        /// <summary>
+        /// Points the town's study at <paramref name="goal"/>, routed through what it needs first: the goal itself
+        /// when it can be started now, otherwise the first step on the way to it (<see cref="ResearchRoute.NextStepToward"/>),
+        /// with the goal kept so that each finished step is followed by the next and the goal comes last. Progress on
+        /// whatever was current before is kept, as it always is. Returns the project now being studied, or null when
+        /// the goal is already finished or nothing on its way can be started (nothing then changes).
+        /// <para/>
+        /// Real learning runs this way: a band told to build pit houses learns to work timber first. The order is
+        /// never refused, only taken in the order it can be carried out (<c>GodManager.Activate</c> for an edict's
+        /// focus, <c>GodCommands.SetResearchProject</c> for the player's own pick).
+        /// </summary>
+        public ResearchProjectDef? FocusOn(ResearchProjectDef goal, bool byPlayer)
+        {
+            if (goal == null) throw new ArgumentNullException(nameof(goal));
+            ResearchProjectDef? step = ResearchRoute.NextStepToward(goal);
+            if (step == null) return null;
+            currentProj = step;
+            currentChosenByPlayer = byPlayer;
+            focusGoal = step == goal ? null : goal;
+            focusGoalByPlayer = focusGoal != null && byPlayer;
+            if (byPlayer) pickOpenUntilTick = -1;
+            return step;
+        }
+
+        /// <summary>After <see cref="currentProj"/> has been cleared by a finish: the next step toward
+        /// <see cref="focusGoal"/>, or the goal itself, when there is one left. False (and the goal dropped) when
+        /// the goal is done or nothing on its way can be started, so the agenda picks up as before.</summary>
+        private bool ContinueTowardFocus()
+        {
+            if (focusGoal == null) return false;
+            ResearchProjectDef goal = focusGoal;
+            bool byPlayer = focusGoalByPlayer;
+            focusGoal = null;
+            focusGoalByPlayer = false;
+            return currentProj == null && FocusOn(goal, byPlayer) != null;
         }
 
         /// <summary>Whether <see cref="CurrentProj"/> is one the player named (<c>GodCommands.SetResearchProject</c>),
@@ -80,7 +154,19 @@ namespace SimWorld.Research
         /// pick window. Validation is the caller's (<c>GodCommands.SetResearchProject</c>).</summary>
         public void SetProjectByPlayer(ResearchProjectDef def)
         {
-            currentProj = def ?? throw new ArgumentNullException(nameof(def));
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            // Confirming the step already being studied keeps the goal it leads to, which becomes the player's;
+            // naming anything else replaces the goal with the new pick.
+            if (def != currentProj || focusGoal == null)
+            {
+                focusGoal = null;
+                focusGoalByPlayer = false;
+            }
+            else
+            {
+                focusGoalByPlayer = true;
+            }
+            currentProj = def;
             currentChosenByPlayer = true;
             pickOpenUntilTick = -1;
         }
@@ -142,6 +228,7 @@ namespace SimWorld.Research
         public void ResearchPerformed(float amount, Pawn? researcher)
         {
             if (currentProj == null) return;
+            pointsSinceFinish += amount * Director.DifficultyUtility.ResearchSpeedFactor;
             float factor = currentProj.CostFactor(researcherTechLevel);
             float applied = factor > 0f ? amount / factor : amount;
             applied *= Director.DifficultyUtility.ResearchSpeedFactor;
@@ -169,23 +256,86 @@ namespace SimWorld.Research
             // Read before the progress write, so a new game's first read derives the era from the research it
             // had, not from this project. Loading a save can never re-fire history: the era is kept, and only
             // TryAdvanceEra moves it.
-            _ = CurrentEra;
+            EraDef? eraBefore = CurrentEra;
 
             progress[def] = def.baseCost;
-            if (currentProj == def)
+            bool wasCurrent = currentProj == def;
+            if (wasCurrent)
             {
                 currentProj = null;
                 currentChosenByPlayer = false;
-                pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
             }
+            // A step toward a focus's goal: the next step, or the goal, follows at once. The goal was the player's
+            // (or an edict's) decision, so there is no pick to put to them.
+            bool continuing = wasCurrent && ContinueTowardFocus();
+            if (focusGoal != null && IsFinished(focusGoal)) focusGoal = null;
             Notify_ResearchProjectFinished(def);
             ProjectFinished?.Invoke(def);
-            TryAdvanceEra();
+            bool eraTurned = TryAdvanceEra() || CurrentEra != eraBefore;
             // After the era check, so a crossing is announced against the authored ladder before anything is
             // minted past its end (research.endless).
             EnsureSomethingToResearch();
+            if (wasCurrent && !continuing && PickWorthAsking(eraTurned))
+            {
+                pickOpenUntilTick = Find.TickManager.TicksGame + ResearchPickTuning.WindowTicks;
+            }
+            // The pace the next project is judged by starts over from this finish.
+            float pace = SpanPacePerTick();
+            if (pace > 0f) lastPacePerTick = pace;
+            lastFinishTick = Find.TickManager.TicksGame;
+            pointsSinceFinish = 0f;
             _ = doCompletionDialog; // UI concern only; SimWorld has no completion dialog yet.
             _ = researcher; // kept for parity with RimWorld's call sites and future credit/letter text.
+        }
+
+        /// <summary>
+        /// Whether the pick after a finish is worth putting to the player (lane L7, onboarding C1): on an era turn,
+        /// when the whole direction changes, or when the scholars' next project would take
+        /// <see cref="ResearchPickTuning.MinDaysWorthAPick"/> days or more at the town's pace. A playtest answered
+        /// the pick fourteen times in its first thirty days for projects that took half a day each: a council sets
+        /// the direction of a season's study, not each skill an elder passes on. The scholars carry on with their own
+        /// pick either way, and the player can name a project at any time; only the question is held back. With no
+        /// pace to judge by yet (nothing earned since the last finish) the question is asked.
+        /// </summary>
+        private bool PickWorthAsking(bool eraTurned)
+        {
+            if (eraTurned) return true;
+            ResearchProjectDef? next = ResearchAgenda.NextProject();
+            if (next == null) return false;
+            float days = DaysToResearch(next);
+            return float.IsNaN(days) || days >= ResearchPickTuning.MinDaysWorthAPick;
+        }
+
+        /// <summary>The town's research pace: raw points a tick (at the difficulty's rate) since the last finish,
+        /// or 0 when there is none to judge by.</summary>
+        private float SpanPacePerTick()
+        {
+            int elapsed = Find.TickManager.TicksGame - lastFinishTick;
+            if (lastFinishTick < 0 || elapsed <= 0 || pointsSinceFinish <= 0f) return 0f;
+            return pointsSinceFinish / elapsed;
+        }
+
+        /// <summary>The pace since the last finish, or the last span's while this one has earned nothing yet.</summary>
+        private float PointsPerTick()
+        {
+            float span = SpanPacePerTick();
+            return span > 0f ? span : lastPacePerTick;
+        }
+
+        /// <summary>
+        /// Days the rest of <paramref name="def"/> would take at the pace the town kept since its last finished
+        /// project, at this civilization's price for it (<see cref="ResearchProjectDef.CostFactor"/>), or NaN with
+        /// no pace to judge by yet. 0 for a finished project. A council asks how long a study will take before it
+        /// commits to it.
+        /// </summary>
+        public float DaysToResearch(ResearchProjectDef def)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            float left = def.baseCost - GetProgress(def);
+            if (left <= 0f) return 0f;
+            float rate = PointsPerTick();
+            if (rate <= 0f) return float.NaN;
+            return left * def.CostFactor(researcherTechLevel) / rate / GenDate.TicksPerDay;
         }
 
         /// <summary>Hook for subclasses or later systems to react to a finished project without subscribing to the event.</summary>
@@ -203,6 +353,17 @@ namespace SimWorld.Research
         /// an era whose research was done turns once the town meets its conditions. The ladder never runs
         /// backwards: a condition that fails after the turn does not take the era away.
         /// </summary>
+        /// <remarks>
+        /// <b>A season in every age</b> (backlog items 99 and 111). A town with people on its map lives at least
+        /// <see cref="EraDwellDays"/> days in an era it turned into before the next can open, so one call crosses
+        /// one era, and a gate already open waits for the long tick after the season. On seed 99 a town that stalled
+        /// in Sticks and stones for want of roofs had the learning of two ages in hand when the roofs went up, and
+        /// crossed into Agrarian and the Bronze age on the same day: the letters announced a way of life the town had
+        /// not lived a day of. Real ages turn on generations, and even a people that borrows its neighbours' learning
+        /// wholesale takes years to put it into fields, kilns and law; a season is the least the game can hold a town
+        /// to and still let a fast town feel fast. A world with no town to live in (a bare research test, a tool) is
+        /// not held, and neither is the era a game starts in.
+        /// </remarks>
         /// <returns>Whether the civilization entered at least one era.</returns>
         public bool TryAdvanceEra()
         {
@@ -210,16 +371,22 @@ namespace SimWorld.Research
             if (from == null) return false;
             EraConditionContext? context = null;
             bool advanced = false;
+            int now = Find.TickManager.TicksGame;
             while (true)
             {
                 EraDef? next = NextEra;
                 if (next == null || !from.IsComplete) break;
-                if (from.conditions.Count > 0)
+                if (from.conditions.Count > 0 || eraEnteredTick >= 0)
                 {
                     context ??= EraConditionContext.Now();
-                    if (!from.ConditionsMet(context)) break;
+                    if (from.conditions.Count > 0 && !from.ConditionsMet(context)) break;
+                    if (context.Measurable && now < EraDwellEndsTick) break;
                 }
+                // The day's milestones go out before the era letter, so the ask that opened the gate is told
+                // first and the new age's letter follows it, not a day ahead of it (backlog item 111).
+                if (!advanced && context != null && context.Measurable) Find.God.EraGoals.Check(now);
                 currentEra = next;
+                eraEnteredTick = now;
                 advanced = true;
                 AdvanceTechLevelToEra();
                 Notify_EraReached(from, next);
@@ -228,6 +395,18 @@ namespace SimWorld.Research
             }
             return advanced;
         }
+
+        /// <summary>The fewest days a town lives in an era it turned into before the next can open: one season
+        /// (<see cref="GenDate.DaysPerQuadrum"/>). See <see cref="TryAdvanceEra"/>.</summary>
+        public const int EraDwellDays = GenDate.DaysPerQuadrum;
+
+        /// <summary>The tick the town entered <see cref="CurrentEra"/> by a turn, or -1 for the era the game started
+        /// in.</summary>
+        public int EraEnteredTick => eraEnteredTick;
+
+        /// <summary>The first tick the next era may open at (<see cref="EraDwellDays"/> after
+        /// <see cref="EraEnteredTick"/>), or -1 when the era the town is in holds it for no season.</summary>
+        public int EraDwellEndsTick => eraEnteredTick < 0 ? -1 : eraEnteredTick + EraDwellDays * GenDate.TicksPerDay;
 
         /// <summary>The era research alone puts a civilization in: walking the ladder from the start, the
         /// earliest era whose research spine is not finished, or the last era once every one is.</summary>
@@ -249,7 +428,11 @@ namespace SimWorld.Research
             EraDef? research = ResearchEra();
             if (research == null) return;
             EraDef? current = CurrentEra;
-            if (current == null || research.order > current.order) currentEra = research;
+            if (current == null || research.order > current.order)
+            {
+                currentEra = research;
+                eraEnteredTick = -1;
+            }
         }
 
         /// <summary>
@@ -293,7 +476,13 @@ namespace SimWorld.Research
         {
             if (def == null) throw new ArgumentNullException(nameof(def));
             progress[def] = def.baseCost;
-            if (currentProj == def) currentProj = null;
+            if (currentProj == def)
+            {
+                currentProj = null;
+                currentChosenByPlayer = false;
+                ContinueTowardFocus();
+            }
+            if (focusGoal != null && IsFinished(focusGoal)) focusGoal = null;
             AdvanceEraForSetup();
             AdvanceTechLevelToEra();
         }
@@ -407,6 +596,13 @@ namespace SimWorld.Research
             // Absent from a save made before the pick was tracked: nobody's pick, no window open.
             Scribe_Values.Look(ref currentChosenByPlayer, "currentChosenByPlayer", false);
             Scribe_Values.Look(ref pickOpenUntilTick, "pickOpenUntilTick", -1);
+            // Absent from a save made before a focus could be routed: no goal, the current project stands alone.
+            ExposeProjectRef(ref focusGoal, "focusGoal");
+            Scribe_Values.Look(ref focusGoalByPlayer, "focusGoalByPlayer", false);
+            // Absent from a save made before the pace was kept: no pace, so the next pick is asked.
+            Scribe_Values.Look(ref lastFinishTick, "lastFinishTick", -1);
+            Scribe_Values.Look(ref pointsSinceFinish, "pointsSinceFinish", 0f);
+            Scribe_Values.Look(ref lastPacePerTick, "lastPacePerTick", 0f);
 
             Dictionary<string, float>? progressByName = Scribe.mode == LoadSaveMode.Saving ? ToNameKeyed(progress) : null;
             Scribe_Collections.Look(ref progressByName, "progress", LookMode.Value, LookMode.Value);
@@ -415,6 +611,8 @@ namespace SimWorld.Research
             Scribe_Values.Look(ref researcherTechLevel, "researcherTechLevel", TechLevel.Neolithic);
             // Absent from a save made before the era was kept: left null, and the first read derives it.
             Scribe_Defs.Look(ref currentEra, "currentEra");
+            // Absent from a save made before the season was kept: -1, so a loaded town is not held.
+            Scribe_Values.Look(ref eraEnteredTick, "eraEnteredTick", -1);
             // Absent from a save made before the record was kept: an empty record, so a town loaded mid-age
             // starts counting its industry from the load.
             IndustryRecord? record = industry;

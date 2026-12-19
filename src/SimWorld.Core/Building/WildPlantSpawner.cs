@@ -82,12 +82,16 @@ namespace SimWorld.Building
 
         private const int TreeCellPurposeBase = 400;
 
+        /// <summary>Purpose offset for the roll that picks a regrown tree's species (<see cref="TreeSpecies.PickWild"/>),
+        /// above every pass's own, so naming the species moved no roll that decides whether and where a tree returns.</summary>
+        private const int TreeSpeciesPurpose = 700;
+
         /// <summary>Called once per map per tick from <see cref="Map.Map.MapTick"/>. Three kinds of wild plant
         /// come back here, each toward its own density and all at the biome's one regrow pace: ordinary
         /// scrub (<see cref="WildPlantDefOf.WildPlant"/>), the plant that bears food
         /// (<see cref="WildFoodDefOf.Plant_Berry"/> — see <see cref="WildFoodTuning"/> for why the second one
-        /// is load-bearing rather than decoration) and the tree (<see cref="TreeDefOf.Plant_TreePoplar"/>),
-        /// the map's one renewable source of wood.</summary>
+        /// is load-bearing rather than decoration) and the trees (<see cref="TreeSpecies"/>: whichever of the biome's
+        /// species suits the cell), the map's one renewable source of wood.</summary>
         public static void WildPlantSpawnerTick(Map.Map map)
         {
             if (map == null) return;
@@ -108,6 +112,8 @@ namespace SimWorld.Building
             // wood comes back at the biome's pace, toward the count MapGen.GenStep_Trees placed. A regrown tree
             // starts as a seedling and cannot be felled until it reaches its harvestMinGrowth, so the wood
             // comes back more slowly than the trees do.
+            // The trees are one pass whatever their species: they are counted together and the species is picked
+            // only once a cell is found (TrySpawnOne), so a forest of mixed wood regrows at the rate one of poplars did.
             RegrowToward(map, tile, biome, tick, TreeDefOf.Plant_TreePoplar, DesiredTreeCount(map, tile),
                 chancePurpose: TreeChancePurpose, cellPurposeBase: TreeCellPurposeBase);
             // Wild comfrey (WildMedicineTuning): the medicine a band gathers comes back too.
@@ -141,7 +147,7 @@ namespace SimWorld.Building
             float chance = SpawnChancePerTick(desired, biome.wildPlantRegrowDays);
             if (!RandomStream.ChanceSeeded(chance, SeedFor(map, tick, chancePurpose))) return;
 
-            TrySpawnOne(map, tick, def, cellPurposeBase, desired);
+            TrySpawnOne(map, biome, tick, def, cellPurposeBase, desired);
         }
 
         /// <summary>
@@ -180,12 +186,28 @@ namespace SimWorld.Building
             (tree ? n.treeGround : n.plantGround).TryGetValue(component, out int ground);
 
             int plants = 0;
+            if (tree)
+            {
+                // Every species counts toward the one tree target, as every species was placed against it.
+                IReadOnlyList<ThingDef> species = TreeSpecies.All;
+                for (int s = 0; s < species.Count; s++) plants += CountIn(map, species[s], component);
+            }
+            else
+            {
+                plants = CountIn(map, def, component);
+            }
+            return plants >= (float)desired / mapGround * ground;
+        }
+
+        private static int CountIn(Map.Map map, ThingDef def, int component)
+        {
+            int plants = 0;
             IReadOnlyList<Thing> all = map.listerThings.ThingsOfDef(def);
             for (int i = 0; i < all.Count; i++)
             {
                 if (map.reachability.ComponentAt(all[i].Position) == component) plants++;
             }
-            return plants >= (float)desired / mapGround * ground;
+            return plants;
         }
 
         private static bool IsTree(ThingDef def) => def.plant != null && def.plant.IsTree;
@@ -252,9 +274,27 @@ namespace SimWorld.Building
         /// <summary>
         /// Trees a day regrowth can bring back to the ground a walker at <paramref name="cell"/> can reach, while that
         /// ground is short of its share: the map's daily spawn rate for trees (<see cref="SpawnChancePerTick"/>) times
-        /// the share of the map's cells that ground covers, since a regrowth try lands on a random cell. An estimate (a
-        /// try that misses rolls again, up to <see cref="MaxCellTriesPerSpawn"/> times), read by the settlement deciding
+        /// the chance that a spawn lands there. A spawn tries up to <see cref="MaxCellTriesPerSpawn"/> random cells and
+        /// roots on the first that would take a tree now (<see cref="TreeTuning.CanGrowTreeAt"/>: fertile enough,
+        /// open, unroofed and bare), so that chance is the share of the map such reachable cells make, <c>g</c>, summed
+        /// over the tries a spawn gets before it roots: <c>g (1 - (1 - G)^tries) / G</c>, with <c>G</c> the share of
+        /// such cells on the whole map. Read by the settlement deciding
         /// whether the wild keeps its fires and sites in wood. 0 on a map with no world tile, where nothing regrows.
+        ///
+        /// <para/><b>The defect this closes.</b> The estimate used to count every reachable cell as ground a tree
+        /// could root on, rock, sand and thin soil alike. On seed 99 (builder play style) only about 400 cells were
+        /// fertile enough for a tree, generation placed none, and the map never held more than four; the estimate
+        /// still credited the wild with 3.2 trees a day, some 87 logs, against a town wanting 4 to 5. So no tree farm
+        /// was ever sown, the town held no wood for 600 days, and its pit houses stood for a hundred days with their
+        /// earth walls up and their wooden beds unbuilt, nobody moving in. A real band whose ground grows no timber
+        /// plants or fetches it; it does not wait on a forest that is not there.
+        ///
+        /// <para/>Counting fertile ground was not enough: generation scatters scrub, berry bushes and comfrey over the
+        /// same soil, a cell with any plant on it takes no tree, and on seed 99 that still credited 0.56 trees a day
+        /// (15 logs) while one tree stood for a hundred days. So the cells are counted as they are now, and the
+        /// estimate falls as fields, stockpiles and undergrowth cover the ground and rises as it is cleared. Snow,
+        /// which also stops a spawn, is a season's pause and is not counted. Recounted on every call, a walk of the
+        /// map's cells: the settlement reads it once a rare tick per town.
         /// </summary>
         public static float TreesRegrownPerDayNear(Map.Map map, IntVec3 cell)
         {
@@ -265,9 +305,54 @@ namespace SimWorld.Building
             int desired = DesiredTreeCount(map, tile);
             int component = map.reachability.ComponentAt(cell);
             if (desired <= 0 || component < 0) return 0f;
-            NeighbourhoodsOf(map).cells.TryGetValue(component, out int cells);
-            return desired / biome.wildPlantRegrowDays * cells / map.cellIndices.NumGridCells;
+            // The cells counted are those TreeTuning.CanGrowTreeAt takes, as before; only the ground's half of that
+            // question is answered once and kept until the terrain changes (backlog 120: the whole map was walked on
+            // every call, a rare tick per town for the rest of the game, though the fertile ground on it never moved).
+            // Counts are sums, so walking the kept cells gives the same two numbers.
+            int ground = 0, mapGround = 0;
+            int[] fertile = TreeGround(map);
+            CellIndices indices = map.cellIndices;
+            for (int k = 0; k < fertile.Length; k++)
+            {
+                IntVec3 c = indices.IndexToCell(fertile[k]);
+                if (!TreeTuning.IsOpenForTreeAt(map, c)) continue;
+                mapGround++;
+                if (map.reachability.ComponentAt(c) == component) ground++;
+            }
+            if (ground <= 0) return 0f;
+            float cells = map.cellIndices.NumGridCells;
+            float mapShare = mapGround / cells;
+            float landsHere = ground / cells * (1f - (float)System.Math.Pow(1f - mapShare, MaxCellTriesPerSpawn)) / mapShare;
+            return desired / biome.wildPlantRegrowDays * landsHere;
         }
+
+        /// <summary>Every cell of <paramref name="map"/> whose ground would take a tree (<see cref="TreeTuning.GroundTakesTree"/>),
+        /// by index in map order, rebuilt when the terrain grid has changed since (<see cref="TerrainGrid.Version"/>).</summary>
+        internal static int[] TreeGround(Map.Map map)
+        {
+            TreeGroundCells kept = treeGroundCells.GetOrCreateValue(map);
+            TerrainGrid terrain = map.terrainGrid;
+            if (kept.cells != null && ReferenceEquals(kept.grid, terrain) && kept.version == terrain.Version) return kept.cells;
+            var cells = new List<int>();
+            int n = map.cellIndices.NumGridCells;
+            for (int i = 0; i < n; i++)
+            {
+                if (TreeTuning.GroundTakesTree(terrain.TerrainAt(i))) cells.Add(i);
+            }
+            kept.cells = cells.ToArray();
+            kept.grid = terrain;
+            kept.version = terrain.Version;
+            return kept.cells;
+        }
+
+        private sealed class TreeGroundCells
+        {
+            public int[]? cells;
+            public TerrainGrid? grid;
+            public int version;
+        }
+
+        private static readonly ConditionalWeakTable<Map.Map, TreeGroundCells> treeGroundCells = new ConditionalWeakTable<Map.Map, TreeGroundCells>();
 
         /// <summary>
         /// How many wild plants this map's tile supports, from the same density formula
@@ -305,8 +390,9 @@ namespace SimWorld.Building
 
         /// <summary>One plant on the first of a few random cells that will take it. <paramref name="desired"/> is the
         /// map's target for the kind, and a cell whose neighbourhood already holds its share of it is passed over
-        /// (<see cref="SaturatedAt"/>).</summary>
-        private static void TrySpawnOne(Map.Map map, int tick, ThingDef def, int cellPurposeBase, int desired)
+        /// (<see cref="SaturatedAt"/>). For trees <paramref name="def"/> only says "a tree": the species is the one
+        /// <see cref="TreeSpecies.PickWild"/> gives the cell found.</summary>
+        private static void TrySpawnOne(Map.Map map, BiomeDef biome, int tick, ThingDef def, int cellPurposeBase, int desired)
         {
             for (int attempt = 1; attempt <= MaxCellTriesPerSpawn; attempt++)
             {
@@ -318,7 +404,11 @@ namespace SimWorld.Building
                 if (!PlantUtility.SnowAllowsPlanting(cell, map)) continue;
                 if (SaturatedAt(map, cell, def, desired)) continue;
 
-                Thing plant = ThingMaker.MakeThing(def);
+                // A tree's species is the biome's, by bank and stand (TreeSpecies): a felled birch grove comes back birch.
+                ThingDef kind = IsTree(def)
+                    ? TreeSpecies.PickWild(map, biome, cell, RandomStream.ValueSeeded(SeedFor(map, tick, TreeSpeciesPurpose)))
+                    : def;
+                Thing plant = ThingMaker.MakeThing(kind);
                 if (plant is Plant seedling) seedling.Growth = Plant.SeedlingGrowth;
                 GenSpawn.Spawn(plant, cell, map);
                 return;

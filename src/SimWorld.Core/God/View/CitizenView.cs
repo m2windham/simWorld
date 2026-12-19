@@ -181,7 +181,8 @@ namespace SimWorld.God.View
 
         /// <summary>
         /// What they are doing, in the core's words: the mental state's label while they are in one, otherwise
-        /// the current job's <c>reportString</c> ("mining.", "lying down.") or, for a job with none, its label.
+        /// the current job's <c>reportString</c> as a cell reads it (<see cref="ReportText"/>: "mining", "lying down",
+        /// "refueling campfire") or, for a job with none, its label.
         /// Null when they are not on a map — a citizen at a coarse tier runs no jobs, and "nothing" would be a
         /// claim the simulation is not making.
         /// </summary>
@@ -281,8 +282,31 @@ namespace SimWorld.God.View
             if (mental != null) return mental.LabelCap;
             AI.JobDef? job = pawn.jobs?.curJob?.def;
             // A baby sleeps without a job (Needs.Need_Rest): say so rather than nothing.
-            if (job == null) return pawn.Asleep ? "sleeping." : null;
-            return string.IsNullOrEmpty(job.reportString) ? job.LabelCap : job.reportString;
+            if (job == null) return pawn.Asleep ? "sleeping" : null;
+            return string.IsNullOrEmpty(job.reportString) ? job.LabelCap : ReportText(job.reportString!, pawn.jobs!.curJob!.targetA);
+        }
+
+        /// <summary>The placeholder a job's <c>reportString</c> writes for its first target ("refueling TargetA.").</summary>
+        internal const string TargetAToken = "TargetA";
+
+        /// <summary>
+        /// A job's <c>reportString</c> as a roster cell reads it: the target named where content wrote
+        /// <see cref="TargetAToken"/> ("refueling TargetA." -> "refueling campfire"), and no full stop, since the
+        /// line sits in a column and beside a name ("Elder · researching"), not at the end of a sentence. Nine
+        /// shipped jobs printed the bare word "TargetA" on the roster until this substituted it. A target with no
+        /// thing to name (a bare cell, or gone) reads as "it", which stays grammatical in every shipped string.
+        /// </summary>
+        internal static string ReportText(string report, AI.LocalTargetInfo target)
+        {
+            string text = report.Trim();
+            if (text.EndsWith(".", StringComparison.Ordinal)) text = text.Substring(0, text.Length - 1);
+            if (text.IndexOf(TargetAToken, StringComparison.Ordinal) >= 0)
+            {
+                Things.Thing? thing = target.HasThing ? target.Thing : null;
+                string name = thing != null && !thing.Destroyed ? thing.Label : "it";
+                text = text.Replace(TargetAToken, name);
+            }
+            return text;
         }
 
         private static IReadOnlyList<string> CriticalNeedsOf(Pawn pawn)

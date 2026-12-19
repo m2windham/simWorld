@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    One of the town's people is seized outside the walls by a small band of a people that raids us, and the band asks
+    a ransom (Quests.IncidentWorker_CaptiveTaken, backlog 85). Only from a hostile people in reach, in the raiding
+    season, from a town of four or more, one ransom offer at a time. Misc, not a threat: it does not go through the
+    raid machinery or spend the threat cycle. baseChance and minRefireDays are this port's own.
+
+    Real-life analogue: frontier captive-taking, the Viking strandhogg, the Barbary corsairs' shore landings.
+  -->
+  <IncidentDef>
+    <defName>CaptiveTaken</defName>
+    <label>one of ours taken captive</label>
+    <description>A small band of a hostile people seizes one of your people outside the town and asks a ransom.</description>
+    <category>Misc</category>
+    <targetTags><li>Map_PlayerHome</li></targetTags>
+    <workerClass>SimWorld.Quests.IncidentWorker_CaptiveTaken</workerClass>
+    <baseChance>0.6</baseChance>
+    <minRefireDays>30</minRefireDays>
+    <earliestDay>20</earliestDay>
+  </IncidentDef>
+
+</Defs>

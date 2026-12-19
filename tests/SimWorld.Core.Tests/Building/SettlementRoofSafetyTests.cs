@@ -123,7 +123,7 @@ namespace SimWorld.Tests.Building
             Assert.True(victim.Dead, "a thick rock roof falling on someone kills them");
             Letter letter = Find.LetterStack.LettersListForReading.Last(l => l.label == "Death: " + victim.Label);
             output.WriteLine(letter.text);
-            Assert.Equal(victim.Label + " was crushed to death when the rock overhead fell in when the sandstone holding it up was mined out.", letter.text);
+            Assert.StartsWith(victim.Label + " was crushed to death when the rock overhead fell in when the sandstone holding it up was mined out.", letter.text);
         }
 
         [Fact]
@@ -148,7 +148,7 @@ namespace SimWorld.Tests.Building
             Assert.True(victim.Dead);
             Letter letter = Find.LetterStack.LettersListForReading.Last(l => l.label == "Death: " + victim.Label);
             output.WriteLine(letter.text);
-            Assert.Equal(victim.Label + " was crushed to death when the rock over the old house fell in as it came down.", letter.text);
+            Assert.StartsWith(victim.Label + " was crushed to death when the rock over the old house fell in as it came down.", letter.text);
         }
 
         [Fact]

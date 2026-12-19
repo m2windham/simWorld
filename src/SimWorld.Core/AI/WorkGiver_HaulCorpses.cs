@@ -57,7 +57,14 @@ namespace SimWorld.AI
         public override Job? JobOnThing(Pawn pawn, Thing thing, bool forced = false)
         {
             if (!(thing is Corpse)) return null;
-            return HaulAIUtility.HaulToStorageJob(pawn, thing);
+            Job? job = HaulAIUtility.HaulToStorageJob(pawn, thing);
+            // A body going to a grave is a burial: carried in and the earth shovelled back (JobDriver_BuryCorpse),
+            // not only put away.
+            if (job != null && job.GetTarget(TargetIndex.B).Thing is Building_Grave)
+            {
+                return new Job(BurialJobDefOf.BuryCorpse, thing, job.GetTarget(TargetIndex.B).Thing!) { haulMode = job.haulMode, count = job.count };
+            }
+            return job;
         }
     }
 }

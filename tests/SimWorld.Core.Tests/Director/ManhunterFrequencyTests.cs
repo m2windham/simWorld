@@ -19,7 +19,9 @@ namespace SimWorld.Tests.Director
     /// with no hostile neighbour yet had nothing else in the category, so every big threat was a pack. RimWorld
     /// (rimworldwiki.com "Events", event data table) weighs a raid 9.0 to a pack's 2.0 and waits 15 days before
     /// a pack may repeat. That is a colony in wild land; a settlement rising through the eras pushes the wild back,
-    /// so here a pack waits 30 days and stops once the town is industrial (see the content comment).
+    /// so here a pack waits a season and a half and stops once the town is industrial (see the content comment). The
+    /// wait was 30 days until backlog 119: a town no rival could reach met a pack on nearly every refire, 26 in 900
+    /// days, and none killed anyone. A rare danger is a story; a monthly harmless one is noise.
     /// </summary>
     [Collection("GlobalDefs")]
     public class ManhunterFrequencyTests : ContentTestBase
@@ -32,7 +34,7 @@ namespace SimWorld.Tests.Director
         private static IncidentDef Def(string name) => DefDatabase<IncidentDef>.GetNamed(name);
 
         [Fact]
-        public void A_pack_does_not_come_again_within_thirty_days_of_the_last()
+        public void A_pack_does_not_come_again_within_a_season_and_a_half_of_the_last()
         {
             Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "beasts-refire", subdivisionOverride: 3, soloStart: true, bandSize: 20);
             Settlement settlement = game.CivilizationTarget.Seat!;
@@ -40,15 +42,20 @@ namespace SimWorld.Tests.Director
             Find.TickManager.DebugSetTicksGame(8 * GenDate.TicksPerDay);
 
             IncidentDef pack = Def("ManhunterPack");
+            Assert.True(pack.minRefireDays >= 1.5f * GenDate.DaysPerYear,
+                "a pack may come back within " + pack.minRefireDays + " days");
             IncidentParms Parms() => new IncidentParms { target = game.CivilizationTarget, points = 200f };
             Assert.True(pack.Worker.CanFireNow(Parms()), "a pack can come to a fresh tribe on a real map");
             Assert.True(pack.Worker.TryExecute(Parms()));
             int fired = Find.TickManager.TicksGame;
 
-            Find.TickManager.DebugSetTicksGame(fired + 29 * GenDate.TicksPerDay);
-            Assert.False(pack.Worker.CanFireNow(Parms()), "twenty-nine days on, the narrator may not send another pack");
-            Find.TickManager.DebugSetTicksGame(fired + 30 * GenDate.TicksPerDay);
-            Assert.True(pack.Worker.CanFireNow(Parms()), "thirty days on, it may");
+            foreach (int days in new[] { 30, GenDate.DaysPerYear, (int)pack.minRefireDays - 1 })
+            {
+                Find.TickManager.DebugSetTicksGame(fired + days * GenDate.TicksPerDay);
+                Assert.False(pack.Worker.CanFireNow(Parms()), days + " days on, the narrator may not send another pack");
+            }
+            Find.TickManager.DebugSetTicksGame(fired + (int)pack.minRefireDays * GenDate.TicksPerDay);
+            Assert.True(pack.Worker.CanFireNow(Parms()), "after the wait, it may");
         }
 
         [Fact]

@@ -22,11 +22,21 @@ namespace SimWorld.AI
         /// placeholder content still points most <see cref="WorkGiverDef"/>s at).</summary>
         public static Job? TryGiveJobInGivers(Pawn pawn, IReadOnlyList<WorkGiverDef> givers)
         {
+            // A small child is not sent to work in air that harms it (ChildColdWork); read once per search, not
+            // once per giver. Everyone else gets NoLimit and the scan is exactly what it was.
+            float coldest = ChildColdWork.ColdestWorkAir(pawn);
             for (int i = 0; i < givers.Count; i++)
             {
                 if (!(givers[i].Worker is WorkGiver_Scanner scanner)) continue;
-                if (scanner.ShouldSkip(pawn) || scanner.MissingRequiredCapacity(pawn)) continue;
-                Job? job = TryFindJobOnScanner(pawn, scanner);
+                long p = SimWorld.Sim.TickProfiler.Begin();
+                if (scanner.ShouldSkip(pawn) || scanner.MissingRequiredCapacity(pawn))
+                {
+                    SimWorld.Sim.TickProfiler.End("workgiver/skip", p);
+                    continue;
+                }
+                lastScanCandidates = 0;
+                Job? job = TryFindJobOnScanner(pawn, scanner, scanner.def.emergency ? ChildColdWork.NoLimit : coldest);
+                if (p != 0L) SimWorld.Sim.TickProfiler.End("workgiver/" + givers[i].defName, p, lastScanCandidates);
                 if (job != null) return job;
             }
             return null;
@@ -38,15 +48,22 @@ namespace SimWorld.AI
         /// a thing-scanning one (<see cref="WorkGiverDef.scanThings"/>, the default) walks
         /// <see cref="WorkGiver_Scanner.PotentialWorkThingsGlobal"/> exactly as before this pass added the
         /// cell half — a giver can set both, in which case the cell result wins ties by being tried first.
+        /// A small child is not offered a candidate in air that harms it unless the giver is an emergency one
+        /// (<see cref="ChildColdWork"/>).
         /// </summary>
-        public static Job? TryFindJobOnScanner(Pawn pawn, WorkGiver_Scanner scanner)
+        public static Job? TryFindJobOnScanner(Pawn pawn, WorkGiver_Scanner scanner) =>
+            TryFindJobOnScanner(pawn, scanner, scanner.def.emergency ? ChildColdWork.NoLimit : ChildColdWork.ColdestWorkAir(pawn));
+
+        /// <summary>The scan above, passing over any candidate whose place of work is in air colder than
+        /// <paramref name="coldest"/> (<see cref="ChildColdWork"/>; <see cref="ChildColdWork.NoLimit"/> passes all).</summary>
+        private static Job? TryFindJobOnScanner(Pawn pawn, WorkGiver_Scanner scanner, float coldest)
         {
             Map.Map? map = pawn.Map;
             if (map == null) return null;
 
             if (scanner.def.scanCells)
             {
-                Job? cellJob = TryFindJobOnCellScanner(pawn, scanner);
+                Job? cellJob = TryFindJobOnCellScanner(pawn, scanner, coldest);
                 if (cellJob != null) return cellJob;
             }
             if (!scanner.def.scanThings) return null;
@@ -66,6 +83,7 @@ namespace SimWorld.AI
                 foreach (Thing t in scanner.PotentialWorkThingsGlobal(pawn))
                 {
                     if (!t.Spawned || t.Map != map) continue;
+                    if (ChildColdWork.TooColdToWorkAt(map, t.Position, coldest)) continue;
                     long distSq = (t.Position - pawn.Position).LengthHorizontalSquared;
                     order.Add((distSq << 32) | (uint)candidates.Count);
                     candidates.Add(t);
@@ -79,6 +97,7 @@ namespace SimWorld.AI
                 // measured slower: many scans do walk deep, refused at every candidate, and popping a heap through
                 // List<long> costs more than one sort.)
                 int count = order.Count;
+                lastScanCandidates = count;
                 long last = long.MinValue;
                 for (int pick = 0; pick < LinearPicks && pick < count; pick++)
                 {
@@ -126,14 +145,19 @@ namespace SimWorld.AI
 
         [ThreadStatic] private static Stack<ScanBuffers>? freeBuffers;
 
+        /// <summary>How many candidates the last thing scan collected; read only by the opt-in tick profiler
+        /// (<see cref="SimWorld.Sim.TickProfiler"/>, backlog 120), never by the simulation.</summary>
+        [ThreadStatic] private static int lastScanCandidates;
+
         private static ScanBuffers RentBuffers()
         {
             freeBuffers ??= new Stack<ScanBuffers>();
             return freeBuffers.Count > 0 ? freeBuffers.Pop() : new ScanBuffers();
         }
 
-        private static Job? TryFindJobOnCellScanner(Pawn pawn, WorkGiver_Scanner scanner)
+        private static Job? TryFindJobOnCellScanner(Pawn pawn, WorkGiver_Scanner scanner, float coldest)
         {
+            Map.Map map = pawn.Map!;
             IntVec3 best = IntVec3.Invalid;
             int bestDistSq = int.MaxValue;
             bool found = false;
@@ -141,6 +165,7 @@ namespace SimWorld.AI
             {
                 int distSq = (c - pawn.Position).LengthHorizontalSquared;
                 if (distSq >= bestDistSq) continue;
+                if (ChildColdWork.TooColdToWorkAt(map, c, coldest)) continue;
                 if (!scanner.HasJobOnCell(pawn, c)) continue;
                 best = c;
                 bestDistSq = distSq;

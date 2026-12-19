@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
+using SimWorld.AI;
 using SimWorld.Building;
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Health;
 using SimWorld.Letters;
@@ -29,7 +31,7 @@ namespace SimWorld.Director
     /// exists for: a threat that only costs something while the player happens to be looking is free to
     /// ignore, and free-to-ignore is the failure mode <c>docs/design/phase-2-pressure.md</c> is about.
     ///
-    /// <para/><b>The quake breaks buildings; only a roof hurts people.</b> Watched-map damage is direct
+    /// <para/><b>The quake breaks buildings; what falls hurts people.</b> Watched-map damage is direct
     /// <see cref="Thing.TakeDamage"/> on the structures <see cref="World.Settlement.StructureCount"/> tracks.
     /// A wall that goes is a roof holder leaving the map, so <see cref="Map.EdificeGrid"/> asks RimWorld's own
     /// question of the roof it held (<see cref="Building.RoofCollapseCellsFinder"/>: is a roofed cell now
@@ -40,7 +42,8 @@ namespace SimWorld.Director
     /// breaks under a sleeper whose roof still stands hurts nobody: nothing in RimWorld damages a pawn because
     /// the furniture under them broke. Before (Doug's call, 2026-11-28), a broken bed dealt the roof's hit
     /// itself, so a baby, who spends most of the day in bed and has a 5 HP neck, was the likeliest person in
-    /// town to die in a quake whether or not anything fell on them.
+    /// town to die in a quake whether or not anything fell on them. A wall that falls also falls on whoever is
+    /// beside it (<see cref="FallingMasonry"/>), which is how most people are hurt in a real quake.
     ///
     /// <para/>Deaths are credited through <see cref="DeathLedger.RecordAttributed"/> from the ledger's own
     /// delta across the shake, copying <see cref="SettlementRaidResolver.Resolve"/>'s own approach — never
@@ -112,7 +115,7 @@ namespace SimWorld.Director
                 // jump to.
                 var location = new Letters.EventLocation(settlement.tile);
                 var toll = new QuakeToll();
-                Dictionary<Pawn, int> people = PeopleOn(map, settlement);
+                Dictionary<Pawn, float> people = PeopleOn(map, settlement);
                 DeathLedger? ledger = Find.Storyteller?.deaths;
                 int deadBefore = ledger?.Total ?? 0;
                 int claimedBefore = ledger?.TotalAttributed ?? 0;
@@ -178,12 +181,14 @@ namespace SimWorld.Director
         /// <summary>
         /// Destroys a <paramref name="severity"/> share of each known structure def actually standing on
         /// <paramref name="map"/>, counting into <paramref name="toll"/> those of
-        /// <paramref name="settlement"/>'s own (a fallen ruin wall is not counted). No structure hits anyone
-        /// itself; a roof whose holders went falls on whoever is under it (see the class doc). Only what is
+        /// <paramref name="settlement"/>'s own (a fallen ruin wall is not counted). A wall of its own that
+        /// falls may strike whoever is beside it (<see cref="FallingMasonry"/>), and a roof whose holders went falls
+        /// on whoever is under it (see the class doc); a bed breaking hurts nobody by itself. Only what is
         /// <paramref name="settlement"/>'s own is laid out again (<see cref="PlaceRebuildBlueprint"/>).
         /// </summary>
         private static void ShakeMap(Map.Map map, SimWorld.World.Settlement settlement, float severity, RandomStream rand, Letters.EventLocation location, QuakeToll toll)
         {
+            var fallenWalls = new List<(IntVec3 Cell, float Weight)>();
             IReadOnlyList<ThingDef> defs = KnownStructureDefs();
             for (int d = 0; d < defs.Count; d++)
             {
@@ -225,17 +230,133 @@ namespace SimWorld.Director
                         toll.Fell(built, 1);
                         location.AddAffected(at);
                         PlaceRebuildBlueprint(map, built, builtStuff, at, rot);
+                        float weight = MasonryWeight(built, builtStuff);
+                        if (weight > 0f) fallenWalls.Add((at, weight));
                     }
                 }
             }
+            FallingMasonry(map, settlement, severity, rand, fallenWalls);
         }
 
-        /// <summary>The settlement's own people on the map, alive, with how many injuries each carries now, so
-        /// the letter can say who the quake killed or hurt: whoever was under a roof that fell when a wall
-        /// went.</summary>
-        private static Dictionary<Pawn, int> PeopleOn(Map.Map map, SimWorld.World.Settlement settlement)
+        // ---- falling masonry (lane L4, stories blueprint G; made to land, backlog 90) ----
+        //
+        // In a real earthquake most injuries come from falling masonry, not from the shaking: a wall that comes
+        // down falls onto whoever is beside it, and heavy unreinforced walls (stone, mud brick, rammed earth,
+        // a pit house's dug bank) are the deadly ones while timber frames sway and mostly stand (Bam 2003, where
+        // adobe killed most of the 26,000; the USGS's "unreinforced masonry" hazard class). So whoever is next to
+        // a wall of their own town that falls may be struck: on the trunk or a limb, never the head (a sim choice:
+        // a blow to the head is a death sentence here, and a quake already kills through roofs and through the
+        // bleeding and infection a crushed limb leaves), harder for stone and earth than for metal, lightest for
+        // wood.
+        //
+        // Backlog 90: this path shipped and never hurt anyone. Ten playtest quakes in a row dropped 23 to 155
+        // structures and every letter said "No one was hurt". Two causes, both found by tracing forced quakes on a
+        // day-70 save of seed 99:
+        //   1. The blow went through Thing.TakeDamage, the generic hit-points path, which a pawn does not override:
+        //      it lowered the pawn's HitPoints and added no injury. A citizen beside a falling wall was "hit" for
+        //      6.8 crush on the arm and came away with no hediff at all. A pawn is hurt only through its DamageDef's
+        //      worker (RoofCollapserImmediate and Verb_MeleeAttack already do it that way); so does this now.
+        //   2. Even had it landed, the chance was severity x material: 6% beside a wooden wall in a mild quake,
+        //      so a whole town's worth of near-misses averaged well under one person struck.
+        // The chance is now set by how close the person was and whether they could get out of the way, not by
+        // what the wall was made of (a timber wall that does fall still falls on you; what it is made of decides
+        // how badly it hurts). Someone lying down, asleep in bed or on the ground or already down, cannot step
+        // clear, which is why night quakes are the deadly ones (Bam struck at 05:26, Kobe at 05:46). The numbers
+        // are judged, not sourced; the tests pin the behaviour (a sleeper beside a falling wall is struck far more
+        // often than not in a strong quake, nobody standing clear is touched, stone hurts more than wood), and a
+        // traced night quake on that save now hurts a handful of a town of 27 where it hurt none.
+        //
+        // A bed that breaks on its own, with no wall falling beside it, still hurts nobody (Doug's call,
+        // 2026-11-28): a sleeper is hurt when the house comes down around them, which is a wall within reach
+        // falling, not their furniture breaking.
+
+        /// <summary>How far a falling wall reaches: the cells around it (a wall is about a person's height and
+        /// falls about its own height).</summary>
+        internal const int MasonryReach = 1;
+
+        /// <summary>The chance someone standing beside a wall that falls is struck, before the quake's severity
+        /// is added: about one in two in a moderate quake, more in a strong one.</summary>
+        internal const float MasonryStrikeChanceBase = 0.25f;
+
+        /// <summary>How much likelier someone lying down is to be struck than someone on their feet.</summary>
+        internal const float MasonryLyingFactor = 1.5f;
+
+        /// <summary>The most likely a strike can be: a fallen wall can always miss.</summary>
+        internal const float MasonryStrikeChanceMax = 0.9f;
+
+        /// <summary>The blow from a falling stone wall, before the material's weight: enough to crack a rib or a
+        /// limb and leave it bleeding, not enough on its own to kill a healthy adult.</summary>
+        internal static readonly FloatRange MasonryDamageRange = new FloatRange(8f, 20f);
+
+        /// <summary>How heavy a fallen wall is to be under: 1 for stone and earth, 0.7 metal, 0.4 wood, 0 for
+        /// anything that is not a wall.</summary>
+        internal static float MasonryWeight(ThingDef built, ThingDef? stuff)
         {
-            var people = new Dictionary<Pawn, int>();
+            if (built == null || built.passability != Traversability.Impassable || built.fillPercent < 1f) return 0f;
+            if (built.earthBanked) return 1f;
+            List<StuffCategoryDef>? cats = stuff?.stuffProps?.categories;
+            if (cats != null)
+            {
+                for (int i = 0; i < cats.Count; i++) if (cats[i].defName == "Stony") return 1f;
+                for (int i = 0; i < cats.Count; i++) if (cats[i].defName == "Metallic") return 0.7f;
+                for (int i = 0; i < cats.Count; i++) if (cats[i].defName == "Woody") return 0.4f;
+            }
+            // A stone wall def that is not made from stuff (WallGranite and its kin) is stone by its def.
+            return StoneWallMaterials.IsWall(built) && stuff == null && built.defName != "Wall" ? 1f : 0.7f;
+        }
+
+        /// <summary>The chance someone beside a falling wall is struck, at <paramref name="severity"/>.</summary>
+        internal static float MasonryStrikeChance(float severity, bool lying) =>
+            Math.Min(MasonryStrikeChanceMax, (MasonryStrikeChanceBase + severity) * (lying ? MasonryLyingFactor : 1f));
+
+        /// <summary>Lying down where they are: in bed, on the ground, or already down. Such a person cannot step
+        /// clear of a wall coming down on them.</summary>
+        private static bool Lying(Pawn p) =>
+            p.Downed || p.InBed() || p.jobs?.curJob?.def == JobDefOf.LayDown;
+
+        private static void FallingMasonry(Map.Map map, SimWorld.World.Settlement settlement, float severity, RandomStream rand, List<(IntVec3 Cell, float Weight)> fallen)
+        {
+            if (fallen.Count == 0) return;
+            IReadOnlyList<Pawn> citizens = settlement.Citizens;
+            for (int i = 0; i < citizens.Count; i++)
+            {
+                Pawn p = citizens[i];
+                if (p.Dead || !p.Spawned || p.Map != map || !p.RaceProps.Humanlike) continue;
+                float weight = 0f;
+                for (int w = 0; w < fallen.Count; w++)
+                {
+                    IntVec3 c = fallen[w].Cell;
+                    if (Math.Abs(c.x - p.Position.x) <= MasonryReach && Math.Abs(c.z - p.Position.z) <= MasonryReach) weight = Math.Max(weight, fallen[w].Weight);
+                }
+                if (weight <= 0f) continue;
+                if (!rand.Chance(MasonryStrikeChance(severity, Lying(p)))) continue;
+                BodyPartRecord? part = TrunkOrLimb(p, rand);
+                if (part == null) continue;
+                float amount = rand.Range(MasonryDamageRange) * weight;
+                // Through the damage worker, as RoofCollapserImmediate hurts a pawn: Thing.TakeDamage is the
+                // generic hit-points path, and on a pawn it leaves no injury at all (backlog 90).
+                RoofCollapseDefOf.Crush.Worker.Apply(new DamageInfo(RoofCollapseDefOf.Crush, amount, hitPart: part), p);
+            }
+        }
+
+        private static readonly HashSet<string> TrunkAndLimbs = new HashSet<string> { "Torso", "Shoulder", "Arm", "Leg" };
+
+        private static BodyPartRecord? TrunkOrLimb(Pawn p, RandomStream rand)
+        {
+            var parts = new List<BodyPartRecord>();
+            foreach (BodyPartRecord part in p.health.hediffSet.GetNotMissingParts())
+            {
+                if (part.def != null && TrunkAndLimbs.Contains(part.def.defName)) parts.Add(part);
+            }
+            return parts.Count == 0 ? null : parts[rand.Range(0, parts.Count)];
+        }
+
+        /// <summary>The settlement's own people on the map, alive, with how badly each is injured now, so the
+        /// letter can say who the quake killed or hurt: whoever was under a roof that fell when a wall went, or
+        /// beside a wall that fell.</summary>
+        private static Dictionary<Pawn, float> PeopleOn(Map.Map map, SimWorld.World.Settlement settlement)
+        {
+            var people = new Dictionary<Pawn, float>();
             IReadOnlyList<Pawn> citizens = settlement.Citizens;
             for (int i = 0; i < citizens.Count; i++)
             {
@@ -246,12 +367,14 @@ namespace SimWorld.Director
             return people;
         }
 
-        private static int Injuries(Pawn p)
+        /// <summary>The summed severity of every injury and lost part: a blow that deepens a wound already there,
+        /// or takes a limb off, is hurt as much as a fresh wound is, where a count of injuries would miss both.</summary>
+        private static float Injuries(Pawn p)
         {
-            int n = 0;
+            float n = 0f;
             foreach (Hediff h in p.health.hediffSet.hediffs)
             {
-                if (h is Hediff_Injury) n++;
+                if (h is Hediff_Injury || h is Hediff_MissingPart) n += Math.Max(h.Severity, 0.01f);
             }
             return n;
         }
@@ -263,6 +386,7 @@ namespace SimWorld.Director
         {
             public readonly List<(ThingDef Def, int Count)> Fallen = new List<(ThingDef, int)>();
             public readonly List<string> Killed = new List<string>();
+            public readonly List<string> HurtNames = new List<string>();
             public int Hurt;
             public int Structures;
             public bool PeopleKnown = true;
@@ -283,12 +407,12 @@ namespace SimWorld.Director
                 Fallen.Add((def, count));
             }
 
-            public void CountPeople(Dictionary<Pawn, int> before)
+            public void CountPeople(Dictionary<Pawn, float> before)
             {
-                foreach (KeyValuePair<Pawn, int> kv in before)
+                foreach (KeyValuePair<Pawn, float> kv in before)
                 {
                     if (kv.Key.Dead) Killed.Add(kv.Key.Label);
-                    else if (Injuries(kv.Key) > kv.Value) Hurt++;
+                    else if (Injuries(kv.Key) > kv.Value) { Hurt++; HurtNames.Add(kv.Key.Label); }
                 }
             }
 
@@ -307,13 +431,27 @@ namespace SimWorld.Director
             /// <summary>"Rasmus and Ridgeback were killed, and 3 more were hurt." / "No one was hurt."</summary>
             public string PeopleText()
             {
-                string hurt = Hurt.ToString(CultureInfo.InvariantCulture);
                 if (Killed.Count == 0)
                 {
-                    return Hurt == 0 ? "No one was hurt." : hurt + " of your people " + (Hurt == 1 ? "was" : "were") + " hurt, and no one was killed.";
+                    return Hurt == 0 ? "No one was hurt." : HurtText(capital: true) + ", and no one was killed.";
                 }
                 string dead = JoinAnd(Killed) + (Killed.Count == 1 ? " was" : " were") + " killed";
-                return Hurt == 0 ? dead + "." : dead + ", and " + hurt + " more " + (Hurt == 1 ? "was" : "were") + " hurt.";
+                return Hurt == 0 ? dead + "." : dead + "; " + HurtText(capital: false) + ".";
+            }
+
+            /// <summary>"Ivo, Wren and Tobin were hurt" / "Ivo, Wren, Tobin and 4 more were hurt" (lane L4: the
+            /// hurt are named, as the dead always were).</summary>
+            private string HurtText(bool capital)
+            {
+                if (HurtNames.Count == 0)
+                {
+                    string n = Hurt.ToString(CultureInfo.InvariantCulture);
+                    return n + " " + (capital ? "of your people " : "more ") + (Hurt == 1 ? "was" : "were") + " hurt";
+                }
+                var named = HurtNames.Take(3).ToList();
+                int rest = Hurt - named.Count;
+                if (rest > 0) named.Add(rest.ToString(CultureInfo.InvariantCulture) + " more");
+                return JoinAnd(named) + (Hurt == 1 ? " was" : " were") + " hurt";
             }
 
             private static string JoinAnd(List<string> parts)
@@ -423,10 +561,14 @@ namespace SimWorld.Director
             string people = toll.PeopleKnown ? " " + toll.PeopleText() : "";
             string text = watched
                 ? "An earthquake tears through " + where + ". " + fell + people
-                : "Word reaches you late: an earthquake struck " + where + " while your attention was elsewhere. " + fell + people;
+                : Letters.Letter.LatePrefix + "an earthquake struck " + where + ". " + fell + people;
 
             Letters.Letter? letter = Find.LetterStack?.ReceiveLetter("Earthquake: " + where, text, LetterDefOf.NegativeEvent);
-            if (letter != null) letter.location = location;
+            if (letter != null)
+            {
+                letter.location = location;
+                letter.reportedLate = !watched;
+            }
         }
     }
 }

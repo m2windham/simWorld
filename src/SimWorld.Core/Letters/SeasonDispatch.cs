@@ -1,0 +1,466 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using SimWorld.Defs;
+using SimWorld.Director;
+using SimWorld.Sim;
+
+namespace SimWorld.Letters
+{
+    /// <summary>
+    /// What a season brought, in one letter at the season's turn (simWorld's own; RimWorld sends a letter per
+    /// event and has no digest). Routine news that would otherwise be a letter of its own collects here: a
+    /// research project that opens nothing the town can use at once (<see cref="Research.ResearchFinishedLetter"/>)
+    /// and a spell of weather that ended without costing anything (<see cref="Conditions.GameCondition.End"/>).
+    /// The season's tally (born, died, newcomers, raids met) is read off the chronicle, never kept twice.
+    ///
+    /// <para/><b>Real-life analogue:</b> discoveries and weather reached a court in batches, in a governor's
+    /// quarterly dispatch or a society's transactions; only the plough, the press or the steam engine made news
+    /// alone, for what it changed. The dispatch is the batch; the letters that still go out alone are the
+    /// ones that change what the town can do.
+    ///
+    /// <para/><b>When.</b> At each quadrum turn of the seat's calendar, named by the seat's season (so a
+    /// southern seat's winter is the northern summer). Sent only when it holds something. The year's own
+    /// reckoning (<see cref="YearReckoning"/>) is fed each season's tally from here, and closes at winter's end.
+    /// </summary>
+    public sealed class SeasonDispatch : IExposable
+    {
+        /// <summary>The seat's quadrum index (local ticks over <see cref="GenDate.TicksPerQuadrum"/>) at the
+        /// last tick, or <see cref="int.MinValue"/> before the first.</summary>
+        private int lastQuadrum = int.MinValue;
+
+        private int seasonStartTick;
+
+        /// <summary>Chronicle entries with a tick below this have been counted.</summary>
+        private int scannedToTick;
+
+        private int deathsAtSeasonStart;
+        private int births;
+        private int newcomers;
+        private int raids;
+
+        /// <summary>The town's roster count when the season began (backlog 104), or null when there was no town to read:
+        /// the season is then tallied off the chronicle, as before.</summary>
+        private int[]? ledgerAtSeasonStart;
+
+        private List<string> discoveries = new List<string>();
+
+        /// <summary>What each of <see cref="discoveries"/> does, by index (<see cref="DiscoveryNote"/>).</summary>
+        private List<DiscoveryNote> discoveryNotes = new List<DiscoveryNote>();
+        private List<string> weather = new List<string>();
+        private List<string> deadlyWeather = new List<string>();
+
+        /// <summary>Research finished this season that opened nothing on its own, by label.</summary>
+        public IReadOnlyList<string> Discoveries => discoveries;
+
+        /// <summary>What each of <see cref="Discoveries"/> does, in the same order.</summary>
+        public IReadOnlyList<DiscoveryNote> DiscoveryNotes => discoveryNotes;
+
+        /// <summary>Weather that ended this season without a letter of its own.</summary>
+        public IReadOnlyList<string> Weather => weather;
+
+        /// <summary>Weather that ended this season having killed some of our people, each with its dead.</summary>
+        public IReadOnlyList<string> DeadlyWeather => deadlyWeather;
+
+        /// <summary>A project that opened nothing the town can use at once; it goes in this season's dispatch,
+        /// claiming nothing about what it does.</summary>
+        public void NoteDiscovery(string label) => NoteDiscovery(label, DiscoveryNote.None);
+
+        /// <summary>A project that opened nothing the town can use at once, with what it does
+        /// (<see cref="Research.ResearchFinishedLetter.NoteFor"/>): the dispatch says that and no more.</summary>
+        public void NoteDiscovery(string label, DiscoveryNote note)
+        {
+            if (string.IsNullOrEmpty(label)) return;
+            discoveries.Add(label);
+            discoveryNotes.Add(note);
+        }
+
+        /// <summary>A spell of weather that ended and cost nothing worth its own letter ("a heat wave of 3 days").</summary>
+        public void NoteWeather(string line)
+        {
+            if (!string.IsNullOrEmpty(line)) weather.Add(line);
+        }
+
+        /// <summary>A spell of weather that killed ("a cold snap of 3 days, in which 5 of our people died of the cold"):
+        /// the dispatch tells it apart from the weather that passed without lasting harm.</summary>
+        public void NoteDeadlyWeather(string line)
+        {
+            if (!string.IsNullOrEmpty(line)) deadlyWeather.Add(line);
+        }
+
+        /// <summary>Once per storyteller interval. Counts the chronicle since the last call and, when the seat's
+        /// quadrum has turned, sends the dispatch for the season just ended and hands its tally to the year.</summary>
+        public void SeasonTick(IIncidentTarget? target)
+        {
+            int now = Find.TickManager.TicksGame;
+            (float latitude, float longitude) = SeatPlace(target);
+            int quadrum = QuadrumIndex(Find.TickManager.TicksAbs, longitude);
+            Storyteller storyteller = Find.Storyteller;
+
+            if (lastQuadrum == int.MinValue)
+            {
+                lastQuadrum = quadrum;
+                seasonStartTick = now;
+                scannedToTick = now;
+                deathsAtSeasonStart = storyteller.deaths.Total;
+                ledgerAtSeasonStart = LedgerNow();
+                storyteller.yearReckoning.Begin(now);
+                return;
+            }
+
+            Scan(storyteller.Chronicle, now);
+            if (quadrum == lastQuadrum) return;
+
+            Season ended = SeasonOf(lastQuadrum, latitude);
+            int[]? ledgerNow = LedgerNow();
+            var tally = ledgerAtSeasonStart != null && ledgerNow != null
+                ? TallyFromLedger(ledgerAtSeasonStart, ledgerNow, raids)
+                : new SeasonTally(births, storyteller.deaths.Total - deathsAtSeasonStart, newcomers, raids);
+            SendDispatch(ended, storyteller.yearReckoning.YearNumber, tally);
+            storyteller.yearReckoning.AddSeason(tally, ended == Season.Winter, now);
+
+            lastQuadrum = quadrum;
+            seasonStartTick = now;
+            deathsAtSeasonStart = storyteller.deaths.Total;
+            ledgerAtSeasonStart = ledgerNow;
+            births = newcomers = raids = 0;
+            discoveries.Clear();
+            discoveryNotes.Clear();
+            weather.Clear();
+            deadlyWeather.Clear();
+        }
+
+        /// <summary>Counts births, newcomers and raids in chronicle entries from the last scan up to, not
+        /// including, <paramref name="now"/>; an entry written later this same tick is counted next time.</summary>
+        private void Scan(IReadOnlyList<ChronicleEntry> chronicle, int now)
+        {
+            int start = chronicle.Count;
+            while (start > 0 && chronicle[start - 1].tick >= scannedToTick) start--;
+            for (int i = start; i < chronicle.Count; i++)
+            {
+                ChronicleEntry e = chronicle[i];
+                if (e.tick >= now) break;
+                CountEntry(e);
+            }
+            scannedToTick = now;
+        }
+
+        private void CountEntry(ChronicleEntry e)
+        {
+            string head = e.incidentDefName ?? "";
+            if (head.StartsWith("Birth:", StringComparison.Ordinal)) births++;
+            // "Wanderer: a stranger passed through ... and did not stay" is a wanderer who did not settle: counting it
+            // put a newcomer in the tally that never reached the head count (backlog 104).
+            else if (head.StartsWith("Wanderer:", StringComparison.Ordinal) && head.IndexOf(" joins ", StringComparison.Ordinal) >= 0) newcomers++;
+            else if (IsRaid(head)) raids++;
+        }
+
+        /// <summary>
+        /// The roster count of every town the reckoning reads its people from (the settlements with a map, the same set
+        /// <see cref="Research.EraConditionContext"/> counts), as born, newcomers, came home, died, taken captive, left;
+        /// null with no such town. Births and arrivals are read off the roster, not the chronicle, so the season's tally
+        /// and the head count are one list read two ways (backlog 104).
+        /// </summary>
+        private static int[]? LedgerNow()
+        {
+            List<World.Settlement> towns = Research.EraConditionContext.MeasuredSettlements();
+            if (towns.Count == 0) return null;
+            World.PopulationTotals t = World.PopulationTotals.Of(towns);
+            return new[] { t.Born, t.Newcomers, t.CameHome, t.Died, t.TakenCaptive, t.Left };
+        }
+
+        private static SeasonTally TallyFromLedger(int[] start, int[] end, int raids) =>
+            new SeasonTally(
+                Math.Max(0, end[0] - start[0]), Math.Max(0, end[3] - start[3]), Math.Max(0, end[1] - start[1]), raids,
+                Math.Max(0, end[2] - start[2]), Math.Max(0, end[4] - start[4]), Math.Max(0, end[5] - start[5]));
+
+        /// <summary>Whether a chronicle headline is a fired raid: an incident whose worker is a raid's.</summary>
+        public static bool IsRaid(string incidentDefName)
+        {
+            if (string.IsNullOrEmpty(incidentDefName) || incidentDefName.IndexOf(' ') >= 0) return false;
+            IncidentDef? def = DefDatabase<IncidentDef>.GetNamedSilentFail(incidentDefName);
+            return def != null && typeof(IncidentWorker_RaidEnemy).IsAssignableFrom(def.workerClass);
+        }
+
+        private Letter? SendDispatch(Season ended, int yearNumber, SeasonTally tally)
+        {
+            string? text = DispatchText(discoveries, weather, tally, deadlyWeather, discoveryNotes);
+            if (text == null) return null;
+            string label = SeasonName(ended) + " dispatch, year " + yearNumber.ToString(CultureInfo.InvariantCulture);
+            return Find.LetterStack?.ReceiveLetter(label, text, CalendarLetterDefOf.SeasonDispatch);
+        }
+
+        /// <summary>The dispatch's text, or null when the season held nothing to tell. Tally first, so a reader
+        /// who stops after one line knows how the season went.</summary>
+        public static string? DispatchText(IReadOnlyList<string> discoveries, IReadOnlyList<string> weather, SeasonTally tally,
+            IReadOnlyList<string>? deadlyWeather = null, IReadOnlyList<DiscoveryNote>? notes = null)
+        {
+            var parts = new List<string>();
+            string? count = tally.Sentence();
+            if (count != null) parts.Add(count);
+            if (discoveries.Count > 0) parts.Add(DiscoveriesText(discoveries, notes));
+            // Weather that killed is told with its dead, and only the rest is said to have done no lasting harm.
+            bool deadly = deadlyWeather != null && deadlyWeather.Count > 0;
+            if (deadly)
+            {
+                parts.Add("The weather brought " + string.Join("; and ", deadlyWeather!) + ".");
+            }
+            if (weather.Count > 0)
+            {
+                parts.Add(deadly
+                    ? "It also brought " + ListOf(weather, 4) + ", which passed without lasting harm."
+                    : "The weather brought " + ListOf(weather, 4) + ", and it passed without lasting harm.");
+            }
+            if (parts.Count == 0) return null;
+            return string.Join(" ", parts);
+        }
+
+        /// <summary>
+        /// The season's learning, saying of each project only what it does (<see cref="DiscoveryNote"/>):
+        /// "The scholars worked out Hunting and Storytelling, which counted toward the learning of the Sticks and
+        /// stones age." A project is said to be a step toward something only when it names that thing itself and the
+        /// thing still waited on other learning when it finished; one that opens nothing ever is said to open nothing,
+        /// with no "yet"; one whose note is not known is named and nothing more. What a step or an age's learning
+        /// was is told in the past, because the season may have moved past it by the time the dispatch is read (the
+        /// age's learning completed, the thing opened by a later project, each with its own letter). The old line promised every one of them a later
+        /// unlock ("opens nothing new to build or make yet"), and most never had one (backlog 124).
+        /// </summary>
+        public static string DiscoveriesText(IReadOnlyList<string> discoveries, IReadOnlyList<DiscoveryNote>? notes)
+        {
+            var steps = new List<string>();
+            var stepThings = new List<string>();
+            var stepWorks = new List<string>();
+            var ages = new List<string>();
+            var byAge = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var nothing = new List<string>();
+            int unknown = 0;
+            for (int i = 0; i < discoveries.Count; i++)
+            {
+                DiscoveryNote note = notes != null && i < notes.Count ? notes[i] : DiscoveryNote.None;
+                string name = discoveries[i];
+                switch (note.Kind)
+                {
+                    case DiscoveryKind.Step:
+                        steps.Add(name);
+                        foreach (string t in note.Things) if (!stepThings.Contains(t)) stepThings.Add(t);
+                        foreach (string w in note.Works) if (!stepWorks.Contains(w)) stepWorks.Add(w);
+                        break;
+                    case DiscoveryKind.Age when note.Detail.Length > 0:
+                        if (!byAge.TryGetValue(note.Detail, out List<string>? names))
+                        {
+                            names = new List<string>();
+                            byAge[note.Detail] = names;
+                            ages.Add(note.Detail);
+                        }
+                        names.Add(name);
+                        break;
+                    case DiscoveryKind.Nothing:
+                        nothing.Add(name);
+                        break;
+                    default:
+                        unknown++;
+                        break;
+                }
+            }
+
+            string lead = "The scholars worked out " + ListOf(discoveries, 4);
+            bool oneKind = unknown == 0
+                && (steps.Count == discoveries.Count || nothing.Count == discoveries.Count
+                    || (ages.Count == 1 && byAge[ages[0]].Count == discoveries.Count));
+            if (oneKind)
+            {
+                int n = discoveries.Count;
+                if (steps.Count == n) return lead + (n == 1 ? ", a step toward " : ", steps toward ") + Targets(stepThings, stepWorks) + ".";
+                if (nothing.Count == n) return lead + (n == 1 ? ", which opens nothing new to build or make." : ", none of which opens anything new to build or make.");
+                return lead + ", which counted toward the learning of the " + ages[0] + ".";
+            }
+
+            var sentences = new List<string> { lead + "." };
+            if (steps.Count > 0)
+            {
+                sentences.Add(ListOf(steps, 3) + (steps.Count == 1 ? " was a step toward " : " were steps toward ")
+                    + Targets(stepThings, stepWorks) + ".");
+            }
+            if (ages.Count > 0)
+            {
+                var clauses = new List<string>(ages.Count);
+                for (int i = 0; i < ages.Count; i++)
+                {
+                    List<string> names = byAge[ages[i]];
+                    clauses.Add(ListOf(names, 3) + " counted toward the learning of the " + ages[i]);
+                }
+                sentences.Add(string.Join("; ", clauses) + ".");
+            }
+            if (nothing.Count > 0)
+            {
+                sentences.Add(ListOf(nothing, 3) + (nothing.Count == 1 ? " opens" : " open") + " nothing new to build or make.");
+            }
+            return string.Join(" ", sentences);
+        }
+
+        /// <summary>"the kiln and loom", "new work (tailor a shirt)". Told in the past ("was a step toward"), as
+        /// every line of the dispatch is: a thing the step went toward may have opened later in the same season, with
+        /// its own letter, and a present-tense "still waits on more learning" would then be false by the time the
+        /// dispatch is read.</summary>
+        private static string Targets(List<string> things, List<string> works)
+        {
+            var bits = new List<string>(2);
+            if (things.Count > 0) bits.Add("the " + ListOf(things, 3));
+            if (works.Count > 0) bits.Add("new work (" + ListOf(works, 2) + ")");
+            return string.Join(" and ", bits);
+        }
+
+        /// <summary>"a, b and c", or "a, b, c, d and 3 more" past <paramref name="max"/>.</summary>
+        public static string ListOf(IReadOnlyList<string> items, int max)
+        {
+            if (items.Count == 0) return "";
+            if (items.Count == 1) return items[0];
+            var sb = new StringBuilder();
+            int shown = Math.Min(items.Count, max);
+            for (int i = 0; i < shown; i++)
+            {
+                if (i > 0) sb.Append(i == shown - 1 && shown == items.Count ? " and " : ", ");
+                sb.Append(items[i]);
+            }
+            if (shown < items.Count)
+            {
+                sb.Append(" and ").Append((items.Count - shown).ToString(CultureInfo.InvariantCulture)).Append(" more");
+            }
+            return sb.ToString();
+        }
+
+        public static string SeasonName(Season season)
+        {
+            switch (season)
+            {
+                case Season.Spring: return "Spring";
+                case Season.Summer: return "Summer";
+                case Season.Fall: return "Autumn";
+                default: return "Winter";
+            }
+        }
+
+        /// <summary>The seat's calendar quadrum index: local ticks over a quadrum, floored.</summary>
+        public static int QuadrumIndex(long absTicks, float longitude) =>
+            (int)GenMath.FloorDiv(GenDate.LocalTicks(absTicks, longitude), GenDate.TicksPerQuadrum);
+
+        /// <summary>The season of quadrum <paramref name="quadrumIndex"/> at <paramref name="latitude"/>, read at
+        /// the quadrum's middle.</summary>
+        public static Season SeasonOf(int quadrumIndex, float latitude)
+        {
+            int inYear = (int)GenMath.PositiveMod(quadrumIndex, GenDate.QuadrumsPerYear);
+            float yearPct = (inYear + 0.5f) / GenDate.QuadrumsPerYear;
+            return SeasonUtility.GetSeason(yearPct, latitude);
+        }
+
+        /// <summary>The seat's latitude and longitude, or (0, 0) with no world to read them from.</summary>
+        public static (float latitude, float longitude) SeatPlace(IIncidentTarget? target)
+        {
+            if (!(target is CivilizationTarget civ)) return (0f, 0f);
+            World.World? world = Find.World;
+            if (world?.grid == null || civ.Tile < 0 || civ.Tile >= world.grid.TilesCount) return (0f, 0f);
+            (double latitude, double longitude) = world.grid.LongLatOf(civ.Tile);
+            return ((float)latitude, (float)longitude);
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref lastQuadrum, "lastQuadrum", int.MinValue);
+            Scribe_Values.Look(ref seasonStartTick, "seasonStartTick");
+            Scribe_Values.Look(ref scannedToTick, "scannedToTick");
+            Scribe_Values.Look(ref deathsAtSeasonStart, "deathsAtSeasonStart");
+            Scribe_Values.Look(ref births, "births");
+            Scribe_Values.Look(ref newcomers, "newcomers");
+            Scribe_Values.Look(ref raids, "raids");
+            List<int>? ledger = ledgerAtSeasonStart != null ? new List<int>(ledgerAtSeasonStart) : null;
+            Scribe_Collections.Look(ref ledger, "ledgerAtSeasonStart", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.LoadingVars) ledgerAtSeasonStart = ledger != null && ledger.Count == 6 ? ledger.ToArray() : null;
+            List<string>? d = discoveries;
+            Scribe_Collections.Look(ref d, "discoveries", LookMode.Value);
+            discoveries = d ?? new List<string>();
+            // What each discovery does, as two lists by index. Absent from a save made before they were kept: every
+            // discovery is then named and nothing is claimed about it.
+            List<string>? kinds = Scribe.mode == LoadSaveMode.Saving ? discoveryNotes.ConvertAll(n => n.KindKey) : null;
+            List<string>? details = Scribe.mode == LoadSaveMode.Saving ? discoveryNotes.ConvertAll(n => n.Detail) : null;
+            Scribe_Collections.Look(ref kinds, "discoveryKinds", LookMode.Value);
+            Scribe_Collections.Look(ref details, "discoveryDetails", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                discoveryNotes = new List<DiscoveryNote>(discoveries.Count);
+                for (int i = 0; i < discoveries.Count; i++)
+                {
+                    string? kind = kinds != null && i < kinds.Count ? kinds[i] : null;
+                    string? detail = details != null && i < details.Count ? details[i] : null;
+                    discoveryNotes.Add(DiscoveryNote.FromSaved(kind, detail));
+                }
+            }
+            List<string>? w = weather;
+            Scribe_Collections.Look(ref w, "weather", LookMode.Value);
+            weather = w ?? new List<string>();
+            List<string>? dw = deadlyWeather;
+            Scribe_Collections.Look(ref dw, "deadlyWeather", LookMode.Value);
+            deadlyWeather = dw ?? new List<string>();
+        }
+    }
+
+    /// <summary>One season's count, read off the town's roster count (<see cref="World.PopulationLedger"/>), or, with no
+    /// town to read, off the chronicle and the death ledger.</summary>
+    public readonly struct SeasonTally
+    {
+        public SeasonTally(int births, int deaths, int newcomers, int raids)
+            : this(births, deaths, newcomers, raids, 0, 0, 0)
+        {
+        }
+
+        public SeasonTally(int births, int deaths, int newcomers, int raids, int cameHome, int takenCaptive, int left)
+        {
+            Births = births;
+            Deaths = deaths;
+            Newcomers = newcomers;
+            Raids = raids;
+            CameHome = cameHome;
+            TakenCaptive = takenCaptive;
+            Left = left;
+        }
+
+        public int Births { get; }
+        public int Deaths { get; }
+        public int Newcomers { get; }
+        public int Raids { get; }
+
+        /// <summary>Our own people back on the roster: a captive come home.</summary>
+        public int CameHome { get; }
+
+        /// <summary>Our people carried off by another people.</summary>
+        public int TakenCaptive { get; }
+
+        /// <summary>Our people who left alive by any other way.</summary>
+        public int Left { get; }
+
+        /// <summary>Head count moved by this tally: arrivals less deaths and departures.</summary>
+        public int NetPeople => Births + Newcomers + CameHome - Deaths - TakenCaptive - Left;
+
+        public bool IsEmpty => Births == 0 && Deaths == 0 && Newcomers == 0 && Raids == 0 && CameHome == 0 && TakenCaptive == 0 && Left == 0;
+
+        /// <summary>"3 born, 1 died, 2 newcomers settled, 1 came home, 1 taken captive, 1 raid met.", or null when nothing
+        /// happened. Every way a person comes or goes is named, so the people a reckoning says it ends with can be worked
+        /// out from the one it began with (backlog 104).</summary>
+        public string? Sentence()
+        {
+            if (IsEmpty) return null;
+            var bits = new List<string>();
+            if (Births > 0) bits.Add(N(Births) + " born");
+            if (Deaths > 0) bits.Add(N(Deaths) + " died");
+            if (Newcomers > 0) bits.Add(N(Newcomers) + (Newcomers == 1 ? " newcomer settled" : " newcomers settled"));
+            if (CameHome > 0) bits.Add(N(CameHome) + " came home");
+            if (TakenCaptive > 0) bits.Add(N(TakenCaptive) + " taken captive");
+            if (Left > 0) bits.Add(N(Left) + " left");
+            if (Raids > 0) bits.Add(N(Raids) + (Raids == 1 ? " raid met" : " raids met"));
+            string s = SeasonDispatch.ListOf(bits, bits.Count);
+            return char.ToUpperInvariant(s[0]) + s.Substring(1) + ".";
+        }
+
+        private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+    }
+}

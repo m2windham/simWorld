@@ -282,7 +282,8 @@ namespace SimWorld.Tests.Health
             Assert.Equal(DeathLetterDefOf.Death, let.def);
             Assert.Contains("Sera", let.label);
             // Bullet's own shipped deathMessage, which nothing in the core read until now.
-            Assert.Equal(PawnUtility.FormatWithPawn(DamageDefOf.Bullet.deathMessage, citizen), let.text);
+            // The cause opens the letter; the eulogy (age, who they leave) follows it (Director/Eulogy.cs).
+            Assert.StartsWith(PawnUtility.FormatWithPawn(DamageDefOf.Bullet.deathMessage, citizen), let.text);
             Assert.DoesNotContain("{0}", let.text);
         }
 

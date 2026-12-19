@@ -22,7 +22,6 @@ namespace SimWorld.Tests.Director
     public class RaidSeasonOpeningTests : ContentTestBase
     {
         private const int Day = GenDate.TicksPerDay;
-        private const string WinterLetter = "Winter closes the roads";
 
         public RaidSeasonOpeningTests(CoreContentFixture content) : base(content)
         {
@@ -44,7 +43,8 @@ namespace SimWorld.Tests.Director
             return target;
         }
 
-        private static int WinterLetters() => Find.LetterStack.LettersListForReading.Count(l => l.label == WinterLetter);
+        /// <summary>The closing letter, whatever closes the roads at this seat (snow, rains, the hard months).</summary>
+        private static int WinterLetters() => Find.LetterStack.LettersListForReading.Count(l => RaidingSeason.LullLetterLabels.Contains(l.label));
 
         /// <summary>The first tick, stepping by a twelfth of a day through two years, at which
         /// <paramref name="pick"/> holds.</summary>

@@ -64,6 +64,24 @@ namespace SimWorld.Director
             queued.Add(new QueuedIncident(firingIncident, fireTick));
         }
 
+        /// <summary>
+        /// Whether a raid already aimed at the town is waiting to land: a reprisal promised on a refusal
+        /// (<see cref="Quests.QuestPart_Tribute"/>), or a war party seen on the road (<see cref="RaidForewarning"/>).
+        /// While one is, the storyteller's own raids wait behind it, as they do for a war party on the road: on
+        /// handsoff-99 day 553 the storyteller mustered a second Grey Keep band the day before the reprisal it had
+        /// just been refused landed, and the two fell on the town together. A people answering an insult sends one
+        /// war party, not two.
+        /// </summary>
+        public bool AnyRaidQueued()
+        {
+            for (int i = 0; i < queued.Count; i++)
+            {
+                IncidentDef? def = queued[i].def;
+                if (def?.workerClass != null && typeof(IncidentWorker_RaidEnemy).IsAssignableFrom(def.workerClass)) return true;
+            }
+            return false;
+        }
+
         /// <summary>Fires every entry whose <see cref="QueuedIncident.fireTick"/> has arrived, through <see cref="Storyteller.TryFire"/>.</summary>
         public void IncidentQueueTick()
         {

@@ -92,26 +92,118 @@ namespace SimWorld.Tests.Quests
         }
 
         [Fact]
-        public void A_town_without_silver_pays_in_goods_a_like_share_of_each()
+        public void A_town_without_silver_pays_in_goods_close_to_the_sum_and_its_food_last()
         {
             Settlement seat = Seat();
-            seat.AddStore(Def("RawRice"), 400);
+            seat.AddStore(Def("RawRice"), 2000);
             seat.AddStore(Def("Cloth"), 100);
-            float before = TributeBurden.PayableValue(seat);
-            int owed = (int)(before * 0.2f);
+            float clothValue = 100 * Value("Cloth");
+            int owed = (int)(clothValue * 0.6f);
 
             TributeHandOver paid = TributeBurden.TryHandOver(seat, owed);
 
             Assert.Equal(0, paid.Silver);
             Assert.True(paid.Total >= owed, "the collector is never short");
-            Assert.True(paid.Total <= owed + Value("Cloth") + Value("RawRice"), "and takes at most one unit over of each");
-            int rice = 400 - seat.StoreCountOf(Def("RawRice"));
+            Assert.True(paid.Total - owed < Value("Cloth"), "and is handed no more than one unit over");
+            int rice = 2000 - seat.StoreCountOf(Def("RawRice"));
             int cloth = 100 - seat.StoreCountOf(Def("Cloth"));
-            Assert.True(rice > 0 && cloth > 0, "a like share of each good, not one good emptied");
-            float riceShare = rice / 400f, clothShare = cloth / 100f;
-            Assert.InRange(riceShare - clothShare, -0.05f, 0.05f);
-            Assert.Contains("rice", paid.Description, System.StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(before - paid.GoodsValue, TributeBurden.PayableValue(seat), 0);
+            Assert.True(cloth > 0);
+            Assert.True(rice * Value("RawRice") < Value("Cloth"), "the town's food goes only to make up a sliver while it has cloth");
+
+            // Asked more than the cloth is worth, the rice makes up the rest.
+            Settlement second = Seat();
+            second.AddStore(Def("RawRice"), 2000);
+            second.AddStore(Def("Cloth"), 100);
+            TributeHandOver more = TributeBurden.TryHandOver(second, (int)(clothValue + 50));
+            Assert.Equal(0, second.StoreCountOf(Def("Cloth")));
+            Assert.True(second.StoreCountOf(Def("RawRice")) < 2000);
+            Assert.Contains("rice", more.Description, System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void A_small_sum_is_made_up_in_small_goods_not_a_dear_one()
+        {
+            Settlement seat = Seat();
+            seat.AddStore(Def("MeleeWeapon_Knife"), 3);
+            seat.AddStore(Def("Cloth"), 100);
+            int owed = (int)(Value("Cloth") * 4); // a few lengths of cloth, a fifth of a knife
+
+            TributeHandOver paid = TributeBurden.TryHandOver(seat, owed);
+
+            Assert.Equal(3, seat.StoreCountOf(Def("MeleeWeapon_Knife")));
+            Assert.Equal(owed, paid.Total);
+            Assert.False(paid.OverpaidForWantOfSmaller);
+            Assert.DoesNotContain("knife", paid.Description);
+        }
+
+        [Fact]
+        public void When_only_a_dear_good_covers_the_sum_it_goes_and_the_words_say_so()
+        {
+            Settlement seat = Seat();
+            seat.AddStore(Def("MeleeWeapon_Knife"), 2);
+            int knife = (int)Value("MeleeWeapon_Knife");
+            int owed = knife / 5; // a 6-silver tribute against a 30-silver knife (chaotic seed 99, day 362)
+
+            string preview = TributeBurden.PreviewText(seat, owed);
+            TributeHandOver paid = TributeBurden.TryHandOver(seat, owed);
+
+            Assert.Equal(1, seat.StoreCountOf(Def("MeleeWeapon_Knife")));
+            Assert.Equal(knife, paid.Total);
+            Assert.True(paid.OverpaidForWantOfSmaller);
+            Assert.Contains("1 knife", preview);
+            Assert.Contains("nothing smaller is in store", preview);
+            string receipt = TributeBurden.ReceiptText(paid.Description, owed, paid.Total);
+            Assert.Contains("against the " + owed + " asked", receipt);
+            Assert.Contains("nothing smaller was in store", receipt);
+            Assert.Equal(paid.Description, TributeBurden.ReceiptText(paid.Description, paid.Total, paid.Total));
+        }
+
+        [Fact]
+        public void One_dear_good_is_handed_over_rather_than_several_that_overshoot_further()
+        {
+            Settlement seat = Seat();
+            seat.AddStore(Def("MeleeWeapon_Club"), 3);
+            seat.AddStore(Def("Bow_Short"), 1);
+            int club = (int)Value("MeleeWeapon_Club");
+            int bow = (int)Value("Bow_Short");
+            int owed = bow - 2; // two clubs fall short, three run well past the bow
+            Assert.True(2 * club < owed && 3 * club > bow, "the case this pins: the bow alone comes closest");
+
+            TributeHandOver paid = TributeBurden.TryHandOver(seat, owed);
+
+            Assert.Equal(bow, paid.Total);
+            Assert.Equal(0, seat.StoreCountOf(Def("Bow_Short")));
+            Assert.Equal(3, seat.StoreCountOf(Def("MeleeWeapon_Club")));
+        }
+
+        [Fact]
+        public void The_plan_is_what_is_handed_over_and_agrees_on_what_can_be_paid()
+        {
+            Settlement Stocked()
+            {
+                Settlement s = Seat();
+                s.AddStore(Silver, 12);
+                s.AddStore(Def("RawRice"), 300);
+                s.AddStore(Def("Cloth"), 40);
+                s.AddStore(Def("MeleeWeapon_Knife"), 2);
+                return s;
+            }
+            int all = (int)TributeBurden.PayableValue(Stocked());
+            foreach (int value in new[] { 1, 6, 13, 40, 77, all - 1, all, all + 1 })
+            {
+                Settlement seat = Stocked();
+                TributeHandOver plan = TributeBurden.Plan(seat, value);
+                Assert.Equal(TributeBurden.PayableValue(seat) >= value, plan.Covered);
+                Assert.Equal(all, (int)TributeBurden.PayableValue(seat)); // planning takes nothing
+
+                TributeHandOver paid = TributeBurden.TryHandOver(seat, value);
+                Assert.Equal(plan.Covered, paid.Total > 0);
+                Assert.Equal(plan.Description, paid.Description);
+                Assert.Equal(plan.Total, paid.Total);
+                if (!plan.Covered) continue;
+                Assert.Equal(12 - plan.Silver, seat.StoreCountOf(Silver));
+                foreach (var g in plan.Goods) Assert.Equal(Stocked().StoreCountOf(g.Key) - g.Value, seat.StoreCountOf(g.Key));
+            }
         }
 
         [Fact]

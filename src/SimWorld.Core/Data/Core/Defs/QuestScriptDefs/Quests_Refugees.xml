@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Refugees at the gate (lane L6, decisions change 2). A family or two driven from their homes asks to be
+    taken in. Accepting puts them on the roster through the wanderer's and migrant's own path
+    (QuestPart_Refugees): more hands in time, more mouths at once. Refusing, or never answering, does nothing
+    but write a line in the chronicle, so a player who leaves the letter unread loses nothing they had.
+
+    Real-life analogue: the Huguenots after 1685, the Palatines outside London in 1709, the Irish famine
+    refugees of 1847. Towns weighed hands against bread and answered both ways.
+
+    The offer's Asks, Reward, Risk and If-you-refuse lines are read off the town's stores when it is shown
+    (RefugeeTerms), not written here.
+  -->
+  <QuestScriptDef>
+    <defName>Quest_Refugees</defName>
+    <label>refugees at the gate</label>
+    <description>Refugees driven from their homes stand at the gate and ask to be taken in.</description>
+    <nameTemplate>Refugees at the gate</nameTemplate>
+    <rootSelectionWeight>0.6</rootSelectionWeight>
+    <rootMinPoints>0</rootMinPoints>
+    <rootMaxPoints>99999</rootMaxPoints>
+    <minRefireDays>20</minRefireDays>
+    <expireDaysRange>1~2</expireDaysRange>
+    <autoAccept>false</autoAccept>
+    <root Class="SimWorld.Quests.QuestNode_Sequence">
+      <nodes>
+        <li Class="SimWorld.Quests.QuestNode_Refugees">
+          <countRange>2~4</countRange>
+        </li>
+        <li Class="SimWorld.Quests.QuestNode_End">
+          <outcome>Success</outcome>
+        </li>
+      </nodes>
+    </root>
+  </QuestScriptDef>
+
+</Defs>

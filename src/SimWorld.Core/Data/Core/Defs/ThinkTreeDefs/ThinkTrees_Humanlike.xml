@@ -130,6 +130,16 @@
           <emergency>true</emergency>
         </li>
 
+        <!--
+          Feeding a hungry baby, or one of our own too weak to stand (SimWorld.AI.JobGiver_FeedTheHelpless;
+          backlog 98 and 106). A standing behaviour, not a work type: a parent feeds their baby before their own
+          meal, and in any village a child who cannot feed itself is fed by whoever is near. Below emergency work
+          (a fire or a bleeding wound comes first) and the feeder's own starvation; above the feeder's own
+          hunger, sleep, recreation, the edict tier and routine work, which is where it used to wait behind every
+          edict in force while the babies starved.
+        -->
+        <li Class="SimWorld.AI.JobGiver_FeedTheHelpless" />
+
         <li Class="SimWorld.AI.ThinkNode_ConditionalHungry">
           <subNodes>
             <li Class="SimWorld.AI.JobGiver_GetFood" />
@@ -141,6 +151,14 @@
             <li Class="SimWorld.AI.JobGiver_GetRest" />
           </subNodes>
         </li>
+
+        <!--
+          Heat that would harm a working body: stop and sit it out in the coolest shade within reach
+          (JobGiver_SeekShade, backlog 107). SimWorld's own; RimWorld acts on heat only at the serious stage,
+          above. Below hunger and sleep, because people in a heat wave still eat and sleep; above every edict
+          and all routine work, because no order sends a sensible person to haul at noon in a heat wave.
+        -->
+        <li Class="SimWorld.AI.JobGiver_SeekShade" />
 
         <!--
           Recreation, and the tier this tree simply did not have. Need_Joy, its per-kind tolerance model and

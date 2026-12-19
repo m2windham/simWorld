@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Paying a close neighbour for the harm the land quarrels have done, before they become a feud
+    (Factions.BorderFriction's last warning, QuestPart_BorderCompensation). Never drawn by the storyteller's quest
+    offers (weight 0, and its node will not run without a neighbour on the slate): it follows the warning itself.
+    Paying hands silver or goods over from the stores as a gift to the neighbour; refusing, or letting the offer lapse,
+    hands nothing over and the quarrels go on.
+
+    Real-life analogues: the wergild of Germanic law, the éraic of Irish Brehon law, the bills paid at the Days of
+    Truce on the Anglo-Scottish border.
+  -->
+  <QuestScriptDef>
+    <defName>Quest_BorderCompensation</defName>
+    <label>feud brewing</label>
+    <description>A close neighbour's quarrels with your people are near a feud, and they would take a price for the harm done.</description>
+    <nameTemplate>Feud brewing</nameTemplate>
+    <rootSelectionWeight>0</rootSelectionWeight>
+    <rootMinPoints>0</rootMinPoints>
+    <rootMaxPoints>99999</rootMaxPoints>
+    <expireDaysRange>3~5</expireDaysRange>
+    <declinedRefireDays>0</declinedRefireDays>
+    <autoAccept>false</autoAccept>
+    <root Class="SimWorld.Quests.QuestNode_BorderCompensation" />
+  </QuestScriptDef>
+
+</Defs>

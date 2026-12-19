@@ -164,11 +164,12 @@ namespace SimWorld.Quests
             int goodwill = ApplyGoodwill(paid ? goodwillOnPayment : goodwillOnRefusal,
                 paid ? PaidReason : RefusedReason);
             int raidTick = paid ? -1 : QueueReprisalRaid();
-            if (paid && demanded > 0) BuyTruce();
+            bool settled = paid && demanded > 0 && BuyTruce();
 
             Outcome = new TributeOutcome(paid, demanded, handedOver, held, goodwill, treasury?.name ?? "", raidTick, declined: false,
                 handedOverText: handedText);
             RecordChronicle(Outcome.Value);
+            if (paid && demanded > 0) SendReceipt(Outcome.Value, settled);
             if (raidTick >= 0) WarnOfRaid();
 
             string outSignal = paid ? outSignalPaid : outSignalRefused;
@@ -289,21 +290,36 @@ namespace SimWorld.Quests
         /// (<see cref="Faction.TrySettleDown"/>). Before this a payment bought only the absence of the reprisal, and a
         /// reaver band paid in full was back two weeks later on the storyteller's schedule.
         /// </summary>
-        private void BuyTruce()
+        private bool BuyTruce()
         {
             Faction? other = DemandingFaction();
             Faction? player = Find.FactionManager.OfPlayer;
-            if (other == null || player == null) return;
+            if (other == null || player == null) return false;
             other.GrantTruce(player, TruceTicks);
-            if (!other.TrySettleDown(player)) return;
+            if (!other.TrySettleDown(player)) return false;
 
             Find.Storyteller.RecordChronicle("Raiders settled: " + other.name + " took their tribute as their due and settled on their land as neighbours.");
+            return true;
+        }
+
+        /// <summary>
+        /// The receipt for a paid demand, one letter (lane L6, feedback E): what left whose stores, when the truce
+        /// ends, and how far a raiding band is on the road to settling, or that this payment settled it. It replaces
+        /// both the script's "The tribute was handed over. The threat passes." and the separate settling letter: a
+        /// paymaster's receipt names the sum and the terms, and the news that the band has settled is the news of this
+        /// payment, not a second event.
+        /// </summary>
+        private void SendReceipt(TributeOutcome outcome, bool settled)
+        {
+            Faction? other = DemandingFaction() ?? DemanderInWorld(factionDefName);
+            Faction? player = Find.FactionManager.OfPlayer;
+            if (other == null) return;
+            int until = player != null ? other.TruceUntilWith(player) : -1;
             Find.LetterStack.ReceiveLetter(new StandardLetter
             {
-                def = LetterDefOf.PositiveEvent,
-                label = "Raiders settle down",
-                text = other.name + " have been paid often enough that raiding no longer pays them better than staying put. "
-                       + "They have settled on their land as wary neighbours: no longer at war with you, and open to gifts and treaties.",
+                def = settled ? LetterDefOf.PositiveEvent : LetterDefOf.NeutralEvent,
+                label = settled ? "Raiders settle down" : "Tribute paid",
+                text = TributeOfferTerms.PaidText(other, outcome, until, settled),
             });
         }
 

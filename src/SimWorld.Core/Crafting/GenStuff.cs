@@ -14,7 +14,8 @@ namespace SimWorld.Crafting
         /// <para/>
         /// <b>Trimmed:</b> RimWorld checks melee weapons against steel/plasteel and apparel against
         /// cloth/leather before this chain, and tries plasteel and plain leather in it; this port has no
-        /// plasteel or plain-leather stuff, and nothing here asks for a weapon's or garment's default.
+        /// plasteel, its plain leather is reached only by the load-order fallback (a bed is the one building that takes
+        /// it, <see cref="Building.HideBedding"/>), and nothing here asks for a weapon's or garment's default.
         /// From memory of RimWorld's source, not a copy of it.
         /// </summary>
         public static ThingDef? DefaultStuffFor(ThingDef def)
@@ -37,8 +38,10 @@ namespace SimWorld.Crafting
         /// The stuff a settlement's planner builds <paramref name="def"/> from on <paramref name="map"/>: its
         /// <see cref="DefaultStuffFor"/> when a whole one's worth of that lies on the map, else the first other
         /// stuff it can be made of that does (the default chain's order, then load order), else the default
-        /// anyway, so a settlement short of everything still asks for wood and goes to chop it. Null when the
-        /// def is not made from stuff.
+        /// anyway, so a settlement short of everything still asks for wood and goes to chop it, unless it is a work
+        /// bench or has a makeshift stuff and no wood can come, when it is laid in what the town can get
+        /// (<see cref="ObtainableStuff"/>, <see cref="MakeshiftStuff"/>). A makeshift stuff is taken only then.
+        /// Null when the def is not made from stuff.
         /// <para/>
         /// Not a RimWorld method: RimWorld's player picks the stuff in the architect menu, which offers only
         /// stuffs the map holds some of. A settlement here places its own blueprints, so it needs the same
@@ -53,16 +56,20 @@ namespace SimWorld.Crafting
             if (HasOnMap(map, def, fallback)) return fallback;
 
             ThingDef[] chain = { StuffDefOf.WoodLog, StuffDefOf.Steel, StuffDefOf.BlocksGranite, StuffDefOf.Cloth };
+            // A makeshift stuff (a door's hide flap) is never taken while anything better can be: only below, when
+            // no wood can come (backlog 113, MakeshiftStuff).
             foreach (ThingDef stuff in chain)
             {
-                if (CanMake(stuff, def) && HasOnMap(map, def, stuff)) return stuff;
+                if (CanMake(stuff, def) && !MakeshiftStuff.IsMakeshift(stuff, def) && HasOnMap(map, def, stuff)) return stuff;
             }
             IReadOnlyList<ThingDef> all = DefDatabase<ThingDef>.AllDefsListForReading;
             for (int i = 0; i < all.Count; i++)
             {
-                if (CanMake(all[i], def) && HasOnMap(map, def, all[i])) return all[i];
+                if (CanMake(all[i], def) && !MakeshiftStuff.IsMakeshift(all[i], def) && HasOnMap(map, def, all[i])) return all[i];
             }
-            return fallback;
+            // A bench on a map with no wood to come is laid in what the town can get instead (backlog 125), and a
+            // door hung in the hides or mats the town holds (backlog 113).
+            return ObtainableStuff.InsteadOf(map, def, fallback) ?? fallback;
         }
 
         /// <summary>

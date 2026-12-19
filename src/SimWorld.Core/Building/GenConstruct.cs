@@ -174,20 +174,29 @@ namespace SimWorld.Building
         /// decompile here) does this with <c>BuildableDef.replaceTags</c> and a <c>GenConstruct</c> check that the
         /// placed def and the standing one share a tag. This port reads the family off what it already knows
         /// about a wall (<see cref="StoneWallMaterials.IsWall"/>, and the earth bank, impassable and full) rather
-        /// than adding a content field. Doors are left out on purpose: a door's frame is impassable here, so
-        /// replacing a house's door would shut its household out until the new one was finished.
+        /// than adding a content field.
+        /// <para/><b>A door over a door</b> (hide doors lane). Doors were left out while a door's frame was thought to
+        /// block the doorway; <c>Frame_Door</c> is standable, and a replacement's frame never takes the edifice slot
+        /// from the building it replaces (<see cref="Frame.SpawnSetup"/>), so the old door keeps the doorway walkable
+        /// and the room shut until the new one is hung in the same moment (<see cref="Frame.CompleteConstruction"/>).
+        /// A hide flap is rebuilt as a plank door this way (<see cref="Crafting.MaterialLadder.ReplaceMakeshiftDoors"/>).
         /// </summary>
         public static string? ReplaceTag(ThingDef def)
         {
             if (def == null || def.category != ThingCategory.Building || def.mineable) return null;
             if (def.size.x != 1 || def.size.z != 1) return null;
             if (StoneWallMaterials.IsWall(def)) return "Wall";
+            if (def.thingClass != null && typeof(Door).IsAssignableFrom(def.thingClass)) return "Door";
             if (def.earthBanked && def.passability == Traversability.Impassable && def.Fillage == FillCategory.Full) return "Wall";
             // Renewal lane 2: a store is replaced by the era's store, and a workbench by itself in a better stuff.
             if (StorageForms.IsStorage(def)) return "Storage";
+            // Works lane: a pump is fitted over the town's well.
+            if (WellWorks.IsWaterSource(def)) return "Water";
             if (StructureRenewal.IsBench(def)) return "Bench:" + def.defName;
             // Comfort lane: a household's furnishings are replaced by the next age's (HouseFurnishing).
             if (HouseFurnishing.IsFurnishing(def)) return "Furnishing";
+            // Heat lane: an open hearth is replaced by an iron stove (HearthToStove).
+            if (HomeHeat.IsHearth(def)) return "Hearth";
             return null;
         }
 

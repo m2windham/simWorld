@@ -39,6 +39,10 @@ namespace SimWorld.Building
 
         public float workDone;
 
+        /// <summary>The player named this frame's stuff (<see cref="Blueprint.stuffChosenByPlayer"/>); handed on to the
+        /// finished building.</summary>
+        public bool stuffChosenByPlayer;
+
         private readonly Dictionary<ThingDef, int> resourceContainer = new Dictionary<ThingDef, int>();
 
         /// <summary>Total work-units this Frame's construction needs (RimWorld: <c>Frame.WorkToBuild</c>).</summary>
@@ -134,6 +138,7 @@ namespace SimWorld.Building
             // blueprint's, which has its placer's. Nothing here gives a blueprint a faction, so the builder's
             // stands in: only a citizen ever completes a frame.
             building.SetFaction(worker.Faction);
+            if (building is Building finished) finished.stuffChosenByPlayer = stuffChosenByPlayer;
             GenSpawn.Spawn(building, pos, map, rot);
             if (bills != null && building is ThingWithComps withComps && withComps.GetComp<CompBillGiver>() is CompBillGiver newBills)
             {
@@ -192,6 +197,7 @@ namespace SimWorld.Building
             {
                 var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
                 blueprint.stuffToUse = stuff;
+                blueprint.stuffChosenByPlayer = stuffChosenByPlayer;
                 GenSpawn.Spawn(blueprint, pos, map, rot);
             }
 
@@ -230,6 +236,7 @@ namespace SimWorld.Building
         {
             base.ExposeData();
             Scribe_Values.Look(ref workDone, "workDone");
+            Scribe_Values.Look(ref stuffChosenByPlayer, "stuffChosenByPlayer", false);
 
             Dictionary<ThingDef, int>? dict = Scribe.mode == LoadSaveMode.Saving ? resourceContainer : null;
             Scribe_Collections.Look(ref dict, "resourceContainer", LookMode.Def, LookMode.Value);

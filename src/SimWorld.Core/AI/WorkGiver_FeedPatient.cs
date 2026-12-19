@@ -67,25 +67,32 @@ namespace SimWorld.AI
         /// would weigh it, with the feeder's walk as the distance. This was the nearest item outright, the same
         /// trim <see cref="WorkGiver_Warden_Feed"/> still makes, so the bedridden were brought raw meat from the
         /// pile beside the bed while a cooked meal sat in the kitchen (backlog item 45). A carer bringing food
-        /// to the sick brings a proper meal when there is one.</summary>
-        private static Thing? FindFoodFor(Pawn pawn, Pawn? patient = null)
+        /// to the sick brings a proper meal when there is one. Food whose one unit the patient's stomach can hold
+        /// comes first (<see cref="FeedingPortion.FitsTheMouth"/>): a baby is given a baby's portion from the grain
+        /// store, not a whole meal it can take a fifteenth of (heatfix lane).</summary>
+        internal static Thing? FindFoodFor(Pawn pawn, Pawn? patient = null)
         {
             Map.Map? map = pawn.Map;
             if (map == null) return null;
             Pawn eater = patient ?? pawn;
             Thing? best = null;
             float bestScore = float.MinValue;
+            bool bestFits = false;
             IReadOnlyList<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
             for (int i = 0; i < items.Count; i++)
             {
                 Thing t = items[i];
                 if (!t.def.IsNutritionGivingIngestible) continue;
+                bool fits = FeedingPortion.FitsTheMouth(eater, t.def);
+                if (bestFits && !fits) continue;
                 if (!map.reservationManager.CanReserve(pawn, t)) continue;
                 float score = IngestThoughtUtility.FoodOptimality(eater, t, (t.Position - pawn.Position).LengthHorizontal);
-                if (score <= bestScore) continue;
+                // Within a tier the better food wins; a portion that fits beats one that does not, whatever its score.
+                if (fits == bestFits && score <= bestScore) continue;
                 if (!Reachability.CanReach(pawn, t, PathEndMode.Touch)) continue;
                 best = t;
                 bestScore = score;
+                bestFits = fits;
             }
             return best;
         }

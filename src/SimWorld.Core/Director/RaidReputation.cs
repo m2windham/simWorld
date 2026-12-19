@@ -74,9 +74,15 @@ namespace SimWorld.Director
         public static float QuietDays(int remembered) =>
             DeterredDays(remembered) * Find.God.EraPaths.RaidDeterrenceFactor;
 
-        /// <summary>A raid was beaten off at <paramref name="now"/> by <paramref name="from"/>'s band.</summary>
-        public void Notify_RaidRepulsed(int now, string? from)
+        /// <summary>
+        /// A raid was beaten off at <paramref name="now"/> by <paramref name="from"/>'s band. When the word spreads, the
+        /// sentence saying so is returned, and sent as its own letter only when <paramref name="sendLetter"/> holds: a
+        /// raid with an account (<see cref="RaidAccounts"/>) or an unwatched raid's own letter carries it instead (lane
+        /// L3, boredom C5), as a garrison put its standing in the one report of the action. Null when no word spreads.
+        /// </summary>
+        public string? Notify_RaidRepulsed(int now, string? from, bool sendLetter = true)
         {
+            string? told = null;
             repulseTicks.RemoveAll(t => now - t > MemoryTicks);
             repulseTicks.Add(now);
             repulsesEver++;
@@ -85,10 +91,11 @@ namespace SimWorld.Director
             if (until > deterredUntilTick) deterredUntilTick = until;
             if (remembered >= RenownedAt && (remembered > lastAnnounced || lastAnnouncedTick < 0 || now - lastAnnouncedTick > MemoryTicks))
             {
-                Announce(remembered, from);
+                told = Announce(remembered, from, sendLetter);
                 lastAnnounced = remembered;
                 lastAnnouncedTick = now;
             }
+            return told;
         }
 
         /// <summary>
@@ -101,14 +108,15 @@ namespace SimWorld.Director
         private int lastAnnounced;
         private int lastAnnouncedTick = -1;
 
-        private static void Announce(int remembered, string? from)
+        private static string Announce(int remembered, string? from, bool sendLetter)
         {
             string band = string.IsNullOrEmpty(from) ? "The band" : "The band from " + from;
             string days = QuietDays(remembered).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
             string text = band + " went home beaten, the " + Ordinal(remembered) + " in the past year, and they will tell everyone "
                 + "why. Raiders look for easier taking: for about " + days + " days nobody will try us.";
             Find.Storyteller?.RecordChronicle("Renown: " + remembered + " raids beaten off in the past year; raiders keep away.");
-            Find.LetterStack?.ReceiveLetter("Word of the defence spreads", text, LetterDefOf.PositiveEvent);
+            if (sendLetter) Find.LetterStack?.ReceiveLetter("Word of the defence spreads", text, LetterDefOf.PositiveEvent);
+            return text;
         }
 
         private static string Ordinal(int n)

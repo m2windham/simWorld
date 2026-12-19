@@ -50,14 +50,22 @@ namespace SimWorld.MapGen
 
         /// <summary>Open, unroofed, fertile-enough ground holding nothing at all. A tree does not share its
         /// cell: it is pass-through-only, so an item or a building under one would be unreachable.</summary>
-        public static bool CanGrowTreeAt(Map.Map map, IntVec3 c)
+        public static bool CanGrowTreeAt(Map.Map map, IntVec3 c) =>
+            IsOpenForTreeAt(map, c) && GroundTakesTree(map.terrainGrid.TerrainAt(c));
+
+        /// <summary>The half of <see cref="CanGrowTreeAt"/> that changes as the town lives on the ground: no roof, no
+        /// building, nothing lying or standing there.</summary>
+        public static bool IsOpenForTreeAt(Map.Map map, IntVec3 c)
         {
             if (map.roofGrid.Roofed(c)) return false;
             if (map.edificeGrid[c] != null) return false;
-            if (map.thingGrid.ThingsListAt(c).Count > 0) return false;
-            TerrainDef terrain = map.terrainGrid.TerrainAt(c);
-            return !terrain.IsWater && terrain.passability != Traversability.Impassable && terrain.fertility >= MinFertility;
+            return map.thingGrid.ThingsListAt(c).Count == 0;
         }
+
+        /// <summary>The half of <see cref="CanGrowTreeAt"/> the ground decides alone: dry, passable and fertile enough.
+        /// It changes only when the terrain does.</summary>
+        public static bool GroundTakesTree(TerrainDef terrain) =>
+            !terrain.IsWater && terrain.passability != Traversability.Impassable && terrain.fertility >= MinFertility;
     }
 
     /// <summary>
@@ -87,7 +95,10 @@ namespace SimWorld.MapGen
             if (count <= 0) return;
 
             RandomStream rand = SeededStream(ctx);
-            ThingDef tree = Building.TreeDefOf.Plant_TreePoplar;
+            // Which species each tree is comes off a stream of its own (Building.TreeSpecies: by biome, bank and
+            // stand), so the cells drawn below are the very cells this step drew when it grew only poplars.
+            var speciesRand = new RandomStream(GenText.StableStringHash(ctx.seedString + "_" + def.defName + "_species"));
+            World.BiomeDef? biome = ctx.tile?.biome;
 
             // Random cells until the map holds its target, with a bounded number of misses. Unlike
             // GenStep_Scatterers' one draw per item, a miss is retried: WildPlantSpawner regrows toward this
@@ -104,6 +115,7 @@ namespace SimWorld.MapGen
 
                 var c = new IntVec3(x, 0, z);
                 if (!TreeTuning.CanGrowTreeAt(map, c)) continue;
+                ThingDef tree = Building.TreeSpecies.PickWild(map, biome, c, speciesRand.Value);
                 GenSpawn.Spawn(ThingMaker.MakeThing(tree), c, map);
                 placed++;
             }

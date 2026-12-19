@@ -117,6 +117,9 @@ namespace SimWorld.Bench
                 case "mapdump":
                     MapDumpSuite.Run(opt);
                     break;
+                case "founding":
+                    FoundingSuite.Run(opt);
+                    break;
                 case "all":
                     RunAll(opt);
                     break;
@@ -231,6 +234,14 @@ namespace SimWorld.Bench
                     case "--frost-at":
                         opt.FrostAt = ParseDouble(Next(args, ref i), "--frost-at");
                         break;
+                    case "--temperature":
+                        {
+                            string v = Next(args, ref i);
+                            if (!Enum.TryParse(v, ignoreCase: false, out SimWorld.World.OverallTemperature t) || !Enum.IsDefined(t))
+                                throw new ArgumentException("--temperature takes " + string.Join(", ", Enum.GetNames<SimWorld.World.OverallTemperature>()) + ", not " + v);
+                            opt.Temperature = t;
+                        }
+                        break;
                     case "--edicts":
                         {
                             string v = Next(args, ref i);
@@ -247,6 +258,9 @@ namespace SimWorld.Bench
                             else throw new ArgumentException("--tribute takes pay or ignore, not " + v);
                         }
                         break;
+                    case "--profile":
+                        opt.Profile = ParseBool(Next(args, ref i), "--profile");
+                        break;
                     case "--death-detail":
                         opt.DeathDetail = ParseBool(Next(args, ref i), "--death-detail");
                         break;
@@ -258,6 +272,9 @@ namespace SimWorld.Bench
                         break;
                     case "--out":
                         opt.OutDir = Next(args, ref i);
+                        break;
+                    case "--seeds":
+                        opt.Seeds = ParseIntList(Next(args, ref i), "--seeds");
                         break;
                     case "--subdivisions":
                         opt.Subdivisions = ParseIntList(Next(args, ref i), "--subdivisions");
@@ -366,7 +383,7 @@ USAGE
   dotnet run -c Release --project tools/bench/SimWorld.Bench -- [options]
 
 OPTIONS
-  --suite <name>          tick (default) | scaling | attribution | hediffs | alloc | worldgen | saveload | pathing | interrupts | phasing | targets | mapview | probe | tension | storyteller | layout | band | mining | tickcost | mapdump | all
+  --suite <name>          tick (default) | scaling | attribution | hediffs | alloc | worldgen | saveload | pathing | interrupts | phasing | targets | mapview | probe | tension | storyteller | layout | band | mining | tickcost | mapdump | founding | all
   --pawns <N>             pawn count (default 1000). Used by: tick, attribution, hediffs, alloc, saveload.
   --days <N>              in-game days to tick (default 1). Used by: tick, scaling, attribution, hediffs, alloc, probe, tension, storyteller.
                           For --suite tension the span is read in years: 60 days to the year, which is also
@@ -377,6 +394,7 @@ OPTIONS
   --guard-seconds <secs>  abort a configuration if a single trial exceeds this (default 120).
   --ns <csv>              N sweep for --suite scaling (default 100,250,500,1000,2500,5000,10000).
   --subdivisions <csv>    subdivision sweep for --suite worldgen (default 3,4,5,6).
+  --seeds <csv>           seeds for --suite founding (default 1 to 40).
   --pathing-ns <csv>      N sweep for --suite pathing (default 100,400,1000).
   --constant-tree-ticks <N>  ticks per trial for --suite interrupts (default 6000).
   --phasing-cycles <N>    600-tick cycles per trial for --suite phasing (default 10).
@@ -405,6 +423,9 @@ OPTIONS
                           one change every 5 days); none (default) issues none.
   --tribute <pay|ignore>  for --suite arc: pay lets a stand-in player accept every tribute demand; ignore
                           (default) answers none, so each lapses and brings its reprisal.
+  --temperature <name>    for --suite arc and playstyle: the world's overall temperature (VeryCold, Cold,
+                          LittleBitColder, Normal (default), LittleBitWarmer, Hot, VeryHot); Cold founds the
+                          seat on land with a winter.
   --layout-seed <s>       for --suite layout and band: new-game seed string (default simworld-host, the Unity host's).
   --layout-ticks <N>      for --suite layout and mining: ticks to run before reporting (default 60000).
   --layout-every <N>      for --suite layout: also print a brief line every N ticks (default 0, never).
@@ -470,6 +491,9 @@ SUITES
   mapdump       A picture, not a measurement: one seeded game (--seed, --solo, --band), the settlement's
                 MapViewSnapshot written as JSON on each of --capture-days into --out. tools/maprender draws
                 the files with the host's models. Not in `all`.
+  founding      Where the founding band settles over --seeds (default 1-40), founded as --suite arc does
+                (--temperature, --solo) and not ticked: latitude, biome, coldest and warmest twelfth,
+                growing days, frost, and how much good cold farmland the world offered. Not in `all`.
   all           Runs every suite in sequence (scaling first; attribution's N is derived from its result).
 
 EXAMPLES

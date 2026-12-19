@@ -27,6 +27,14 @@ namespace SimWorld.Map
 
         public TerrainDef TerrainAt(IntVec3 c) => topGrid[map.cellIndices.CellToIndex(c)];
 
+        /// <summary>The ground of the cell at <paramref name="index"/> (<see cref="CellIndices.CellToIndex"/>), for a walk
+        /// of the whole map in index order.</summary>
+        public TerrainDef TerrainAt(int index) => topGrid[index];
+
+        /// <summary>Changes whenever any cell's top layer does, so a reading made from the ground alone (which cells are
+        /// fertile enough for a tree, backlog 120) can be kept until the ground changes rather than walked again.</summary>
+        public int Version { get; private set; }
+
         public TerrainDef? UnderTerrainAt(IntVec3 c) => underGrid[map.cellIndices.CellToIndex(c)];
 
         /// <summary>Sets the visible terrain; the previous top becomes the under layer.</summary>
@@ -40,6 +48,7 @@ namespace SimWorld.Map
                 underGrid[i] = old;
             }
             topGrid[i] = newTerrain;
+            Version++;
             map.pathGrid.RecalculatePerceivedPathCostAt(c);
             map.mapView.Notify_TerrainChanged();
         }
@@ -52,6 +61,7 @@ namespace SimWorld.Map
             if (under == null) return;
             topGrid[i] = under;
             underGrid[i] = null;
+            Version++;
             map.pathGrid.RecalculatePerceivedPathCostAt(c);
             map.mapView.Notify_TerrainChanged();
         }
@@ -62,6 +72,7 @@ namespace SimWorld.Map
         internal void SetTerrainDirect(IntVec3 c, TerrainDef def)
         {
             topGrid[map.cellIndices.CellToIndex(c)] = def;
+            Version++;
             map.mapView.Notify_TerrainChanged();
         }
     }

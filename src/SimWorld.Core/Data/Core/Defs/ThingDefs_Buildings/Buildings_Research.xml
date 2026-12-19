@@ -36,11 +36,17 @@
     <!-- Made from stuff, as RimWorld's SimpleResearchBench is: Metallic, Woody or Stony stuff (RECALLED from
          RimWorld's Buildings_Production.xml, not checked against the file from here). costStuffCount 10 is a
          simWorld rate; RimWorld 75 (recalled). 10 is the WoodLog this port wrote by hand before; see
-         Buildings_Production.xml for why benches keep it. -->
+         Buildings_Production.xml for why benches keep it.
+         Leathery (backlog 115): not RimWorld's. A band with no timber works things out on the ground by the fire,
+         its tools laid out on a hide, as it sleeps on hides (Building.HideBedding). On seed 99, a nearly treeless
+         steppe, the bench waited on logs that never came and the first age learned nothing at a bench for 190 days.
+         Wood stays the default; hides are taken when no wood can come (Crafting.ObtainableStuff) or when hides lie
+         on hand and logs do not, as any stuff on hand is (GenStuff.AffordableStuffFor). -->
     <stuffCategories>
       <li>Metallic</li>
       <li>Woody</li>
       <li>Stony</li>
+      <li>Leathery</li>
     </stuffCategories>
     <costStuffCount>10</costStuffCount>
   </ThingDef>

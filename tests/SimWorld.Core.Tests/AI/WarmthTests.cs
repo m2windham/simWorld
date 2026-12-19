@@ -148,6 +148,17 @@ namespace SimWorld.Tests.AI
             float comfyMin = TemperatureInjuryUtility.ComfortableTemperatureRange(baby).min;
             output.WriteLine("opened house air " + here.ToString("0.0") + ", sealed house air 8, comfyMin " + comfyMin);
             Assert.True(here + BabySafetyUtility.WarmerByAtLeast <= 8f && 8f < comfyMin, "the scene is not cold enough");
+
+            // The generated village may have raised other walled rooms with beds (a dormitory, an early hut), and how
+            // warm they still are depends on the world the seed drew. The scene is two houses, so every other room is
+            // held as cold as the opened house: the sealed house is then the one warmer place, whatever else stands.
+            foreach (Thing other in v.Map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed))
+            {
+                IntVec3 slot = other.GetSleepingSlotPos();
+                if (sealedHouse.InteriorContains(other.Position) || opened.InteriorContains(other.Position)) continue;
+                RoomGroup room = RoomOf(v, slot);
+                if (!room.UsesOutdoorTemperature) room.temperature = here;
+            }
             Assert.True(BabySafetyUtility.NeedsMovingForTemperature(baby));
             Assert.Null(BabySafetyUtility.SafeBedFor(baby, carer));
 

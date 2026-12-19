@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    A load of grain a hungry town has bought from a neighbour, on the road to it (Economy.GrainShipment,
+    backlog 122). Its own file so no shared Def file is edited.
+  -->
+
+  <WorldObjectDef>
+    <defName>GrainShipment</defName>
+    <label>grain carts</label>
+    <worldObjectClass>SimWorld.Economy.GrainShipment</worldObjectClass>
+  </WorldObjectDef>
+
+</Defs>

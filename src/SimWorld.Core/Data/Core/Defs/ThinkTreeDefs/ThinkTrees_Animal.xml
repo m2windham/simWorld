@@ -75,6 +75,8 @@
 
         <li Class="SimWorld.AI.ThinkNode_ConditionalTired">
           <subNodes>
+            <!-- A tame animal rests in its town's fold, where there is one (works lane: Building/FoldWorks.cs). -->
+            <li Class="SimWorld.Building.JobGiver_RestInFold" />
             <li Class="SimWorld.AI.JobGiver_GetRest" />
           </subNodes>
         </li>

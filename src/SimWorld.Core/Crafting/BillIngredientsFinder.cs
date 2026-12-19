@@ -41,7 +41,22 @@ namespace SimWorld.Crafting
             foreach (IngredientCount ingredient in ingredients)
             {
                 float need = ingredient.GetBaseCount();
+
+                // Unmixed, a slot is filled from one def: the first, in the caller's order, that can fill it on
+                // its own (RimWorld's no-mix search tries each available def in turn). Locking to whatever lay
+                // nearest made a parka (80 of hide, cloth or wool) fail on a 75-stack of cloth beside the bench
+                // while 150 hides lay next to it, though the settlement's own stock check
+                // (SettlementBillStock.SlotMet, "one def enough on its own") already called the bill fillable.
                 ThingDef? lockedDef = null;
+                if (!allowMixing)
+                {
+                    lockedDef = FirstDefThatFills(bill, ingredient, candidates, remaining, valueGetter, need);
+                    if (lockedDef == null)
+                    {
+                        chosen.Clear();
+                        return false;
+                    }
+                }
 
                 for (int i = 0; i < candidates.Count && need > Epsilon; i++)
                 {
@@ -73,6 +88,32 @@ namespace SimWorld.Crafting
                 }
             }
             return true;
+        }
+
+        /// <summary>The first def among <paramref name="candidates"/>, in their order, whose unclaimed stacks the
+        /// slot accepts add up to <paramref name="need"/>; null when no single def does.</summary>
+        private static ThingDef? FirstDefThatFills(Bill bill, IngredientCount ingredient, IReadOnlyList<ItemStack> candidates,
+            int[] remaining, IngredientValueGetter valueGetter, float need)
+        {
+            var tried = new HashSet<ThingDef>();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                ThingDef def = candidates[i].Def;
+                if (!tried.Add(def)) continue;
+                float valuePerUnit = valueGetter.ValuePerUnitOf(def);
+                if (valuePerUnit <= 0f) continue;
+
+                float total = 0f;
+                for (int j = i; j < candidates.Count; j++)
+                {
+                    ItemStack stack = candidates[j];
+                    if (stack.Def != def || remaining[j] <= 0) continue;
+                    if (!bill.ingredientFilter.Allows(stack) || !ingredient.filter.Allows(stack)) continue;
+                    total += remaining[j] * valuePerUnit;
+                }
+                if (total >= need - Epsilon) return def;
+            }
+            return null;
         }
     }
 }

@@ -24,6 +24,8 @@ namespace SimWorld.Quests
             string sender = QuestOfferTerms.SenderText(quest);
             if (sender.Length > 0) lines.Add("From: " + sender + ".");
             lines.Add(asked);
+            // A part that names its own terms (refugees, a search party, a ransom: IQuestOfferTermsPart) is read
+            // through QuestOfferTerms, the same reader the god view uses.
             lines.Add("Asks: " + QuestOfferTerms.AsksText(quest) + ".");
             lines.Add("Reward: " + RewardLine(quest) + ".");
             lines.Add("Risk: " + QuestOfferTerms.RiskText(quest) + ".");
@@ -43,6 +45,11 @@ namespace SimWorld.Quests
         /// accept", or "nothing".</summary>
         public static string RewardLine(Quest quest)
         {
+            // A tribute pays in a truce, not in reward parts; say what it buys (lane L6, TributeOfferTerms).
+            string truce = TributeOfferTerms.RewardText(quest);
+            if (truce.Length > 0) return truce;
+            IQuestOfferTermsPart? terms = QuestOfferTerms.Terms(quest);
+            if (terms != null) return terms.OfferRewardText;
             string reward = RewardText(quest.PromisedRewards);
             if (reward == "nothing") return reward;
             int after = QuestOfferTerms.RewardTicksAfterAcceptance(quest);

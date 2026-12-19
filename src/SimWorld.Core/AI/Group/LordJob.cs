@@ -58,6 +58,12 @@ namespace SimWorld.AI.Group
     /// (<c>SapTimeBeforeGiveUp</c>) need digging. <c>Trigger_BecameNonHostileToPlayer</c> needs faction
     /// relation changes to signal lords, and nothing does yet; a raid whose faction makes peace mid-fight
     /// still leaves when the timeout comes.
+    /// <para/>
+    /// <b>Added, and why (backlog 135).</b> assault → exit once no defender has stood against the band for
+    /// <see cref="RaidResistance.HoldTicks"/> (<see cref="RaidResistance.Broken"/>). RimWorld's raid that has put the
+    /// colony down turns to kidnapping and stealing and then leaves; with neither subgraph here it held the field
+    /// until the timeout, hunting the children and the hurt in cover while the downed bled. Real raiders took what
+    /// they could drive and went once resistance broke, so this band does the same, and the town can tend its own.
     /// </summary>
     public sealed class LordJob_AssaultColony : LordJob
     {
@@ -92,6 +98,17 @@ namespace SimWorld.AI.Group
         /// <summary>Raid deaths in the ledger when this raid began, so its own toll can be told apart.</summary>
         private int raidDeathsAtStart = -1;
 
+        /// <summary>Whether the band left because nobody stood against it any more (backlog 135,
+        /// <see cref="RaidResistance"/>), not because it gave up: its account says it was in and gone.</summary>
+        private bool tookTheField;
+
+        /// <summary>Whether the band left because nobody stood against it any more (backlog 135).</summary>
+        public bool TookTheField => tookTheField;
+
+        /// <summary>The town's people this raid has killed so far, by the raid ledger.</summary>
+        private int DefendersKilledSoFar() =>
+            raidDeathsAtStart >= 0 ? System.Math.Max(0, RaidDeathsSoFar() - raidDeathsAtStart) : 0;
+
         private static int RaidDeathsSoFar() =>
             Find.Storyteller?.deaths.AttributedTo(Director.IncidentDefOf.RaidEnemy?.defName) ?? 0;
 
@@ -101,7 +118,7 @@ namespace SimWorld.AI.Group
         /// </summary>
         internal int DefendersFallen(Lord lord)
         {
-            int dead = raidDeathsAtStart >= 0 ? System.Math.Max(0, RaidDeathsSoFar() - raidDeathsAtStart) : 0;
+            int dead = DefendersKilledSoFar();
             int wounded = 0;
             var map = lord.Map;
             if (map != null)
@@ -143,11 +160,24 @@ namespace SimWorld.AI.Group
             {
                 var giveUp = new Transition(assault, exit);
                 giveUp.AddTrigger(new Trigger_TicksPassed(Rand.Range(AssaultTimeBeforeGiveUp)));
-                giveUp.AddPreAction(new TransitionAction_Message(
+                // Chronicle only: the raid's account letter says they gave up (lane L3, RaidAccounts).
+                giveUp.AddPreAction(new TransitionAction_Chronicle(
                     "Raiders leaving",
                     TransitionAction_Message.PawnsPluralCap(assaulterFaction) + " from " + assaulterFaction.name
                     + " have given up and are leaving."));
                 graph.AddTransition(giveUp);
+
+                // Backlog 135: once nobody stands against it, the band takes what it came for and goes, in good
+                // order, instead of holding the field until the timeout while the downed bleed (RaidResistance).
+                // Added after the give-up so a save made before it still finds that trigger's count at its index.
+                var withdraw = new Transition(assault, exit);
+                withdraw.AddTrigger(new Trigger_HeldFor(l => RaidResistance.Broken(l, DefendersKilledSoFar()), RaidResistance.HoldTicks));
+                withdraw.AddPreAction(new TransitionAction_Do(() => tookTheField = true));
+                withdraw.AddPreAction(new TransitionAction_Chronicle(
+                    "Raiders leaving",
+                    TransitionAction_Message.PawnsPluralCap(assaulterFaction) + " from " + assaulterFaction.name
+                    + " have nobody left standing against them and are leaving with what they came for."));
+                graph.AddTransition(withdraw);
             }
             return graph;
         }
@@ -181,11 +211,32 @@ namespace SimWorld.AI.Group
             lord.CurLordToil is LordToil_PanicFlee
             || (lord.numPawnsEverGained > 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained);
 
-        /// <summary>The town is told what the raid drove off, once, as the last raider goes.</summary>
+        /// <summary>
+        /// As the last raider goes: the raid's account is handed how it ended (lane L3, <see cref="Director.RaidAccounts"/>),
+        /// which tells the town once, with the renown and the livestock in it. A raid with no account (posed on a map with
+        /// no settlement) tells the town as before, in letters of their own.
+        /// </summary>
         public override void Notify_LordDissolving(Lord lord)
         {
-            if (assaulterFaction != null && assaulterFaction.def.humanlikeFaction && BeatenOff(lord))
-                Find.Storyteller?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction.name);
+            Director.Storyteller? st = Find.Storyteller;
+            Director.RaidAccounts? accounts = st?.raidAftermath.Accounts;
+            bool accounted = accounts?.For(lord) != null;
+            bool beatenOff = assaulterFaction != null && assaulterFaction.def.humanlikeFaction && BeatenOff(lord);
+            string? renown = beatenOff
+                ? st?.raidReputation.Notify_RaidRepulsed(Find.TickManager.TicksGame, assaulterFaction!.name, sendLetter: !accounted)
+                : null;
+            if (accounted)
+            {
+                Director.RaidEnding ending = EndingOf(lord);
+                if (ending == Director.RaidEnding.GaveUp && tookTheField) ending = Director.RaidEnding.Withdrew;
+                accounts!.Notify_BandGone(lord, ending, lord.numPawnsLostViolently, livestockTaken, beatenOff, renown);
+                if (livestockTaken > 0 && assaulterFaction != null)
+                {
+                    string drove = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
+                    st!.RecordChronicle("Raid: " + drove + " drove off " + (livestockTaken == 1 ? "one head" : livestockTaken + " head") + " of livestock.");
+                }
+                return;
+            }
             if (livestockTaken <= 0 || assaulterFaction == null) return;
             string who = string.IsNullOrEmpty(assaulterFaction.name) ? "The raiders" : "The raiders from " + assaulterFaction.name;
             string heads = livestockTaken == 1 ? "one head" : livestockTaken + " head";
@@ -194,12 +245,22 @@ namespace SimWorld.AI.Group
             Find.Storyteller?.RecordChronicle("Raid: " + who + " drove off " + heads + " of livestock.");
         }
 
+        /// <summary>How the band's raid ended, read as the last of them goes.</summary>
+        internal static Director.RaidEnding EndingOf(Lord lord)
+        {
+            if (lord.numPawnsEverGained > 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained) return Director.RaidEnding.AllFell;
+            if (lord.CurLordToil is LordToil_PanicFlee) return Director.RaidEnding.Broke;
+            if (lord.CurLordToil is LordToil_ExitMap) return Director.RaidEnding.GaveUp;
+            return Director.RaidEnding.Unknown;
+        }
+
         public override void ExposeData()
         {
             Scribe_References.Look(ref assaulterFaction, "assaulterFaction");
             Scribe_Values.Look(ref canTimeoutOrFlee, "canTimeoutOrFlee", true);
             Scribe_Values.Look(ref livestockTaken, "livestockTaken");
             Scribe_Values.Look(ref raidDeathsAtStart, "raidDeathsAtStart", -1);
+            Scribe_Values.Look(ref tookTheField, "tookTheField");
         }
     }
 }

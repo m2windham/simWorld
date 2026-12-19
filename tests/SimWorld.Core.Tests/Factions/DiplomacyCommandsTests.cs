@@ -276,30 +276,36 @@ namespace SimWorld.Tests.Factions
         // ---- the real tick loop: declaring war interacts with machinery this lane did not write ----
 
         [Fact]
-        public void Declaring_war_drops_goodwill_to_the_floor_and_the_real_tick_loop_then_carries_it_off_that_floor()
+        public void Declaring_war_drops_goodwill_to_the_floor_and_the_real_tick_loop_holds_it_there_until_peace()
         {
             // TribalCivilization (a real content def, and NOT RoughOutlanders — a permanent enemy's goodwill
             // never moves at all, see Faction.TryAffectGoodwillWith) has a nonzero goodwillDailyGain and a
-            // naturalColonyGoodwill target above -100 — Faction.FactionTick's own natural-goodwill-drift
-            // machinery, wired into FactionManager.FactionManagerTick exactly the way Game.cs's own
-            // PostTickers call it, and never touched by this lane.
+            // naturalColonyGoodwill target above -100. Tempers do not cool while a war stands: the natural drift
+            // no longer pulls a foe back toward peace (it used to, and a declared foe slid past hostile within
+            // about 50 days and stopped raiding — the Dec 11 playtest's 14 declarations brought no war parties).
+            // Once peace is made the drift resumes. Driven through the REAL tick loop, FactionManagerTick.
             (Faction player, Faction rival) = NewRelatedPair(TribalDef, "TickLoop");
 
             Assert.Equal(GodCommandOutcome.Done, GodCommands.DeclareWar(rival.loadID).Outcome);
-            Assert.Equal(-100, player.GoodwillWith(rival)); // the command's own, immediate effect — not what this test is about.
+            Assert.Equal(-100, player.GoodwillWith(rival)); // the command's own, immediate effect.
 
-            // Drive the REAL tick loop: FactionManager.FactionManagerTick, not a direct call to whatever moves
-            // goodwill. 200 checks is comfortably enough for TribalCivilization's own drift rate to move the
-            // relation at least one point off the declaration floor.
             for (int i = 0; i < 200; i++)
             {
                 Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + Faction.GoodwillCheckInterval);
                 Find.FactionManager.FactionManagerTick();
             }
 
-            Assert.True(player.GoodwillWith(rival) > -100,
-                "expected the real tick loop's own natural-goodwill-drift machinery to have moved the relation off the war-declaration floor");
+            Assert.Equal(-100, player.GoodwillWith(rival));
             Assert.True(player.WarWith(rival), "the war itself must still hold — drift must not end it on its own");
+
+            Assert.True(player.MakePeace(rival));
+            int atPeace = player.GoodwillWith(rival);
+            for (int i = 0; i < 200; i++)
+            {
+                Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + Faction.GoodwillCheckInterval);
+                Find.FactionManager.FactionManagerTick();
+            }
+            Assert.True(player.GoodwillWith(rival) > atPeace, "after peace the natural drift should move the relation again");
         }
 
         // ---- Scribe round trip: warStartTick, the one field this lane added ----

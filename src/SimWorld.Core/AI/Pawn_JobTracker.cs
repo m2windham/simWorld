@@ -140,7 +140,9 @@ namespace SimWorld.AI
             if (curJob != null || pawn.Dead || pawn.Downed) return;
             ThinkTreeDef? tree = ThinkTreeFor(pawn);
             if (tree?.thinkRoot == null) return;
+            long p = TickProfiler.Begin();
             ThinkResult result = tree.thinkRoot.TryIssueJobPackage(pawn);
+            TickProfiler.End("think/main", p);
             if (result.IsValid) StartJob(result.Job!);
         }
 
@@ -289,17 +291,23 @@ namespace SimWorld.AI
 
         public void JobTrackerTick()
         {
+            long p = TickProfiler.Begin();
             pawn.pather?.PatherTick();
+            TickProfiler.End("pawn/jobs/pather", p);
 
             // Before the driver, and before the "have I got a job?" question below: the point of the constant
             // tree is that neither of those gates it.
+            p = TickProfiler.Begin();
             ConstantThinkTreeTick();
+            TickProfiler.End("pawn/jobs/constantTree", p);
 
             if (curJob == null)
             {
                 int now = Find.TickManager.TicksGame;
                 if (now < idleUntilTick) return;
+                p = TickProfiler.Begin();
                 TryFindAndStartJob();
+                TickProfiler.End("pawn/jobs/idleThink", p);
                 if (curJob == null && !pawn.Dead && !pawn.Downed) idleUntilTick = now + IdleRetryTicks;
                 return;
             }
@@ -322,7 +330,9 @@ namespace SimWorld.AI
                 EndCurrentJob(JobCondition.Incompletable);
                 return;
             }
+            p = TickProfiler.Begin();
             curDriver!.DriverTick();
+            if (p != 0L) TickProfiler.End(TickProfiler.TypeKey("pawn/jobs/driver/", curDriver?.GetType() ?? typeof(JobDriver)), p);
         }
 
         public void ExposeData()

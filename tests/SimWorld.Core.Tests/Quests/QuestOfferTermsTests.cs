@@ -81,6 +81,7 @@ namespace SimWorld.Tests.Quests
         private static (Quest quest, ChoiceLetter letter) Offer(string script, CivilizationTarget target, float points = 140f)
         {
             QuestScriptDef wanted = DefDatabase<QuestScriptDef>.GetNamed(script);
+            if (wanted.rootSelectionWeight <= 0f) return OfferRetired(wanted, points);
             foreach (QuestScriptDef other in DefDatabase<QuestScriptDef>.AllDefsListForReading)
             {
                 if (other != wanted) Find.QuestManager.Notify_QuestScriptFired(other, Find.TickManager.TicksGame);
@@ -91,6 +92,19 @@ namespace SimWorld.Tests.Quests
             Assert.Same(wanted, quest.root);
             ChoiceLetter letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>().Last();
             return (quest, letter);
+        }
+
+        /// <summary>A script the storyteller no longer draws (the free lost caravan, retired for the search party),
+        /// offered the way <c>IncidentWorker_GiveQuest</c> offers a drawn one, so its letter can still be read.</summary>
+        private static (Quest quest, ChoiceLetter letter) OfferRetired(QuestScriptDef script, float points)
+        {
+            var slate = new Slate();
+            slate.Set("points", points);
+            Quest quest = QuestGen.Generate(script, slate);
+            Find.QuestManager.Add(quest);
+            Find.QuestManager.Notify_QuestScriptFired(script, Find.TickManager.TicksGame);
+            IncidentWorker_GiveQuest.Offer(quest);
+            return (quest, Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>().Last());
         }
 
         private static PendingLetterView PendingFor(ChoiceLetter letter) =>
@@ -115,7 +129,8 @@ namespace SimWorld.Tests.Quests
 
             Assert.StartsWith("From: " + RivalName + ".", letter.text);
             Assert.Contains("Asks: " + silver + " silver's worth in silver or goods from your stores, handed over "
-                + GenDate.ToStringTicksToPeriod(DelayBefore(quest, demand)) + " after you accept.", letter.text);
+                + GenDate.ToStringTicksToPeriod(DelayBefore(quest, demand)) + " after you accept; as your stores stand now, that would be "
+                + silver + " silver.", letter.text);
             int drop = -(int)demand.goodwillOnRefusal;
             Assert.Contains("Risk: if your stores are short when it falls due, none is paid and the same happens as if you had refused.", letter.text);
             Assert.Contains("If you refuse: goodwill with " + RivalName + " falls by " + drop, letter.text);
@@ -267,6 +282,8 @@ namespace SimWorld.Tests.Quests
             Assert.True(after.CanPayNow);
             Assert.Equal(before.TicksLeftToAnswer - GenDate.TicksPerHour, after.TicksLeftToAnswer);
             Assert.Equal(quest.ticksUntilAcceptanceExpiry - GenDate.TicksPerHour, after.TicksLeftToAnswer);
+            // The letter's own clock is the offer's, so a host reading either never shows two times.
+            Assert.Equal(after.TicksLeftToAnswer, PendingFor(letter).TicksLeftToAnswer);
         }
 
         [Fact]
@@ -289,6 +306,8 @@ namespace SimWorld.Tests.Quests
             Find.LetterStack.ReceiveLetter(new ChoiceLetter { def = LetterDefOf.AcceptQuest, label = "Question", text = "Yes?" });
             PendingLetterView pending = Assert.Single(GodViewSnapshot.Capture().PendingLetters);
             Assert.Null(pending.Quest);
+            Assert.Null(pending.TicksLeftToAnswer);
+            Assert.Null(pending.TimeLeftText);
         }
 
         // ---- persistence ----

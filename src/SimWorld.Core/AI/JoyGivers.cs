@@ -15,8 +15,10 @@ namespace SimWorld.AI
     internal static class JoyCellFinder
     {
         /// <summary>Tries up to <paramref name="tries"/> random cells in <paramref name="radius"/> of
-        /// <paramref name="root"/> that the pawn can stand on and reach.</summary>
-        public static bool TryFindCellNear(Pawn pawn, IntVec3 root, float radius, bool unroofedOnly, int tries, out IntVec3 result)
+        /// <paramref name="root"/> that the pawn can stand on and reach, and whose air is no colder than
+        /// <paramref name="coldest"/> (<see cref="ChildColdPlay.ColdestPlayAir"/>: a small child in a frost plays
+        /// indoors; <see cref="ChildColdWork.NoLimit"/> for everybody else passes every cell).</summary>
+        public static bool TryFindCellNear(Pawn pawn, IntVec3 root, float radius, bool unroofedOnly, int tries, float coldest, out IntVec3 result)
         {
             result = IntVec3.Invalid;
             Map.Map? map = pawn.Map;
@@ -29,6 +31,7 @@ namespace SimWorld.AI
                 IntVec3 candidate = root + GenRadial.RadialPattern[Rand.Range(1, count)];
                 if (!GenGrid.InBounds(candidate, map) || !GenGrid.Standable(candidate, map)) continue;
                 if (unroofedOnly && GenGrid.Roofed(candidate, map)) continue;
+                if (ChildColdPlay.TooColdToPlayAt(map, candidate, coldest)) continue;
                 if (!Reachability.CanReach(pawn, candidate, PathEndMode.OnCell)) continue;
                 result = candidate;
                 return true;
@@ -51,7 +54,9 @@ namespace SimWorld.AI
             Map.Map? map = pawn.Map;
             if (map == null || !pawn.Spawned) return null;
             if (!JoyWeather.EnjoyableOutsideNow(map)) return null;
-            if (!JoyCellFinder.TryFindCellNear(pawn, pawn.Position, SkygazeSearchRadius, def.unroofedOnly, SearchTries, out IntVec3 cell))
+            // Open sky is outdoor air, so a small child kept in from a frost finds none and takes another kind.
+            float coldest = ChildColdPlay.ColdestPlayAir(pawn);
+            if (!JoyCellFinder.TryFindCellNear(pawn, pawn.Position, SkygazeSearchRadius, def.unroofedOnly, SearchTries, coldest, out IntVec3 cell))
             {
                 return null;
             }
@@ -78,7 +83,12 @@ namespace SimWorld.AI
             Map.Map? map = pawn.Map;
             if (map == null || !pawn.Spawned) return null;
             if (!JoyWeather.EnjoyableOutsideNow(map)) return null;
-            if (!JoyCellFinder.TryFindCellNear(pawn, pawn.Position, WalkRadius, unroofedOnly: false, SearchTries, out IntVec3 cell))
+            // A small child kept in from a frost walks about indoors: a warm cell round it if the random pick
+            // finds one, else one in the warm room it is in or the nearest (ChildColdPlay), which is also what
+            // calls in a child that finds itself out in the cold. A child with nowhere warm is not kept in.
+            float coldest = ChildColdPlay.ColdestPlayAir(pawn);
+            if (!JoyCellFinder.TryFindCellNear(pawn, pawn.Position, WalkRadius, unroofedOnly: false, SearchTries, coldest, out IntVec3 cell)
+                && !ChildColdPlay.TryFindWarmCell(pawn, coldest, out cell))
             {
                 return null;
             }
@@ -124,9 +134,11 @@ namespace SimWorld.AI
             Map.Map? map = pawn.Map;
             if (map == null || !pawn.Spawned) return null;
 
-            Pawn? companion = FindCompanion(pawn, map);
+            // A small child kept in from a frost sits with somebody indoors, not with whoever is out in the yard.
+            float coldest = ChildColdPlay.ColdestPlayAir(pawn);
+            Pawn? companion = FindCompanion(pawn, map, coldest);
             if (companion == null) return null;
-            if (!JoyCellFinder.TryFindCellNear(pawn, companion.Position, SitSpotRadius, unroofedOnly: false, SitSpotTries, out IntVec3 spot))
+            if (!JoyCellFinder.TryFindCellNear(pawn, companion.Position, SitSpotRadius, unroofedOnly: false, SitSpotTries, coldest, out IntVec3 spot))
             {
                 return null;
             }
@@ -141,7 +153,7 @@ namespace SimWorld.AI
         /// a random draw: this runs inside the think tree, and every giver that draws makes the whole game's
         /// roll sequence depend on how many pawns happened to look for a break this tick.
         /// </summary>
-        private static Pawn? FindCompanion(Pawn pawn, Map.Map map)
+        private static Pawn? FindCompanion(Pawn pawn, Map.Map map, float coldest)
         {
             Pawn? best = null;
             int bestDistSq = int.MaxValue;
@@ -153,6 +165,7 @@ namespace SimWorld.AI
                 if (!other.RaceProps.Humanlike || other.Dead || other.Downed) continue;
                 if (!other.Awake() || other.InMentalState) continue;
                 if (!ReferenceEquals(other.faction, pawn.faction)) continue;
+                if (ChildColdPlay.TooColdToPlayAt(map, other.Position, coldest)) continue;
 
                 int distSq = (other.Position - pawn.Position).LengthHorizontalSquared;
                 if (distSq > CompanionSearchRadius * CompanionSearchRadius) continue;

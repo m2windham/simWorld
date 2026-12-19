@@ -44,6 +44,24 @@ namespace SimWorld.Director
         /// <summary>The lull: one season, the time it takes to bring the next crop in and have something worth taking again.</summary>
         public const int RespiteTicks = GenDate.TicksPerQuadrum;
 
+        /// <summary>
+        /// The rest of a raid's life, kept here because this class already holds what happens around raids and is
+        /// saved and ticked by the storyteller (lane L3): war parties seen on their way (<see cref="RaidForewarning"/>),
+        /// the open raid accounts (<see cref="RaidAccounts"/>), the blood owed between the town and each people
+        /// (<see cref="Factions.BloodLedger"/>), and the campaigns of peoples at war with us (<see cref="WarCampaign"/>).
+        /// Held here rather than as new <see cref="Storyteller"/> fields so no file another lane is editing has to change.
+        /// </summary>
+        public RaidForewarning Forewarning { get; private set; } = new RaidForewarning();
+
+        /// <summary>See <see cref="Forewarning"/>.</summary>
+        public RaidAccounts Accounts { get; private set; } = new RaidAccounts();
+
+        /// <summary>See <see cref="Forewarning"/>.</summary>
+        public Factions.BloodLedger Blood { get; private set; } = new Factions.BloodLedger();
+
+        /// <summary>See <see cref="Forewarning"/>.</summary>
+        public WarCampaign Campaign { get; private set; } = new WarCampaign();
+
         private List<int> lossTicks = new List<int>();
         private int seenRaidDeaths = -1;
         private int respiteUntilTick = -1;
@@ -86,6 +104,12 @@ namespace SimWorld.Director
         {
             if (deaths == null) throw new ArgumentNullException(nameof(deaths));
             if (living == null) throw new ArgumentNullException(nameof(living));
+            // Lane L3: the raid accounts read the same ledger and must see this interval's deaths too, so they tick
+            // first; then the war campaigns, then stale warnings are dropped.
+            Accounts.AccountsTick(now, deaths, Blood);
+            Campaign.CampaignTick(now, Forewarning, this);
+            Forewarning.ForgetStale(now);
+
             int raidDeaths = deaths.AttributedTo(IncidentDefOf.RaidEnemy?.defName);
             if (seenRaidDeaths < 0 || raidDeaths < seenRaidDeaths) seenRaidDeaths = raidDeaths;
             for (; seenRaidDeaths < raidDeaths; seenRaidDeaths++)
@@ -148,6 +172,19 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref pendingLost, "pendingLost");
             Scribe_Values.Look(ref pendingBefore, "pendingBefore");
             Scribe_Values.Look(ref lastPendingLossTick, "lastPendingLossTick", -1);
+
+            RaidForewarning? fw = Forewarning;
+            Scribe_Deep.Look(ref fw, "forewarning");
+            Forewarning = fw ?? new RaidForewarning();
+            RaidAccounts? acc = Accounts;
+            Scribe_Deep.Look(ref acc, "accounts");
+            Accounts = acc ?? new RaidAccounts();
+            Factions.BloodLedger? blood = Blood;
+            Scribe_Deep.Look(ref blood, "blood");
+            Blood = blood ?? new Factions.BloodLedger();
+            WarCampaign? camp = Campaign;
+            Scribe_Deep.Look(ref camp, "campaign");
+            Campaign = camp ?? new WarCampaign();
         }
     }
 }

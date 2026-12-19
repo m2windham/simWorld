@@ -299,15 +299,66 @@ namespace SimWorld.Offices
             if (vacating != null) return;
 
             Pawn? elected = Elect(office, roster, context);
-            if (elected != null) Seat(elected, office, context);
+            if (elected != null) Seat(elected, office, context, roster);
         }
 
-        private static void Seat(Pawn pawn, OfficeDef office, OfficeContext context)
+        private static void Seat(Pawn pawn, OfficeDef office, OfficeContext context, IReadOnlyList<Pawn> roster)
         {
             pawn.workSettings.SetRole(office.role);
             pawn.tier.Notify_RoleChanged(true);
+            string key = office.defName + "|" + context.PlaceLabel;
+            string after = AfterPredecessor(key, office, context, roster, pawn);
+            Holders()[key] = pawn;
             Find.Storyteller.RecordChronicle(
-                "Accession: " + pawn.Label + " takes the " + office.label + " of " + context.PlaceLabel + ".");
+                "Accession: " + pawn.Label + " takes the " + office.label + " of " + context.PlaceLabel + after + ".");
+        }
+
+        // ---- the predecessor (lane L4, stories blueprint C) ----
+        //
+        // "Accession: Tamsin takes the stewardship of Bramblemarsh." said who but never after whom, so a run's
+        // chronicle could not be read as a line of holders. Every king list and every parish's list of vicars
+        // names the one before ("succeeded on the death of", "on the resignation of"); so does this line now:
+        // " after Grimshaw's death", " after Grimshaw stepped down", " after Grimshaw left". The holder is
+        // remembered here in memory, per game; after a load the chronicle's own last accession line for the seat
+        // supplies the name, and its death entries say whether they died. Nothing is said that is not known.
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Director.Storyteller, Dictionary<string, Pawn>> holders =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Director.Storyteller, Dictionary<string, Pawn>>();
+
+        private static Dictionary<string, Pawn> Holders() => holders.GetValue(Find.Storyteller, _ => new Dictionary<string, Pawn>());
+
+        internal static string AfterPredecessor(string key, OfficeDef office, OfficeContext context, IReadOnlyList<Pawn> roster, Pawn successor)
+        {
+            if (Holders().TryGetValue(key, out Pawn? before) && before != null)
+            {
+                if (ReferenceEquals(before, successor)) return "";
+                if (before.Dead) return " after " + before.Label + "'s death";
+                bool onRoll = false;
+                for (int i = 0; i < roster.Count; i++) if (ReferenceEquals(roster[i], before)) { onRoll = true; break; }
+                return onRoll ? " after " + before.Label + " stepped down" : " after " + before.Label + " left";
+            }
+
+            // After a load: the chronicle's last accession to this seat names the predecessor.
+            string prefix = "Accession: ";
+            string seat = " takes the " + office.label + " of " + context.PlaceLabel;
+            IReadOnlyList<Director.ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
+            for (int i = chronicle.Count - 1; i >= 0; i--)
+            {
+                string text = chronicle[i].incidentDefName;
+                if (!text.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                int at = text.IndexOf(seat, StringComparison.Ordinal);
+                if (at <= prefix.Length) continue;
+                string name = text.Substring(prefix.Length, at - prefix.Length);
+                if (name == successor.Label) return "";
+                for (int j = i + 1; j < chronicle.Count; j++)
+                {
+                    Director.ChronicleEntry e = chronicle[j];
+                    if (e.deathCause != null && (e.targetLabel == name || e.targetLabel.StartsWith(name + " (", StringComparison.Ordinal)))
+                        return " after " + name + "'s death";
+                }
+                return " after " + name;
+            }
+            return "";
         }
 
         /// <summary>
@@ -351,6 +402,9 @@ namespace SimWorld.Offices
                 Pawn pawn = roster[i];
                 if (pawn == null || pawn.Dead) continue;
                 if (OfficeOf(pawn) != null) continue; // already holds a seat; one office per citizen
+                // Lane L4: nobody is seated while walking out on the town or in the middle of a breakdown; they
+                // stand again at the next sweep once it has passed, as a council would wait for a sick member.
+                if (pawn.InMentalState) continue;
                 if (!worker.IsEligible(pawn, context)) continue;
                 standing.Add(pawn);
             }

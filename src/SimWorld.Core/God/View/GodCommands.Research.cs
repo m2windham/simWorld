@@ -24,10 +24,11 @@ namespace SimWorld.God.View
     /// exercises through the real tick loop rather than trusting this comment.
     ///
     /// <para/><b>What this refuses, and what it does not (<c>docs/design/player-first.md</c> §5).</b> An
-    /// unknown project and a project <see cref="ResearchProjectDef.CanStartNow"/> genuinely disagrees with —
-    /// already finished, or a prerequisite still outstanding — are the only refusals.
-    /// <see cref="ResearchProjectDef.CanStartNow"/> decides, not this method: nothing here re-derives
-    /// prerequisite logic of its own. A <em>bad</em> pick — a project that does nothing for the civilization's
+    /// unknown project and one already finished are the only refusals, with one more that content never
+    /// produces: a project nothing on whose way can be started. A project with a prerequisite still outstanding
+    /// is not refused but routed (<see cref="ResearchManager.FocusOn"/>): the scholars learn what it needs first
+    /// and come to it after, as a band told to build pit houses learns to work timber first. Which steps those
+    /// are is <see cref="ResearchRoute"/>'s, not re-derived here. A <em>bad</em> pick — a project that does nothing for the civilization's
     /// present problem, or abandoning a near-finished one for a cheap distraction — is never refused; its
     /// progress is preserved exactly where <see cref="ResearchManager"/> left it and resumes if the player
     /// ever comes back to it, since <see cref="ResearchManager"/> tracks progress per project, not only for
@@ -55,6 +56,18 @@ namespace SimWorld.God.View
                 return GodCommandResult.Refused("No research project named '" + defName + "'.");
             }
 
+            if (manager.FocusGoal == project && manager.CurrentProj != null)
+            {
+                // Named again while the scholars are still on a step toward it.
+                string onWay = " The scholars are on " + manager.CurrentProj.LabelCap + ", which it needs first.";
+                if (manager.CurrentChosenByPlayer)
+                {
+                    return GodCommandResult.NoChange(project.LabelCap + " is already the civilization's research focus." + onWay);
+                }
+                manager.FocusOn(project, byPlayer: true);
+                return GodCommandResult.Done(project.LabelCap + " stays the civilization's research focus." + onWay);
+            }
+
             if (manager.CurrentProj == project)
             {
                 if (manager.CurrentChosenByPlayer)
@@ -74,8 +87,14 @@ namespace SimWorld.God.View
 
             if (!project.CanStartNow)
             {
-                return GodCommandResult.Refused(
-                    project.LabelCap + " is locked behind " + UnmetPrerequisitesOf(project) + ".");
+                ResearchProjectDef? step = manager.FocusOn(project, byPlayer: true);
+                if (step == null)
+                {
+                    return GodCommandResult.Refused(
+                        project.LabelCap + " is locked behind " + UnmetPrerequisitesOf(project) + ".");
+                }
+                return GodCommandResult.Done(project.LabelCap + " is now the civilization's research focus. It needs "
+                    + UnmetPrerequisitesOf(project) + " first, so the scholars begin with " + step.LabelCap + ".");
             }
 
             manager.SetProjectByPlayer(project);

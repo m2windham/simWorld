@@ -18,7 +18,19 @@
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Conditions.IncidentWorker_Drought</workerClass>
     <baseChance>0.4</baseChance>
-    <minRefireDays>20</minRefireDays>
+    <!-- A year between droughts, counted from the end of the last (backlog 117). The storyteller counts the wait from
+         the day an incident fires, so 20 here let a new drought start 4 to 14 days after a 6 to 16 day one broke:
+         a soak run (hands-off seed 99) was dry 47 of 87 days in four separate droughts and saw 11 in 468 days. A
+         real drought is one long failed season, and the next comes in another year, not another fortnight. So the
+         wait is a year (60 days) plus the longest drought (16, GameConditions_Drought.xml): at least a full year of
+         ordinary weather between the end of one and the start of the next. DroughtSpacingTests pins the relation,
+         not the literal. -->
+    <minRefireDays>76</minRefireDays>
+    <!-- Not in the first fortnight (lane L7, onboarding C5): a playtest brought one on day 7 or 8, before the
+         band had a roof. A drought is a season's failure, read over weeks, and a new camp has no season behind it
+         yet to fail. The letter says what a drought does to a band that has sown nothing
+         (IncidentWorker_Drought.LetterText). -->
+    <earliestDay>15</earliestDay>
   </IncidentDef>
 
 </Defs>

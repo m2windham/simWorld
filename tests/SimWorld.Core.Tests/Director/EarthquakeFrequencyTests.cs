@@ -41,7 +41,9 @@ namespace SimWorld.Tests.Director
             target.SetSettlements(new[] { settlement });
             target.Map = map;
             Find.God.Attention.Focus(settlement);
-            Find.TickManager.DebugSetTicksGame(GenDate.TicksPerDay);
+            // No quake in a town's first two months (earliestDay); start the clock after that.
+            int first = (Quake.earliestDay + 1) * GenDate.TicksPerDay;
+            Find.TickManager.DebugSetTicksGame(first);
 
             var parms = new IncidentParms { target = target };
             Assert.True(Quake.Worker.CanFireNow(parms));
@@ -49,12 +51,12 @@ namespace SimWorld.Tests.Director
 
             foreach (int years in new[] { 1, 2 })
             {
-                Find.TickManager.DebugSetTicksGame(GenDate.TicksPerDay + years * GenDate.TicksPerYear);
+                Find.TickManager.DebugSetTicksGame(first + years * GenDate.TicksPerYear);
                 Assert.False(Quake.Worker.CanFireNow(new IncidentParms { target = target }),
                     "shaken again " + years + " year(s) later");
             }
 
-            Find.TickManager.DebugSetTicksGame(GenDate.TicksPerDay + (int)(Quake.minRefireDays * GenDate.TicksPerDay));
+            Find.TickManager.DebugSetTicksGame(first + (int)(Quake.minRefireDays * GenDate.TicksPerDay));
             Assert.True(Quake.Worker.CanFireNow(new IncidentParms { target = target }));
         }
 

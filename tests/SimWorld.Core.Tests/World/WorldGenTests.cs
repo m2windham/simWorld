@@ -363,7 +363,7 @@ namespace SimWorld.Tests.World
             Assert.Equal(4, DefDatabase<RiverDef>.DefCount);
             Assert.Equal(4, DefDatabase<RoadDef>.DefCount);
             Assert.Equal(7, DefDatabase<WorldGenStepDef>.DefCount);
-            Assert.Equal(4, DefDatabase<FactionDef>.DefCount);
+            Assert.Equal(5, DefDatabase<FactionDef>.DefCount); // four peoples and the hidden outlaws (backlog 127)
             Assert.True(DefDatabase<WorldObjectDef>.DefCount >= 1);
             Assert.Equal(12, DefDatabase<DepositDef>.DefCount);
             Assert.Equal(8, DefDatabase<global::SimWorld.World.Siting.SiteWeightDef>.DefCount);

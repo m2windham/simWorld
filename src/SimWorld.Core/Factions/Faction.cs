@@ -39,12 +39,14 @@ namespace SimWorld.Factions
         /// down (<see cref="settledDown"/>). Every rule about relations reads this, not the def.</summary>
         public bool IsPermanentEnemy => def.permanentEnemy && !settledDown;
 
-        /// <summary>How many paid tributes turn a raiding band into a settled neighbour: two. One payment is
-        /// protection money; a second, a year on, is a standing arrangement, and in history that was the road
-        /// from raiders to landholders (Danegeld twice over and then the Danelaw; Rollo's raids and then the
-        /// grant of Normandy). This port's own number; tests pin that one payment does not settle a band and
-        /// that enough do.</summary>
-        public const int TributesToSettle = 2;
+        /// <summary>How many paid tributes turn a raiding band into a settled neighbour: four. One payment is
+        /// protection money; two were a habit, and in the Dec 11 logs two settled every band by day 156 and ended the
+        /// raids for good, invisibly (lane L6). In history the road from raiders to landholders was long and paid for
+        /// many times over: Danegeld in 991, 994, 1002, 1007 and 1012 before Cnut sat on the throne, and Rollo's raids
+        /// for years before the grant of Normandy in 911. Each payment also raises the next demand
+        /// (<see cref="Quests.TributeBurden.EscalationPerPayment"/>), so settling a band is bought dearly. This port's
+        /// own number; tests pin that fewer payments do not settle a band and that enough do.</summary>
+        public const int TributesToSettle = 4;
 
         /// <summary>Goodwill with the payer a band settles at: wary but no longer at war (Neutral). This port's
         /// own number.</summary>
@@ -456,6 +458,11 @@ namespace SimWorld.Factions
             float target = def.naturalColonyGoodwill.Average;
             int current = GoodwillWith(player);
             float diff = target - current;
+            // A people at war with the town does not drift back toward friendship while the war stands: real
+            // wars end by a peace, a defeat or exhaustion, not by tempers cooling on their own. Without this a
+            // declared foe slid past hostile within about 50 days and dropped out of the raid draws, so a war
+            // the player declared brought no war parties (Dec 11 playtest, 14 declarations, no raids).
+            if (diff > 0f && WarWith(player)) return;
             if (diff > -0.5f && diff < 0.5f)
             {
                 goodwillDriftAccumulator = 0f;

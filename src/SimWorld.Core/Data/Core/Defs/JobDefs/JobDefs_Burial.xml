@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Burying the settlement's own and burning strangers' dead (Building.Burial, Building.Building_Pyre). Its own
+       file (CLAUDE.md); bound by SimWorld.Building.BurialJobDefOf. -->
+
+  <JobDef>
+    <defName>BuryCorpse</defName>
+    <label>bury</label>
+    <driverClass>SimWorld.Building.JobDriver_BuryCorpse</driverClass>
+    <reportString>burying the dead.</reportString>
+  </JobDef>
+
+  <JobDef>
+    <defName>FillGrave</defName>
+    <label>fill in grave</label>
+    <driverClass>SimWorld.Building.JobDriver_FillGrave</driverClass>
+    <reportString>filling in a grave.</reportString>
+  </JobDef>
+
+  <JobDef>
+    <defName>LightPyre</defName>
+    <label>light pyre</label>
+    <driverClass>SimWorld.Building.JobDriver_LightPyre</driverClass>
+    <reportString>lighting a pyre.</reportString>
+  </JobDef>
+
+</Defs>

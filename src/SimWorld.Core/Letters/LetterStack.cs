@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using SimWorld.Defs;
 using SimWorld.Sim;
 
 namespace SimWorld.Letters
@@ -59,6 +60,14 @@ namespace SimWorld.Letters
         {
             if (let == null) throw new ArgumentNullException(nameof(let));
             let.arrivalTick = Find.TickManager.TicksGame;
+            // A later letter of a same-kind burst is held for one list (LetterFoldDef); the first goes out now.
+            if (TryHoldForFold(let)) return;
+            Deliver(let);
+        }
+
+        /// <summary>Puts <paramref name="let"/> on the stack, past every fold.</summary>
+        private void Deliver(Letter let)
+        {
             // Idempotent: a letter can arrive on the stack only once in the ordinary flow, but a re-received
             // letter (a test replaying one, say) keeps whatever id it already had rather than being handed a
             // second one — an id is a property of the letter, not of the act of receiving it.
@@ -105,6 +114,7 @@ namespace SimWorld.Letters
         /// <summary>Runs any due <see cref="ChoiceLetter"/> timeout and removes the letter. Call once per game tick.</summary>
         public void LetterStackTick()
         {
+            ReleaseDueFolds();
             for (int i = letters.Count - 1; i >= 0; i--)
             {
                 if (letters[i] is ChoiceLetter choice && choice.TimeoutActive && choice.TimeoutTicks <= 0)
@@ -113,6 +123,57 @@ namespace SimWorld.Letters
                     RemoveLetter(choice);
                     action?.Invoke();
                 }
+            }
+        }
+
+        /// <summary>Bursts open or remembered, one per <see cref="LetterFoldDef"/> that has ever matched.</summary>
+        private readonly List<LetterFold> folds = new List<LetterFold>();
+
+        /// <summary>Letters held back for a fold and not yet released, across every rule.</summary>
+        public int HeldForFoldCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < folds.Count; i++) n += folds[i].held.Count;
+                return n;
+            }
+        }
+
+        private bool TryHoldForFold(Letter let)
+        {
+            if (!LetterFoldDef.CanEverFold(let)) return false;
+            IReadOnlyList<LetterFoldDef> rules = DefDatabase<LetterFoldDef>.AllDefsListForReading;
+            for (int i = 0; i < rules.Count; i++)
+            {
+                if (!rules[i].Matches(let)) continue;
+                return FoldFor(rules[i]).TryHold(let, let.arrivalTick);
+            }
+            return false;
+        }
+
+        private LetterFold FoldFor(LetterFoldDef def)
+        {
+            for (int i = 0; i < folds.Count; i++)
+            {
+                if (folds[i].def == def) return folds[i];
+            }
+            var fold = new LetterFold(def);
+            folds.Add(fold);
+            return fold;
+        }
+
+        /// <summary>Sends the list for every burst whose window has closed. Called each tick.</summary>
+        private void ReleaseDueFolds()
+        {
+            if (folds.Count == 0) return;
+            int now = Find.TickManager.TicksGame;
+            for (int i = 0; i < folds.Count; i++)
+            {
+                Letter? list = folds[i].ReleaseIfDue(now);
+                if (list == null) continue;
+                list.arrivalTick = now;
+                Deliver(list);
             }
         }
 
@@ -125,6 +186,17 @@ namespace SimWorld.Letters
 
             // The counter, not a value derived from the letters above — see this type's own doc for why.
             Scribe_Values.Look(ref nextLetterId, "nextLetterId", 1);
+
+            List<LetterFold>? foldList = new List<LetterFold>(folds);
+            Scribe_Collections.Look(ref foldList, "folds", LookMode.Deep);
+            folds.Clear();
+            if (foldList != null)
+            {
+                foreach (LetterFold f in foldList)
+                {
+                    if (f?.def != null) folds.Add(f);
+                }
+            }
         }
     }
 }

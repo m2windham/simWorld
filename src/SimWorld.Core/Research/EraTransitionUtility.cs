@@ -21,6 +21,8 @@ namespace SimWorld.Research
 
             Find.Storyteller.RecordChronicle(ChronicleLine(from, to));
             Find.LetterStack.ReceiveLetter(LetterLabel(to), LetterText(from, to), LetterDefOf.EraReached);
+            // "First in the land" is told on the day of the turn, not at the next day's look (backlog item 132).
+            Find.God.EraGoals.NoteEraTurn();
         }
 
         /// <summary>
@@ -56,10 +58,16 @@ namespace SimWorld.Research
                 + fallback.LabelCap + ".";
         }
 
+        /// <summary>
+        /// The era letter's body: the era's own description, what it changes, and its choice of path. It no
+        /// longer opens with the chronicle line ("Era reached: Agrarian, after Sticks and stones."), which only
+        /// repeated the label above it ("A new era: Agrarian"); the chronicle still carries that line, and the
+        /// era the town left is on the era panel. With no description, the chronicle line stands in, so the
+        /// body is never just a list.
+        /// </summary>
         private static string LetterText(EraDef? from, EraDef to)
         {
-            string body = ChronicleLine(from, to);
-            if (!string.IsNullOrEmpty(to.description)) body += "\n\n" + to.description;
+            string body = !string.IsNullOrEmpty(to.description) ? to.description! : ChronicleLine(from, to);
             List<string> changes = EraUnlocks.Describe(to);
             if (changes.Count > 0) body += "\n\n" + string.Join("\n", changes);
             string? paths = PathsLine(to);

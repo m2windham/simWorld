@@ -15,6 +15,7 @@ using ResearchAgenda = global::SimWorld.Research.ResearchAgenda;
 using ResearchManager = global::SimWorld.Research.ResearchManager;
 using ResearchProjectDef = global::SimWorld.Research.ResearchProjectDef;
 using ResearchTabDefOf = global::SimWorld.Research.ResearchTabDefOf;
+using ScenarioDefOf = global::SimWorld.Scenario.ScenarioDefOf;
 using WorksInitiativeTuning = global::SimWorld.Building.WorksInitiativeTuning;
 
 namespace SimWorld.Tests.Research
@@ -92,16 +93,44 @@ namespace SimWorld.Tests.Research
             Assert.Equal(1f, loose.CostFactor(TechLevel.Neolithic));
         }
 
+        /// <summary>What a tribal band starts knowing (<c>Scenarios.xml</c>, TribalStart): fire, foraging, language and
+        /// stone tools, read from the scenario so the derivation follows the content.</summary>
+        private static List<ResearchProjectDef> StartingKnowledge() =>
+            ScenarioDefOf.TribalStart.scenario.AllParts.OfType<global::SimWorld.Scenario.ScenPart_StartingResearch>()
+                .Select(p => p.project).ToList();
+
+        /// <summary>Raw research points a founding band of 25 earned a day in its first fortnight, measured on seeds
+        /// 101 and 102 (lane L7, 2026-12-11, <c>tools/bench</c>-style headless runs): 370 to 520, about 450. The replay
+        /// below keeps its older, lower 300 for the spine; this is the pace the whole first age is paid at.</summary>
+        private const float FoundingPointsPerDay = 450f;
+
         [Fact]
-        public void The_first_era_is_the_bands_starting_kit_at_RimWorlds_price()
+        public void The_first_era_is_priced_above_RimWorld_but_below_the_next()
         {
-            // The first era gates the first house and stove. Priced up, a founding band waited two months for a
-            // roof and one bench seed lost everyone to a heat wave, so it stays at RimWorld's price. The later
-            // factors are derived from the intended era lengths (the test below), not pinned here: Industrial,
-            // the largest authored tree on two benches, comes out under RimWorld's rate.
+            // At RimWorld's price the band was through its first age by day 9 or 10 on most playtest seeds, before
+            // its first raid or season had taught it anything. Priced up it lasts its season, but it stays far
+            // cheaper than Agrarian: the first roof waits on this research (lane L7, pacing P5).
             List<EraDef> eras = OrderedEras();
-            Assert.Equal(1f, eras[0].researchCostFactor);
+            Assert.True(eras[0].researchCostFactor > 1f, $"The first era is at {eras[0].researchCostFactor}.");
+            Assert.True(eras[0].researchCostFactor < eras[1].researchCostFactor);
             Assert.All(eras, e => Assert.True(e.researchCostFactor > 0f, e.defName));
+        }
+
+        [Fact]
+        public void The_first_eras_research_from_the_starting_kit_runs_about_its_intended_fortnight()
+        {
+            // The age turns once half the band sleeps under a roof, and the roofs wait on the age's last projects
+            // (WindbreakShelters and PitDwellings are leaves the cheapest-first agenda reaches late), so a founding
+            // band studies all of it before the turn. Analogue: Plymouth's first winter, 1620-21, went on shelter and
+            // the first scares, not the next age. The target is 13-17 days (docs: pacing P5).
+            EraDef first = OrderedEras()[0];
+            List<ResearchProjectDef> known = StartingKnowledge();
+            Assert.Equal(4, known.Count);
+            Assert.All(known, p => Assert.Same(first, p.era));
+
+            float points = first.Projects.Where(p => !known.Contains(p)).Sum(p => p.baseCost * p.CostFactor(first.techLevel));
+            float days = points / FoundingPointsPerDay;
+            Assert.InRange(days, 13f, 17f);
         }
 
         [Fact]
@@ -134,6 +163,7 @@ namespace SimWorld.Tests.Research
         {
             var replay = new ResearchManager();
             Find.ResearchManager = replay;
+            foreach (ResearchProjectDef known in StartingKnowledge()) replay.SetProjectFinishedForSetup(known);
             var entered = new List<int> { 0 };
             int day = 0;
             replay.EraReached += (from, to) => entered.Add(day);

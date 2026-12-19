@@ -36,6 +36,12 @@ namespace SimWorld.Building
         /// </summary>
         public ThingDef? stuffToUse;
 
+        /// <summary>The player named <see cref="stuffToUse"/> (<c>MapCommands.PlaceBlueprint</c>'s stuff). Carried to
+        /// the frame and the finished building (<see cref="Building.stuffChosenByPlayer"/>), so the settlement's own
+        /// material passes leave the player's choice alone (<see cref="Crafting.MaterialLadder.UpgradeBlueprints"/>,
+        /// <see cref="Crafting.MaterialLadder.ReplaceMakeshiftDoors"/>).</summary>
+        public bool stuffChosenByPlayer;
+
         /// <summary>What this blueprint's frame will need delivered in all (RimWorld:
         /// <c>Blueprint_Build.TotalMaterialCost</c> → <c>CostListAdjusted(stuffToUse)</c>).</summary>
         public List<ThingDefCountClass> TotalMaterialCost() => EntityToBuild.CostListAdjusted(stuffToUse);
@@ -54,6 +60,7 @@ namespace SimWorld.Building
         {
             base.ExposeData();
             Scribe_Defs.Look(ref stuffToUse, "stuffToUse");
+            Scribe_Values.Look(ref stuffChosenByPlayer, "stuffChosenByPlayer", false);
         }
 
         /// <summary>
@@ -75,6 +82,7 @@ namespace SimWorld.Building
             Destroy(DestroyMode.Vanish);
 
             var frame = (Frame)ThingMaker.MakeThing(frameDef, stuffToUse);
+            frame.stuffChosenByPlayer = stuffChosenByPlayer;
             GenSpawn.Spawn(frame, pos, map, rot);
             return frame;
         }

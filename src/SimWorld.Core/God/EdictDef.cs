@@ -103,8 +103,8 @@ namespace SimWorld.God
         /// </summary>
         public Offices.OfficeDef? requiredOffice;
 
-        /// <summary>Set as <see cref="Research.ResearchManager.CurrentProj"/> on activation, when not already
-        /// finished. Optional: not every edict directs research.</summary>
+        /// <summary>Studied from activation on, when not already finished, through whatever it still needs first
+        /// (<see cref="Research.ResearchManager.FocusOn"/>). Optional: not every edict directs research.</summary>
         public ResearchProjectDef? researchFocus;
 
         /// <summary>Runtime worker; defaults to the base class, which does only the declarative work described
@@ -130,6 +130,15 @@ namespace SimWorld.God
         /// a ritual or a royal permit, both of which act for a span and are then spent (recalled, not checked).
         /// </summary>
         public float durationDays;
+
+        /// <summary>
+        /// The crisis this edict answers, if it is an emergency measure (backlog 91): <see cref="EdictReason.Threat"/>
+        /// for the call to arms and the war economy, <see cref="EdictReason.Hunger"/> for rationing; none for an
+        /// institution. When the crisis has gone (<see cref="EdictNeed"/>) the town asks to lift it
+        /// (<see cref="EdictReview"/>) and resents it more the longer it runs without cause
+        /// (<see cref="EdictWear"/>). It is never lifted for the player.
+        /// </summary>
+        public EdictReason reason;
 
         /// <summary>
         /// Days after the edict ends, by lapse, rescission or contradiction, before it can be issued again; 0 for

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Keeping a small child warm against one's body when the cold harms it (see SimWorld.AI.KeptCloseUtility).
+       Emergency work, so a sleeping parent gets up for it. Chores rather than Doctor: anyone looks after a cold
+       infant, as RimWorld lets any colonist bring a baby to safety. priorityInType is this port's own and orders
+       nothing, since chores have no other emergency giver. Its own file (CLAUDE.md). -->
+
+  <WorkGiverDef>
+    <defName>KeepChildWarm</defName>
+    <label>keep children warm</label>
+    <verb>Keep warm</verb>
+    <gerund>keeping warm</gerund>
+    <workType>BasicWorker</workType>
+    <priorityInType>200</priorityInType>
+    <emergency>true</emergency>
+    <giverClass>SimWorld.AI.WorkGiver_KeepChildWarm</giverClass>
+  </WorkGiverDef>
+
+</Defs>

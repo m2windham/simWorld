@@ -71,6 +71,9 @@ namespace SimWorld.Factions
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (def == null) throw new ArgumentNullException(nameof(def));
 
+            string? faithless = AllianceObligation.FaithlessRefusal(proposer, target, def);
+            if (faithless != null) return faithless;
+
             bool atWar = proposer.WarWith(target);
             if (def.nonAggression && atWar)
             {

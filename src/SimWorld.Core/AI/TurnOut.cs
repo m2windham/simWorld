@@ -40,7 +40,8 @@ namespace SimWorld.AI
             List<Lord> lords = map.lordManager.lords;
             for (int l = 0; l < lords.Count; l++)
             {
-                if (!(lords[l].LordJob is LordJob_AssaultColony)) continue;
+                // A raid shape (RaidShapes) raises the alarm once it shows itself, not while it lies hidden waiting for dark.
+                if (!(lords[l].LordJob is LordJob_AssaultColony) && !(lords[l].LordJob is LordJob_RaidShape shape && shape.RaisesTheAlarm(lords[l]))) continue;
                 List<Pawn> raiders = lords[l].ownedPawns;
                 for (int i = 0; i < raiders.Count; i++)
                 {

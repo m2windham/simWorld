@@ -61,6 +61,8 @@ namespace SimWorld.AI
     /// here to ask for.</summary>
     public sealed class JobGiver_RunRandom : JobGiver_WanderAnywhere
     {
+        /// <summary>A burning child runs wherever it runs; the frost is not what will hurt it in the next minute.</summary>
+        protected override bool KeepsChildrenInFromTheCold => false;
     }
 
     /// <summary>

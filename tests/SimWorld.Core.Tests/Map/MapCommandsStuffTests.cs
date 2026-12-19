@@ -63,11 +63,13 @@ namespace SimWorld.Tests.Map
             Assert.Equal(MapCommandOutcome.Done, MapCommands.PlaceBlueprint("Bed", granite, Rot4.North, "BlocksGranite").Outcome);
             Blueprint placed = map.thingGrid.ThingsListAt(granite).OfType<Blueprint>().Single();
             Assert.Same(Def("BlocksGranite"), placed.stuffToUse);
+            Assert.True(placed.stuffChosenByPlayer, "a stuff the player named is marked as the player's");
 
             // None named: the default, wood.
             IntVec3 plain = FreeCell(map, bed, near, skip: 6);
             Assert.Equal(MapCommandOutcome.Done, MapCommands.PlaceBlueprint("Bed", plain).Outcome);
             Assert.Same(Def("WoodLog"), map.thingGrid.ThingsListAt(plain).OfType<Blueprint>().Single().stuffToUse);
+            Assert.False(map.thingGrid.ThingsListAt(plain).OfType<Blueprint>().Single().stuffChosenByPlayer);
 
             // Refused, and nothing placed: a stuff the bed cannot be made of, a stuff for a def not made from
             // stuff, and a stuff that is no def at all.

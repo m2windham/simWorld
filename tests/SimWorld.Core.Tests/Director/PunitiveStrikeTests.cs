@@ -45,7 +45,8 @@ namespace SimWorld.Tests.Director
 
         private static Pose NewWorld(string seed = "1")
         {
-            Game game = Game.NewGame(SimWorld.Scenario.ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: false, bandSize: 20);
+            Game game = Game.NewGame(SimWorld.Scenario.ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: false,
+                startTile: global::SimWorld.Tests.Content.WrittenOnSite.OfPopulated(seed), bandSize: 20);
             Faction player = Find.FactionManager.OfPlayer!;
             foreach (Faction f in Find.FactionManager.AllFactionsListForReading)
             {
@@ -372,6 +373,39 @@ namespace SimWorld.Tests.Director
                     l => l.label == "Camp burned: " + camp.name || l.label == "Strike beaten off: " + camp.name);
             }
             Assert.True(burned >= 7, "the camp was broken in only " + burned + " of 8 strikes");
+        }
+
+        /// <summary>A camp burned by a people who owe us blood pays the debt back, by name, in the letter the party
+        /// brings home and in the chronicle (lane L3, <see cref="BloodLedger"/>).</summary>
+        [Fact]
+        public void A_burned_camp_avenges_the_dead_its_band_owed()
+        {
+            for (int trial = 0; trial < 8; trial++)
+            {
+                Pose pose = NewWorld();
+                (Faction band, Settlement camp) = Band(pose, 15, "Band" + trial);
+                Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + trial * GenDate.TicksPerDay);
+                Stock(pose);
+                BloodLedger blood = Find.Storyteller.raidAftermath.Blood;
+                blood.CreditOurDead(band, 2, new[] { "Grimshaw", "Tamsin" }, Find.TickManager.TicksGame);
+                StrikeParty party = Strike(pose, camp, PunitiveStrike.AbleFighters(pose.Home).Count);
+
+                MarchOut(pose, party);
+                if (!party.CampBroken)
+                {
+                    Assert.True(blood.Owed(band) >= 2, "a lost fight settles nothing");
+                    continue;
+                }
+                Assert.Equal(0, blood.Owed(band));
+                Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith("Avenged: the burning of their camp at " + camp.name, System.StringComparison.Ordinal));
+
+                MarchHome(pose, party);
+                Letter letter = Assert.Single(Find.LetterStack.LettersListForReading, l => l.label == "Camp burned: " + camp.name);
+                Assert.Contains("Grimshaw", letter.text, System.StringComparison.Ordinal);
+                Assert.Contains("Avenged:", letter.text, System.StringComparison.Ordinal);
+                return;
+            }
+            Assert.Fail("no camp was burned in eight strikes");
         }
 
         /// <summary>Fills the town's granary with enough rations for any march here.</summary>

@@ -90,12 +90,20 @@ namespace SimWorld.Director
             string diseaseLabel = disease.label ?? disease.defName;
             string text = watched
                 ? $"{pawn.Label} has come down with {diseaseLabel}."
-                : $"Word reaches you late: {pawn.Label} has come down with {diseaseLabel} while your attention was elsewhere.";
+                : Letter.LatePrefix + $"{pawn.Label} has come down with {diseaseLabel}.";
+            // What it is and what helps, where the disease says (lane L7): an age's own disease is new to the player,
+            // and "X has come down with smallpox" alone does not say whether to nurse them, move them or wait.
+            if (!string.IsNullOrEmpty(disease.description)) text += " " + disease.description;
 
             Letter? letter = Find.LetterStack?.ReceiveLetter(
                 "Disease: " + pawn.Label, text, LetterDefOf.NegativeEvent, new List<string> { pawn.GetUniqueLoadID() });
             // Where they fell ill, or at least which settlement: a letter about somewhere (host ux-plan C5).
-            if (letter != null) letter.location = EventLocation.Of(pawn) ?? SettlementLocationOf(pawn);
+            if (letter != null)
+            {
+                letter.location = EventLocation.Of(pawn) ?? SettlementLocationOf(pawn);
+                letter.reportedLate = !watched;
+                letter.subjectDefName = disease.defName;
+            }
         }
     }
 }
