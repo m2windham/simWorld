@@ -161,7 +161,7 @@ namespace SimWorld.Director
                 + place + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) : "") + ".");
             string text = "A band of about " + Num(band) + " outlaws would not face " + place + "'s " + Num(fighters)
                 + " fighters, and kept to the roads instead. They robbed the carts and travellers coming in"
-                + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) : ", but found little worth taking")
+                + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) + TownShare(robbery, town.TotalPopulation) : ", but found little worth taking")
                 + ". They will be back while they are loose.";
             Find.LetterStack.ReceiveLetter("Outlaws on the road", text, LetterDefOf.NegativeEvent);
 
@@ -177,6 +177,21 @@ namespace SimWorld.Director
             if (days > 0) parts.Add("about " + Num(days) + (days == 1 ? " day" : " days") + " of one person's food");
             if (robbery.Silver > 0) parts.Add(Num(robbery.Silver) + " silver");
             return string.Join(" and ", parts);
+        }
+
+        /// <summary>
+        /// What the food taken means to the whole town: ", less than a day's eating for the town" or ", about 2 days'
+        /// eating for the town"; "" when no food was taken or the town has nobody. Round 5 blind review: "about 60 days
+        /// of one person's food" read as a crippling loss that then had no visible effect, when it was a day of eating
+        /// for a town of sixty. A carter's loss told against the larder, as a town would have counted it.
+        /// </summary>
+        public static string TownShare(Robbery robbery, int people)
+        {
+            if (people <= 0 || robbery.PersonDays < 0.5f) return "";
+            float townDays = robbery.PersonDays / people;
+            if (townDays < 1f) return ", less than a day's eating for the town";
+            int days = (int)Math.Round(townDays, MidpointRounding.AwayFromZero);
+            return ", about " + Num(days) + (days == 1 ? " day's" : " days'") + " eating for the town";
         }
 
         /// <summary>Offers the posse after a robbery, unless one is already out or waiting, or the offer's own spacing

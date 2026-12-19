@@ -212,7 +212,8 @@ namespace SimWorld.Tests.Crafting
                     player.SetRelationDirect(f, FactionRelationKind.Hostile, -100);
             }
             EraConditionBlocker hostile = EraConditionBlockers.Explain(FiftyBronze(), EraConditionContext.Now());
-            Assert.Contains("no caravan comes to sell it", hostile.Blocker);
+            Assert.Contains("no ore caravan comes to sell it", hostile.Blocker);
+            Assert.Contains("a neighbour not at war may sell a batch", hostile.Blocker);
             Assert.Contains("Peace", hostile.Lever ?? "");
 
             var friend = new Faction(DefDatabase<FactionDef>.GetNamed("OutlanderCivilization"), "Friends", "F_Friends");

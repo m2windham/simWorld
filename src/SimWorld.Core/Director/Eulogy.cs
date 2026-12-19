@@ -101,7 +101,14 @@ namespace SimWorld.Director
             if (dinfo != null && dinfo.Def == Building.RoofCollapseDefOf.Crush) return ""; // the letter already says when
             Pawn? killer = dinfo?.Instigator as Pawn;
             string? phrase = OccasionPhrase(StorytellerDeathEvents.SourceOf(dinfo, culprit), pawn, killer);
-            if (phrase == null) return "";
+            if (phrase == null)
+            {
+                // An animal with no raid or pack behind it: a hunt that turned, or a beast met on the way. Name it, so a
+                // steward "bitten to death" is not a death with no cause (round 6 blind review, rusher seed 101, d53/d60).
+                if (killer != null && !ReferenceEquals(killer, pawn) && killer.RaceProps != null && !killer.RaceProps.Humanlike)
+                    return "It was " + KillerText(killer) + " that killed " + pawn.Label + ".";
+                return "";
+            }
 
             if (killer != null && !ReferenceEquals(killer, pawn))
             {
