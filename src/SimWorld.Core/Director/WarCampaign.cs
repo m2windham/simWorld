@@ -130,6 +130,10 @@ namespace SimWorld.Director
                 if (now - w.warSeenTick < MusterTicks) continue;
                 if (w.lastCampaignTick >= 0 && now - w.lastCampaignTick < PerEnemyIntervalTicks) continue;
                 if (!f.HostileTo(player) || IncidentWorker_RaidEnemy.Sworn(f)) continue;
+                // A people whose tribute demand waits on the town's answer, or has been agreed and is not yet handed
+                // over, does not march: the raid it holds back is the reprisal, if the answer is no (round 5 blind
+                // review, chaotic seed 99: tribute accepted on day 21, an army sighted on day 22, two dead on day 23).
+                if (Quests.BandTribute.AwaitingAnswer(f)) continue;
                 if (!FactionRaidRules.CanRaidYet(f) || !RaidReach.CanRaid(f, civ)) continue;
                 if (due == null || w.warSeenTick < due.warSeenTick) due = w;
             }
