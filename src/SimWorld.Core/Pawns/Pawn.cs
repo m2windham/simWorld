@@ -270,11 +270,47 @@ namespace SimWorld.Pawns
         {
             if (Dead || HediffDefOf.Malnutrition == null || slices <= 0f) return;
             float magnitude = HealthTuning.MalnutritionSeverityPerInterval * slices;
-            HealthUtility.AdjustSeverity(this, HediffDefOf.Malnutrition, starving ? magnitude : -magnitude);
+            HealthUtility.AdjustSeverity(this, HediffDefOf.Malnutrition,
+                starving ? magnitude * StarvingFrailty() : -magnitude * WastingRecovery());
             if (starving)
             {
                 ageTracker?.AdjustLifespan(-DemographyTuning.StarvationLifespanPenaltyDays * slices, "hunger");
             }
+        }
+
+        /// <summary>
+        /// How fast a hungry body wins back what starving took, as a share of the rate it lost it (famine lane). Nothing
+        /// while the person is still urgently hungry, and otherwise the share of the last season they spent eating
+        /// enough (<see cref="Needs.Need_Food.WellFedShare"/>), never below <see cref="HealthTuning.WastingRecoveryFloor"/>.
+        /// <para/><b>Why.</b> Malnutrition healed at the rate it grew the moment the stomach held anything, so a town on
+        /// half rations, its people at zero for part of each day and eating a little in between, never wasted: in the
+        /// round 5 playtests 118 people of seed 99 stood starving for weeks and none died of it, under a letter saying the
+        /// weakest go first. Real hunger does not work that way. A body on too little food loses weight steadily, and the
+        /// weight comes back slowly and only on full meals: the Minnesota starvation study's men took months of
+        /// refeeding to recover what six months on half rations had cost, and in the Irish and Bengal famines people
+        /// died after long stretches of too little, not of a single empty week. Not sourced as a number; pinned by tests
+        /// that half rations kill and full meals heal.
+        /// </summary>
+        public float WastingRecovery()
+        {
+            Needs.Need_Food? food = needs?.food;
+            if (food == null) return 1f;
+            if (food.CurCategory >= Needs.HungerCategory.UrgentlyHungry) return 0f;
+            return Math.Max(HealthTuning.WastingRecoveryFloor, food.WellFedShare);
+        }
+
+        /// <summary>
+        /// How much faster than a grown body a person starves: a child or a baby has less to live on, and in every
+        /// famine on record the youngest died first (the letter that tells of starving says so). One over the square
+        /// root of the person's body size, from 1 for an adult to <see cref="HealthTuning.StarvingFrailtyMax"/> for a
+        /// baby. People only; animals starve at the rate they always have. Not sourced as a number.
+        /// </summary>
+        public float StarvingFrailty()
+        {
+            if (RaceProps?.Humanlike != true) return 1f;
+            float size = BodySize;
+            if (size <= 0f) return HealthTuning.StarvingFrailtyMax;
+            return Math.Min(HealthTuning.StarvingFrailtyMax, Math.Max(1f, 1f / (float)Math.Sqrt(size)));
         }
 
         public virtual void Notify_TraitsChanged() => Notify_DisabledWorkTagsChanged();

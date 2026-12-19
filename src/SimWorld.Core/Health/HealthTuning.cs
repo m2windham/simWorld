@@ -33,6 +33,15 @@ namespace SimWorld.Health
         /// <summary>Malnutrition severity per 150-tick need interval while starving (0.113/day).</summary>
         public const float MalnutritionSeverityPerInterval = 0.113f / 400f;
 
+        /// <summary>The least share of <see cref="MalnutritionSeverityPerInterval"/> a fed body heals at, however long it
+        /// went hungry before (<see cref="Pawns.Pawn.WastingRecovery"/>). Not sourced: recovery after a season of famine
+        /// takes weeks, not days.</summary>
+        public const float WastingRecoveryFloor = 0.25f;
+
+        /// <summary>The most a small body's starving is sped up (<see cref="Pawns.Pawn.StarvingFrailty"/>): a baby. Not
+        /// sourced.</summary>
+        public const float StarvingFrailtyMax = 2f;
+
         /// <summary>Random spread applied to a tend's quality.</summary>
         public const float TendQualityVariance = 0.25f;
 
