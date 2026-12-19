@@ -626,7 +626,11 @@ namespace SimWorld.Crafting
         /// issues to a site. Power lane: the miners already dug ore for a generator's steel, but the smelters worked only
         /// for the smithies, so the ore lay unsmelted beside a blueprint that waited for steel for good.
         /// </summary>
-        public static Dictionary<ThingDef, int> ConstructionMetalWanted(Map.Map map)
+        public static Dictionary<ThingDef, int> ConstructionMetalWanted(Map.Map map) => ConstructionMetalWanted(map, null);
+
+        /// <summary><see cref="ConstructionMetalWanted(Map.Map)"/> leaving out every site that builds <paramref name="except"/>:
+        /// what the rest of the town's building work still waits on (<see cref="Building.HearthToStove"/>).</summary>
+        public static Dictionary<ThingDef, int> ConstructionMetalWanted(Map.Map map, ThingDef? except)
         {
             var wanted = new Dictionary<ThingDef, int>();
             foreach (ThingRequestGroup group in new[] { ThingRequestGroup.Blueprint, ThingRequestGroup.BuildingFrame })
@@ -635,6 +639,7 @@ namespace SimWorld.Crafting
                 for (int i = 0; i < sites.Count; i++)
                 {
                     Thing t = sites[i];
+                    if (except != null && ReferenceEquals(t.def.entityToBuild, except)) continue;
                     // The fixed cost list only: a wall's stuff is chosen from what is spare (StoneWallMaterials), so
                     // counting it here would make its own steel look wanted and never spare.
                     List<ThingDefCountClass>? costs = t.def.entityToBuild?.costList;
