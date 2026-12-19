@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The funeral pyre (Building.Building_Pyre): a stack of wood strangers' bodies are laid on and burned, in the
+    ages whose custom was fire (GraveyardInitiative.RiteFor). SimWorld's own; RimWorld has no pyre. Its own file
+    (CLAUDE.md).
+
+    Unsourced, pinned by tests as behaviour (a settlement builds one from wood, it takes several bodies, it burns
+    out), not as literals:
+      - 2x2 cells and six bodies (Building_Pyre.Capacity): a pyre for one is about two metres by one of stacked wood.
+      - WoodLog 40: an open-air cremation burns several hundred kilograms of wood a body; this port's logs are not
+        weighed, so the cost is set to read as a real outlay beside a bed (15 to 45) or a fence.
+      - WorkToBuild 200: stacking the wood, under a grave's digging (240).
+    expandHomeArea false, as the grave's: the settlement chooses where it burns its dead and the home area must not
+    grow out to it.
+  -->
+  <ThingDef>
+    <defName>FuneralPyre</defName>
+    <label>funeral pyre</label>
+    <description>A stack of wood to burn the dead on, away from the homes.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building_Pyre</thingClass>
+    <size>(2,2)</size>
+    <passability>PassThroughOnly</passability>
+    <fillPercent>0</fillPercent>
+    <pathCost>30</pathCost>
+    <tickerType>Rare</tickerType>
+    <statBases>
+      <MaxHitPoints>80</MaxHitPoints>
+      <WorkToBuild>200</WorkToBuild>
+    </statBases>
+    <costList>
+      <WoodLog>40</WoodLog>
+    </costList>
+    <building>
+      <expandHomeArea>false</expandHomeArea>
+      <fixedStorageSettings>
+        <filter>
+          <categories>
+            <li>CorpsesHumanlike</li>
+          </categories>
+        </filter>
+      </fixedStorageSettings>
+      <defaultStorageSettings>
+        <priority>Important</priority>
+        <filter>
+          <categories>
+            <li>CorpsesHumanlike</li>
+          </categories>
+        </filter>
+      </defaultStorageSettings>
+    </building>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Blueprint_FuneralPyre</defName>
+    <label>funeral pyre (blueprint)</label>
+    <category>Blueprint</category>
+    <thingClass>SimWorld.Building.Blueprint</thingClass>
+    <passability>Standable</passability>
+    <entityToBuild>FuneralPyre</entityToBuild>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>Frame_FuneralPyre</defName>
+    <label>funeral pyre (under construction)</label>
+    <category>Frame</category>
+    <thingClass>SimWorld.Building.Frame</thingClass>
+    <passability>Standable</passability>
+    <fillPercent>0</fillPercent>
+    <entityToBuild>FuneralPyre</entityToBuild>
+  </ThingDef>
+
+</Defs>

@@ -320,7 +320,7 @@ namespace SimWorld.Building
             for (int d = 0; d < defs.Count; d++)
             {
                 Farming.CropDemandDef def = defs[d];
-                ThingDef crop = def.crop;
+                ThingDef crop = def.CropOn(map);
                 if (crop?.plant == null || !crop.IsResearchFinished) continue;
                 int wanted = def.Worker.CellsWanted(map, settlement);
                 Zone_Growing? field = Farming.CropDemandFields.FieldOf(map, def.fieldLabel);
@@ -347,11 +347,12 @@ namespace SimWorld.Building
         /// <summary>Whether any cell outside every zone would take <paramref name="def"/>'s crop now.</summary>
         private static bool AnyGroundFor(Map.Map map, Farming.CropDemandDef def)
         {
-            int[] ground = SowableGround(map, def.crop);
+            ThingDef crop = def.CropOn(map);
+            int[] ground = SowableGround(map, crop);
             for (int k = 0; k < ground.Length; k++)
             {
                 IntVec3 cell = map.cellIndices.IndexToCell(ground[k]);
-                if (!CanSowIn(map, cell, def.crop)) continue;
+                if (!CanSowIn(map, cell, crop)) continue;
                 if (map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(cell))) continue;
                 if (def.Worker.AllowsCell(map, cell)) return true;
             }
@@ -363,6 +364,7 @@ namespace SimWorld.Building
             IntVec3 first = food.Cells[0];
             IntVec3? band = SettlementReach.BandCell(map);
             int given = 0;
+            float minFertility = def.CropOn(map).plant!.sowMinFertility;
             int tries = Math.Max(16, cells * 4);
             var taken = new List<IntVec3>(9);
             // From the far edge in: the cells added last lie furthest from where the field began.
@@ -371,7 +373,7 @@ namespace SimWorld.Building
             {
                 IntVec3 c = order[i];
                 if (!ReferenceEquals(map.zoneManager.ZoneAt(c), food)) continue; // given already, with a neighbour
-                if (!(map.terrainGrid.TerrainAt(c).fertility >= def.crop.plant!.sowMinFertility)) continue;
+                if (!(map.terrainGrid.TerrainAt(c).fertility >= minFertility)) continue;
                 tries--;
 
                 // The cell alone first; with its food-field neighbours only for a crop that wants room around it.
@@ -397,7 +399,7 @@ namespace SimWorld.Building
         {
             IntVec3 c = taken[0];
             for (int t = 0; t < taken.Count; t++) map.zoneManager.RemoveCell(food, taken[t]);
-            bool fits = CanSowIn(map, c, def.crop)
+            bool fits = CanSowIn(map, c, def.CropOn(map))
                 && SettlementReach.CanReach(map, band, c)
                 && !(map.settlementCompound != null && map.settlementCompound.Reserves(CellRect.SingleCell(c)))
                 && def.Worker.AllowsCell(map, c);

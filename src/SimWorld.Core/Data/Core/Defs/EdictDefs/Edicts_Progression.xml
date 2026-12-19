@@ -38,6 +38,7 @@
     <requiredEra>Agrarian</requiredEra>
     <rationFood>true</rationFood>
     <workerClass>SimWorld.God.EdictWorker_ExemptMinors</workerClass>
+    <reason>Hunger</reason>
     <moodThought>UnderLeanRations</moodThought>
   </EdictDef>
 

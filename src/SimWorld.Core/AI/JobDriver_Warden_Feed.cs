@@ -52,8 +52,8 @@ namespace SimWorld.AI
                 // (FoodUtility.WillIngestStackCountOf, RimWorld's own count).
                 int count = SimWorld.Crafting.FoodUtility.WillIngestStackCountOf(prisoner, food.def);
                 if (count > food.stackCount) count = food.stackCount;
-                float nutrition = food.def.ingestible?.nutrition ?? 0f;
-                prisoner.needs.food?.Eat(nutrition * count);
+                // A baby given a meal takes a baby's share and the rest stays beside it as leftovers (FeedingPortion).
+                FeedingPortion.EatServing(prisoner, food.def, count, prisoner.Map, prisoner.Position);
                 food.stackCount -= count;
                 if (food.stackCount <= 0) food.Destroy();
             });

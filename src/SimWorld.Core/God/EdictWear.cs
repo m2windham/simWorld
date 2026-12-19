@@ -19,6 +19,12 @@ namespace SimWorld.God
     /// resented thing about the peace and was lifted by 1954. Only a cost wears: a measure people like does not grow
     /// more pleasant for standing, and an edict that runs a fixed course (a festival, a five-day push) never wears.
     ///
+    /// <para/><b>Without cause it wears faster</b> (backlog 91). An emergency measure (<see cref="EdictDef.reason"/>)
+    /// whose crisis has gone (<see cref="EdictNeed"/>) is resented by the month, not the year: half as much again a month
+    /// past its grace, twice after three months, two and a half times after six (<see cref="IdleFactorForDays"/>). The
+    /// two readings do not add: the cost is the larger of the two, so a long war is borne as a long war and a long peace
+    /// under arms as a grievance.
+    ///
     /// <para/>The thresholds and factors are this port's own reading of that history, not sourced numbers; tests pin
     /// that the cost grows and stays bounded, not the literals.
     /// </summary>
@@ -35,6 +41,41 @@ namespace SimWorld.God
 
         /// <summary>The cost's multiplier after <see cref="SecondWearDays"/>; it grows no further.</summary>
         public const float SecondWearFactor = 2f;
+
+        /// <summary>Days past its grace an emergency edict may run without cause before its cost first grows: none, it
+        /// grows at once (the grace itself is <see cref="EdictNeed.GraceDays"/>).</summary>
+        public const int FirstIdleDays = 0;
+
+        /// <summary>The cost's multiplier once an emergency edict runs without cause.</summary>
+        public const float FirstIdleFactor = 1.5f;
+
+        /// <summary>Days without cause, past the grace, before the cost grows again: two months more.</summary>
+        public const int SecondIdleDays = 60;
+
+        public const float SecondIdleFactor = 2f;
+
+        /// <summary>Days without cause, past the grace, before it grows a last time: five months more.</summary>
+        public const int ThirdIdleDays = 150;
+
+        /// <summary>The largest multiplier without cause; it grows no further.</summary>
+        public const float ThirdIdleFactor = 2.5f;
+
+        /// <summary>The multiplier for an emergency edict that has run <paramref name="daysWithoutCause"/> days without
+        /// its crisis past the grace (<see cref="EdictNeed.DaysWithoutCause"/>); 1 for a negative count (no reason, or the
+        /// crisis is there).</summary>
+        public static float IdleFactorForDays(int daysWithoutCause, bool reasonGone) =>
+            !reasonGone || daysWithoutCause < FirstIdleDays ? 1f
+            : daysWithoutCause >= ThirdIdleDays ? ThirdIdleFactor
+            : daysWithoutCause >= SecondIdleDays ? SecondIdleFactor
+            : FirstIdleFactor;
+
+        /// <summary>The multiplier on an emergency edict's cost for running without its crisis now.</summary>
+        public static float IdleFactor(EdictDef edict)
+        {
+            if (edict == null || edict.reason == EdictReason.None || Find.God == null || !Find.God.IsActive(edict)) return 1f;
+            int now = Find.TickManager.TicksGame;
+            return IdleFactorForDays(EdictNeed.DaysWithoutCause(edict, now), EdictNeed.ReasonGone(edict, now));
+        }
 
         /// <summary>Whole days <paramref name="edict"/> has stood since it was issued, or -1 when it is not issued.</summary>
         public static int DaysInForce(EdictDef edict)
@@ -60,7 +101,8 @@ namespace SimWorld.God
             if (!Wears(edict)) return 1f;
             if (Find.God == null || !Find.God.IsActive(edict)) return 1f;
             int days = DaysInForce(edict);
-            return days < 0 ? 1f : FactorForDays(days);
+            float byTime = days < 0 ? 1f : FactorForDays(days);
+            return System.Math.Max(byTime, IdleFactor(edict));
         }
 
         /// <summary>The largest wear among the edicts in force that carry <paramref name="thought"/> as their mood.</summary>

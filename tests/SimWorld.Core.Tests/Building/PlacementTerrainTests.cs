@@ -64,15 +64,17 @@ namespace SimWorld.Tests.Building
         private static void AssertWaterRefusesAndSoilTakes(string defName)
         {
             ThingDef def = Def(defName);
-            var centre = new IntVec3(4, 0, 4);
+            // A map big enough for the footprint: a tithe barn is 20x8 (works lane), a 9x9 map put it out of bounds.
+            int n = System.Math.Max(9, System.Math.Max(def.size.x, def.size.z) + 4);
+            var centre = new IntVec3(n / 2, 0, n / 2);
             foreach (object[] row in Waters())
             {
-                var river = new CoreMap(9, 9, Terrain((string)row[0]));
+                var river = new CoreMap(n, n, Terrain((string)row[0]));
                 Assert.False(GenConstruct.CanPlaceBlueprintAt(def, centre, river, out string? reason), defName + " on " + row[0]);
                 Assert.Contains("cannot support", reason);
             }
 
-            var field = new CoreMap(9, 9, SimWorld.Map.TerrainDefOf.Soil);
+            var field = new CoreMap(n, n, SimWorld.Map.TerrainDefOf.Soil);
             Assert.True(GenConstruct.CanPlaceBlueprintAt(def, centre, field, out string? soilReason), defName + " on soil: " + soilReason);
         }
 

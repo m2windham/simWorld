@@ -49,7 +49,8 @@ namespace SimWorld.Tests.Factions
 
         private static Pose NewWorld(string seed = "1")
         {
-            Game game = Game.NewGame(SimWorld.Scenario.ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: false, bandSize: 20);
+            Game game = Game.NewGame(SimWorld.Scenario.ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 3, soloStart: false,
+                startTile: global::SimWorld.Tests.Content.WrittenOnSite.OfPopulated(seed), bandSize: 20);
             Faction player = Find.FactionManager.OfPlayer!;
             foreach (Faction f in Find.FactionManager.AllFactionsListForReading)
             {

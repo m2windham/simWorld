@@ -44,7 +44,7 @@ namespace SimWorld.Bench.Suites
             foreach (Pawn p in known)
             {
                 if (p.Dead || reported.Contains(p)) continue;
-                Hediff? cold = Exposure(p);
+                Hediff? cold = Watched(p);
                 if (cold == null || cold.Severity < 0.04f) continue;
                 if (!tracks.TryGetValue(p, out Track? t))
                 {
@@ -75,7 +75,7 @@ namespace SimWorld.Bench.Suites
             // A survivor's track is dropped once it has warmed through, so a later cold spell gets its own onset.
             foreach (Pawn p in tracks.Keys.ToList())
             {
-                Hediff? cold = p.Dead ? null : Exposure(p);
+                Hediff? cold = p.Dead ? null : Watched(p);
                 if (!p.Dead && cold == null) tracks.Remove(p);
             }
         }
@@ -91,6 +91,10 @@ namespace SimWorld.Bench.Suites
                 if (p.Spawned && p.Asleep) where += "+asleep";
                 if (p.Spawned && TemperatureInjuryUtility.AmbientTemperature(p) < TemperatureInjuryUtility.ComfortableTemperatureRange(p).min)
                     where += "+cold";
+                // Backlog 98/106: a baby crying with hunger is a near-miss worth seeing before it is a death.
+                SimWorld.Needs.HungerCategory? hunger = p.needs?.food?.CurCategory;
+                if (hunger == SimWorld.Needs.HungerCategory.Starving) where += "+starving";
+                else if (hunger == SimWorld.Needs.HungerCategory.UrgentlyHungry) where += "+veryhungry";
                 babyCensus[where] = babyCensus.TryGetValue(where, out int n) ? n + 1 : 1;
             }
         }
@@ -120,7 +124,7 @@ namespace SimWorld.Bench.Suites
         private static string Describe(Pawn p, SimWorld.World.Settlement settlement, Map.Map? map, int tick)
         {
             var sb = new StringBuilder();
-            Hediff? cold = Exposure(p);
+            Hediff? cold = Watched(p);
             sb.Append("d").Append(Day(tick)).Append(" h").Append((tick % 60000) / 2500)
                 .Append(' ').Append(p.Label).Append(" age ").Append(Age(p)).Append(' ')
                 .Append(p.ageTracker?.CurLifeStage?.defName ?? "-")
@@ -143,6 +147,31 @@ namespace SimWorld.Bench.Suites
                 .Append(" job ").Append(p.jobs?.curJob?.def.defName ?? "-");
             if (p.jobs?.curJob?.def != null && p.jobs.curJob.targetA.Thing is Thing ta) sb.Append('>').Append(ta.Label);
             if (p.MentalStateDef != null) sb.Append(" mental ").Append(p.MentalStateDef.defName);
+            if (p.needs?.food != null) sb.Append(" food ").Append(F(p.needs.food.CurLevelPercentage * 100f)).Append('%');
+            if (p.InBed()) sb.Append(" inbed");
+            if (p.Spawned && p.Map != null && p.needs?.food != null && p.needs.food.CurLevelPercentage < 0.05f)
+            {
+                // Starving beside food: is any of it within the pawn's reach, and how big is the space they are in?
+                int total = 0, reach = 0;
+                IReadOnlyList<Thing> items = p.Map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (!items[i].def.IsNutritionGivingIngestible) continue;
+                    total++;
+                    if (Reachability.CanReach(p, items[i], PathEndMode.Touch)) reach++;
+                }
+                Room? here = p.Map.roomTracker.RoomAt(p.Position);
+                sb.Append(" foodstacks ").Append(reach).Append('/').Append(total)
+                    .Append(" room ").Append(here?.Cells.Count ?? -1)
+                    .Append(here != null && here.TouchesOutside ? " open" : " closed");
+                if (here != null && !here.TouchesOutside)
+                {
+                    sb.Append(" walls ").Append(Border(p.Map, here));
+                    sb.Append(" beyond ").Append(BeyondDoors(p.Map, here));
+                }
+            }
+            sb.Append(" ills [").Append(string.Join(",", p.health.hediffSet.hediffs.Where(h => h.Visible)
+                .OrderByDescending(h => h.Severity).Take(4).Select(h => h.def.defName + ":" + F(h.Severity)))).Append(']');
             sb.Append(" worn ").Append(p.apparel?.WornApparel.Count ?? 0);
             sb.Append(" home ").Append(HomeLine(p, map));
             return sb.ToString();
@@ -174,6 +203,75 @@ namespace SimWorld.Bench.Suites
                 parts.Add(sb.ToString());
             }
             return parts.Count == 0 ? "none" : string.Join(" | ", parts);
+        }
+
+        /// <summary>What stands round a closed room: each edifice, frame or blueprint on its border by def, so a pawn
+        /// shut in can be seen to be shut in by what.</summary>
+        private static string Border(Map.Map map, Room room)
+        {
+            var inside = new HashSet<IntVec3>(room.Cells);
+            var seen = new HashSet<IntVec3>();
+            var counts = new SortedDictionary<string, int>(System.StringComparer.Ordinal);
+            foreach (IntVec3 c in room.Cells)
+            {
+                foreach (IntVec3 d in GenAdj.CardinalDirections)
+                {
+                    IntVec3 n = c + d;
+                    if (inside.Contains(n) || !seen.Add(n) || !GenGrid.InBounds(n, map)) continue;
+                    var names = new List<string>();
+                    foreach (Thing t in map.thingGrid.ThingsListAt(n))
+                    {
+                        if (t is Pawn || t.def.category == SimWorld.Defs.ThingCategory.Item || t.def.category == SimWorld.Defs.ThingCategory.Plant) continue;
+                        names.Add(t is Door door ? "Door" + (door.IsOpen ? "(open)" : "") : t.def.defName);
+                    }
+                    string key = names.Count == 0 ? "nothing" : string.Join("+", names);
+                    counts[key] = counts.TryGetValue(key, out int k) ? k + 1 : 1;
+                }
+            }
+            return "[" + string.Join(", ", counts.Select(kv => kv.Key + " " + kv.Value)) + "]";
+        }
+
+        /// <summary>For each door on a closed room's border, the far cells: what stands there, whether a pawn can stand
+        /// there, and the room it opens into (cells, open or closed).</summary>
+        private static string BeyondDoors(Map.Map map, Room room)
+        {
+            var inside = new HashSet<IntVec3>(room.Cells);
+            var parts = new List<string>();
+            foreach (IntVec3 c in room.Cells)
+            {
+                foreach (IntVec3 d in GenAdj.CardinalDirections)
+                {
+                    IntVec3 door = c + d;
+                    if (inside.Contains(door) || !GenGrid.InBounds(door, map) || !(map.edificeGrid[door] is Door)) continue;
+                    var far = new List<string>();
+                    foreach (IntVec3 e in GenAdj.CardinalDirections)
+                    {
+                        IntVec3 n = door + e;
+                        if (inside.Contains(n) || !GenGrid.InBounds(n, map)) continue;
+                        var names = new List<string>();
+                        foreach (Thing t in map.thingGrid.ThingsListAt(n))
+                            if (!(t is Pawn) && t.def.category != SimWorld.Defs.ThingCategory.Plant) names.Add(t.def.defName);
+                        Room? r = map.roomTracker.RoomAt(n);
+                        far.Add((names.Count == 0 ? "empty" : string.Join("+", names))
+                            + (GenGrid.Standable(n, map) ? " stand" : " BLOCK")
+                            + " " + map.terrainGrid.TerrainAt(n).defName
+                            + (r == null ? " noroom" : " room" + r.Cells.Count + (r.TouchesOutside ? "open" : "closed")));
+                    }
+                    parts.Add("door@" + door.x + "," + door.z + "{" + string.Join("; ", far) + "}");
+                }
+            }
+            return parts.Count == 0 ? "-" : string.Join(" ", parts);
+        }
+
+        /// <summary>What the watch follows: exposure (<see cref="Exposure"/>), or malnutrition if that is worse
+        /// (backlog 98/106: who starves beside food in store, and what they were doing).</summary>
+        private static Hediff? Watched(Pawn p)
+        {
+            Hediff? exposure = Exposure(p);
+            Hediff? hunger = p.health.hediffSet.GetFirstHediffOfDef(HediffDefOf.Malnutrition);
+            if (hunger == null) return exposure;
+            if (exposure == null) return hunger;
+            return hunger.Severity > exposure.Severity ? hunger : exposure;
         }
 
         /// <summary>The worse of a pawn's hypothermia and heatstroke, either of which the watch follows.</summary>

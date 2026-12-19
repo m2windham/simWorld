@@ -48,7 +48,7 @@ namespace SimWorld.Tests.Building
         }
 
         private static int Trees(CoreMap map, System.Func<IntVec3, bool> where) =>
-            map.listerThings.ThingsOfDef(TreeDefOf.Plant_TreePoplar).Count(t => where(t.Position));
+            TreeSpecies.All.Sum(d => map.listerThings.ThingsOfDef(d).Count(t => where(t.Position)));
 
         private static void RunSpawnerTicks(int ticks, CoreMap map)
         {

@@ -85,7 +85,8 @@ namespace SimWorld.Building
         /// <summary>Whether <paramref name="zone"/> is the settlement's dump. Matched by label, as the granary
         /// is (<c>SettlementStockInitiative.GranaryOf</c>); the goods economy asks it to leave the dump out of
         /// what it counts as room to store things.</summary>
-        public static bool IsDump(Zone zone) => zone is Zone_Stockpile && zone.label == GraveyardTuning.DumpLabel;
+        public static bool IsDump(Zone zone) =>
+            zone is Zone_Stockpile && (zone.label == GraveyardTuning.DumpLabel || zone.label == GraveyardTuning.LegacyDumpLabel);
 
         /// <summary>The settlement's dump on <paramref name="map"/>, or null before it has laid one.</summary>
         public static Zone_Stockpile? DumpOf(Map.Map map)
@@ -103,7 +104,10 @@ namespace SimWorld.Building
         /// the interval. Does nothing for a settlement that is not the player's, and nothing at all when no
         /// humanlike body lies on the map.
         /// </summary>
-        public static void Run(Settlement settlement, Map.Map map)
+        public static void Run(Settlement settlement, Map.Map map) => Run(settlement, map, CurrentRite());
+
+        /// <summary>The pass with the strangers' rite given, so a test can drive a pyre without an era to match.</summary>
+        public static void Run(Settlement settlement, Map.Map map, StrangersRite rite)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -113,11 +117,17 @@ namespace SimWorld.Building
             IReadOnlyList<Thing> bodies = map.listerThings.ThingsInGroup(ThingRequestGroup.Corpse);
             if (bodies.Count == 0) return;
 
+            AssignGraves(map, bodies);
+
             int ownWithoutGrave = 0;
             Corpse? firstOwn = null;
             int strangersWithoutPlace = 0;
             Zone_Stockpile? dump = DumpOf(map);
-            if (dump != null) CoverDumpedBodies(map, dump, bodies);
+            if (dump != null)
+            {
+                CoverDumpedBodies(map, dump, bodies);
+                if (Find.TickManager.TicksGame % GenDate.TicksPerDay < GraveyardTuning.IntervalTicks) dump = DrawBackFromBeds(map, dump);
+            }
             if (bodies.Count == 0) return;
             for (int i = 0; i < bodies.Count; i++)
             {
@@ -132,6 +142,155 @@ namespace SimWorld.Building
 
             if (firstOwn != null) EnsureGraves(map, ownWithoutGrave, firstOwn);
             if (strangersWithoutPlace > 0) EnsureDump(map, strangersWithoutPlace);
+            if (rite == StrangersRite.Pyre) EnsurePyre(map, bodies);
+        }
+
+        // ---- the strangers' rite ----
+
+        /// <summary>The eras whose custom was to burn the dead: the Bronze Age (the urnfield cultures of Europe
+        /// cremated) and the Classical (Greeks and Romans burned their battle dead on pyres). Every other age put a
+        /// fight's dead in a common pit. By defName, so content can rename an era's label freely.</summary>
+        public static readonly string[] PyreEras = { "Bronze", "Classical" };
+
+        /// <summary>How an age puts strangers' dead away (<see cref="PyreEras"/>); a pit when the age is unknown.</summary>
+        public static StrangersRite RiteFor(global::SimWorld.Research.EraDef? era)
+        {
+            if (era == null) return StrangersRite.Pit;
+            for (int i = 0; i < PyreEras.Length; i++)
+            {
+                if (era.defName == PyreEras[i]) return StrangersRite.Pyre;
+            }
+            return StrangersRite.Pit;
+        }
+
+        /// <summary>The rite of the age the civilization is in now.</summary>
+        public static StrangersRite CurrentRite() => RiteFor(Find.ResearchManager?.CurrentEra);
+
+        /// <summary>A pyre on <paramref name="map"/> that strangers' bodies are going to: one standing unlit with room,
+        /// or one planned or being built. While there is one, the pit waits (<see cref="WorkGiver_CoverDumpedBody"/>).</summary>
+        public static bool PyreAwaitsBodies(Map.Map map)
+        {
+            ThingDef pyre = PyreDefOf.FuneralPyre;
+            IReadOnlyList<Thing> built = map.listerThings.ThingsOfDef(pyre);
+            for (int i = 0; i < built.Count; i++)
+            {
+                if (built[i] is Building_Pyre p && p.HasRoom) return true;
+            }
+            return AnyPlanned(map, pyre);
+        }
+
+        private static bool AnyPlanned(Map.Map map, ThingDef def)
+        {
+            IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);
+            for (int i = 0; i < blueprints.Count; i++)
+            {
+                if (blueprints[i] is Blueprint bp && ReferenceEquals(bp.EntityToBuild, def)) return true;
+            }
+            IReadOnlyList<Thing> frames = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame);
+            for (int i = 0; i < frames.Count; i++)
+            {
+                if (frames[i] is Frame f && ReferenceEquals(f.EntityToBuild, def)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Plans a pyre when a stranger's body lies on the map and no pyre stands with room or is planned.
+        /// Sited like the dump, away from beds and the hub, and off the graveyard.</summary>
+        private static void EnsurePyre(Map.Map map, IReadOnlyList<Thing> bodies)
+        {
+            bool strangerLies = false;
+            for (int i = 0; i < bodies.Count && !strangerLies; i++)
+            {
+                strangerLies = bodies[i] is Corpse body && body.InnerPawn != null && body.InnerPawn.RaceProps.Humanlike
+                    && !PawnUtility.IsColonist(body.InnerPawn);
+            }
+            if (!strangerLies || PyreAwaitsBodies(map)) return;
+
+            CellRect? graveyard = GraveyardSiting.TryGetBounds(map, out CellRect bounds) ? bounds : (CellRect?)null;
+            IntVec2 size = PyreDefOf.FuneralPyre.size;
+            if (!GraveyardSiting.TryFindPlot(new[] { (size.x, size.z) }, map, GraveyardTuning.DumpBedClearance, GraveyardTuning.HubClearance,
+                graveyard, GraveyardTuning.DumpGraveClearance, out IntVec3 origin, out _, out _)) return;
+            ThingDef? blueprint = GenConstruct.BlueprintDefFor(PyreDefOf.FuneralPyre);
+            if (blueprint == null) return;
+            // For an even footprint facing north, OccupiedRect puts the Thing's own cell at the low corner.
+            GenSpawn.Spawn(ThingMaker.MakeThing(blueprint), origin, map);
+        }
+
+        // ---- graves set aside by name ----
+
+        /// <summary>Sets each finished, empty grave nobody has aside for the longest-dead of the settlement's own who
+        /// has no grave, and frees one set aside for somebody whose body is gone from the map. A village digs a grave
+        /// for the one it is burying.</summary>
+        private static void AssignGraves(Map.Map map, IReadOnlyList<Thing> bodies)
+        {
+            IReadOnlyList<Thing> built = map.listerThings.ThingsOfDef(GraveDefOf.Grave);
+            if (built.Count == 0) return;
+
+            var waiting = new List<Corpse>();
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                if (bodies[i] is Corpse body && body.InnerPawn != null && body.InnerPawn.RaceProps.Humanlike && PawnUtility.IsColonist(body.InnerPawn))
+                {
+                    waiting.Add(body);
+                }
+            }
+
+            var spoken = new HashSet<int>();
+            var unassigned = new List<Building_Grave>();
+            for (int i = 0; i < built.Count; i++)
+            {
+                if (!(built[i] is Building_Grave grave) || grave.HasCorpse) continue;
+                if (!grave.IsAssigned)
+                {
+                    unassigned.Add(grave);
+                    continue;
+                }
+                bool bodyLies = false;
+                for (int b = 0; b < waiting.Count && !bodyLies; b++) bodyLies = waiting[b].InnerPawn!.thingIDNumber == grave.AssignedPawnId;
+                // A body being carried is off the map's list for the carrying; its bearer's reservation of the grave keeps it.
+                if (bodyLies || map.reservationManager.IsReserved(grave)) spoken.Add(grave.AssignedPawnId);
+                else
+                {
+                    grave.Unassign();
+                    unassigned.Add(grave);
+                }
+            }
+            if (unassigned.Count == 0) return;
+
+            // The longest dead first; ties by thing id, so a save loads to the same choice.
+            waiting.Sort((a, b) => a.timeOfDeath != b.timeOfDeath ? a.timeOfDeath.CompareTo(b.timeOfDeath) : a.thingIDNumber.CompareTo(b.thingIDNumber));
+            int next = 0;
+            for (int i = 0; i < waiting.Count && next < unassigned.Count; i++)
+            {
+                Corpse body = waiting[i];
+                if (spoken.Contains(body.InnerPawn!.thingIDNumber)) continue;
+                if (!unassigned[next].AcceptsAnyoneLike(body)) continue;
+                if (unassigned[next].AssignTo(body.InnerPawn)) next++;
+            }
+        }
+
+        // ---- the dump draws back from a growing town ----
+
+        /// <summary>Once a day: the cells of the dump a bed now stands near (a house raised after the dump was laid)
+        /// are given up, those with nobody lying on them; a dump left with no cells is unmade, and the next stranger
+        /// lays a new one out of the way. A growing town pushed its burying ground outward rather than sleep beside
+        /// it.</summary>
+        internal static Zone_Stockpile? DrawBackFromBeds(Map.Map map, Zone_Stockpile dump)
+        {
+            bool[] near = GraveyardSiting.CellsNearBeds(map, GraveyardTuning.DumpBedClearance);
+            IReadOnlyList<IntVec3> cells = dump.Cells;
+            List<IntVec3>? give = null;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                if (!near[map.cellIndices.CellToIndex(cells[i])]) continue;
+                if (AI.HaulAIUtility.ExistingStackAt(map, cells[i]) != null) continue;
+                (give ??= new List<IntVec3>()).Add(cells[i]);
+            }
+            if (give == null) return dump;
+            for (int i = 0; i < give.Count; i++) map.zoneManager.RemoveCell(dump, give[i]);
+            if (dump.CellCount > 0) return dump;
+            map.zoneManager.DeregisterZone(dump);
+            return null;
         }
 
         /// <summary>The backstop: fills in the pit over every stranger's body that has lain in <paramref name="dump"/>
@@ -183,7 +342,8 @@ namespace SimWorld.Building
             IReadOnlyList<Thing> built = map.listerThings.ThingsOfDef(grave);
             for (int i = 0; i < built.Count; i++)
             {
-                if (built[i] is Building_Grave g && g.Accepts(ours)) free++;
+                // A grave set aside for one of the dead lying here is still a grave for the settlement's dead.
+                if (built[i] is Building_Grave g && g.AcceptsAnyoneLike(ours)) free++;
             }
 
             IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);

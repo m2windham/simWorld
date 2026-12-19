@@ -67,14 +67,18 @@ namespace SimWorld.AI
                 // Stamp out what is under your own feet first (backlog item 45). Grass catching where a
                 // beater stands burned them through every swat at the fire in front of them.
                 Fire? underfoot = pawn.Map == null ? null : FireUtility.StaticFireIn(pawn.Position, pawn.Map);
+                // With a well, a pump or open water near, the town fights the fire with buckets too (works lane).
+                float blow = pawn.Map != null && Building.WellWater.ToHand(pawn.Map, fire.Position)
+                    ? Building.WellTuning.FireSizeReductionWithWater
+                    : FireSizeReductionPerBeat;
                 if (underfoot != null && underfoot != fire)
                 {
-                    underfoot.fireSize -= FireSizeReductionPerBeat;
+                    underfoot.fireSize -= blow;
                     if (underfoot.fireSize < Fire.MinFireSize) underfoot.Destroy();
                     return;
                 }
 
-                fire.fireSize -= FireSizeReductionPerBeat;
+                fire.fireSize -= blow;
                 if (fire.fireSize < Fire.MinFireSize)
                 {
                     fire.Destroy();

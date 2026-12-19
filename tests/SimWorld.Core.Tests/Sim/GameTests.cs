@@ -160,7 +160,8 @@ namespace SimWorld.Tests.Sim
             // (SimWorld.Economy.SettlementStockInitiative.Tick and SimWorld.Crafting.GuildInitiative.Tick),
             // the works initiative (SimWorld.Building.SettlementWorksInitiative.Tick) made it 14 and the
             // stonework initiative (SimWorld.Crafting.StonecutterInitiative.Tick) made it 13.
-            Assert.Equal(22, game.TickManager.PostTickers.Count);
+            // 24 since the works lane's WellWorks and FoldWorks joined them.
+            Assert.Equal(24, game.TickManager.PostTickers.Count);
         }
 
         [Fact]

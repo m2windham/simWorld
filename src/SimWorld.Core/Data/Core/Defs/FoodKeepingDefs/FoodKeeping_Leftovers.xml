@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Leftovers keep as the cooked food they are (FoodKeeping_Core.xml, Keeping_CookedFood). Their own file so the
+       kidfood lane edits no shared one. -->
+
+  <FoodKeepingDef>
+    <defName>Keeping_Leftovers</defName>
+    <label>leftovers</label>
+    <things>
+      <li>Leftovers</li>
+    </things>
+    <spoilPerDayWarm>0.15</spoilPerDayWarm>
+  </FoodKeepingDef>
+
+</Defs>

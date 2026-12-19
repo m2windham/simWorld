@@ -24,6 +24,7 @@
     <defName>TakeUpArms</defName>
     <label>take up arms</label>
     <description>Every hand that can hold a weapon meets the enemy, armed or not. Nobody waits to be found.</description>
+    <reason>Threat</reason>
     <moodThought>UnderTakeUpArms</moodThought>
   </EdictDef>
 

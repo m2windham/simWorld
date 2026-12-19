@@ -375,7 +375,7 @@ namespace SimWorld.Director
             for (int i = 0; i < members.Count; i++)
             {
                 Pawn p = members[i];
-                if (p != null && !p.Dead && !refuge.Citizens.Contains(p)) refuge.AddCitizen(p);
+                if (p != null && !p.Dead && !refuge.Citizens.Contains(p)) refuge.AddCitizen(p, SimWorld.World.Arrival.CameHome);
             }
             fromTile = refuge.tile;
             fromName = refuge.name;

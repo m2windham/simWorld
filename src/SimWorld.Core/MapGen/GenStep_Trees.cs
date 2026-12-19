@@ -95,7 +95,10 @@ namespace SimWorld.MapGen
             if (count <= 0) return;
 
             RandomStream rand = SeededStream(ctx);
-            ThingDef tree = Building.TreeDefOf.Plant_TreePoplar;
+            // Which species each tree is comes off a stream of its own (Building.TreeSpecies: by biome, bank and
+            // stand), so the cells drawn below are the very cells this step drew when it grew only poplars.
+            var speciesRand = new RandomStream(GenText.StableStringHash(ctx.seedString + "_" + def.defName + "_species"));
+            World.BiomeDef? biome = ctx.tile?.biome;
 
             // Random cells until the map holds its target, with a bounded number of misses. Unlike
             // GenStep_Scatterers' one draw per item, a miss is retried: WildPlantSpawner regrows toward this
@@ -112,6 +115,7 @@ namespace SimWorld.MapGen
 
                 var c = new IntVec3(x, 0, z);
                 if (!TreeTuning.CanGrowTreeAt(map, c)) continue;
+                ThingDef tree = Building.TreeSpecies.PickWild(map, biome, c, speciesRand.Value);
                 GenSpawn.Spawn(ThingMaker.MakeThing(tree), c, map);
                 placed++;
             }

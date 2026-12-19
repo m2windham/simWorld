@@ -176,7 +176,7 @@ namespace SimWorld.Quests
             CoreWorld world = Find.World ?? throw new InvalidOperationException("No world is running.");
 
             AwayFromHome.Leave(victim);
-            town.RemoveCitizen(victim);
+            town.RemoveCitizen(victim, Departure.TakenCaptive);
             var hold = new CaptiveHold(captorTile, captor, town, victim, travelTicks);
             world.worldObjects.Add(hold);
             CaptiveKin.Give(victim, ChoiceQuestDefOf.KinTakenCaptive);
@@ -278,7 +278,7 @@ namespace SimWorld.Quests
             {
                 wounded = AwayFromHome.Wound(p, DamageDefOf.Cut, woundAmount, new RandomStream(woundSeed));
             }
-            town.AddCitizen(p);
+            town.AddCitizen(p, Arrival.CameHome);
             town.SyncCitizenSpawns();
             captive = null;
             Returned = p;

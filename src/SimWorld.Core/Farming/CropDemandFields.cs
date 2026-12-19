@@ -32,7 +32,8 @@ namespace SimWorld.Farming
             for (int d = 0; d < defs.Count; d++)
             {
                 CropDemandDef def = defs[d];
-                if (def.crop?.plant == null || !def.crop.IsResearchFinished) continue;
+                ThingDef crop = def.CropOn(map);
+                if (crop?.plant == null || !crop.IsResearchFinished) continue;
                 int wanted = def.Worker.CellsWanted(map, settlement);
                 Zone_Growing? field = FieldOf(map, def.fieldLabel);
                 if (wanted <= 0)
@@ -46,7 +47,7 @@ namespace SimWorld.Farming
                     field = new Zone_Growing { label = def.fieldLabel };
                     map.zoneManager.RegisterZone(field);
                 }
-                field.plantDefToGrow = def.crop;
+                field.plantDefToGrow = crop;
                 field.allowSow = true;
                 if (field.CellCount < wanted)
                 {
@@ -72,7 +73,7 @@ namespace SimWorld.Farming
         /// compound keeps (<see cref="SettlementCompound.Reserves"/>), nor on a cell the worker refuses.</summary>
         private static void Grow(Map.Map map, Zone_Growing field, CropDemandDef def, int budget)
         {
-            ThingDef crop = def.crop;
+            ThingDef crop = def.CropOn(map);
             IntVec3 seed = field.CellCount > 0 ? field.Cells[0] : def.Worker.SeedCell(map) ?? SeedCell(map, field, crop);
             SettlementCompound? compound = map.settlementCompound;
             IntVec3? band = SettlementReach.BandCell(map);
@@ -107,7 +108,7 @@ namespace SimWorld.Farming
         private static void GrowBeyondRadialReach(
             Map.Map map, Zone_Growing field, CropDemandDef def, IntVec3 seed, IntVec3? band, int budget)
         {
-            ThingDef crop = def.crop;
+            ThingDef crop = def.CropOn(map);
             SettlementCompound? compound = map.settlementCompound;
             var candidates = new List<(int distSq, IntVec3 cell)>();
             // The cells fertile enough for the crop, kept until the terrain changes (backlog 120), not the whole map:

@@ -28,7 +28,8 @@ namespace SimWorld.AI
     /// <c>RimWorld.JobGiver_GetFood</c>, trimmed). Best is RimWorld's food optimality
     /// (<see cref="IngestThoughtUtility.FoodOptimality"/>): nearer is better, and a meal that will leave a good
     /// memory is worth walking further for, so a hearty meal beats raw meat lying closer (comfort lane; before it
-    /// this picked the nearest item outright). Not ported: perishability and the desperate-only tiers.
+    /// this picked the nearest item outright). Not ported: perishability and the desperate-only tiers. A child
+    /// goes to leftovers before it opens a fresh meal it can eat only a third of (<see cref="FeedingPortion"/>).
     /// </summary>
     public sealed class JobGiver_GetFood : ThinkNode_JobGiver
     {
@@ -53,6 +54,35 @@ namespace SimWorld.AI
             {
                 Thing t = items[i];
                 if (!t.def.IsNutritionGivingIngestible) continue;
+                if (!map.reservationManager.CanReserve(pawn, t)) continue;
+                float score = IngestThoughtUtility.FoodOptimality(pawn, t, (t.Position - pawn.Position).LengthHorizontal);
+                if (score <= bestScore) continue;
+                if (!Reachability.CanReach(pawn, t, PathEndMode.OnCell)) continue;
+                best = t;
+                bestScore = score;
+            }
+            if (best == null || FeedingPortion.FitsTheMouth(pawn, best.def)) return best;
+            return OpenPotFor(pawn, best) ?? best;
+        }
+
+        /// <summary>
+        /// For an eater whose stomach is smaller than one unit of <paramref name="fresh"/> (a child before a fresh
+        /// meal), the best food it can take a portion of that leaves no worse a memory: leftovers in the pot before
+        /// a new meal is opened, never raw grain in place of a meal (kidfood lane, <see cref="FeedingPortion"/>).
+        /// Null when there is none.
+        /// </summary>
+        private static Thing? OpenPotFor(Pawn pawn, Thing fresh)
+        {
+            Map.Map map = pawn.Map!;
+            float freshMood = IngestThoughtUtility.MoodFromEating(pawn, fresh.def);
+            Thing? best = null;
+            float bestScore = float.MinValue;
+            IReadOnlyList<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
+            for (int i = 0; i < items.Count; i++)
+            {
+                Thing t = items[i];
+                if (!t.def.IsNutritionGivingIngestible || !FeedingPortion.FitsTheMouth(pawn, t.def)) continue;
+                if (IngestThoughtUtility.MoodFromEating(pawn, t.def) < freshMood) continue;
                 if (!map.reservationManager.CanReserve(pawn, t)) continue;
                 float score = IngestThoughtUtility.FoodOptimality(pawn, t, (t.Position - pawn.Position).LengthHorizontal);
                 if (score <= bestScore) continue;

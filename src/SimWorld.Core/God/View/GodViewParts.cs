@@ -475,6 +475,14 @@ namespace SimWorld.God.View
                     + " after " + Days(EdictWear.FirstWearDays) + ", x" + EdictWear.SecondWearFactor.ToString("0.#", CultureInfo.InvariantCulture)
                     + " after " + Days(EdictWear.SecondWearDays) + ".",
                     EdictEffectKind.Wear, EffectSide.Cost, EdictWear.SecondWearFactor, null));
+                if (def.reason != EdictReason.None)
+                {
+                    lines.Add(new EdictEffect((def.reason == EdictReason.Hunger
+                            ? "An emergency measure for hunger: once the stores have held " + Days(EdictNeed.HungerGraceDays)
+                            : "An emergency measure against raids: once no raider has come for " + Days(EdictReview.QuietDaysToAsk))
+                        + ", it is resented more each month it stands, up to x" + EdictWear.ThirdIdleFactor.ToString("0.#", CultureInfo.InvariantCulture) + ".",
+                        EdictEffectKind.Wear, EffectSide.Cost, EdictWear.ThirdIdleFactor, null));
+                }
             }
             if (def.completedThought != null)
             {

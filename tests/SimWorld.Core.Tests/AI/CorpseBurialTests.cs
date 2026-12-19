@@ -332,7 +332,7 @@ namespace SimWorld.Tests.AI
             Job? job = giver.JobOnThing(hauler, citizen);
 
             Assert.NotNull(job);
-            Assert.Same(GraveJobDefOf.HaulToContainer, job!.def);
+            Assert.Same(BurialJobDefOf.BuryCorpse, job!.def);
             Assert.Same(citizen, job.targetA.Thing);
             Assert.Same(grave, job.targetB.Thing);
             Assert.Equal(HaulMode.ToContainer, job.haulMode);

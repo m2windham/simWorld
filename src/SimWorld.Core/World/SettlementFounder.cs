@@ -41,7 +41,7 @@ namespace SimWorld.World
 
             List<Pawn> founders = GenerateFoundingBand(bandSize, faction, rand);
             PairIntoHouseholds(founders, foundingTick);
-            foreach (Pawn pawn in founders) settlement.AddCitizen(pawn);
+            foreach (Pawn pawn in founders) settlement.AddCitizen(pawn, Arrival.Founder);
             // The founding year's births: without this roll a new band had none until the first year's turn.
             Find.FamilyManager.RollFoundingYear(founders);
 
