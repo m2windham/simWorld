@@ -67,16 +67,24 @@ namespace SimWorld.MindState
             string label = string.IsNullOrEmpty(def.beginLetterLabel) ? def.LabelCap : def.beginLetterLabel!;
             label = char.ToUpperInvariant(label[0]) + label.Substring(1);
             string text = Pawns.PawnUtility.FormatWithPawn(def.beginLetter, pawn);
+            string? more = BeginLetterMore();
+            if (!string.IsNullOrEmpty(more)) text = text + " " + more;
             if (!string.IsNullOrEmpty(reason)) text = text + "\n\n" + reason;
 
             Letters.Letter letter = Find.LetterStack.ReceiveLetter(
                 label + ": " + pawn.Label,
                 text,
-                def.beginLetterDef ?? Letters.LetterDefOf.NegativeEvent,
+                BeginLetterDef(),
                 new List<string> { pawn.GetUniqueLoadID() });
             // Where it began, so the letter can jump there after the pawn has wandered off (host ux-plan C5).
             letter.location = Letters.EventLocation.Of(pawn);
         }
+
+        /// <summary>How loudly the begin letter arrives: the def's own kind, or a plain bad-news letter.</summary>
+        protected virtual Letters.LetterDef BeginLetterDef() => def.beginLetterDef ?? Letters.LetterDefOf.NegativeEvent;
+
+        /// <summary>A sentence added after the def's begin letter, such as who a grudge is against; null for none.</summary>
+        protected virtual string? BeginLetterMore() => null;
 
         public virtual void PostEnd()
         {

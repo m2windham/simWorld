@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A fire-setting frenzy's fire (RimWorld 1.0 Core/Defs/JobDefs: Ignite). Its own file, per CLAUDE.md. -->
+
+  <JobDef>
+    <defName>Ignite</defName>
+    <label>set fire</label>
+    <driverClass>SimWorld.AI.JobDriver_Ignite</driverClass>
+    <reportString>setting fire to TargetA.</reportString>
+  </JobDef>
+
+  <!-- A frenzy's or a grudge's blows: bare hands only (SimWorld.AI.JobDriver_Brawl). -->
+  <JobDef>
+    <defName>Brawl</defName>
+    <label>brawl</label>
+    <driverClass>SimWorld.AI.JobDriver_Brawl</driverClass>
+    <reportString>brawling with TargetA.</reportString>
+  </JobDef>
+
+</Defs>

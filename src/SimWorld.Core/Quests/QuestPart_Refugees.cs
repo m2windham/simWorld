@@ -158,6 +158,7 @@ namespace SimWorld.Quests
                 seed = Rand.Int,
             };
             QuestGen.AddPart(part);
+            QuestGen.quest.description = RefugeeCause.Describe();
         }
     }
 

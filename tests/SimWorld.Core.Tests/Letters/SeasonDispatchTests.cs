@@ -156,6 +156,17 @@ namespace SimWorld.Tests.Letters
         }
 
         [Fact]
+        public void A_first_year_of_two_full_seasons_closes_at_its_first_winter()
+        {
+            YearReckoning year = Teller.yearReckoning;
+            year.Begin(GenDate.TicksPerHour);
+            year.AddSeason(new SeasonTally(1, 0, 0, 0), false, GenDate.TicksPerQuadrum);
+            year.AddSeason(new SeasonTally(1, 0, 0, 0), true, 2 * GenDate.TicksPerQuadrum);
+            Assert.Single(Of(CalendarLetterDefOf.YearReckoning));
+            Assert.Equal(2, year.YearNumber);
+        }
+
+        [Fact]
         public void The_year_is_named_after_what_would_be_remembered_first()
         {
             var firstRaid = new ChronicleEntry(10, "RaidEnemy", "the civilization", 100f) { isMoment = true };
