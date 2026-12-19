@@ -141,7 +141,7 @@
     <recoveryMtbDays>0.5</recoveryMtbDays>
     <baseInspectLine>State of mind: Fire-setting frenzy</baseInspectLine>
     <beginLetterLabel>fire-setting frenzy</beginLetterLabel>
-    <beginLetter>{0} is setting fires. Whatever they reach will burn unless somebody stops them.</beginLetter>
+    <beginLetter>{0} has gone off to set a fire. Whatever it catches out of doors will burn unless somebody puts it out.</beginLetter>
     <beginLetterDef>ThreatSmall</beginLetterDef>
   </MentalStateDef>
 
@@ -157,7 +157,7 @@
     <recoveryMtbDays>0.7</recoveryMtbDays>
     <baseInspectLine>State of mind: Blood frenzy</baseInspectLine>
     <beginLetterLabel>blood frenzy</beginLetterLabel>
-    <beginLetter>{0} has fallen into a blood frenzy and is attacking everyone in reach. They will not stop of their own accord for some time.</beginLetter>
+    <beginLetter>{0} has fallen into a blood frenzy and is laying into whoever is nearest with bare fists. It ends when someone goes down.</beginLetter>
     <beginLetterDef>ThreatSmall</beginLetterDef>
   </MentalStateDef>
 
@@ -171,7 +171,7 @@
     <recoveryMtbDays>0.7</recoveryMtbDays>
     <baseInspectLine>State of mind: Killing grudge</baseInspectLine>
     <beginLetterLabel>killing grudge</beginLetterLabel>
-    <beginLetter>{0} has fixed on killing someone and has gone looking for them.</beginLetter>
+    <beginLetter>{0} has fixed on someone they hate and has gone to beat them down with bare fists.</beginLetter>
     <beginLetterDef>ThreatSmall</beginLetterDef>
   </MentalStateDef>
 
