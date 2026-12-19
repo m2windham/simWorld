@@ -234,18 +234,25 @@ namespace SimWorld.Director
             if (hungerScore > bestScore) return hungerName;
             if (best != null && MomentCurator.CategoryForFreeform(best.incidentDefName) == "Era reached")
             {
-                // Two ages opened in one year are both named (round 4 review, hands-off seed 99: Bronze opened on day
-                // 253 and Classical on 296, and year 5 was "the year the Bronze age began" for a town already Classical).
-                ChronicleEntry? last = best;
+                // Every age opened in the year is named (round 4 review, hands-off seed 99: Bronze opened on day 253 and
+                // Classical on 296, and year 5 was "the year the Bronze age began" for a town already Classical; round 5,
+                // militarist seed 101: year 1 named Agrarian and Classical and left out Bronze, opened between them).
+                var opened = new List<ChronicleEntry>();
                 for (int i = 0; i < moments.Count; i++)
                 {
                     ChronicleEntry m = moments[i];
-                    if (m.tick < fromTick || m.tick >= toTick || m.tick < last.tick) continue;
-                    if (MomentCurator.CategoryForFreeform(m.incidentDefName) == "Era reached" && m.deathCause == null) last = m;
+                    if (m.tick < fromTick || m.tick >= toTick || m.deathCause != null) continue;
+                    if (MomentCurator.CategoryForFreeform(m.incidentDefName) == "Era reached") opened.Add(m);
                 }
-                if (!ReferenceEquals(last, best))
-                    return "the year the " + EraOf(best).Replace(" age", "", StringComparison.OrdinalIgnoreCase) + " and "
-                        + AgeName(EraOf(last)).Replace(" age", " ages", StringComparison.OrdinalIgnoreCase) + " began";
+                opened.Sort((a, b) => a.tick.CompareTo(b.tick));
+                if (opened.Count >= 2)
+                {
+                    var names = new List<string>();
+                    for (int i = 0; i < opened.Count - 1; i++)
+                        names.Add(EraOf(opened[i]).Replace(" age", "", StringComparison.OrdinalIgnoreCase));
+                    string lastName = AgeName(EraOf(opened[opened.Count - 1])).Replace(" age", " ages", StringComparison.OrdinalIgnoreCase);
+                    return "the year the " + string.Join(", ", names) + " and " + lastName + " began";
+                }
             }
             if (best != null) return Phrase(best)!;
             if (deaths >= 2) return "the year we lost " + N(deaths);
