@@ -97,6 +97,23 @@ namespace SimWorld.Tests.Research
         // ---- a season in every age (items 99, 111) ----
 
         [Fact]
+        public void A_town_lives_most_of_each_ages_length_in_it_and_never_less_than_a_season()
+        {
+            // Dec 19 (Doug: "slow the ages"): a town that followed the age's card crossed the Bronze age in 43 of its
+            // 90 days and reached the last age 157 days early; a town left to itself took 69 or more of the 90.
+            foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading.Where(e => e.intendedYears > 0f))
+            {
+                int dwell = ResearchManager.DwellDaysFor(era);
+                float intended = era.intendedYears * GenDate.DaysPerYear;
+                Assert.True(dwell >= ResearchManager.EraDwellDays, era.defName + " holds a town less than a season.");
+                Assert.True(dwell <= intended, era.defName + " holds a town longer than the age is written to last.");
+                if (intended >= 4 * ResearchManager.EraDwellDays) Assert.InRange(dwell, intended / 2f, intended);
+            }
+            Assert.Equal(ResearchManager.EraDwellDays, ResearchManager.DwellDaysFor(null));
+            Assert.True(ResearchManager.DwellDaysFor(Era("Bronze")) > ResearchManager.DwellDaysFor(Era("Agrarian")));
+        }
+
+        [Fact]
         public void A_town_lives_a_season_in_an_age_before_the_next_opens_even_with_its_gate_open()
         {
             using var town = new Town("era-season");
@@ -104,7 +121,7 @@ namespace SimWorld.Tests.Research
             int entered = Find.TickManager.TicksGame;
             TurnIntoAgrarian(town);
             Assert.Equal(entered, research.EraEnteredTick);
-            Assert.Equal(entered + ResearchManager.EraDwellDays * Day, research.EraDwellEndsTick);
+            Assert.Equal(entered + ResearchManager.DwellDaysFor(Era("Agrarian")) * Day, research.EraDwellEndsTick);
 
             // The Agrarian gate opens the same day: every project learned, nothing asked. The town stays.
             LearnAll(Era("Agrarian"));
@@ -249,7 +266,8 @@ namespace SimWorld.Tests.Research
 
             string line = ResearchFinishedLetter.EraLine(Era("Agrarian"));
             Assert.Contains("That completes the learning of the Agrarian age.", line);
-            Assert.Contains("The Bronze age opens on day " + day + ", once the town has lived a season in this one.", line);
+            string lived = ResearchManager.DwellDaysFor(Era("Agrarian")).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Contains("The Bronze age opens on day " + day + ", once the town has lived " + lived + " days in this one.", line);
 
             // Once the season is lived, the line says nothing of it.
             Find.TickManager.DebugSetTicksGame(research.EraDwellEndsTick);
