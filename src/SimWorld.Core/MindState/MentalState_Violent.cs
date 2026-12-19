@@ -159,18 +159,13 @@ namespace SimWorld.MindState
     }
 
     /// <summary>
-    /// A fire-setting frenzy (RimWorld: <c>MentalState_FireStartingSpree</c>): between bouts of wandering, the
-    /// person walks up to something built and sets it alight. <see cref="nextFireTick"/> spaces the fires
-    /// <see cref="TicksBetweenFires"/> apart, so a frenzy sets one to three before it passes; the people who fight
-    /// fires go and put them out (<c>AI.WorkGiver_FightFires</c>). RimWorld's spree lights fires more often than
-    /// that; the spacing here is this port's own, unsourced, chosen so one frenzy is a fire or two and a town
-    /// riots its way into ruin only over many of them.
+    /// A fire-setting frenzy (RimWorld: <c>MentalState_FireStartingSpree</c>): the person walks up to something built
+    /// out of doors, clear of the houses, and sets it alight, once; the people who fight fires go and put it out
+    /// (<c>AI.WorkGiver_FightFires</c>). RimWorld's spree keeps lighting fires; one per frenzy is this port's own
+    /// limit (round 5: repeated fires reached the stores and killed eight).
     /// </summary>
     public class MentalState_FireStartingSpree : MentalState_ViolentBreak
     {
-        /// <summary>The fewest ticks between two fires one person sets (about four hours).</summary>
-        public const int TicksBetweenFires = 10000;
-
         /// <summary>The tick before which this person sets no new fire.</summary>
         public int nextFireTick;
 
@@ -184,7 +179,9 @@ namespace SimWorld.MindState
 
         public bool ReadyToSetFire(int now) => now >= nextFireTick;
 
-        public void Notify_FireSet(int now) => nextFireTick = now + TicksBetweenFires;
+        /// <summary>One fire per frenzy: arson is an act, not a trade (round 5: repeated fires burned the stores and
+        /// eight people).</summary>
+        public void Notify_FireSet(int now) => nextFireTick = int.MaxValue;
 
         public override void ExposeData()
         {

@@ -147,6 +147,45 @@ namespace SimWorld.Tests.MindState
         }
 
         [Fact]
+        public void A_frenzy_ends_once_it_has_knocked_someone_down()
+        {
+            CoreMap map = NewMap();
+            Faction ours = Ours();
+            Pawn frenzied = Spawn(map, 5, 5, ours, "Frenzied");
+            Pawn victim = Spawn(map, 6, 5, ours, "Victim");
+            Pawn next = Spawn(map, 8, 5, ours, "Next");
+
+            Assert.True(Start(frenzied, "Berserk"));
+            for (int i = 0; i < 30000 && !victim.Downed && !victim.Dead; i++) RunTicks(1, frenzied, victim, next);
+            Assert.True(victim.Downed || victim.Dead, "the frenzy knocked nobody down");
+            RunTicks(5, frenzied, victim, next);
+
+            // The neighbours step in: no second victim (round 5, militarist seed 99).
+            Assert.False(frenzied.mindState.mentalStateHandler.CurState is MentalState_Berserk);
+            Assert.NotEqual(ViolentBreakJobDefOf.Brawl, frenzied.jobs.curJob?.def);
+        }
+
+        [Fact]
+        public void A_town_has_one_brawl_at_a_time()
+        {
+            CoreMap map = NewMap();
+            Faction ours = Ours();
+            Pawn a = Spawn(map, 3, 3, ours, "A");
+            Pawn b = Spawn(map, 18, 18, ours, "B");
+            Pawn nearA = Spawn(map, 4, 3, ours, "NearA");
+            Pawn nearB = Spawn(map, 19, 18, ours, "NearB");
+
+            Assert.True(Start(a, "Berserk"));
+            Assert.True(Start(b, "Berserk"));
+            RunTicks(5, a, b, nearA, nearB);
+
+            int brawling = 0;
+            foreach (Pawn p in new[] { a, b })
+                if (ReferenceEquals(p.jobs.curJob?.def, ViolentBreakJobDefOf.Brawl)) brawling++;
+            Assert.Equal(1, brawling);
+        }
+
+        [Fact]
         public void A_brawl_never_takes_up_the_knife_the_person_carries()
         {
             CoreMap map = NewMap();
@@ -257,7 +296,7 @@ namespace SimWorld.Tests.MindState
             var grudge = Assert.IsType<MentalState_Grudge>(loaded.pawns![0].mindState.mentalStateHandler.CurState);
             Assert.Same(loaded.pawns[1], grudge.target);
             var spree = Assert.IsType<MentalState_FireStartingSpree>(loaded.pawns[2].mindState.mentalStateHandler.CurState);
-            Assert.Equal(1234 + MentalState_FireStartingSpree.TicksBetweenFires, spree.nextFireTick);
+            Assert.Equal(int.MaxValue, spree.nextFireTick);
         }
     }
 }

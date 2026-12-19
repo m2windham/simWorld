@@ -32,7 +32,7 @@ namespace SimWorld.AI
         protected override Job? TryGiveJob(Pawn pawn)
         {
             if (!(pawn.mindState.mentalStateHandler.CurState is MentalState_Berserk)) return null;
-            if (!CombatPostureUtility.CanFight(pawn)) return null;
+            if (!CombatPostureUtility.CanFight(pawn) || JobDriver_Brawl.AnotherBrawling(pawn)) return null;
             Pawn? target = NearestPerson(pawn, CombatAITuning.TargetAcquireRadius);
             if (target == null) return null;
             return new Job(ViolentBreakJobDefOf.Brawl, target) { expiryInterval = CombatAITuning.AttackJobExpiryTicks };
@@ -75,6 +75,7 @@ namespace SimWorld.AI
             Pawn? target = grudge.target;
             if (target == null || AttackTargetsUtility.ThreatDisabled(target)) return null;
             if (!ReferenceEquals(target.Map, pawn.Map) || !CombatPostureUtility.CanFight(pawn)) return null;
+            if (JobDriver_Brawl.AnotherBrawling(pawn)) return null;
             if (!Reachability.CanReach(pawn, target, PathEndMode.Touch)) return null;
             return new Job(ViolentBreakJobDefOf.Brawl, target) { expiryInterval = CombatAITuning.AttackJobExpiryTicks };
         }
@@ -93,6 +94,23 @@ namespace SimWorld.AI
         /// <summary>How far a fire-setter looks for something to burn, in cells. Unsourced.</summary>
         public const float SearchRadius = 20f;
 
+        /// <summary>How far from any roof a fire is set, in cells, so it does not catch the houses. Unsourced.</summary>
+        public const int ClearOfRoofs = 3;
+
+        /// <summary>Whether a roofed cell lies within <see cref="ClearOfRoofs"/> of <paramref name="c"/>.</summary>
+        public static bool NearARoof(Map.Map map, IntVec3 c)
+        {
+            for (int dx = -ClearOfRoofs; dx <= ClearOfRoofs; dx++)
+            {
+                for (int dz = -ClearOfRoofs; dz <= ClearOfRoofs; dz++)
+                {
+                    var cell = new IntVec3(c.x + dx, 0, c.z + dz);
+                    if (GenGrid.InBounds(cell, map) && map.roofGrid.Roofed(cell)) return true;
+                }
+            }
+            return false;
+        }
+
         protected override Job? TryGiveJob(Pawn pawn)
         {
             if (!(pawn.mindState.mentalStateHandler.CurState is MentalState_FireStartingSpree spree)) return null;
@@ -109,7 +127,7 @@ namespace SimWorld.AI
                 // Out of doors only: a fence, a shed wall, a stack in the yard. A fire set under a roof where people
                 // sleep is a massacre, not a riot (round 5 blind review, militarist seed 99: burns were 10 of the 101
                 // deaths once these breaks first acted).
-                if (map.roofGrid.Roofed(t.Position)) continue;
+                if (NearARoof(map, t.Position)) continue;
                 if ((t.Position - pawn.Position).LengthHorizontalSquared > maxSq) continue;
                 candidates.Add(t);
             }
@@ -175,7 +193,37 @@ namespace SimWorld.AI
         {
             Toil attack = Toils_Combat.AttackTarget(TargetIndex.A, () => Fists(pawn));
             attack.FailOn(() => !StillViolent(pawn));
+            // One person knocked down is where the neighbours step in: the break is over (a frenzy that went on to the
+            // next person, and the next, is how a village riot became a massacre in round 5). Checked ahead of the
+            // attack's own tick, which ends the job the moment its target is down.
+            System.Action? blow = attack.tickAction;
+            attack.tickAction = () =>
+            {
+                if (job.GetTarget(TargetIndex.A).Thing is Pawn target && (target.Downed || target.Dead) && StillViolent(pawn))
+                {
+                    pawn.mindState.mentalStateHandler.CurState!.RecoverFromState();
+                    pawn.jobs.EndCurrentJob(JobCondition.Succeeded);
+                    return;
+                }
+                blow?.Invoke();
+            };
             yield return attack;
+        }
+
+        /// <summary>Whether someone else on <paramref name="pawn"/>'s map is already brawling: a town in unrest has one
+        /// fight at a time, because the rest of the town is busy breaking it up.</summary>
+        public static bool AnotherBrawling(Pawn pawn)
+        {
+            Map.Map? map = pawn.Map;
+            if (map == null) return false;
+            IReadOnlyList<Pawn> all = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Pawn other = all[i];
+                if (ReferenceEquals(other, pawn) || other.jobs?.curJob == null) continue;
+                if (ReferenceEquals(other.jobs.curJob.def, ViolentBreakJobDefOf.Brawl)) return true;
+            }
+            return false;
         }
 
         private static bool StillViolent(Pawn pawn) =>
