@@ -237,6 +237,27 @@ namespace SimWorld.Tests.Crafting
         }
 
         [Fact]
+        public void Metal_arms_in_the_stores_stay_on_the_map_where_their_metal_is_known_and_stuffless_gear_still_banks()
+        {
+            var settlement = new Settlement(WorldObjectDefOf.Settlement, 0, null, "Armoury", 0);
+            var map = new CoreMap(20, 20, SimWorld.Map.TerrainDefOf.Soil);
+            var zone = new Zone_Stockpile();
+            map.zoneManager.RegisterZone(zone);
+            zone.filter.SetAllowAll(null);
+            map.zoneManager.AddCell(zone, new IntVec3(5, 0, 5));
+            map.zoneManager.AddCell(zone, new IntVec3(6, 0, 5));
+            Thing bronze = ThingMaker.MakeThing(Spear, Bronze);
+            Thing nothing = ThingMaker.MakeThing(Spear);
+            GenSpawn.Spawn(bronze, new IntVec3(5, 0, 5), map);
+            GenSpawn.Spawn(nothing, new IntVec3(6, 0, 5), map);
+
+            Assert.Equal(1, SettlementStockInitiative.BankStoredGoods(settlement, map));
+            Assert.True(bronze.Spawned, "A bronze spear stays where its bronze is known.");
+            Assert.Same(Bronze, bronze.Stuff);
+            Assert.Equal(1, settlement.StoreCountOf(Spear));
+        }
+
+        [Fact]
         public void The_melting_bill_and_the_captured_arms_round_trip_through_Scribe()
         {
             (CoreWorld world, Settlement town, CoreMap map) = OrelessTown();

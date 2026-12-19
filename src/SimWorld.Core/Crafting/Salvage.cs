@@ -111,6 +111,16 @@ namespace SimWorld.Crafting
             return content;
         }
 
+        /// <summary>Whether <paramref name="thing"/> is a piece of arms or armour the melting-down recipe takes that holds
+        /// metal: a bronze spear, an iron mail shirt; not a bar of metal, a stuff-less blade or a cloth shirt.</summary>
+        public static bool HoldsMetal(Thing thing)
+        {
+            if (thing == null) throw new ArgumentNullException(nameof(thing));
+            List<IngredientCount>? slots = SalvageDefOf.Salvage_MeltDown?.ingredients;
+            if (slots == null || slots.Count == 0 || !slots[0].filter.Allows(thing.def)) return false;
+            return MetalContent(thing.def, thing.Stuff).Count > 0;
+        }
+
         /// <summary>A smelted metal: Metallic stuff.</summary>
         public static bool IsMetal(ThingDef def) =>
             def?.stuffProps?.categories != null && def.stuffProps.categories.Contains(MaterialLadderDefOf.Metallic);
