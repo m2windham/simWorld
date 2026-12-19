@@ -78,19 +78,19 @@ Why the other four miss the last age, read from the age's own conditions:
 
 `--research follow` (PR 229) adds a stand-in player who, every five days, sets
 the cheapest research the age's conditions are waiting on, as a player reading
-the card would. Nothing else changes. Same build and seeds; 7, 8, 9, 11 and 102
-so far.
+the card would. Nothing else changes. Same build and seeds; seed 101 was not
+run this way.
 
-| Era | Mean arrival day | Reached in | Per seed (7, 8, 9, 11, 102) |
+| Era | Mean arrival day | Reached in | Per seed (7, 8, 9, 11, 99, 102, 2025) |
 | --- | --- | --- | --- |
-| Bronze | 42 | 5 of 5 | 43, 40, 39, 44, 45 |
-| Classical | 88 | 5 of 5 | 90, 83, 82, 91, 92 |
-| Medieval | 199 | 5 of 5 | 212, 192, 189, 182, 220 |
-| Industrial | 292 | 5 of 5 | 311, 284, 279, 264, 324 |
-| Information | 460 | 5 of 5 | 453, 428, 425, 512, 483 |
-| Exotic | 677 | 5 of 5 | 663, 633, 636, 721, 730 |
+| Bronze | 41 | 7 of 7 | 43, 40, 39, 44, 40, 45, 36 |
+| Classical | 85 | 7 of 7 | 90, 83, 82, 91, 79, 92, 75 |
+| Medieval | 194 | 7 of 7 | 212, 192, 189, 182, 185, 220, 179 |
+| Industrial | 287 | 7 of 7 | 311, 284, 279, 264, 274, 324, 270 |
+| Information | 454 | 7 of 7 | 453, 428, 425, 512, 426, 483, 454 |
+| Exotic | 668 | 7 of 7 | 663, 633, 636, 721, 632, 730, 662 |
 
-Deaths 19.4 per run, population 53.8 at day 900, no starvation or cold deaths.
+Deaths 18.7 per run, population 54.7 at day 900, no starvation or cold deaths.
 
 Every town that reads the card reaches the last age, and about 150 days ahead
 of the design pace (Industrial at about day 435, Exotic at about 825). Left
