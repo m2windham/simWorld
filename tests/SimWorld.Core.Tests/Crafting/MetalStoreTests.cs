@@ -107,6 +107,33 @@ namespace SimWorld.Tests.Crafting
         }
 
         [Fact]
+        public void While_the_age_asks_for_a_metal_made_the_store_grows_by_what_is_still_asked_and_drops_back_once_made()
+        {
+            // Dec 19, hands-off seed 99: the industrial age's 500 steel stood at 360 for 240 days once the household
+            // store was full, though the town kept buying ore.
+            (CoreWorld _, Settlement town, CoreMap map) = OrelessTown();
+            ResearchManager research = Find.ResearchManager;
+            foreach (EraDef era in DefDatabase<EraDef>.AllDefsListForReading.Where(e => e.order < DefDatabase<EraDef>.GetNamed("Bronze").order))
+            {
+                foreach (ResearchProjectDef p in era.Projects) research.SetProjectFinishedForSetup(p);
+            }
+            Assert.Same(DefDatabase<EraDef>.GetNamed("Bronze"), research.CurrentEra);
+            Learn("Copper", "Bronze");
+            town.AddStore(Def("CopperOre"), 500);
+
+            int household = Citizens(town) * MetalStore.UnitsPerCitizen;
+            int asked = research.CurrentEra!.conditions.OfType<EraCondition_Made>().Single(c => c.things.Contains(Bronze)).count;
+            Assert.Equal(asked, MetalStore.AgeStillAsks(Bronze));
+            Assert.Equal(household + asked, MetalStore.Target(map, Bronze));
+            Assert.Equal(0, MetalStore.AgeStillAsks(Def("Iron")));
+
+            research.Industry.Notify_Made(Bronze, asked - 10);
+            Assert.Equal(household + 10, MetalStore.Target(map, Bronze));
+            research.Industry.Notify_Made(Bronze, 20);
+            Assert.Equal(household, MetalStore.Target(map, Bronze));
+        }
+
+        [Fact]
         public void The_store_grows_with_the_town_and_stops_when_full()
         {
             (CoreWorld _, Settlement town, CoreMap map) = OrelessTown();
