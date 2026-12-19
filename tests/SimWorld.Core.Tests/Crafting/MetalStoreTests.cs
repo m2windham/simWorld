@@ -196,6 +196,32 @@ namespace SimWorld.Tests.Crafting
             Assert.Contains("lies within the town's reach to make it from", blocker.Blocker);
         }
 
+        /// <summary>Round 5 blind review, militarist seed 99: at war with everyone, the stall letter said only that no
+        /// town had ore to sell. With every people hostile no ore caravan comes either, and peace is the lever.</summary>
+        [Fact]
+        public void With_every_people_hostile_and_no_seller_the_ore_line_names_peace_as_the_lever()
+        {
+            (CoreWorld world, Settlement town, CoreMap map) = OrelessTown();
+            Learn("Copper", "Bronze", "PackAnimals");
+            if (MetalImport.CheapestSupplier(world.grid, town, Def("CopperOre"), out _) != null
+                || MetalImport.CheapestSupplier(world.grid, town, Def("Tin"), out _) != null) return;
+            Faction player = Find.FactionManager.OfPlayer!;
+            foreach (Faction f in Find.FactionManager.AllFactionsListForReading)
+            {
+                if (!ReferenceEquals(f, player) && !f.defeated && f.def.humanlikeFaction && !f.def.hidden)
+                    player.SetRelationDirect(f, FactionRelationKind.Hostile, -100);
+            }
+            EraConditionBlocker hostile = EraConditionBlockers.Explain(FiftyBronze(), EraConditionContext.Now());
+            Assert.Contains("no caravan comes to sell it", hostile.Blocker);
+            Assert.Contains("Peace", hostile.Lever ?? "");
+
+            var friend = new Faction(DefDatabase<FactionDef>.GetNamed("OutlanderCivilization"), "Friends", "F_Friends");
+            Find.FactionManager.Add(friend);
+            player.SetRelationDirect(friend, FactionRelationKind.Neutral, 0);
+            EraConditionBlocker atPeace = EraConditionBlockers.Explain(FiftyBronze(), EraConditionContext.Now());
+            Assert.Contains("an ore caravan may still bring some", atPeace.Blocker);
+        }
+
         [Fact]
         public void With_caravans_the_ore_line_says_whether_the_town_can_pay_for_a_batch()
         {
@@ -208,7 +234,7 @@ namespace SimWorld.Tests.Crafting
             if (MetalImport.CheapestSupplier(world.grid, town, Def("CopperOre"), out _) == null
                 && MetalImport.CheapestSupplier(world.grid, town, Def("Tin"), out _) == null)
             {
-                Assert.EndsWith("and no town within trading reach has it to sell", alone.Blocker);
+                Assert.Contains("and no town within trading reach has it to sell just now", alone.Blocker);
             }
 
             // A neighbour with ore, and nothing to pay it with.
