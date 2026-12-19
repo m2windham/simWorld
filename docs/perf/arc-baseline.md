@@ -74,6 +74,21 @@ Why the other four miss the last age, read from the age's own conditions:
   site lacks metal: the same seed then made 826 steel (304 before) and reached
   the Information age on day 802.
 
+### The same seeds on DougPC at `f4ba50e` (PR 229)
+
+All eight seeds ran the full 900 days, left alone, on DougPC (output
+`H:/dev/_builds/arc-900-f4ba50e-r2`). Seven of eight reached the last age:
+
+| Seed | 7 | 8 | 9 | 11 | 99 | 101 | 102 | 2025 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Exotic reached on day | 883 | 841 | 788 | - | 842 | 872 | 842 | 888 |
+| Deaths | 18 | 22 | 23 | 18 | 17 | 13 | 28 | 16 |
+
+Seed 11 ended in the Information age. No starvation or cold deaths on any seed;
+most deaths were in raids. Towns left alone therefore land between day 790 and
+890, close to the design's 825 and close to the end of a 900-day run, so a
+change that slows them by more than a few weeks pushes some past day 900.
+
 ## Era pace, with a player who follows the age's card
 
 `--research follow` (PR 229) adds a stand-in player who, every five days, sets
