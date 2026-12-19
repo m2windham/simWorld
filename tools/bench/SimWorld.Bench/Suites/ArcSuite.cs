@@ -115,6 +115,7 @@ namespace SimWorld.Bench.Suites
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
+            ResearchStandIn? follow = opt.FollowResearch ? new ResearchStandIn() : null;
             SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
             SimWorld.Sim.TickProfiler.Reset();
             var interval = Stopwatch.StartNew();
@@ -146,6 +147,7 @@ namespace SimWorld.Bench.Suites
 
                 raids.DayTick();
                 tribute?.DayTick();
+                follow?.DayTick(day);
                 if (edicts != null)
                 {
                     rollup.Recompute(game.CivilizationTarget.Seat ?? home);
@@ -195,6 +197,7 @@ namespace SimWorld.Bench.Suites
                 Console.WriteLine("  " + IndustryLine());
                 Console.WriteLine("  " + MedicineReading.Line(current));
                 if (edicts != null) Console.WriteLine("  " + edicts.Line());
+                if (follow != null) Console.WriteLine("  " + follow.Line());
                 Console.WriteLine("  " + study.Line());
                 if (watch != null) Console.WriteLine(watch.CensusLine());
                 if (opt.Profile) ProfileReading.Print(day - samples[samples.Count - 2].Day, game, current);
@@ -220,6 +223,11 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine();
             Console.WriteLine(raids.Summary());
             if (tribute != null) Console.WriteLine(tribute.Summary());
+            if (follow != null)
+            {
+                Console.WriteLine();
+                Console.WriteLine(follow.Summary());
+            }
             if (edicts != null)
             {
                 Console.WriteLine();
