@@ -1,17 +1,16 @@
-# Arc baseline: 8 seeds, 900 days, after backlog 76
+# Arc baseline: 8 seeds, 900 days, Dec 19
 
-This is the run set later lanes compare against. Backlog 76 (PR 160) moved
-where the town founds, so every number before it describes a different
-starting site. Compare a change against these numbers, or better, rerun both
-arms with [`comparing-runs.md`](comparing-runs.md). Treat this table as
-what to expect, not as a substitute for a before arm.
+This is the run set later lanes compare against. It replaces the Dec 6 set
+(after backlog 76), which predates PRs 185 to 226: winter in normal play,
+children's portions, droughts, irrigation, outlaws and the rest of the
+engagement work. Compare a change against these numbers, or better, rerun both
+arms with [`comparing-runs.md`](comparing-runs.md). Treat this table as what to
+expect, not as a substitute for a before arm.
 
 ## The runs
 
-- **Build:** `integration/2026-11` at `177c8d4` (PR 160 squash-merged).
-  The after arm ran on its head `ad89dab`, which has the same code.
-- **Command,** one job per seed (`.github/workflows/lane-runs.yml` on
-  `ci/lane-runs`, Actions run 47695444910):
+- **Build:** `integration/2026-11` at `d670f9c` (PR 226).
+- **Command,** one run per seed, on a 4-core cloud machine:
 
   ```sh
   dotnet artifacts/bin/SimWorld.Bench/release/SimWorld.Bench.dll --suite arc \
@@ -19,45 +18,81 @@ what to expect, not as a substitute for a before arm.
     --days 900 --seed <seed>
   ```
 
-- **Seeds:** 7, 8, 9, 11, 99, 101, 102, 2025. Per-seed values below are in
-  that order.
+- **Seeds:** 7, 8, 9, 11, 99, 101, 102, 2025. Seeds 7 and 9 were cut off at
+  day 870 by a machine restart; their era days are complete (both reached the
+  last age before then), and they are left out of the end-of-run readings.
 
 ## The numbers
 
-| Reading | Mean per run | Per seed | Detects (8 v 8) |
+Six seeds that ran the full 900 days, in the order 8, 11, 99, 101, 102, 2025.
+
+| Reading | Mean per run | Per seed |
+| --- | --- | --- |
+| Deaths | 25.3 | 23, 27, 25, 25, 23, 29 |
+| Raids | 56 | 65, 56, 53, 48, 58, 56 |
+| Population, day 900 | 46.2 | 45, 50, 41, 55, 40, 46 |
+| Births | 27.3 | 29, 29, 25, 35, 20, 26 |
+| Mood, day 900 | 0.54 | 0.52, 0.52, 0.56, 0.56, 0.50, 0.57 |
+| Mood, mean | 0.58 | 0.56, 0.61, 0.56, 0.58, 0.59, 0.57 |
+| Food stores, day 900 | 1,157 | 1,207, 1,424, 791, 869, 1,497, 1,151 |
+| Food stores, lowest | 401 | 351, 417, 504, 281, 486, 369 |
+| Wealth, day 900 | 20,569 | 20,147, 16,563, 20,034, 10,682, 33,544, 22,443 |
+| Starvation and cold deaths | 0 | 0 on every seed |
+
+Against Dec 6: more raids (56 against 44), lower mood (0.58 mean against
+0.70), and food stores a third of what they were. Food now binds: in 28 of the
+117 samples where an age asks for food in store, the town held less than it
+asked (the lowest sampled 12 to 17 days of food), with no one starving to death.
+That is backlog 81's ask, met by the droughts, winter and portions that landed
+since.
+
+## Era pace, left alone
+
+| Era | Mean arrival day | Reached in | Per seed (7, 8, 9, 11, 99, 101, 102, 2025) |
 | --- | --- | --- | --- |
-| Deaths | 24.5 | 25, 23, 29, 29, 24, 19, 24, 23 | ±4.4 |
-| Raids | 44 | 45, 45, 46, 42, 44, 41, 46, 43 | ±2.1 |
-| Raid deaths per raid | 0.52 | 0.53, 0.47, 0.61, 0.64, 0.50, 0.44, 0.50, 0.44 | ±0.11 |
-| Population, day 900 | 43.8 | 43, 50, 42, 44, 32, 48, 47, 44 | ±8.6 |
-| Births | 19.9 | 23, 22, 19, 25, 10, 19, 24, 17 | ±6.1 |
-| Mood, day 900 | 0.66 | 0.70, 0.56, 0.73, 0.70, 0.65, 0.63, 0.66, 0.66 | ±0.06 |
-| Mood, mean | 0.70 | 0.71, 0.69, 0.70, 0.70, 0.71, 0.72, 0.70, 0.69 | ±0.02 |
-| Food stores, day 900 | 3,256 | 2,577, 4,287, 2,924, 3,034, 2,991, 2,927, 3,846, 3,463 | ±882 |
-| Food stores, lowest | 1,239 | 1,489, 1,849, 748, 830, 1,227, 788, 1,148, 1,835 | ±597 |
-| Wealth, day 900 | 36,727 | 23,461, 52,522, 28,958, 33,557, 39,940, 25,251, 49,917, 40,212 | ±12,860 |
+| Bronze | 69 | 8 of 8 | 77, 68, 67, 75, 65, 65, 71, 68 |
+| Classical | 144 | 8 of 8 | 160, 144, 138, 150, 136, 135, 148, 138 |
+| Medieval | 278 | 8 of 8 | 279, 274, 257, 284, 250, 247, 365, 264 |
+| Industrial | 400 | 8 of 8 | 403, 396, 377, 400, 366, 362, 497, 398 |
+| Information | 662 | 7 of 8 | 643, 751, 603, 692, 587, -, 714, 647 |
+| Exotic | 820 | 4 of 8 | 843, -, 813, -, 783, -, -, 841 |
 
-The detects column is the half-width of the 95% Welch interval from the PR
-160 comparison. A difference smaller than that is seed noise, not a change.
+Why the other four miss the last age, read from the age's own conditions:
 
-## Era pace
+- **The town studies cheaper things first.** By design it does not chase what
+  its own age asks for (`ResearchAgenda.AsksOfTheAge`, engagement design call
+  P2): the age's card and the stall letter name the research, and setting it is
+  the player's call. Seed 102's Classical age asked for 100 iron for 150 days
+  before the town learned Iron; every town learned Electricity about 115 days
+  into the Industrial age, after a dozen cheaper projects. The last age opens 270
+  days after the grid starts, so a late grid is a late Exotic.
+- **Seed 101 has no ore at all.** No rock on its land, so no prospecting, and
+  ore only when its food is spare enough to buy some, about 300 ore a season.
+  On `d670f9c` its iron went into iron stoves for its old houses while its
+  generator waited for 100 steel from day 570 to the end; it never left the
+  Industrial age. PR 229 has old hearths wait for their stoves while a works
+  site lacks metal: the same seed then made 826 steel (304 before) and reached
+  the Information age on day 802.
 
-| Era | Mean arrival day | Reached in | Per seed |
+## Era pace, with a player who follows the age's card
+
+`--research follow` (PR 229) adds a stand-in player who, every five days, sets
+the cheapest research the age's conditions are waiting on, as a player reading
+the card would. Nothing else changes. Same build and seeds; 7, 8, 9, 11 and 102
+so far.
+
+| Era | Mean arrival day | Reached in | Per seed (7, 8, 9, 11, 102) |
 | --- | --- | --- | --- |
-| Bronze | 66 | 8 of 8 | 63, 73, 67, 60, 69, 59, 71, 65 |
-| Classical | 180 | 8 of 8 | 165, 249, 176, 154, 180, 162, 181, 175 |
-| Medieval | 306 | 8 of 8 | 301, 330, 304, 244, 373, 335, 282, 278 |
-| Industrial | 426 | 8 of 8 | 419, 455, 418, 355, 510, 444, 404, 402 |
-| Information | 659 | 8 of 8 | 661, 698, 632, 582, 737, 719, 612, 632 |
-| Exotic | 834 | 5 of 8 | 871, 842, 792, 822, 842 |
+| Bronze | 42 | 5 of 5 | 43, 40, 39, 44, 45 |
+| Classical | 88 | 5 of 5 | 90, 83, 82, 91, 92 |
+| Medieval | 199 | 5 of 5 | 212, 192, 189, 182, 220 |
+| Industrial | 292 | 5 of 5 | 311, 284, 279, 264, 324 |
+| Information | 460 | 5 of 5 | 453, 428, 425, 512, 483 |
+| Exotic | 677 | 5 of 5 | 663, 633, 636, 721, 730 |
 
-Against the design targets, Industrial at about day 435 and Information
-between days 615 and 825, the pace is on target. Every town survives all 900
-days with no starvation.
+Deaths 19.4 per run, population 53.8 at day 900, no starvation or cold deaths.
 
-## What changed from the run before it
-
-Against `dd543aa`, the commit just before PR 160, every reading above was
-inside its detects band. Three of the eight seeds played identically on both
-arms because their old founding tile already had deep soil. Exotic dropped
-from 6 of 8 runs to 5 of 8, which is also inside the noise.
+Every town that reads the card reaches the last age, and about 150 days ahead
+of the design pace (Industrial at about day 435, Exotic at about 825). Left
+alone, half of them miss it. Whether a card-reading player should climb nearer
+the design days is a pacing decision, open as of Dec 19.
