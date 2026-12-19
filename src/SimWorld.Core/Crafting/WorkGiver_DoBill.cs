@@ -265,7 +265,7 @@ namespace SimWorld.Crafting
                         Thing t = stacks[i];
                         if (!t.Spawned || t.def.category != ThingCategory.Item || t.stackCount <= 0) continue;
                         if ((t.Position - bench).LengthHorizontalSquared > radiusSquared) continue;
-                        if (!usable(t)) continue;
+                        if (!usable(t) || !bill.recipe.Worker.IngredientUsable(t, billGiver)) continue;
                         candidates.Add(t);
                     }
                 }

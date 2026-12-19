@@ -96,7 +96,10 @@ namespace SimWorld.Building
             yield return Toils_General.Do(() =>
             {
                 if (NoLongerCoverable()) return;
-                job.GetTarget(TargetIndex.A).Thing!.Destroy();
+                Thing body = job.GetTarget(TargetIndex.A).Thing!;
+                // The dead give up their arms and metal before the earth goes over them (SpoilsOfBattle).
+                if (body is Corpse corpse && pawn.Map != null) SpoilsOfBattle.Strip(corpse, corpse.Position, pawn.Map);
+                body.Destroy();
             });
         }
 
