@@ -12,6 +12,11 @@
     that standing out in the rain costs mood and that going inside stops it getting worse, never the numbers.
     WeatherManager.ExposedThoughtIntervalTicks decides how often a pawn still outside renews it, and
     stackLimit 1 means renewing never stacks.
+
+    -3, RimWorld's own "soaking wet" weight as recalled (still not sourced from its files). It was -8 here: in a
+    rainy country nearly everyone works out of doors, so the town carried -8 from day 152 to day 584 and the rain
+    became its top grievance and the cause of a late loop of breakdowns (round 6 blind review, chaotic seed 101;
+    round 5, chaotic seed 99). People who live where it rains are wet and cross, not in despair.
   -->
 
   <ThoughtDef>
@@ -22,7 +27,7 @@
       <li>
         <label>drenched to the skin</label>
         <description>I am drenched. Water is running down my back.</description>
-        <baseMoodEffect>-8</baseMoodEffect>
+        <baseMoodEffect>-3</baseMoodEffect>
       </li>
     </stages>
   </ThoughtDef>
