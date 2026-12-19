@@ -157,7 +157,20 @@ namespace SimWorld.Director
             // No people can raid this town (every one in reach is sworn to peace, or none is hostile): outlaws may
             // come instead (OutlawBand, backlog 127). The roll is made only here, so a town with an enemy in reach
             // draws exactly as it did before.
-            if (unforced && !AnyRaiderInReach(parms) && OutlawBand.CanCome(parms.target))
+            // The people drawn has told the town it is too few to come (WarBandRestraint): the land it no longer
+            // holds is open to outlaws, as brigands fill the roads a weakened power can no longer keep (round 5
+            // blind review, hands-off seed 99: once both neighbours stayed home, nothing came for the last 125 days
+            // of a 600-day run). Outlaws take the turn on the usual roll; otherwise the people is asked again, so it
+            // still comes once its numbers have grown.
+            if (unforced && faction != null && !OutlawBand.Is(faction)
+                && Find.Storyteller.raidAftermath.Restraint.Told(faction) && OutlawBand.CanCome(parms.target)
+                && !OutlawRoads.Cleared(Find.TickManager.TicksGame) && Rand.Chance(OutlawBand.Chance))
+            {
+                faction = OutlawBand.GetOrMake();
+                parms.points *= OutlawBand.PointsFactor;
+                LastOutlaws = true;
+            }
+            else if (unforced && !AnyRaiderInReach(parms) && OutlawBand.CanCome(parms.target))
             {
                 // A posse broke the last band: the roads stay clear for a while (OutlawRoads).
                 if (OutlawRoads.Cleared(Find.TickManager.TicksGame))

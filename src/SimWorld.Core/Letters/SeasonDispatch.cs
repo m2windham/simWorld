@@ -40,6 +40,11 @@ namespace SimWorld.Letters
         private int newcomers;
         private int raids;
 
+        /// <summary>Road robberies this season (<see cref="Director.OutlawRoads"/>): fired as a raid incident, but no band
+        /// came at the town, so they are taken back off <see cref="raids"/> at the tally (round 5 blind review, rusher
+        /// seed 101 and trader seed 99: "1 raid met" and "6 raids came" for robberies on the roads).</summary>
+        private int robberies;
+
         /// <summary>The seat's mean mood when the season began, 0-1; -1 when not known (no seat, too few people, or a
         /// save made before it was kept), and the season's dispatch then says nothing of spirits.</summary>
         private float moodAtSeasonStart = -1f;
@@ -119,9 +124,10 @@ namespace SimWorld.Letters
 
             Season ended = SeasonOf(lastQuadrum, latitude);
             int[]? ledgerNow = LedgerNow();
+            int raidsMet = Math.Max(0, raids - robberies);
             var tally = ledgerAtSeasonStart != null && ledgerNow != null
-                ? TallyFromLedger(ledgerAtSeasonStart, ledgerNow, raids)
-                : new SeasonTally(births, storyteller.deaths.Total - deathsAtSeasonStart, newcomers, raids);
+                ? TallyFromLedger(ledgerAtSeasonStart, ledgerNow, raidsMet)
+                : new SeasonTally(births, storyteller.deaths.Total - deathsAtSeasonStart, newcomers, raidsMet);
             float? moodNow = SeatMood(target);
             string? spirits = moodAtSeasonStart >= 0f && moodNow.HasValue
                 ? SpiritsText(moodAtSeasonStart, moodNow.Value, SeatCauses(target))
@@ -134,7 +140,7 @@ namespace SimWorld.Letters
             deathsAtSeasonStart = storyteller.deaths.Total;
             moodAtSeasonStart = moodNow ?? -1f;
             ledgerAtSeasonStart = ledgerNow;
-            births = newcomers = raids = 0;
+            births = newcomers = raids = robberies = 0;
             discoveries.Clear();
             discoveryNotes.Clear();
             weather.Clear();
@@ -164,6 +170,7 @@ namespace SimWorld.Letters
             // put a newcomer in the tally that never reached the head count (backlog 104).
             else if (head.StartsWith("Wanderer:", StringComparison.Ordinal) && head.IndexOf(" joins ", StringComparison.Ordinal) >= 0) newcomers++;
             else if (head.StartsWith(Quests.QuestPart_Refugees.ChroniclePrefix, StringComparison.Ordinal)) newcomers += RefugeesTakenIn(head);
+            else if (head.StartsWith(Director.OutlawRoads.ChroniclePrefix, StringComparison.Ordinal)) robberies++;
             else if (IsRaid(head)) raids++;
         }
 
@@ -473,6 +480,7 @@ namespace SimWorld.Letters
             Scribe_Values.Look(ref births, "births");
             Scribe_Values.Look(ref newcomers, "newcomers");
             Scribe_Values.Look(ref raids, "raids");
+            Scribe_Values.Look(ref robberies, "robberies");
             Scribe_Values.Look(ref moodAtSeasonStart, "moodAtSeasonStart", -1f);
             List<int>? ledger = ledgerAtSeasonStart != null ? new List<int>(ledgerAtSeasonStart) : null;
             Scribe_Collections.Look(ref ledger, "ledgerAtSeasonStart", LookMode.Value);
