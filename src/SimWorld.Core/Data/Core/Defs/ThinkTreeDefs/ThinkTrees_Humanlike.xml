@@ -45,13 +45,6 @@
         <li Class="SimWorld.AI.ThinkNode_ConditionalInMentalState">
           <subNodes>
             <li Class="SimWorld.AI.JobGiver_SocialFighting" />
-            <!-- The violent breaks act on their letters: a blood frenzy hits whoever is nearest, a grudge goes
-                 after the one neighbour it names, a fire-setter sets fires (RimWorld: JobGiver_Berserk,
-                 JobGiver_MurderousRage, JobGiver_FireStartingSpree in this same slot). Each answers only its own
-                 state and falls through otherwise. -->
-            <li Class="SimWorld.AI.JobGiver_Berserk" />
-            <li Class="SimWorld.AI.JobGiver_Grudge" />
-            <li Class="SimWorld.AI.JobGiver_FireStartingSpree" />
             <!-- Someone wandering in grief or shut away still eats once they are starving: a person in a bad state
                  skips meals, not every meal until the body fails. Round 4 review, builder seed 99 (days 281 and
                  366): one person "starving" with three weeks of food in store, in a daze beside it. -->
