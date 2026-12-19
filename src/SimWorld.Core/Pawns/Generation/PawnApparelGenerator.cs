@@ -55,7 +55,7 @@ namespace SimWorld.Pawns.Generation
                 pool.Remove(picked);
                 if (pawn.apparel.WouldConflictWithWorn(picked)) continue;
 
-                var apparel = (ThingWithComps)ThingMaker.MakeThing(picked);
+                var apparel = (ThingWithComps)ThingMaker.MakeThing(picked, GearStuff.For(pawn.kindDef, picked));
                 pawn.apparel.Wear(apparel);
             }
         }

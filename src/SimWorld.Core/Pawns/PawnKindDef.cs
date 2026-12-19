@@ -55,6 +55,14 @@ namespace SimWorld.Pawns
         /// <summary>Market-value band each generated apparel piece's price must fall in (RimWorld: <c>PawnKindDef.apparelMoneyRange</c>), checked per candidate the same way <see cref="weaponMoneyRange"/> gates the one weapon.</summary>
         public FloatRange apparelMoneyRange = FloatRange.Zero;
 
+        /// <summary>
+        /// What this kind's stuff-made weapons and armour are made of, first that fits (SimWorld's own field;
+        /// RimWorld draws a stuff by commonality). Null or no fit leaves the piece's stuff unset, as before. Set on
+        /// the era raiders so each era's raider carries that era's metal: a bronze age spearman's spear is bronze,
+        /// a legionary's iron, a man-at-arms' steel (<see cref="Generation.GearStuff"/>).
+        /// </summary>
+        public List<ThingDef>? gearStuff;
+
         public RaceProperties RaceProps => race!.race!;
 
         public override IEnumerable<string> ConfigErrors()

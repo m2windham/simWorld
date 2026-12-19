@@ -74,6 +74,9 @@ namespace SimWorld.Economy
         {
             List<IngredientCount>? ingredients = bill.recipe.ingredients;
             if (ingredients == null || ingredients.Count == 0) return 0;
+            // The ledger keeps goods by def alone, so a spear banked there has lost the metal it was made of: nothing
+            // it holds can be melted down (Crafting.Salvage).
+            if (bill.recipe.specialProducts != null && bill.recipe.specialProducts.Count > 0) return 0;
 
             List<Thing> onMap = WorkGiver_DoBill.IngredientCandidates(bill, bench, t => map.reachability.CanReachCells(band, t.Position));
             var stacks = new List<ItemStack>(onMap.Count);

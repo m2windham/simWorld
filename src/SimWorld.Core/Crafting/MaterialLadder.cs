@@ -262,12 +262,16 @@ namespace SimWorld.Crafting
             return reachable;
         }
 
-        /// <summary>Whether the settlement can come by more of <paramref name="def"/>: a reachable vein of it, or a
-        /// researched metallurgy recipe making it whose fixed inputs are each on the map or can be come by in turn.</summary>
+        /// <summary>Whether the settlement can come by more of <paramref name="def"/>: a reachable vein of it, a
+        /// researched metallurgy recipe making it whose fixed inputs are each on the map or can be come by in turn,
+        /// or spare captured arms and armour holding it that a bench of the town's can melt down
+        /// (<see cref="Salvage.CanGetBySalvage"/>).</summary>
         public static bool CanGet(Map.Map map, ThingDef def, int depth = ChainDepth)
         {
             if (HasReachableVein(map, def)) return true;
-            return BestRecipeFor(map, def, depth) != null;
+            if (BestRecipeFor(map, def, depth) != null) return true;
+            // Or by melting down captured arms and armour the town can spare (Salvage).
+            return Salvage.CanGetBySalvage(map, def);
         }
 
         /// <summary>
