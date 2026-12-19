@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    A posse after the outlaws (round 4 engagement review, Decisions and Tension). Offered only by a robbery on the
+    roads (Director.OutlawRoads), never drawn at random: its weight is 0. Accepting sends the town's best fighters out
+    for a few days (QuestPart_OutlawPosse); a band they find and break leaves the roads clear for a while.
+
+    Real-life analogues: the hue and cry and the posse comitatus, the Bow Street patrols, the sheriff's posses of the
+    American West. The spacing is SimWorld's own (UNSOURCED).
+  -->
+  <QuestScriptDef>
+    <defName>Quest_OutlawPosse</defName>
+    <label>posse</label>
+    <description>Outlaws are robbing the town's carts on the roads, and the town can send a posse after them.</description>
+    <nameTemplate>Outlaws on the roads</nameTemplate>
+    <rootSelectionWeight>0</rootSelectionWeight>
+    <rootMinPoints>0</rootMinPoints>
+    <rootMaxPoints>99999</rootMaxPoints>
+    <minRefireDays>15</minRefireDays>
+    <expireDaysRange>1~3</expireDaysRange>
+    <declinedRefireDays>30</declinedRefireDays>
+    <autoAccept>false</autoAccept>
+    <root Class="SimWorld.Quests.QuestNode_OutlawPosse" />
+  </QuestScriptDef>
+
+</Defs>

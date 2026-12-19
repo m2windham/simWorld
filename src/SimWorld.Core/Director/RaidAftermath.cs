@@ -62,6 +62,13 @@ namespace SimWorld.Director
         /// <summary>See <see cref="Forewarning"/>.</summary>
         public WarCampaign Campaign { get; private set; } = new WarCampaign();
 
+        /// <summary>See <see cref="Forewarning"/>.</summary>
+        public WarBandRestraint Restraint { get; private set; } = new WarBandRestraint();
+
+        /// <summary>The open accounts of maddened packs on the watched town (<see cref="PackAccounts"/>). Held here for the
+        /// same reason as <see cref="Forewarning"/>: saved and ticked already, and no new storyteller field.</summary>
+        public PackAccounts Packs { get; private set; } = new PackAccounts();
+
         private List<int> lossTicks = new List<int>();
         private int seenRaidDeaths = -1;
         private int respiteUntilTick = -1;
@@ -108,6 +115,7 @@ namespace SimWorld.Director
             // first; then the war campaigns, then stale warnings are dropped.
             Accounts.AccountsTick(now, deaths, Blood);
             Campaign.CampaignTick(now, Forewarning, this);
+            Packs.PacksTick(now);
             Forewarning.ForgetStale(now);
 
             int raidDeaths = deaths.AttributedTo(IncidentDefOf.RaidEnemy?.defName);
@@ -185,6 +193,12 @@ namespace SimWorld.Director
             WarCampaign? camp = Campaign;
             Scribe_Deep.Look(ref camp, "campaign");
             Campaign = camp ?? new WarCampaign();
+            WarBandRestraint? restraint = Restraint;
+            Scribe_Deep.Look(ref restraint, "restraint");
+            Restraint = restraint ?? new WarBandRestraint();
+            PackAccounts? packs = Packs;
+            Scribe_Deep.Look(ref packs, "packs");
+            Packs = packs ?? new PackAccounts();
         }
     }
 }

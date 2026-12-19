@@ -91,7 +91,8 @@ namespace SimWorld.Quests
             int travel = (int)Math.Ceiling(days * GenDate.TicksPerDay);
 
             int age = victim.ageTracker?.AgeBiologicalYears ?? 0;
-            int price = RansomTerms.Price(victim);
+            int paidBefore = RansomTerms.PaidTo(who);
+            int price = RansomTerms.Price(victim, paidBefore);
             CaptiveHold hold = CaptiveHold.Take(where, victim, who, camp >= 0 ? camp : where.tile, travel);
 
             var slate = new Slate();
@@ -104,6 +105,7 @@ namespace SimWorld.Quests
             slate.Set(RansomTerms.HomeNameKey, where.name);
             slate.Set(RansomTerms.RansomKey, price);
             slate.Set(RansomTerms.TravelTicksKey, travel);
+            slate.Set(RansomTerms.PaidBeforeKey, paidBefore);
             Quest quest = QuestGen.Generate(ChoiceQuestDefOf.Quest_Ransom, slate);
             Find.QuestManager.Add(quest);
             Find.QuestManager.Notify_QuestScriptFired(quest.root, now);

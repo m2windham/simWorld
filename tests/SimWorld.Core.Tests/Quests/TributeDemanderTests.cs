@@ -219,16 +219,19 @@ namespace SimWorld.Tests.Quests
 
         // ---- the letter ----
 
+        /// <summary>Round 4, builder seed 99: the reason came as a "Tribute demanded" letter a day after the demand
+        /// was accepted. It belongs on the offer, where the choice is made.</summary>
         [Fact]
-        public void The_letter_names_the_demander_and_why_it_can_ask()
+        public void The_offer_names_the_demander_and_why_it_can_ask()
         {
             Posed(Us * 3, goodwill: -100);
             Quest quest = Generate();
-            QuestPart_Letter opening = quest.PartsListForReading.OfType<QuestPart_Letter>().First();
-            Assert.StartsWith("Them demands tribute.", opening.text);
-            Assert.Contains("hostile to you", opening.text);
-            Assert.Contains("three times your strength", opening.text);
-            Assert.DoesNotContain("[", opening.text);
+            string offer = QuestOfferText.For(quest);
+            Assert.Contains("Them demands tribute.", offer);
+            Assert.Contains("hostile to you", offer);
+            Assert.Contains("three times your strength", offer);
+            Assert.DoesNotContain("[", offer);
+            Assert.DoesNotContain(quest.PartsListForReading.OfType<QuestPart_Letter>(), l => l.text.Contains("demands tribute"));
         }
 
         [Fact]

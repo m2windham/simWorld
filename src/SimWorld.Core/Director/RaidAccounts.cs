@@ -372,7 +372,7 @@ namespace SimWorld.Director
             string who = Name(a.faction);
             var sb = new System.Text.StringBuilder();
             sb.Append("The ").Append(who).Append(" raid on ").Append(Where(a)).Append(": ").Append(a.came).Append(" came");
-            if (a.forewarned) sb.Append(", seen coming");
+            if (a.forewarned) sb.Append(", and we saw them coming");
             sb.Append(". ").Append(EndingSentence(a)).Append(' ');
 
             if (a.deadCount <= 0) sb.Append("We lost nobody");

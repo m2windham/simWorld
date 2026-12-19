@@ -110,7 +110,7 @@ namespace SimWorld.AI.Group
                     // Chronicle only: the raid's account letter says what broke them (lane L3, RaidAccounts).
                     flee.AddPreAction(new TransitionAction_Chronicle(
                         "Raiders fleeing",
-                        TransitionAction_Message.PawnsPluralCap(faction) + " from " + faction.name + " are fleeing."));
+                        TransitionAction_Message.RaidersOf(faction) + " are fleeing."));
                     flee.AddTrigger(new Trigger_FractionPawnsLost(FactionRaidRules.WithdrawAfterLosingFraction));
                     graph.AddTransition(flee, highPriority: true);
                 }

@@ -80,6 +80,10 @@ namespace SimWorld.Director
         /// raid. A diagnostic like the other <c>Last*</c> members.</summary>
         public bool LastOutlaws { get; private set; }
 
+        /// <summary>What outlaws took from the town's carts when the most recent firing kept them to the roads
+        /// (<see cref="OutlawRoads"/>), or null. A diagnostic like the other <c>Last*</c> members.</summary>
+        public OutlawRoads.Robbery? LastRoadRobbery { get; private set; }
+
         /// <summary>Whether any people hostile to the player, able to raid yet, in reach and not sworn to peace exists:
         /// the same test <see cref="ResolveFaction"/>'s draw applies, without the draw.</summary>
         private static bool AnyRaiderInReach(IncidentParms parms)
@@ -149,11 +153,18 @@ namespace SimWorld.Director
             LastDemanded = null;
             LastWarned = null;
             LastOutlaws = false;
+            LastRoadRobbery = null;
             // No people can raid this town (every one in reach is sworn to peace, or none is hostile): outlaws may
             // come instead (OutlawBand, backlog 127). The roll is made only here, so a town with an enemy in reach
             // draws exactly as it did before.
             if (unforced && !AnyRaiderInReach(parms) && OutlawBand.CanCome(parms.target))
             {
+                // A posse broke the last band: the roads stay clear for a while (OutlawRoads).
+                if (OutlawRoads.Cleared(Find.TickManager.TicksGame))
+                {
+                    LastKeptHome = faction;
+                    return false;
+                }
                 if (!Rand.Chance(OutlawBand.Chance))
                 {
                     LastKeptHome = faction;
@@ -219,8 +230,22 @@ namespace SimWorld.Director
             };
 
             List<Pawn> pawns = PawnGroupMakerUtility.GeneratePawns(groupParms);
+            int mustered = pawns.Count;
             // A war party is the raiders' own fighting men, however rich the town they come for (WarBand, backlog 68).
             WarBand.HoldToBand(pawns, faction);
+            // A people that can field less than half the party taking this town would want keeps its men at home: an
+            // ordinary raid looks for plunder it can carry off, not a town that will break it (WarBandRestraint).
+            // A reprisal, a campaign or a party already on the road still comes; outlaws have their own cap.
+            if (unforced && !outlaws)
+            {
+                if (WarBandRestraint.TooFew(mustered, pawns.Count))
+                {
+                    aftermath.Restraint.Notify_KeptHome(faction, pawns.Count, mustered);
+                    LastKeptHome = faction;
+                    return false;
+                }
+                aftermath.Restraint.Notify_Fielded(faction);
+            }
             // A war party that was seen coming arrives as large as it was seen, not as a fresh muster draws it (backlog 129).
             RaidForewarning.HoldToSighted(pawns, arriving);
             // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).
@@ -246,6 +271,17 @@ namespace SimWorld.Director
             SimWorld.World.Settlement? warnedFor = arriving == null || civ == null ? null : SettlementAt(civ, arriving.settlementTile);
             LastRaidSettlement = civ == null ? null : warnedFor ?? RaidReach.ChooseTargetSettlement(civ, faction, Rand.Current);
             LastRaidOutcome = null;
+
+            // Outlaws too few to come at a town that outnumbers them keep to the roads and rob its carts instead
+            // (OutlawRoads): highwaymen did not storm towns.
+            if (outlaws && unforced && LastRaidSettlement != null && OutlawRoads.KeepToTheRoads(LastRaidSettlement, pawns.Count))
+            {
+                // Nobody arrived: no squad for a reader to count as raiders, and none left over from the last raid.
+                LastRaidPawns = null;
+                LastRaidFaction = faction;
+                LastRoadRobbery = OutlawRoads.Rob(LastRaidSettlement, pawns.Count);
+                return true;
+            }
 
             // Why they came and why this many, read before anybody is hurt: the abstract fight below changes
             // the very wealth and head count the raid was sized from (RaidCause).

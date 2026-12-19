@@ -264,8 +264,36 @@ namespace SimWorld.Research
             if (sold && !affordable && woodTooFar)
                 text += ", and the town has no silver or food to spare to buy a batch from its neighbours, and those that sell it are too far off to take its timber: not worth the carting";
             else if (sold && !affordable) text += ", and the town has no silver, food or timber to spare to buy a batch from its neighbours";
-            else if (!sold) text += ", and no town within trading reach has it to sell";
+            else if (!sold)
+            {
+                // A snapshot, said as one: a neighbour founded or stocked since may sell it within days, and the ore
+                // caravans (Traders_Ore) still come to a town at peace with someone (round 5 blind review, trader seed 99
+                // day 87, militarist seed 99 day 70: "no town has it to sell", then ore bought three days later, and a
+                // caravan carrying copper and tin). A town at odds with every people gets no caravan: peace is the lever.
+                text += ", and no town within trading reach has it to sell just now";
+                if (AnyPeopleAtPeace())
+                    text += "; an ore caravan may still bring some when one visits";
+                else
+                    return new EraConditionBlocker(text + "; with every people in reach hostile, no caravan comes to sell it",
+                        "Peace with a neighbour brings their caravans, and the ore they carry", "ore");
+            }
             return new EraConditionBlocker(text, null, "ore");
+        }
+
+        /// <summary>Whether any people the town could trade with is not hostile to it.</summary>
+        private static bool AnyPeopleAtPeace()
+        {
+            Factions.FactionManager? manager = Find.FactionManager;
+            Factions.Faction? player = manager?.OfPlayer;
+            if (manager == null || player == null) return true;
+            IReadOnlyList<Factions.Faction> all = manager.AllFactionsListForReading;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Factions.Faction f = all[i];
+                if (ReferenceEquals(f, player) || f.defeated || f.def == null || f.def.hidden || !f.def.humanlikeFaction) continue;
+                if (!f.HostileTo(player)) return true;
+            }
+            return false;
         }
 
         /// <summary>The fewest units of <paramref name="ore"/> a researched recipe takes in one batch.</summary>

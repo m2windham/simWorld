@@ -260,9 +260,11 @@ namespace SimWorld.God
 
             List<Cause> causes = CausesAcross(worstPeople);
             if (causes.Count == 0) return;
-            string text = GrievanceText(worst.name, worstBreaking, worstPeople.Count, causes, now);
+            int babies = worst.Citizens.Count(p => p != null && !p.Dead
+                && p.ageTracker?.CurLifeStage?.developmentalStage == DevelopmentalStage.Baby);
+            string text = GrievanceText(worst.name, worstBreaking, worstPeople.Count, causes, now, babies);
             Find.Storyteller.RecordChronicle(GrievanceChroniclePrefix + worst.name + ", " + Num(worstBreaking) + " of "
-                + Num(worstPeople.Count) + " at breaking point; most of all " + causes[0].Label + ".");
+                + Num(worstPeople.Count) + " at breaking point; most of all " + SeasonDispatch.Uncap(causes[0].Label) + ".");
             Find.LetterStack.ReceiveLetter("Grumbling in " + worst.name, text, LetterDefOf.NegativeEvent);
         }
 
@@ -271,17 +273,22 @@ namespace SimWorld.God
         /// each, on 44 people), from the order to take up arms, which has stood 466 days; no raider has come in 41
         /// days. Next: hungry (-6 each, on 20)." The facts first, so a reader who sees only the start has them.
         /// </summary>
-        public static string GrievanceText(string town, int breaking, int people, IReadOnlyList<Cause> causes, int now)
+        /// <para/>Babies cannot break and are left out of the count; when the town has any, the letter says so, because "20
+        /// of 30 people" read wrong beside a town of 42 (round 4, chaotic seed 101). A thought's label reads in lower case
+        /// mid-sentence ("is called to arms", not "is Called to arms").
+        public static string GrievanceText(string town, int breaking, int people, IReadOnlyList<Cause> causes, int now, int babies = 0)
         {
             Cause top = causes[0];
-            string text = Num(breaking) + " of " + Num(people) + " people in " + town + " are at breaking point. What weighs on "
-                + (top.People * 2 > people ? "most of them" : "many of them") + " is " + top.Label + " ("
+            string text = Num(breaking) + " of " + Num(people) + " people in " + town
+                + (babies > 0 ? " (leaving aside " + Num(babies) + (babies == 1 ? " baby)" : " babies)") : "")
+                + " are at breaking point. What weighs on "
+                + (top.People * 2 > people ? "most of them" : "many of them") + " is " + Letters.SeasonDispatch.Uncap(top.Label) + " ("
                 + Mood(top.CostEach) + " each, on " + Num(top.People) + (top.People == 1 ? " person" : " people") + ")"
                 + SourceText(top.Thought, now) + ".";
             if (causes.Count > 1)
             {
                 Cause next = causes[1];
-                text += " Next: " + next.Label + " (" + Mood(next.CostEach) + " each, on " + Num(next.People) + ").";
+                text += " Next: " + Letters.SeasonDispatch.Uncap(next.Label) + " (" + Mood(next.CostEach) + " each, on " + Num(next.People) + ").";
             }
             return text;
         }
@@ -298,7 +305,10 @@ namespace SimWorld.God
                 if (edict.reason == EdictReason.Threat)
                 {
                     int quiet = EdictNeed.QuietDays(edict, now);
-                    if (quiet >= 0) text += "; no raider has come in " + Num(quiet) + " days";
+                    // A raid the same day once read "no raider has come in 0 days" (round 4, militarist seed 99 day 279).
+                    if (quiet == 0) text += "; raiders came today";
+                    else if (quiet == 1) text += "; the last raiders came yesterday";
+                    else if (quiet > 1) text += "; no raider has come in " + Num(quiet) + " days";
                 }
                 else if (edict.reason == EdictReason.Hunger)
                 {

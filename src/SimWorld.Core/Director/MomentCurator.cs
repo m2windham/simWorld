@@ -302,7 +302,10 @@ namespace SimWorld.Director
 
             string noun = destroyed == 1 ? "structure" : "structures";
             string line = HeaviestBlowCategory + ": the " + what + " brought down " + destroyed + " " + noun + ".";
-            var entry = new ChronicleEntry(incident.tick, line, incident.targetLabel, destroyed)
+            // The town it fell on is worth keeping; "the civilization", the storyteller's only other target, is not,
+            // and read after the line it printed "130 structures.: the civilization" (round 4, hands-off 99, d487).
+            string where = incident.targetLabel == Storyteller.CivilizationTargetLabel ? "" : incident.targetLabel;
+            var entry = new ChronicleEntry(incident.tick, line, where, destroyed)
             {
                 isMoment = true,
                 location = incident.location,

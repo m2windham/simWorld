@@ -210,25 +210,68 @@ namespace SimWorld.Tests.Research
             watch.Check(0);
             Assert.Empty(Letters(EraGoalLetterDefOf.EraMilestone));
 
+            // A first move is told at the next day's look, with that day's reading.
             Record.Notify_Made(Def("Steel"), 10);
             watch.Check(Day);
+            Assert.Empty(Letters(EraGoalLetterDefOf.EraMilestone));
+            watch.Check(2 * Day);
             Letter first = Assert.Single(Letters(EraGoalLetterDefOf.EraMilestone));
             Assert.Contains("The first steel is made at " + era.Settlement.name, first.text);
             Assert.Contains("10 of the 50", first.text);
 
-            watch.Check(2 * Day);
+            watch.Check(3 * Day);
             Assert.Single(Letters(EraGoalLetterDefOf.EraMilestone));
 
             Record.Notify_Made(Def("Steel"), 20);
-            watch.Check(3 * Day);
+            watch.Check(4 * Day);
+            watch.Check(5 * Day);
             Assert.Contains("Half the steel", Letters(EraGoalLetterDefOf.EraMilestone)[1].text);
 
+            // Met is told the day it happens.
             Record.Notify_Made(Def("Steel"), 30);
-            watch.Check(4 * Day);
+            watch.Check(6 * Day);
             List<Letter> all = Letters(EraGoalLetterDefOf.EraMilestone);
             Assert.Equal(3, all.Count);
             Assert.Contains("ask is met", all[2].text);
             Assert.Equal(3, Chronicle("Milestone").Count);
+        }
+
+        [Fact]
+        public void An_ask_met_the_same_day_it_passed_half_is_told_once_as_met()
+        {
+            // Backlog 132, round 4: "halfway, 32%" at dawn and "the ask is met" and a new era by dusk.
+            using var era = new FirstEraAsking(Steel(50), new EraCondition_Made { things = new List<ThingDef> { Def("Iron") }, count = 10, verb = "smelted" });
+            EraGoalWatch watch = Find.God.EraGoals;
+            watch.Check(0);
+
+            Record.Notify_Made(Def("Steel"), 30);
+            watch.Check(Day);
+            Record.Notify_Made(Def("Steel"), 30);
+            watch.Check(Day + GenDate.TicksPerHour * 10);
+            watch.Check(2 * Day);
+
+            Assert.DoesNotContain(Letters(EraGoalLetterDefOf.EraMilestone), l => l.text.Contains("alf the steel"));
+            Letter met = Assert.Single(Letters(EraGoalLetterDefOf.EraMilestone));
+            Assert.Contains("50 steel made", met.text);
+            Assert.Single(Chronicle("Milestone"));
+        }
+
+        [Fact]
+        public void A_beat_held_for_the_next_day_survives_a_save()
+        {
+            using var era = new FirstEraAsking(Steel(50));
+            Find.God.EraGoals.Check(0);
+            Record.Notify_Made(Def("Steel"), 5);
+            Find.God.EraGoals.Check(Day);
+            Assert.Empty(Letters(EraGoalLetterDefOf.EraMilestone));
+
+            string xml = Scribe.SaveToString(Find.God, "god");
+            GodManager loaded = Scribe.Load<GodManager>(xml, "god", out IReadOnlyList<string> errors);
+            Assert.Empty(errors);
+            Find.God = loaded;
+
+            loaded.EraGoals.Check(2 * Day);
+            Assert.Contains("The first steel", Assert.Single(Letters(EraGoalLetterDefOf.EraMilestone)).text);
         }
 
         [Fact]
@@ -240,8 +283,9 @@ namespace SimWorld.Tests.Research
             watch.Check(0);
 
             Record.Notify_Made(Def("Steel"), 5);
-            Record.Notify_Made(Def("Iron"), 10);
+            Record.Notify_Made(Def("Iron"), 3);
             watch.Check(Day);
+            watch.Check(2 * Day);
 
             Letter letter = Assert.Single(Letters(EraGoalLetterDefOf.EraMilestone));
             Assert.Equal("Milestones at " + era.Settlement.name, letter.label);

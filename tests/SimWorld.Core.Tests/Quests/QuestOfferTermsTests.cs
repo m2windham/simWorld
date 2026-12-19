@@ -253,7 +253,8 @@ namespace SimWorld.Tests.Quests
             Assert.Equal(500, offer.TreasurySilver);
 
             // The card and the letter are one set of words, read at the moment the offer arrived.
-            Assert.Equal(quest.root.description, offer.Description);
+            Assert.Equal(QuestOfferText.Description(quest), offer.Description);
+            Assert.StartsWith(RivalName + " demands tribute.", offer.Description);
             Assert.Contains("\n" + offer.Description + "\n", letter.text);
             Assert.Contains("Asks: " + offer.Asks + ".", letter.text);
             Assert.Contains("Reward: " + offer.Reward + ".", letter.text);

@@ -223,6 +223,7 @@ namespace SimWorld.Director
             {
                 ChronicleEntry m = moments[i];
                 if (m.tick < fromTick || m.tick >= toTick) continue;
+                if (Phrase(m) == null) continue;
                 int score = Score(m);
                 if (score > bestScore)
                 {
@@ -231,7 +232,29 @@ namespace SimWorld.Director
                 }
             }
             if (hungerScore > bestScore) return hungerName;
-            if (best != null) return Phrase(best);
+            if (best != null && MomentCurator.CategoryForFreeform(best.incidentDefName) == "Era reached")
+            {
+                // Every age opened in the year is named (round 4 review, hands-off seed 99: Bronze opened on day 253 and
+                // Classical on 296, and year 5 was "the year the Bronze age began" for a town already Classical; round 5,
+                // militarist seed 101: year 1 named Agrarian and Classical and left out Bronze, opened between them).
+                var opened = new List<ChronicleEntry>();
+                for (int i = 0; i < moments.Count; i++)
+                {
+                    ChronicleEntry m = moments[i];
+                    if (m.tick < fromTick || m.tick >= toTick || m.deathCause != null) continue;
+                    if (MomentCurator.CategoryForFreeform(m.incidentDefName) == "Era reached") opened.Add(m);
+                }
+                opened.Sort((a, b) => a.tick.CompareTo(b.tick));
+                if (opened.Count >= 2)
+                {
+                    var names = new List<string>();
+                    for (int i = 0; i < opened.Count - 1; i++)
+                        names.Add(EraOf(opened[i]).Replace(" age", "", StringComparison.OrdinalIgnoreCase));
+                    string lastName = AgeName(EraOf(opened[opened.Count - 1])).Replace(" age", " ages", StringComparison.OrdinalIgnoreCase);
+                    return "the year the " + string.Join(", ", names) + " and " + lastName + " began";
+                }
+            }
+            if (best != null) return Phrase(best)!;
             if (deaths >= 2) return "the year we lost " + N(deaths);
             if (raids >= 2) return "the year of " + N(raids) + " raids";
             if (mostHungry > 0) return "the hungry year";
@@ -259,8 +282,8 @@ namespace SimWorld.Director
             return 200;
         }
 
-        /// <summary>A moment as the end of "the year …".</summary>
-        public static string Phrase(ChronicleEntry m)
+        /// <summary>A moment as the end of "the year …", or null for a line no year can be named by.</summary>
+        public static string? Phrase(ChronicleEntry m)
         {
             string text = m.incidentDefName ?? "";
             if (m.deathCause != null)
@@ -277,11 +300,7 @@ namespace SimWorld.Director
                 case MomentCurator.WorstDayCategory:
                     return "the year " + N((int)m.points) + " died in one day";
                 case "Era reached":
-                    {
-                        int comma = rest.IndexOf(',');
-                        string era = comma >= 0 ? rest.Substring(0, comma) : rest;
-                        return "the year the " + AgeName(era) + " began";
-                    }
+                    return "the year the " + AgeName(EraOf(m)) + " began";
                 case "War declared":
                     // The line carries who declared it after a dash ("Bone Horde vs Red Tribe — Declared by the
                     // player"): a chronicle note, not part of a year's name (backlog 133, chaotic-99 day 60).
@@ -296,8 +315,26 @@ namespace SimWorld.Director
                 return "the year of the first " + label.ToLowerInvariant();
             }
             if (TitleByCategory.TryGetValue(BeforeDash(category), out string? titled)) return titled;
+            // A line written as a sentence rather than as "Kind: detail". "The town begins to rebuild in the forms of
+            // Medieval: …" made "the year of the first the town begins to rebuild in the forms of medieval" (round 4
+            // review, builder seed 99, day 300). Lines a year should still be named by are listed by their opening;
+            // any other sentence is passed over and the year is named by its next moment.
+            for (int i = 0; i < TitleByOpening.Length; i++)
+            {
+                (string opening, string holds, string title) = TitleByOpening[i];
+                if (text.StartsWith(opening, StringComparison.Ordinal) && text.Contains(holds, StringComparison.Ordinal)) return title;
+            }
+            string kind = BeforeDash(category);
+            if (kind.StartsWith("The ", StringComparison.Ordinal) || kind.Split(' ').Length > 5) return null;
             return "the year of the first " + FirstOf(BeforeDash(category));
         }
+
+        /// <summary>Year names for chronicle lines written as a sentence, by how the sentence opens.</summary>
+        private static readonly (string opening, string holds, string title)[] TitleByOpening =
+        {
+            ("The town begins to rebuild", "", "the year the town began to rebuild"),
+            ("The last ", " pulled down", "the year the old houses came down"),
+        };
 
         /// <summary>
         /// Year names for the chronicle's own kinds that do not read as "the year of the first …" (backlog 133):
@@ -346,6 +383,14 @@ namespace SimWorld.Director
         }
 
         /// <summary>"Bronze age" stays itself; "Agrarian" reads "Agrarian age".</summary>
+        /// <summary>The era an "Era reached" moment names, as its chronicle line wrote it.</summary>
+        private static string EraOf(ChronicleEntry m)
+        {
+            string rest = AfterColon(m.incidentDefName ?? "");
+            int comma = rest.IndexOf(',');
+            return (comma >= 0 ? rest.Substring(0, comma) : rest).Trim().TrimEnd('.');
+        }
+
         public static string AgeName(string era)
         {
             string e = era.Trim();

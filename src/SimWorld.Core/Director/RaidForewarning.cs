@@ -408,6 +408,10 @@ namespace SimWorld.Director
             if (player == null) return null;
             if (IncidentWorker_RaidEnemy.Sworn(faction)) return "they are bound by the truce made since they set out";
             if (!faction.HostileTo(player)) return "they are no longer our enemies";
+            // The band seen coming is the band a posse broke since (round 5 blind review, builder seed 101, day 132: the
+            // posse "broke the outlaws, roads clear for 120 days" and the outlaws sighted that same day raided the next).
+            if (OutlawBand.Is(faction) && OutlawRoads.Cleared(Find.TickManager.TicksGame))
+                return "the posse broke their band on the roads";
             return null;
         }
 

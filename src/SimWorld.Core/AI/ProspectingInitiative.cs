@@ -71,6 +71,28 @@ namespace SimWorld.AI
         /// <summary>The chronicle's word for a find (<see cref="Director.MomentCurator.CategoryForFreeform"/>).</summary>
         public const string ChronicleCategory = "Prospecting";
 
+        /// <summary>Days after a find is chronicled before the same find at the same town is chronicled again. A
+        /// mining town opened new seams of the ore it already worked as a matter of course: the first find of iron in
+        /// the hills was the town's news, the tenth went in the mine's books. Round 4 review: one 600-day run
+        /// chronicled "found iron ore in the hills" 28 times. One year (UNSOURCED), pinned by a test on behaviour.</summary>
+        public const int RetellDays = GenDate.DaysPerYear;
+
+        /// <summary>Whether <paramref name="line"/> stands in the chronicle within the last <paramref name="days"/>.</summary>
+        private static bool ToldWithin(string line, int days)
+        {
+            Director.Storyteller? storyteller = Find.Storyteller;
+            if (storyteller == null) return false;
+            int since = Find.TickManager.TicksGame - days * GenDate.TicksPerDay;
+            IReadOnlyList<Director.ChronicleEntry> chronicle = storyteller.Chronicle;
+            for (int i = chronicle.Count - 1; i >= 0; i--)
+            {
+                Director.ChronicleEntry e = chronicle[i];
+                if (e.tick < since) break;
+                if (e.incidentDefName == line || e.targetLabel == line) return true;
+            }
+            return false;
+        }
+
         public static void TickMap(Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -121,8 +143,9 @@ namespace SimWorld.AI
                 IntVec3 seed = rock[rand.Range(0, rock.Count)];
                 int cells = GrowSeam(map, rand, seed, vein);
                 if (cells <= 0) continue;
-                Find.Storyteller?.RecordChronicle(ChronicleCategory + ": " + settlement.name + "'s prospectors found "
-                    + (sought[i].label ?? sought[i].defName) + " in the hills.");
+                string line = ChronicleCategory + ": " + settlement.name + "'s prospectors found "
+                    + (sought[i].label ?? sought[i].defName) + " in the hills.";
+                if (!ToldWithin(line, RetellDays)) Find.Storyteller?.RecordChronicle(line);
                 return vein;
             }
             return null;

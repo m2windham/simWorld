@@ -173,6 +173,11 @@ namespace SimWorld.Tests.Director
             // them, not this worker reaching for GenSpawn itself.
             Assert.True(wanderer.Spawned);
             Assert.Same(map, wanderer.Map);
+
+            // The letter says who came, not only a name: age, and a trade when they have one worth naming.
+            string text = Find.LetterStack.LettersListForReading.Last(l => l.label.StartsWith("A wanderer joins")).text;
+            Assert.Contains(wanderer.Label + ", " + IncidentWorker_WandererJoin.Describe(wanderer) + ",", text);
+            Assert.Contains(" of " + wanderer.ageTracker.AgeBiologicalYears, text);
         }
 
         /// <summary>
