@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Melting down arms and armour for their metal (system: crafting.materialladder; Crafting/Salvage.cs). Its own
+    file, per CLAUDE.md.
+
+    RimWorld's SmeltWeapon and SmeltApparel (Core Recipes_Production.xml) are worked at the electric smelter and
+    give back a quarter of what a piece cost. Here the piece goes to whichever furnace works its metal
+    (Salvage.CanMeltAt: a bronze age furnace recasts bronze, not steel), and gives back three quarters
+    (Salvage.Yield, unsourced, argued there). The product is not listed: specialProducts Smeltables gives each
+    piece's own metal back, so a bronze spear gives bronze and a steel one steel.
+
+    The ingredient list is every weapon and piece of armour that can hold metal: made of Metallic stuff, or made
+    by a recipe with a metal ingredient. SalvageContentTests fails if a new one is left out. The worker takes a
+    piece only while it is spare and the town wants its metal (RecipeWorker_Salvage), so the filter never decides.
+    workAmount is the copper smelt's 400: a crucible's charge, not a smith's piece. Unsourced.
+  -->
+
+  <RecipeDef>
+    <defName>Salvage_MeltDown</defName>
+    <label>melt down captured arms</label>
+    <jobString>Melting down captured arms.</jobString>
+    <workAmount>400</workAmount>
+    <workerClass>SimWorld.Crafting.RecipeWorker_Salvage</workerClass>
+    <ingredients>
+      <li>
+        <filter>
+          <thingDefs>
+            <li>MeleeWeapon_Knife</li>
+            <li>MeleeWeapon_Spear</li>
+            <li>MeleeWeapon_LongSword</li>
+            <li>Crossbow</li>
+            <li>Gun_Musket</li>
+            <li>Gun_Revolver</li>
+            <li>Gun_BoltActionRifle</li>
+            <li>Gun_AssaultRifle</li>
+            <li>Apparel_SimpleHelmet</li>
+            <li>Apparel_ChainShirt</li>
+            <li>Apparel_PlateArmor</li>
+            <li>Apparel_FlakVest</li>
+          </thingDefs>
+        </filter>
+        <count>1</count>
+      </li>
+    </ingredients>
+    <specialProducts>
+      <li>Smeltables</li>
+    </specialProducts>
+    <recipeUsers><li>SmeltingFurnace</li><li>Bloomery</li><li>ElectricSmelter</li></recipeUsers>
+  </RecipeDef>
+
+</Defs>

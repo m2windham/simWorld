@@ -139,6 +139,13 @@ namespace SimWorld.Crafting
         /// <summary>When true, a product's stuff (see <see cref="ItemStack.Stuff"/>) is set to the dominant ingredient.</summary>
         public bool productHasIngredientStuff;
 
+        /// <summary>
+        /// Products worked out from the ingredients rather than listed (RimWorld: <c>RecipeDef.specialProducts</c>).
+        /// <see cref="SpecialProductType.Smeltables"/>: each ingredient gives back the metal it was made of
+        /// (<see cref="Salvage.SmeltProducts"/>), as RimWorld's "smelt weapon" and "smelt apparel" do.
+        /// </summary>
+        public List<SpecialProductType>? specialProducts;
+
         private IngredientValueGetter? valueGetterCache;
 
         public IngredientValueGetter IngredientValueGetter =>
@@ -287,7 +294,8 @@ namespace SimWorld.Crafting
                 {
                     yield return "has no ingredients.";
                 }
-                if (products == null || products.Count == 0)
+                // A melting-down recipe's products are what its ingredients were made of (specialProducts).
+                if ((products == null || products.Count == 0) && (specialProducts == null || specialProducts.Count == 0))
                 {
                     yield return "has no products.";
                 }

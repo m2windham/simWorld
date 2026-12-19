@@ -389,6 +389,11 @@ namespace SimWorld.Economy
                     Thing? stack = HaulAIUtility.ExistingStackAt(map, cells[c]);
                     if (stack == null || !stack.Spawned || stack.stackCount <= 0) continue;
                     if (HoldsPawn(stack)) continue;
+                    // Arms and armour made of metal stay on the map, in the stores, as an armoury keeps them: the ledger
+                    // keeps goods by def alone, so a bronze spear banked there loses the metal it was made of, and no
+                    // furnace can melt it down or citizen take it up again (Crafting.Salvage). Measured: seed 8 by day 450
+                    // had banked 37 spears and 13 mail shirts while the town wanted 1,578 steel.
+                    if (Crafting.Salvage.HoldsMetal(stack)) continue;
                     if (!stockpile.filter.Allows(stack.def)) continue;
                     if (map.reservationManager.IsReserved(stack)) continue;
                     if (!stack.def.IsNutritionGivingIngestible && AnyTakes(billed, stack.def)) continue;

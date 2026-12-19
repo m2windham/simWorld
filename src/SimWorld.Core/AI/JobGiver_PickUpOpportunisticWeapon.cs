@@ -66,7 +66,7 @@ namespace SimWorld.AI
             return best != null ? new Job(ApparelJobDefOf.Equip, best) : null;
         }
 
-        private static bool MayTradeUp(Pawn pawn, Thing held) =>
+        internal static bool MayTradeUp(Pawn pawn, Thing held) =>
             (Crafting.MaterialLadder.IsMeleeWeapon(held.def) || Crafting.Armoury.IsRangedWeapon(held.def)
                 || Crafting.MaterialLadder.FightsBetterThanShoots(pawn))
             && (pawn.Faction == null || ReferenceEquals(pawn.Faction, Sim.Find.FactionManager.OfPlayer));

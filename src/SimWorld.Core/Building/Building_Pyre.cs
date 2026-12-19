@@ -132,6 +132,8 @@ namespace SimWorld.Building
 
         public override bool TryAcceptThing(Thing thing)
         {
+            // The dead give up their arms and metal before the fire takes them (SpoilsOfBattle).
+            if (Map != null && thing is Corpse body && Accepts(thing)) SpoilsOfBattle.Strip(body, thing.Spawned ? thing.Position : Position, Map);
             if (!base.TryAcceptThing(thing)) return false;
             if (firstLaidTick < 0) firstLaidTick = Find.TickManager?.TicksGame ?? 0;
             return true;
@@ -139,6 +141,7 @@ namespace SimWorld.Building
 
         public override bool TryAcceptCarried(Pawn_CarryTracker hands)
         {
+            if (Map != null && hands.CarriedThing is Corpse body && Accepts(body) && hands.Pawn.Spawned) SpoilsOfBattle.Strip(body, hands.Pawn.Position, Map);
             if (!base.TryAcceptCarried(hands)) return false;
             if (firstLaidTick < 0) firstLaidTick = Find.TickManager?.TicksGame ?? 0;
             return true;

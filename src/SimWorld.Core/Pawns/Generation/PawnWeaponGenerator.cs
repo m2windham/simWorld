@@ -45,7 +45,7 @@ namespace SimWorld.Pawns.Generation
 
             if (!GenCollection.TryRandomElementByWeight((IReadOnlyList<ThingDef>)candidates, td => td.generateCommonality, Rand.Current, out ThingDef picked)) return;
 
-            var weapon = (ThingWithComps)ThingMaker.MakeThing(picked);
+            var weapon = (ThingWithComps)ThingMaker.MakeThing(picked, GearStuff.For(pawn.kindDef, picked));
             pawn.equipment.AddEquipment(weapon);
         }
     }
