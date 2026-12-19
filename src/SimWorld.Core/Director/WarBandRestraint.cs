@@ -55,8 +55,8 @@ namespace SimWorld.Director
             if (told.Contains(id)) return false;
             told.Add(id);
             string text = faction.name + " can send about " + fielded + " fighting men, and taking a town like ours"
-                + " would want " + mustered + " or more. They keep to their own lands for now, and will come again"
-                + " once their numbers have grown.";
+                + " would want " + mustered + " or more. They will not raid us for plunder until their numbers have grown;"
+                + " a vow of revenge or a war can still bring them, and they may still snatch someone on the roads.";
             Find.Storyteller?.RecordChronicle("Too few to come: " + faction.name + " has too few fighting men left to raid us.");
             Find.LetterStack?.ReceiveLetter("Too few to come: " + faction.name, text, LetterDefOf.PositiveEvent);
             return true;
