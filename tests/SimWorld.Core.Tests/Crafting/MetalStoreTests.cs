@@ -242,6 +242,11 @@ namespace SimWorld.Tests.Crafting
             Assert.Contains("no ore caravan comes to sell it", hostile.Blocker);
             Assert.Contains("a neighbour not at war may sell a batch", hostile.Blocker);
             Assert.Contains("Peace", hostile.Lever ?? "");
+            // At war, the camps of a people whose caravans carry the ore are the other way to it (Director.Plunder).
+            bool held = world.Settlements.Any(s => s.faction != null && !ReferenceEquals(s.faction, player) && !s.faction.defeated
+                && s.faction.HostileTo(player)
+                && (global::SimWorld.Director.Plunder.Trades(s.faction.def, Def("CopperOre")) || global::SimWorld.Director.Plunder.Trades(s.faction.def, Def("Tin"))));
+            Assert.Equal(held, (hostile.Lever ?? "").Contains("burns one of", System.StringComparison.Ordinal));
 
             var friend = new Faction(DefDatabase<FactionDef>.GetNamed("OutlanderCivilization"), "Friends", "F_Friends");
             Find.FactionManager.Add(friend);

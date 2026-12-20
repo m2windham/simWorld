@@ -94,6 +94,24 @@ namespace SimWorld.Director
             return spoil;
         }
 
+        /// <summary>Whether <paramref name="band"/>'s caravans (orbital kinds aside) ever carry <paramref name="thing"/>, so
+        /// its camps hold some.</summary>
+        public static bool Trades(FactionDef? band, ThingDef thing)
+        {
+            if (band?.caravanTraderKinds == null || thing == null) return false;
+            foreach (TraderKindDef kind in band.caravanTraderKinds)
+            {
+                if (kind == null || kind.orbital || kind.stockGenerators == null) continue;
+                foreach (StockGenerator gen in kind.stockGenerators)
+                {
+                    if (gen is StockGenerator_SingleDef single && single.thingDef == thing) return true;
+                    if (gen is StockGenerator_MultiDef multi && multi.thingDefs != null
+                        && multi.thingDefs.Any(e => e.def == thing && e.count.max > 0)) return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>The spoil in words, for a letter: "40 copper ore, 18 tin and 60 silver".</summary>
         public static string Describe(IReadOnlyList<(ThingDef Def, int Count)> spoil)
         {
