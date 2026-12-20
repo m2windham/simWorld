@@ -158,6 +158,9 @@ namespace SimWorld.Tests.AI
             Find.TickManager.DebugSetTicksGame((2 + ProspectingInitiative.RetellDays) * GenDate.TicksPerDay);
             Assert.Same(IronVein, ProspectingInitiative.TryProspect(town, map, new RandomStream(11)));
             Assert.Equal(2, Told());
+            // The second telling is a new seam, not the first discovery made again (round 6 review, rusher seed 101).
+            Assert.Contains(storyteller.Chronicle, e => e.incidentDefName.Contains("found a new seam of iron ore"));
+            Assert.Single(storyteller.Chronicle, e => e.incidentDefName.EndsWith("found iron ore in the hills.", System.StringComparison.Ordinal));
         }
 
         private static System.Func<string, string> MomentCurator() => global::SimWorld.Director.MomentCurator.CategoryForFreeform;
