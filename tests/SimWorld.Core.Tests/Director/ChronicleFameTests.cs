@@ -8,6 +8,9 @@ using SimWorld.Sim;
 using SimWorld.Tests.Content;
 using SimWorld.World;
 using SimWorld.World.Gen;
+using SimWorld.Defs;
+using SimWorld.Factions;
+
 using Xunit;
 using CoreWorld = SimWorld.World.World;
 
@@ -96,6 +99,26 @@ namespace SimWorld.Tests.Director
             Assert.False(first.Citizens[0].tier.ChronicleNamed);
         }
 
+
+        /// <summary>Round 6, chaotic seed 99, day 60: every town in the world sweeps its roster through the same
+        /// rule, so a neighbour's elder was named "outlived every life the civilization has known" in our chronicle
+        /// beside our own eldest. Our record is our people's.</summary>
+        [Fact]
+        public void A_neighbour_s_elder_is_not_named_in_our_chronicle()
+        {
+            CoreWorld world = NewWorld("fame-neighbour");
+            Find.World = world;
+            Settlement ours = Found(world, 915, "Ourford", bandSize: 20);
+            Assert.True(ours.faction!.def.isPlayer);
+            var other = new Faction(DefDatabase<FactionDef>.GetNamed("OutlanderCivilization"), "Whitemoor folk", "F_Whitemoor");
+            Pawn elder = NewHuman("Elder");
+            elder.ageTracker.DebugSetAge(80f);
+            elder.SetFaction(other);
+
+            Assert.Null(ChronicleFame.ConsiderDoyen(new List<Pawn> { elder }));
+            Assert.Equal(0, LongevityLines());
+            Assert.False(elder.tier.ChronicleNamed);
+        }
 
         [Fact]
         public void The_oldest_citizen_is_named_when_nobody_has_ever_lived_longer()

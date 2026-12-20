@@ -501,6 +501,10 @@ namespace SimWorld.Pawns
 
                 pendingBirths.RemoveAt(i);
                 i--;
+                // A mother on no roster here when the child is due (taken captive, sold away, gone down the road) bears
+                // it wherever she is: the town is not handed a baby whose mother it lost months ago (round 6 blind
+                // review, chaotic seed 99: a son born at Bramblemarsh on day 112 to Juniper, sold away on day 31).
+                if (!here) continue;
                 Family? family = GetFamily(birth.familyId);
                 if (a == null || b == null || mother == null || mother.Dead || family == null) continue;
 
