@@ -1630,7 +1630,7 @@
         },
         {
           "id": "director.strike",
-          "label": "A town can strike a raiders' camp (GodCommands.StrikeCamp, offered on GodViewSnapshot.StrikeOptions with the command's own refusal): its best fighters muster off the map but stay citizens, carry the granary's food, march the raid-reach days, fight one abstract Lanchester battle with losses on both sides, burn the camp on a win and come home with a letter and a chronicle line; the party survives a save (backlog 72; PunitiveStrikeTests).",
+          "label": "A town can strike a raiders' camp (GodCommands.StrikeCamp, offered on GodViewSnapshot.StrikeOptions with the command's own refusal): its best fighters muster off the map but stay citizens, carry the granary's food, march the raid-reach days, fight one abstract Lanchester battle with losses on both sides, burn the camp on a win and come home with a letter and a chronicle line; the party survives a save (backlog 72; PunitiveStrikeTests). A party that burns a camp carries home its spoil (Director.Plunder): the goods that people's caravans trade, most valuable first, bounded by what the camp held (6 units a head) and what the survivors carry (10 each), silver on top, into the town's stores; so a town at war with the people who sold it ore can still get some, and the age's ore line names it (militarist seed 99: 0 -> 20 of the 50 bronze the Bronze age asks for, 2026-12-20).",
           "done": true
         },
         {
