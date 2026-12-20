@@ -321,7 +321,7 @@ namespace SimWorld.Pawns
                 MatchKind.Arranged => " in a match made for them",
                 _ => "",
             };
-            string house = string.IsNullOrEmpty(household.surname) ? "a new household" : "the " + household.surname + " household";
+            string house = HouseLabel(household, families);
             if (!AnotherPeoplesAffair(a, b))
                 Find.Storyteller?.RecordChronicle("Wedding: " + WeddingName(a, b, household.surname) + " and " + WeddingName(b, a, household.surname)
                     + " wed" + how + "; " + house + " is founded.");
@@ -838,6 +838,24 @@ namespace SimWorld.Pawns
         /// </summary>
         public void HandleDeath(Pawn pawn, DeathCause cause, IReadOnlyDictionary<int, Pawn> population) =>
             HandleDeath(pawn, cause, population, null);
+
+        /// <summary>
+        /// How a wedding line names the household it founds: "the Zephrine household", or "a new Zephrine household"
+        /// when another living household already carries the name. Two brothers who each marry each found a
+        /// household of their own under their father's name, and a village said so; the same words twice read as one
+        /// household founded twice (round 6 review, militarist seed 99, day 480).
+        /// </summary>
+        internal static string HouseLabel(Family household, IEnumerable<Family> all)
+        {
+            if (string.IsNullOrEmpty(household.surname)) return "a new household";
+            foreach (Family other in all)
+            {
+                if (!ReferenceEquals(other, household) && other.livingCount > 0
+                    && string.Equals(other.surname, household.surname, StringComparison.Ordinal))
+                    return "a new " + household.surname + " household";
+            }
+            return "the " + household.surname + " household";
+        }
 
         /// <summary>
         /// The small children illness takes this year (<see cref="ChildhoodRisk"/>): one roll per living child under
