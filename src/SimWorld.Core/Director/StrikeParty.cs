@@ -84,6 +84,11 @@ namespace SimWorld.Director
         /// <summary>The "Avenged" sentence the strike earned, told in its letter home; empty when it settled nothing.</summary>
         private string avengedLine = "";
 
+        /// <summary>What the party took from the camp it burned (<see cref="Plunder"/>), carried home and put in the town's
+        /// stores when it gets there. Kept as two lists so a save holds it.</summary>
+        private List<ThingDef> spoilDefs = new List<ThingDef>();
+        private List<int> spoilCounts = new List<int>();
+
         /// <summary>Who of ours fell in the fight, for the blood ledger. Not saved: it is read in the same tick.</summary>
         private readonly List<string> ourDeadNames = new List<string>();
         private bool homeLost;
@@ -147,6 +152,10 @@ namespace SimWorld.Director
 
         public int OurDead => ourDead;
 
+        /// <summary>The spoil the party is carrying home, or brought home (<see cref="Plunder"/>).</summary>
+        public IReadOnlyList<(ThingDef Def, int Count)> Spoil =>
+            spoilDefs.Zip(spoilCounts, (d, c) => (d, c)).ToList();
+
         public int TheirDead => theirDead;
 
         public int Wounded => wounded;
@@ -208,6 +217,7 @@ namespace SimWorld.Director
             int theirLosses = PunitiveStrike.Casualties(ourStrength, loser: won, cap: defenders, rand: rand);
 
             Faction theirs = camp.faction!;
+            int campPeople = camp.TotalPopulation;
             ourDead = KillOurs(world, living, ourLosses, rand);
             theirDead = WarBand.TakeLosses(camp, theirLosses);
 
@@ -223,6 +233,17 @@ namespace SimWorld.Director
 
             List<Pawn> survivors = living.Where(p => !p.Dead).ToList();
             wounded = WoundSurvivors(survivors, Math.Min(survivors.Count, ourDead * PunitiveStrike.WoundedPerDeath), rand);
+
+            if (won)
+            {
+                // Its own stream again, so what the camp held moves nothing else the fight drew.
+                var spoilRand = new RandomStream(MurmurHash.Combine(MurmurHash.Combine(fromTile, campTile, departTick), SpoilSalt));
+                foreach ((ThingDef def, int count) in Plunder.Take(theirs.def, campPeople, survivors.Count, spoilRand))
+                {
+                    spoilDefs.Add(def);
+                    spoilCounts.Add(count);
+                }
+            }
 
             Find.Storyteller?.RecordChronicle(ChronicleLine(theirs));
 
@@ -332,6 +353,17 @@ namespace SimWorld.Director
 
             List<Pawn> survivors = members.Where(p => p != null && !p.Dead).ToList();
             for (int i = 0; i < survivors.Count; i++) survivors[i].Suspended = false;
+            // The spoil goes into the town's stores, as a caravan's goods do (Economy.MetalImport); with nobody left
+            // to carry it, it stays where it fell.
+            if (home != null && survivors.Count > 0)
+            {
+                for (int i = 0; i < spoilDefs.Count && i < spoilCounts.Count; i++) home.AddStore(spoilDefs[i], spoilCounts[i]);
+            }
+            else
+            {
+                spoilDefs.Clear();
+                spoilCounts.Clear();
+            }
             // Placed where every arriving citizen is placed, the town's own ground (Settlement.SyncCitizenSpawns),
             // when the town has an interior and they are Full; otherwise simply home on its roster.
             home?.SyncCitizenSpawns();
@@ -428,7 +460,7 @@ namespace SimWorld.Director
                     letters.ReceiveLetter("Camp burned: " + campName,
                         "The war party of " + Count(sent) + " from " + home + " fell on " + BandName + "'s camp at " + campName
                         + " and burned it. " + RaidForewarning.NoMoreRaidsLine("The band has scattered", theirPartyOut) + " "
-                        + Losses() + " " + back + (avengedLine.Length > 0 ? " " + avengedLine : ""),
+                        + Losses() + " " + back + SpoilLine() + (avengedLine.Length > 0 ? " " + avengedLine : ""),
                         LetterDefOf.PositiveEvent);
                     break;
                 case StrikeResult.BeatenOff:
@@ -457,6 +489,15 @@ namespace SimWorld.Director
                     break;
             }
         }
+
+        private string SpoilLine()
+        {
+            string what = Plunder.Describe(Spoil);
+            return what.Length == 0 ? "" : " They carried home " + what + " from the camp.";
+        }
+
+        /// <summary>Mixed into the strike's seed for the spoil's own stream.</summary>
+        private const int SpoilSalt = 0x5370_6f69;
 
         private string Losses() =>
             "We lost " + PunitiveStrike.Num(ourDead) + (ourDead == 1 ? " man" : " men") + "; they lost "
@@ -500,6 +541,14 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref theirPartyOut, "theirPartyOut", false);
             Scribe_Values.Look(ref homeLost, "homeLost", false);
             Scribe_Values.Look(ref avengedLine, "avengedLine", "");
+            List<ThingDef>? defs = spoilDefs;
+            Scribe_Collections.Look(ref defs, "spoilDefs", LookMode.Def);
+            spoilDefs = defs ?? new List<ThingDef>();
+            List<int>? counts = spoilCounts;
+            Scribe_Collections.Look(ref counts, "spoilCounts", LookMode.Value);
+            spoilCounts = counts ?? new List<int>();
+            while (spoilDefs.Count > spoilCounts.Count) spoilDefs.RemoveAt(spoilDefs.Count - 1);
+            while (spoilCounts.Count > spoilDefs.Count) spoilCounts.RemoveAt(spoilCounts.Count - 1);
         }
     }
 }
