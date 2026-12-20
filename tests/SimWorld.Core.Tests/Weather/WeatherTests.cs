@@ -441,6 +441,15 @@ namespace SimWorld.Tests.Weather
         }
 
         [Fact]
+        public void A_soaking_is_a_small_grievance_not_a_large_one()
+        {
+            // Round 6, chaotic seed 101: at -8 the rain was a rainy town's top grievance for 400 days. A wetting is
+            // uncomfortable, and lighter than going without a roof at night or hungry.
+            float wet = WeatherThoughtDefOf.SoakingWet.stages[0].baseMoodEffect;
+            Assert.InRange(wet, -5f, -1f);
+        }
+
+        [Fact]
         public void Clear_weather_soaks_nobody()
         {
             CoreMap map = NewMap();
