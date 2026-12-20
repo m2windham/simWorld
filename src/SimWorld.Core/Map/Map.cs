@@ -259,6 +259,10 @@ namespace SimWorld.Map
             p = Sim.TickProfiler.Begin();
             Crafting.SmeltingInitiative.TickMap(this);
             Sim.TickProfiler.End("map/SmeltingInitiative", p);
+            // Captured arms and armour the town can spare, melted down for the metal it wants (crafting.materialladder).
+            p = Sim.TickProfiler.Begin();
+            Crafting.SalvageInitiative.TickMap(this);
+            Sim.TickProfiler.End("map/SalvageInitiative", p);
             // The rock it wants dug: Mine designations by need (AI.MiningInitiative, same cadence).
             p = Sim.TickProfiler.Begin();
             AI.MiningInitiative.TickMap(this);

@@ -39,6 +39,12 @@ namespace SimWorld.Crafting
                 }
             }
 
+            // RimWorld: GenRecipe.MakeRecipeProducts yields each ingredient's SmeltProducts for a Smeltables recipe.
+            if (recipe.specialProducts != null && recipe.specialProducts.Contains(SpecialProductType.Smeltables))
+            {
+                for (int i = 0; i < ingredients.Count; i++) products.AddRange(Salvage.SmeltProducts(ingredients[i]));
+            }
+
             // Deviation: RimWorld awards skill XP per work tick as a bill is worked (roughly workAmount ticks
             // at a small XP rate each, scaled by workSkillLearnFactor). Without a job driver to tick, this
             // port awards the equivalent lump sum once per finished recipe instead: workAmount (RimWorld's

@@ -17,7 +17,9 @@
     trend (within the melee and within the ranged line, an era's kind costs more and carries better gear than
     the last), not these numbers. Every kind is a fighter; the ranged ones refuse Brawler as Raider_Bow does.
     Civil apparel tags give them shirt, trousers and a coat over the armour; the tribal robe, which armour
-    replaces, is not drawn.
+    replaces, is not drawn. gearStuff is the metal of the kind's era (Pawns.Generation.GearStuff): bronze in the
+    bronze age, iron in the classical, steel from the medieval on. Without it every blade and mail shirt was made
+    of nothing and fought as steel, so a bronze age spearman carried a steel spear.
   -->
 
   <!-- Bronze: a spear and a hide coat. -->
@@ -40,6 +42,9 @@
       <li>BronzeArmor</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Bronze</li>
+    </gearStuff>
   </PawnKindDef>
 
   <!-- Bronze: a recurve bow and a hide coat. -->
@@ -65,6 +70,9 @@
       <li>BronzeArmor</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Bronze</li>
+    </gearStuff>
   </PawnKindDef>
 
   <!-- Classical: an iron spear and a mail shirt. -->
@@ -87,6 +95,9 @@
       <li>ClassicalArmor</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Iron</li>
+    </gearStuff>
   </PawnKindDef>
 
   <!-- Classical: a great bow and a hide coat. -->
@@ -112,6 +123,9 @@
       <li>BronzeArmor</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Iron</li>
+    </gearStuff>
   </PawnKindDef>
 
   <!-- Medieval: a longsword and plate. -->
@@ -134,6 +148,9 @@
       <li>MedievalArmor</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Steel</li>
+    </gearStuff>
   </PawnKindDef>
 
   <!-- Medieval: a crossbow or a musket, and mail. -->
@@ -159,6 +176,9 @@
       <li>ClassicalArmor</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Steel</li>
+    </gearStuff>
   </PawnKindDef>
 
   <!-- Industrial: a bolt-action rifle (the budget prices out the revolver), a flak vest and a helmet. -->
@@ -184,6 +204,9 @@
       <li>Soldier</li>
     </apparelTags>
     <apparelMoneyRange>0~400</apparelMoneyRange>
+      <gearStuff>
+      <li>Steel</li>
+    </gearStuff>
   </PawnKindDef>
 
 </Defs>

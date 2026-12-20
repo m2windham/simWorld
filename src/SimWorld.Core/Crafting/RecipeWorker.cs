@@ -35,5 +35,10 @@ namespace SimWorld.Crafting
 
         /// <summary>True when this recipe could be queued on <paramref name="pawn"/> at all.</summary>
         public virtual bool AvailableOnNow(Pawn pawn) => true;
+
+        /// <summary>Whether a bill of this recipe at <paramref name="billGiver"/> may take <paramref name="ingredient"/>
+        /// beyond its filter: true for every ordinary recipe. A melting-down bill takes only what the town can spare
+        /// (<see cref="RecipeWorker_Salvage"/>). SimWorld's own hook; RimWorld filters smeltables by def.</summary>
+        public virtual bool IngredientUsable(Things.Thing ingredient, Things.Thing billGiver) => true;
     }
 }
