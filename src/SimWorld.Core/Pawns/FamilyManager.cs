@@ -921,7 +921,7 @@ namespace SimWorld.Pawns
         /// head count. A parish register records its own parish. A pawn of no people, or with no player
         /// civilization in the game (most tests), is treated as ours, as before.
         /// </summary>
-        private static bool AnotherPeoplesAffair(params Pawn[] pawns)
+        internal static bool AnotherPeoplesAffair(params Pawn[] pawns)
         {
             Factions.Faction? player = Find.FactionManager?.OfPlayer;
             if (player == null) return false;

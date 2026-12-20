@@ -132,7 +132,9 @@ namespace SimWorld.Social
             // MomentCurator.Moments — a list that is deliberately never trimmed. The civilization's
             // landmarks were filling up with who was seeing whom, unboundedly, at a rate that grows with the
             // population. Found while writing ChronicleFame, which reads that list.
-            Find.Storyteller?.RecordChronicle("Romance: " + a.Label + " and " + b.Label + " became lovers.");
+            // Another people's courtships are theirs, as their weddings are (FamilyManager.AnotherPeoplesAffair).
+            if (!FamilyManager.AnotherPeoplesAffair(a, b))
+                Find.Storyteller?.RecordChronicle("Romance: " + a.Label + " and " + b.Label + " became lovers.");
         }
 
         /// <summary>
@@ -152,7 +154,11 @@ namespace SimWorld.Social
                 SocialUtility.AddMutualRelation(a, b, PawnRelationDefOf.ExSpouse);
                 GainBothWays(a, b, SocialThoughtDefOf.Divorced);
                 // Prefixed for the same reason as BecomeLovers' own line above — see that comment.
-                Find.Storyteller?.RecordChronicle("Divorce: " + a.Label + " and " + b.Label + " divorced.");
+                // Not another people's: their weddings never reached our chronicle, so their divorces read as
+                // strangers parting, the same pairs twice (round 6 review, rusher seed 101: Silverstead's steward
+                // Freya and Egan, days 275 and 526).
+                if (!FamilyManager.AnotherPeoplesAffair(a, b))
+                    Find.Storyteller?.RecordChronicle("Divorce: " + a.Label + " and " + b.Label + " divorced.");
                 return true;
             }
 
