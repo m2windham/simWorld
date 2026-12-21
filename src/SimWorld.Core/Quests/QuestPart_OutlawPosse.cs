@@ -107,8 +107,11 @@ namespace SimWorld.Quests
         public static float FindChance(int riders) =>
             riders <= 0 ? 0f : Math.Min(MaxFindChance, BaseFindChance + FindChancePerExtraRider * Math.Max(0, riders - MinRiders));
 
-        /// <summary>How many riders are asked for against a band of <paramref name="band"/>.</summary>
-        public static int RidersFor(int band) => Math.Max(MinRiders, Math.Min(MaxRiders, band * 2));
+        /// <summary>How many riders are asked for against a band of <paramref name="band"/>. A band grown past the dozen
+        /// a fresh one is held to (<see cref="Director.OutlawBoldness"/>) is met by at least as many: nobody sends ten
+        /// men after thirty.</summary>
+        public static int RidersFor(int band) =>
+            Math.Max(MinRiders, Math.Min(band > Director.OutlawBand.MaxBand ? band : MaxRiders, band * 2));
 
         /// <summary>The riders <paramref name="town"/> would send, best fighters first, as many as
         /// <paramref name="count"/>: of the town's able fighters, those fit to go on foot.</summary>
@@ -202,6 +205,7 @@ namespace SimWorld.Quests
                 }
             }
             if (outcome == PosseOutcome.Broke) clearedUntilTick = Find.TickManager.TicksGame + ClearDays * GenDate.TicksPerDay;
+            Find.Storyteller.raidAftermath.Outlaws.Notify_PosseBack(outcome == PosseOutcome.Broke, outcome == PosseOutcome.BeatenOff);
             town?.SyncCitizenSpawns();
 
             Find.Storyteller.RecordChronicle(ChronicleLine());
@@ -273,7 +277,8 @@ namespace SimWorld.Quests
         {
             get
             {
-                string text = "the band stays loose and robs the carts again when it comes back; ignoring the offer counts as refusing";
+                string text = "the band stays loose, robs the carts again when it comes back, and grows while nobody breaks it;"
+                    + " ignoring the offer counts as refusing";
                 float refire = quest?.root != null ? quest.root.declinedRefireDays : 0f;
                 if (refire > 0f) text += "; no offer like it comes for " + GenDate.ToStringTicksToPeriod((int)(refire * GenDate.TicksPerDay));
                 return text;
@@ -305,7 +310,8 @@ namespace SimWorld.Quests
             {
                 PosseOutcome.Broke => "The posse ran the outlaws to ground and broke the band. The roads into " + Place
                     + " should be clear for about " + Num(ClearDays) + " days.",
-                PosseOutcome.BeatenOff => "The posse found the outlaws' camp and was beaten off. The band is still loose.",
+                PosseOutcome.BeatenOff => "The posse found the outlaws' camp and was beaten off. The band is still loose, and"
+                    + " the word of it will draw more to them.",
                 _ => "The posse hunted the roads for " + Num(Days) + " days and found no trace of the outlaws. The band is still loose.",
             };
             string who = cameBack == memberIds.Count
