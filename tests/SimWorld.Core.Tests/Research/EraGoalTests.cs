@@ -314,21 +314,41 @@ namespace SimWorld.Tests.Research
             Assert.Contains("for " + EraGoalWatch.StallDays + " days", stall.text);
             Assert.Single(Chronicle("Stalled"));
 
-            // The same cause, checked again and again: no second letter.
-            for (int d = EraGoalWatch.StallDays + 1; d < 3 * EraGoalWatch.StallDays; d++) watch.Check(d * Day);
+            // The same cause, checked again and again within the year: no second letter.
+            int lastQuiet = EraGoalWatch.StallDays + EraGoalWatch.StallRetellDays - 1;
+            for (int d = EraGoalWatch.StallDays + 1; d < lastQuiet; d++) watch.Check(d * Day);
             Assert.Single(Letters(EraGoalLetterDefOf.EraStall));
 
             // A change of research focus alone is not a new cause.
             ResearchProjectDef any = DefDatabase<ResearchProjectDef>.AllDefsListForReading.First(p => p.CanStartNow);
             GodCommands.SetResearchProject(any.defName);
-            watch.Check(3 * EraGoalWatch.StallDays * Day);
+            watch.Check(lastQuiet * Day);
             Assert.Single(Letters(EraGoalLetterDefOf.EraStall));
 
             // The research it waited on is learned: what stops it now is something else, and that is news.
             foreach (ResearchProjectDef r in SteelResearch()) Learn(r);
-            watch.Check(3 * EraGoalWatch.StallDays * Day + Day);
+            watch.Check(lastQuiet * Day + Day);
             Assert.Equal(2, Letters(EraGoalLetterDefOf.EraStall).Count);
             Assert.DoesNotContain("Waits on", Letters(EraGoalLetterDefOf.EraStall)[1].text);
+        }
+
+        /// <summary>A stall that lasts, for the same reason, is told again once a year, not once and then never (round 6
+        /// review, trader seed 101: one letter on day 213, then 200 silent days while the age stood still).</summary>
+        [Fact]
+        public void A_stall_that_lasts_for_the_same_reason_is_told_again_once_a_year()
+        {
+            using var era = new FirstEraAsking(Steel(50));
+            EraGoalWatch watch = Find.God.EraGoals;
+            watch.Check(0);
+            int told = EraGoalWatch.StallDays;
+            for (int d = 1; d < told + EraGoalWatch.StallRetellDays; d++) watch.Check(d * Day);
+            Letter first = Assert.Single(Letters(EraGoalLetterDefOf.EraStall));
+
+            watch.Check((told + EraGoalWatch.StallRetellDays) * Day);
+            List<Letter> both = Letters(EraGoalLetterDefOf.EraStall);
+            Assert.Equal(2, both.Count);
+            Assert.Equal(first.label, both[1].label);
+            Assert.Contains("for " + (told + EraGoalWatch.StallRetellDays) + " days", both[1].text);
         }
 
         /// <summary>The research of every recipe that makes steel, and of its benches.</summary>
