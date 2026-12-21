@@ -134,6 +134,13 @@ namespace SimWorld.Tests.Letters
                     case DiscoveryKind.Nothing:
                         Assert.Empty(next.UnlockedDefs);
                         Assert.True(next.era == null || !next.era.SpineProjects.Contains(next) || next.era.IsComplete);
+                        Assert.Empty(global::SimWorld.Research.ResearchEffects.Of(next));
+                        break;
+                    case DiscoveryKind.Effect:
+                        // Opens nothing, and says what it changes, read off the project's own advances.
+                        Assert.Empty(next.UnlockedDefs);
+                        Assert.NotEmpty(global::SimWorld.Research.ResearchEffects.Of(next));
+                        Assert.False(string.IsNullOrEmpty(note.Detail));
                         break;
                     default:
                         Assert.Fail(next.defName + " has no note");
@@ -145,7 +152,7 @@ namespace SimWorld.Tests.Letters
             output.WriteLine("dispatched " + dispatched + ": " + string.Join(", ", kinds.Select(k => k.Key + " " + k.Value)));
             // The old wording was true of every one of these only in its first half; most carry no unlock at all.
             Assert.True(kinds.GetValueOrDefault(DiscoveryKind.Age) + kinds.GetValueOrDefault(DiscoveryKind.Nothing)
-                > kinds.GetValueOrDefault(DiscoveryKind.Step));
+                + kinds.GetValueOrDefault(DiscoveryKind.Effect) > kinds.GetValueOrDefault(DiscoveryKind.Step));
         }
 
         [Fact]

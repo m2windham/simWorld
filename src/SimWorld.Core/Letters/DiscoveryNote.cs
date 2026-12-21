@@ -19,6 +19,10 @@ namespace SimWorld.Letters
 
         /// <summary>It opens nothing to build or make, now or later, and its age's learning does not wait on it.</summary>
         Nothing,
+
+        /// <summary>It opens nothing to build or make, but changes the town's life (<see cref="Research.ResearchEffects"/>):
+        /// <see cref="DiscoveryNote.Detail"/> says how.</summary>
+        Effect,
     }
 
     /// <summary>
@@ -50,6 +54,10 @@ namespace SimWorld.Letters
         public static readonly DiscoveryNote None = new DiscoveryNote(DiscoveryKind.Unknown, "");
 
         public static readonly DiscoveryNote OpensNothing = new DiscoveryNote(DiscoveryKind.Nothing, "");
+
+        /// <summary>Opens nothing to build or make, but brings <paramref name="what"/> ("fewer small children dying
+        /// young").</summary>
+        public static DiscoveryNote Brings(string what) => new DiscoveryNote(DiscoveryKind.Effect, what ?? "");
 
         /// <summary>A step toward <paramref name="things"/> (buildings, items, house plans) and
         /// <paramref name="works"/> (recipes), each still waiting on other learning.</summary>
@@ -87,6 +95,7 @@ namespace SimWorld.Letters
             DiscoveryKind.Step => "step",
             DiscoveryKind.Age => "age",
             DiscoveryKind.Nothing => "none",
+            DiscoveryKind.Effect => "effect",
             _ => "",
         };
 
@@ -98,6 +107,7 @@ namespace SimWorld.Letters
                 "step" => DiscoveryKind.Step,
                 "age" => DiscoveryKind.Age,
                 "none" => DiscoveryKind.Nothing,
+                "effect" => DiscoveryKind.Effect,
                 _ => DiscoveryKind.Unknown,
             };
             return new DiscoveryNote(kind, kind == DiscoveryKind.Unknown ? "" : detail ?? "");

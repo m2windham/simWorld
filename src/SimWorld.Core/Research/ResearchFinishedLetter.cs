@@ -103,6 +103,8 @@ namespace SimWorld.Research
         /// a step toward that (<see cref="DiscoveryKind.Step"/>), naming it;</item>
         /// <item>otherwise its age's learning is not complete without it (on the age's spine, or every project of an
         /// age that has no spine): it counts toward that age (<see cref="DiscoveryKind.Age"/>);</item>
+        /// <item>otherwise, where it changes the town's life (<see cref="ResearchEffects"/>), what it brings
+        /// (<see cref="DiscoveryKind.Effect"/>);</item>
         /// <item>otherwise it opens nothing to build or make, now or later (<see cref="DiscoveryKind.Nothing"/>).</item>
         /// </list>
         /// Most of the tree is in the last two: a project with no building, recipe or plan of its own is a rung of its
@@ -123,6 +125,8 @@ namespace SimWorld.Research
                 for (int i = 0; !needed && i < spine.Count; i++) needed = spine[i] == project;
                 if (needed) return DiscoveryNote.CountsToward(AgeOf(era));
             }
+            List<string> effects = ResearchEffects.Of(project);
+            if (effects.Count > 0) return DiscoveryNote.Brings(Letters.SeasonDispatch.ListOf(effects, 3));
             return DiscoveryNote.OpensNothing;
         }
 
