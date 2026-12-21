@@ -31,8 +31,10 @@ namespace SimWorld.God
     /// and the edict or civic path it comes from and how long it has stood. The 1789 cahiers de doleances and the
     /// 1381 rising named the measure people resented (the salt tax, the poll tax), not "low morale".</item>
     /// </list>
-    /// Neither letter changes anything; both name the lever (rescind, or keep it on) and leave it to the player. A
-    /// player who keeps the order on is within their rights: it wears on (<see cref="EdictWear"/>), it is not refused.
+    /// Neither letter changes anything by itself; both name the lever (rescind, or keep it on) and leave it to the player.
+    /// A player who keeps the order on is within their rights: it wears on (<see cref="EdictWear"/>), it is not refused,
+    /// until the town has named it as what weighs on it most three times in a season and stops heeding it
+    /// (<see cref="EdictDefiance"/>).
     /// </summary>
     public static class EdictReview
     {
@@ -266,6 +268,8 @@ namespace SimWorld.God
             Find.Storyteller.RecordChronicle(GrievanceChroniclePrefix + worst.name + ", " + Num(worstBreaking) + " of "
                 + Num(worstPeople.Count) + " at breaking point; most of all " + SeasonDispatch.Uncap(causes[0].Label) + ".");
             Find.LetterStack.ReceiveLetter("Grumbling in " + worst.name, text, LetterDefOf.NegativeEvent);
+            // Said often enough about the same order, and the order stops being obeyed (EdictDefiance, backlog 91).
+            EdictDefiance.AfterGrievance(worst.name, causes[0].Label, causes[0].Thought, now);
         }
 
         /// <summary>

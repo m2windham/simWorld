@@ -265,6 +265,14 @@ namespace SimWorld.God
             return DeactivateInternal(def, "Edict rescinded: " + def.LabelCap);
         }
 
+        /// <summary>The order stands down because its people no longer heed it (<see cref="EdictDefiance"/>): the same
+        /// removal as <see cref="Deactivate"/>, cooldown included, with its own chronicle line.</summary>
+        internal bool Lapse(EdictDef def, string chronicleLine)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            return DeactivateInternal(def, chronicleLine);
+        }
+
         /// <summary>Shared removal step for both a deliberate <see cref="Deactivate"/> and an automatic
         /// era-obsolescence deactivation (<see cref="OnEraReached"/>) — same mechanics, different Chronicle
         /// wording, so the "why" is legible either way instead of every rescission reading identically.</summary>
