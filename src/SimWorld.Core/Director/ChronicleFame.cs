@@ -102,6 +102,10 @@ namespace SimWorld.Director
             // that day find them already named and only carry the record on.
             doyen = OlderOf(doyen, OldestInOtherTowns(citizens, doyen));
             if (doyen == null) return null;
+            // Our chronicle's record is our people's. Every town in the world sweeps its own roster through here, so a
+            // neighbour's elder was named "outlived every life the civilization has known" in our chronicle on the
+            // same day as our own eldest (round 6 blind review, chaotic seed 99, day 60: Whitemoor's steward).
+            if (doyen.Faction != null && !doyen.Faction.def.isPlayer) return null;
 
             MomentCurator curator = Find.Storyteller.moments;
             float ageYears = doyen.ageTracker.AgeBiologicalYearsFloat;

@@ -52,9 +52,7 @@ namespace SimWorld.Research
                 return;
             }
 
-            string text = researcher != null
-                ? $"{researcher.Label} has worked out {name}."
-                : $"{name} has been worked out.";
+            string text = Credit(name, researcher);
             text += OpensText(things, works);
             if (finishedEra != null)
             {
@@ -62,6 +60,18 @@ namespace SimWorld.Research
             }
             Letters.Letter? letter = Find.LetterStack.ReceiveLetter(LabelPrefix + name, text, ResearchLetterDefOf.ResearchFinished);
             if (letter != null) letter.subjectDefName = project.defName;
+        }
+
+        /// <summary>
+        /// Who worked it out, in a sentence. A scholar who died before the work came in is not said to have worked it
+        /// out today: round 6 review, hands-off seed 101, day 7, "Eastwick has worked out Cooking" came the hour after
+        /// Eastwick's death letter. The others finished it from what they left, as a dead scholar's notes are.
+        /// </summary>
+        internal static string Credit(string name, Pawn? researcher)
+        {
+            if (researcher == null) return $"{name} has been worked out.";
+            if (researcher.Dead) return $"{name} has been worked out, from what {researcher.Label} left unfinished.";
+            return $"{researcher.Label} has worked out {name}.";
         }
 
         /// <summary>What <paramref name="project"/> put in reach just now: every def naming it whose research is
@@ -103,6 +113,8 @@ namespace SimWorld.Research
         /// a step toward that (<see cref="DiscoveryKind.Step"/>), naming it;</item>
         /// <item>otherwise its age's learning is not complete without it (on the age's spine, or every project of an
         /// age that has no spine): it counts toward that age (<see cref="DiscoveryKind.Age"/>);</item>
+        /// <item>otherwise, where it changes the town's life (<see cref="ResearchEffects"/>), what it brings
+        /// (<see cref="DiscoveryKind.Effect"/>);</item>
         /// <item>otherwise it opens nothing to build or make, now or later (<see cref="DiscoveryKind.Nothing"/>).</item>
         /// </list>
         /// Most of the tree is in the last two: a project with no building, recipe or plan of its own is a rung of its
@@ -123,6 +135,8 @@ namespace SimWorld.Research
                 for (int i = 0; !needed && i < spine.Count; i++) needed = spine[i] == project;
                 if (needed) return DiscoveryNote.CountsToward(AgeOf(era));
             }
+            List<string> effects = ResearchEffects.Of(project);
+            if (effects.Count > 0) return DiscoveryNote.Brings(Letters.SeasonDispatch.ListOf(effects, 3));
             return DiscoveryNote.OpensNothing;
         }
 

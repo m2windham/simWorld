@@ -41,6 +41,17 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
+        public void A_death_off_the_map_names_the_occasion_its_killing_site_declared()
+        {
+            using (DeathReason.During("in the strike on Silverstead"))
+            {
+                Assert.StartsWith("Cecily was killed in the strike on Silverstead.", LetterFor(DeathCause.Injury, 30));
+            }
+            // And only while the scope is open.
+            Assert.StartsWith("Cecily has died.", LetterFor(DeathCause.Injury, 30));
+        }
+
+        [Fact]
         public void A_cause_nobody_declared_stays_plain()
         {
             Assert.StartsWith("Cecily has died.", LetterFor(DeathCause.Unknown, 40));

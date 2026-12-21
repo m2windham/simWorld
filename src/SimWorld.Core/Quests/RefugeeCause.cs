@@ -71,7 +71,10 @@ namespace SimWorld.Quests
                     return "Families from the outlying farms, burned out by the same " + who + " raiders who came here," + Tail;
             }
 
-            if (Newest(chronicle, OutlawRoads.ChroniclePrefix, now, RaidedForDays) != null)
+            // Not once a posse has broken the band: the roads are clear, and travellers "robbed by the outlaws on the
+            // roads" twenty days after the posse came home read as the posse having done nothing (round 6 review,
+            // trader seed 101, days 91 and 383).
+            if (!OutlawRoads.Cleared(now) && Newest(chronicle, OutlawRoads.ChroniclePrefix, now, RaidedForDays) != null)
                 return "Travellers robbed of everything they carried by the outlaws on the roads" + Tail;
 
             return Plain;

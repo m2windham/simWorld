@@ -161,6 +161,44 @@ namespace SimWorld.Tests.Pawns
         }
 
         [Fact]
+        public void A_mother_gone_from_the_town_does_not_bear_her_child_there()
+        {
+            // Round 6, chaotic seed 99: a son born at Bramblemarsh on day 112 to Juniper, sold away on day 31.
+            var couples = new List<Pawn>();
+            for (int c = 0; c < 12; c++)
+            {
+                Pawn husband = NewAdult(25f, Gender.Male);
+                Pawn wife = NewAdult(24f, Gender.Female);
+                Find.FamilyManager.FoundHousehold(husband, wife, 0);
+                couples.Add(husband);
+                couples.Add(wife);
+            }
+            int year = DemographyTuning.DemographyIntervalTicks;
+            for (int attempt = 0; attempt < 20 && Find.FamilyManager.PendingBirths.Count < 1; attempt++)
+            {
+                foreach (Pawn p in couples)
+                {
+                    p.needs.mood!.CurLevel = 1f;
+                    p.needs.food!.CurLevel = p.needs.food.MaxLevel;
+                }
+                foreach (Family f in Find.FamilyManager.Families) f.lastBirthTick = -DemographyTuning.MinBirthIntervalTicks;
+                Rand.Current = new RandomStream(attempt * 31 + 7);
+                Find.TickManager.DebugSetTicksGame(year);
+                Find.FamilyManager.DemographyTick(new List<Pawn>(couples));
+            }
+            PendingBirth birth = Find.FamilyManager.PendingBirths.First();
+            int[] parents = { birth.parentIdA, birth.parentIdB };
+
+            // The roster the town sweeps no longer holds either parent; long past the due day, nobody is born here.
+            var population = couples.Where(p => !parents.Contains(p.thingIDNumber)).ToList();
+            int before = population.Count;
+            Find.TickManager.DebugSetTicksGame(((birth.dueTick + 2 * year) / FamilyManager.DeliveryCheckTicks + 1) * FamilyManager.DeliveryCheckTicks);
+            Find.FamilyManager.DeliverDueBirths(population);
+            Assert.DoesNotContain(Find.FamilyManager.PendingBirths, b => b.dueTick == birth.dueTick && b.familyId == birth.familyId);
+            Assert.DoesNotContain(population.Skip(before), baby => baby.relations.familyId == birth.familyId);
+        }
+
+        [Fact]
         public void Pending_births_and_the_remembered_dead_round_trip()
         {
             var holder = new PendingBirthHolder

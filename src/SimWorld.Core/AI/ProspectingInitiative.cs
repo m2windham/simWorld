@@ -77,12 +77,13 @@ namespace SimWorld.AI
         /// chronicled "found iron ore in the hills" 28 times. One year (UNSOURCED), pinned by a test on behaviour.</summary>
         public const int RetellDays = GenDate.DaysPerYear;
 
-        /// <summary>Whether <paramref name="line"/> stands in the chronicle within the last <paramref name="days"/>.</summary>
+        /// <summary>Whether <paramref name="line"/> stands in the chronicle within the last <paramref name="days"/>
+        /// (<see cref="int.MaxValue"/>: ever).</summary>
         private static bool ToldWithin(string line, int days)
         {
             Director.Storyteller? storyteller = Find.Storyteller;
             if (storyteller == null) return false;
-            int since = Find.TickManager.TicksGame - days * GenDate.TicksPerDay;
+            int since = days == int.MaxValue ? int.MinValue : Find.TickManager.TicksGame - days * GenDate.TicksPerDay;
             IReadOnlyList<Director.ChronicleEntry> chronicle = storyteller.Chronicle;
             for (int i = chronicle.Count - 1; i >= 0; i--)
             {
@@ -143,9 +144,17 @@ namespace SimWorld.AI
                 IntVec3 seed = rock[rand.Range(0, rock.Count)];
                 int cells = GrowSeam(map, rand, seed, vein);
                 if (cells <= 0) continue;
-                string line = ChronicleCategory + ": " + settlement.name + "'s prospectors found "
-                    + (sought[i].label ?? sought[i].defName) + " in the hills.";
-                if (!ToldWithin(line, RetellDays)) Find.Storyteller?.RecordChronicle(line);
+                string ore = sought[i].label ?? sought[i].defName;
+                string first = ChronicleCategory + ": " + settlement.name + "'s prospectors found " + ore + " in the hills.";
+                string again = ChronicleCategory + ": " + settlement.name + "'s prospectors found a new seam of " + ore + " in the hills.";
+                if (!ToldWithin(first, RetellDays) && !ToldWithin(again, RetellDays))
+                {
+                    // The first find of an ore is the town's news; a later one is a fresh seam once the old ran low,
+                    // and says so (round 6 review, rusher seed 101: "found iron ore in the hills" seven times read as
+                    // the same discovery made again and again).
+                    bool before = ToldWithin(first, int.MaxValue) || ToldWithin(again, int.MaxValue);
+                    Find.Storyteller?.RecordChronicle(before ? again : first);
+                }
                 return vein;
             }
             return null;

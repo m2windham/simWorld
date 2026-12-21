@@ -341,6 +341,7 @@ namespace SimWorld.Letters
             var ages = new List<string>();
             var byAge = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             var nothing = new List<string>();
+            var brings = new List<string>();
             int unknown = 0;
             for (int i = 0; i < discoveries.Count; i++)
             {
@@ -365,6 +366,9 @@ namespace SimWorld.Letters
                     case DiscoveryKind.Nothing:
                         nothing.Add(name);
                         break;
+                    case DiscoveryKind.Effect when note.Detail.Length > 0:
+                        brings.Add(name + " gave the town " + note.Detail);
+                        break;
                     default:
                         unknown++;
                         break;
@@ -372,7 +376,7 @@ namespace SimWorld.Letters
             }
 
             string lead = "The scholars worked out " + ListOf(discoveries, 4);
-            bool oneKind = unknown == 0
+            bool oneKind = unknown == 0 && brings.Count == 0
                 && (steps.Count == discoveries.Count || nothing.Count == discoveries.Count
                     || (ages.Count == 1 && byAge[ages[0]].Count == discoveries.Count));
             if (oneKind)
@@ -399,6 +403,7 @@ namespace SimWorld.Letters
                 }
                 sentences.Add(string.Join("; ", clauses) + ".");
             }
+            for (int i = 0; i < brings.Count; i++) sentences.Add(brings[i] + ".");
             if (nothing.Count > 0)
             {
                 sentences.Add(ListOf(nothing, 3) + (nothing.Count == 1 ? " opens" : " open") + " nothing new to build or make.");

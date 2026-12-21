@@ -46,7 +46,7 @@ namespace SimWorld.Economy
             TraderCaravan? caravan = TraderArrival.At(settlement.tile);
             if (caravan == null) return;
             Purchase? bought = TryTrade(settlement, map, caravan);
-            if (bought != null) Find.Storyteller?.RecordChronicle(bought.Describe(settlement, caravan));
+            if (bought != null) CaravanTradeLine.Record(settlement, caravan, bought);
         }
 
         /// <summary>

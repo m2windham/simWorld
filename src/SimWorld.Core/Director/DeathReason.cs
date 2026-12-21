@@ -57,6 +57,11 @@ namespace SimWorld.Director
             return saved;
         }
 
+        /// <summary>The occasion of the innermost open <see cref="During"/> scope's outermost phrase ("in the strike
+        /// on Silverstead"), or null outside one. The death letter reads it too, so a fighter killed in a strike is
+        /// not written up as "Gareth has died." with no cause (round 6 review, militarist seed 101, day 61).</summary>
+        internal static string? Occasion => occasion;
+
         /// <summary>
         /// The sentence for a death that has just happened. <paramref name="dinfo"/> and
         /// <paramref name="culprit"/> are exactly what <see cref="Pawn_HealthTracker.Kill"/> was given.

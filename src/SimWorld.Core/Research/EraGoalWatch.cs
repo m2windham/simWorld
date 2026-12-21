@@ -40,6 +40,11 @@ namespace SimWorld.Research
         /// sends nothing and a 30-day one sends one letter.</summary>
         public const int StallDays = 30;
 
+        /// <summary>Days after a stall letter before the same stall, still standing for the same reason, is told again:
+        /// a year. A council revisits a stalled work at the year's reckoning, not every week. Unsourced; pinned by a
+        /// test on behaviour.</summary>
+        public const int StallRetellDays = GenDate.DaysPerYear;
+
         internal const int BeatFirst = 1, BeatHalf = 2, BeatMet = 4;
 
         private string? eraDefName;
@@ -165,9 +170,15 @@ namespace SimWorld.Research
                 if (!met && now - track.changedAtTick >= StallDays * GenDate.TicksPerDay)
                 {
                     EraConditionBlocker why = EraConditionBlockers.Explain(c, context);
-                    if (why.Blocker != null && why.Key != track.stallCause)
+                    // A new cause is told at once; the same cause again once a year, so a stall that lasts is not one
+                    // letter and then silence (round 6 review, trader seed 101: one letter on day 213, then nothing for
+                    // 200 days while the age stood still).
+                    bool retell = why.Key == track.stallCause && track.stallToldTick >= 0
+                        && now - track.stallToldTick >= StallRetellDays * GenDate.TicksPerDay;
+                    if (why.Blocker != null && (why.Key != track.stallCause || retell))
                     {
                         track.stallCause = why.Key;
+                        track.stallToldTick = now;
                         SendStall(c, era, town, reading, (now - track.changedAtTick) / GenDate.TicksPerDay, why);
                     }
                 }
@@ -460,9 +471,11 @@ namespace SimWorld.Research
             public string? stallCause;
             public int pendingBeat;
             public int pendingDay;
+            public int stallToldTick = -1;
 
             public void ExposeData()
             {
+                Scribe_Values.Look(ref stallToldTick, "stallToldTick", -1);
                 Scribe_Values.Look(ref pendingBeat, "pendingBeat");
                 Scribe_Values.Look(ref pendingDay, "pendingDay");
                 Scribe_Values.Look(ref reading, "reading");
