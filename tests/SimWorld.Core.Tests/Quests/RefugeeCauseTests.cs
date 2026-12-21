@@ -77,6 +77,23 @@ namespace SimWorld.Tests.Quests
         }
 
         [Fact]
+        public void Once_a_posse_has_cleared_the_roads_nobody_comes_robbed_by_the_outlaws()
+        {
+            Town();
+            Find.Storyteller.RecordChronicle(OutlawRoads.ChroniclePrefix + "a band of 5 robbed the carts coming into Oakmere.");
+            var quest = new Quest { id = 9401, root = OutlawPosseQuestDefOf.Quest_OutlawPosse };
+            quest.AddPart(new QuestPart_OutlawPosse
+            {
+                band = 5,
+                homeName = "Oakmere",
+                homeTile = 1,
+                clearedUntilTick = Find.TickManager.TicksGame + 60 * GenDate.TicksPerDay,
+            });
+            Find.QuestManager.Add(quest);
+            Assert.Equal(RefugeeCause.Plain, Offer());
+        }
+
+        [Fact]
         public void An_old_cause_no_longer_sends_anyone()
         {
             Town();
