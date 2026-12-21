@@ -354,9 +354,10 @@ namespace SimWorld.Research
         /// backwards: a condition that fails after the turn does not take the era away.
         /// </summary>
         /// <remarks>
-        /// <b>A season in every age</b> (backlog items 99 and 111). A town with people on its map lives at least
-        /// <see cref="EraDwellDays"/> days in an era it turned into before the next can open, so one call crosses
-        /// one era, and a gate already open waits for the long tick after the season. On seed 99 a town that stalled
+        /// <b>A season in every age</b> (backlog items 99 and 111), and most of the age's length (Dec 19, Doug: "slow
+        /// the ages"). A town with people on its map lives at least <see cref="DwellDaysFor"/> days in an era it turned
+        /// into before the next can open, so one call crosses one era, and a gate already open waits for the long tick
+        /// after the dwell. On seed 99 a town that stalled
         /// in Sticks and stones for want of roofs had the learning of two ages in hand when the roofs went up, and
         /// crossed into Agrarian and the Bronze age on the same day: the letters announced a way of life the town had
         /// not lived a day of. Real ages turn on generations, and even a people that borrows its neighbours' learning
@@ -396,17 +397,40 @@ namespace SimWorld.Research
             return advanced;
         }
 
-        /// <summary>The fewest days a town lives in an era it turned into before the next can open: one season
-        /// (<see cref="GenDate.DaysPerQuadrum"/>). See <see cref="TryAdvanceEra"/>.</summary>
+        /// <summary>The fewest days a town lives in any era it turned into before the next can open: one season
+        /// (<see cref="GenDate.DaysPerQuadrum"/>). See <see cref="TryAdvanceEra"/> and <see cref="DwellDaysFor"/>.</summary>
         public const int EraDwellDays = GenDate.DaysPerQuadrum;
+
+        /// <summary>
+        /// Share of an era's intended length (<see cref="EraDef.intendedYears"/>) a town lives in it before the next
+        /// can open. <b>Why</b>: a town whose research followed the age's card reached the last age on day 668 on
+        /// average (7 seeds, Dec 19), where the ages are written to take 825 days; it crossed the early ages, the
+        /// Agrarian, Bronze and Medieval, in a third to two thirds of their length, knowing a fifth to two fifths of
+        /// each. A town left to itself took most of each early age's length, so a floor below that holds back only
+        /// the hurried town. <b>Real-life analogue</b>: an age is a way of life before it is a set of discoveries; a
+        /// people that learns to smelt bronze still takes generations to put it into tools, trade and war. Unsourced
+        /// as a number: chosen under the shortest early age measured for a town left to itself (Bronze 69 of 90 days,
+        /// Medieval 116 of 150), so it does not slow those towns. Pinned by tests as "a fast town waits out most of
+        /// the age, a slow one does not wait at all", not by this value.
+        /// </summary>
+        public const float DwellShareOfIntended = 0.8f;
+
+        /// <summary>The fewest days a town lives in <paramref name="era"/> before the next can open: the larger of a
+        /// season and <see cref="DwellShareOfIntended"/> of the era's intended length.</summary>
+        public static int DwellDaysFor(EraDef? era)
+        {
+            if (era == null) return EraDwellDays;
+            int share = (int)System.Math.Round(era.intendedYears * GenDate.DaysPerYear * DwellShareOfIntended, System.MidpointRounding.AwayFromZero);
+            return System.Math.Max(EraDwellDays, share);
+        }
 
         /// <summary>The tick the town entered <see cref="CurrentEra"/> by a turn, or -1 for the era the game started
         /// in.</summary>
         public int EraEnteredTick => eraEnteredTick;
 
-        /// <summary>The first tick the next era may open at (<see cref="EraDwellDays"/> after
+        /// <summary>The first tick the next era may open at (<see cref="DwellDaysFor"/> the current era after
         /// <see cref="EraEnteredTick"/>), or -1 when the era the town is in holds it for no season.</summary>
-        public int EraDwellEndsTick => eraEnteredTick < 0 ? -1 : eraEnteredTick + EraDwellDays * GenDate.TicksPerDay;
+        public int EraDwellEndsTick => eraEnteredTick < 0 ? -1 : eraEnteredTick + DwellDaysFor(CurrentEra) * GenDate.TicksPerDay;
 
         /// <summary>The era research alone puts a civilization in: walking the ladder from the start, the
         /// earliest era whose research spine is not finished, or the last era once every one is.</summary>

@@ -385,9 +385,9 @@ namespace SimWorld.Research
                 : "Every other ask of the " + GodManager.AgeName(era) + " is met; " + left + " of its research project" + (left == 1 ? "" : "s") + " remain" + (left == 1 ? "s" : "") + ".";
         }
 
-        /// <summary>" The Bronze age opens on day 54, once the town has lived a season in this one.", when every ask is
-        /// met (research and conditions) but the town entered <paramref name="era"/> less than a season ago
-        /// (<see cref="ResearchManager.EraDwellDays"/>); empty otherwise. Without it the letter reads as if the age
+        /// <summary>" The Bronze age opens on day 54, once the town has lived 48 days in this one.", when every ask is
+        /// met (research and conditions) but the town has not yet lived its time in <paramref name="era"/>
+        /// (<see cref="ResearchManager.DwellDaysFor"/>); empty otherwise. Without it the letter reads as if the age
         /// should already have turned.</summary>
         internal static string SeasonLine(EraDef era)
         {
@@ -397,7 +397,7 @@ namespace SimWorld.Research
             if (next == null || research.CurrentEra != era || opens <= Find.TickManager.TicksGame || !era.IsComplete) return "";
             if (era.conditions.Count > 0 && !era.ConditionsMet(EraConditionContext.Now())) return "";
             return " The " + GodManager.AgeName(next) + " opens on day " + GameDay.Number(opens)
-                + ", once the town has lived a season in this one.";
+                + ", once the town has lived " + ResearchManager.DwellDaysFor(era) + " days in this one.";
         }
 
         private static void SendStall(EraCondition c, EraDef era, string town, float reading, int days, EraConditionBlocker why)
