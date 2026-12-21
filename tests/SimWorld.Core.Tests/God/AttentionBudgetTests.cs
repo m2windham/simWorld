@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 
-using SimWorld.Defs;
 using SimWorld.God;
 using SimWorld.Pawns;
 using SimWorld.Scenario;
@@ -502,10 +501,6 @@ namespace SimWorld.Tests.God
             Find.World = world;
             Settlement home = Found(world, seed, "Century", bandSize: 24);
             Find.God.Attention.Focus(home);
-            // A century of play is also a century of learning: the town this budget has to hold is one where few
-            // children die young (ChildhoodRisk), not a band that never learns a remedy in a hundred years.
-            foreach ((string research, float _) in ChildhoodRisk.Advances)
-                Find.ResearchManager.SetProjectFinishedForSetup(DefDatabase<global::SimWorld.Research.ResearchProjectDef>.GetNamed(research));
 
             var run = new CenturyRun
             {

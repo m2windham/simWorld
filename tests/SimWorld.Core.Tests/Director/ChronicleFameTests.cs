@@ -248,10 +248,6 @@ namespace SimWorld.Tests.Director
             CoreWorld world = NewWorld("fame-century");
             Find.World = world;
             Settlement home = Found(world, 911, "Century");
-            // A century of play is also a century of learning: the town this budget has to hold is one where few
-            // children die young (ChildhoodRisk), not a band that never learns a remedy in a hundred years.
-            foreach ((string research, float _) in ChildhoodRisk.Advances)
-                Find.ResearchManager.SetProjectFinishedForSetup(DefDatabase<global::SimWorld.Research.ResearchProjectDef>.GetNamed(research));
 
             int peakNamedAlive = 0;
             var everNamed = new HashSet<int>();
