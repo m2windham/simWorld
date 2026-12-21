@@ -82,7 +82,7 @@ namespace SimWorld.Tests.God
             Breaking(people);
             Assert.Equal(3, Grievances());
             Assert.False(Find.God.IsIssued(Arms), "the order still stands after three grievances in a season");
-            Letter lapse = Assert.Single(Find.LetterStack.LettersListForReading, l => l.label == "The people no longer heed " + Arms.label);
+            Letter lapse = Assert.Single(Find.LetterStack.LettersListForReading, l => l.label == "The people no longer heed the order to " + Arms.label);
             Assert.StartsWith("Three times in recent months the people of Bramblemarsh said the order to " + Arms.label, lapse.text, StringComparison.Ordinal);
             Assert.Contains("it has lapsed", lapse.text, StringComparison.Ordinal);
             Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith(EdictDefiance.ChroniclePrefix, StringComparison.Ordinal));

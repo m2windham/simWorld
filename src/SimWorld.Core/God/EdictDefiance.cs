@@ -64,7 +64,7 @@ namespace SimWorld.God
             int stood = EdictWear.DaysInForce(edict);
             if (!Find.God.Lapse(edict, ChroniclePrefix + edict.LabelCap + ", the people of " + town + " no longer heed it.")) return null;
 
-            Find.LetterStack?.ReceiveLetter("The people no longer heed " + edict.label, Text(edict, town, count, stood),
+            Find.LetterStack?.ReceiveLetter("The people no longer heed the order to " + edict.label, Text(edict, town, count, stood),
                 LetterDefOf.NegativeEvent);
             return edict;
         }
