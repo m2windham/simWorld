@@ -19,7 +19,7 @@ namespace SimWorld.Pawns
     ///
     /// <para/><b>The rule.</b> Over a year, a day at a time (<see cref="DailyChance"/>), a child in its first year dies with
     /// <see cref="FirstYearDeathChance"/> and a child of one to four with <see cref="LaterChildhoodDeathChance"/>,
-    /// together about 29% before five, times what the civilization knows (<see cref="KnowledgeFactor"/>), and twice
+    /// together about 29% before five, times what the civilization's age and learning leave of it (<see cref="Factor"/>), and twice
     /// that for a child already wasting from hunger. What brought it down is a well-recorded sequence, read here as:
     /// trained midwives (fewer newborns lost), latrines and clean water (the flux), vaccination (smallpox), city
     /// sewers (cholera and typhoid), germ theory (clean milk, washed hands) and antibiotics. All of it together comes
@@ -55,6 +55,56 @@ namespace SimWorld.Pawns
             ("Biochemistry", 0.3f),
         };
 
+        /// <summary>
+        /// How the age itself tells on children's deaths, apart from any one research: the ceiling on the risk in each
+        /// age. Settled life barely moved it for thousands of years (England's under-five deaths were still about a
+        /// quarter in 1800); the industrial age brought it down by half and more, with better food, housing and clean
+        /// water as much as medicine (about one in six or seven by 1900, one in twenty by 1940); the post-war world
+        /// brought it to a few in a hundred. Read by era name; an age past the table takes the last value. This
+        /// port's reading of the record (UNSOURCED as literals); <c>ChildhoodRiskTests</c> pins the fall.
+        /// (Coordinator's call, Dec 21: the first comparison, with research alone, left the Information age out of
+        /// reach of 4 of 4 runs.)
+        /// </summary>
+        public static readonly IReadOnlyList<(string Era, float Factor)> Ages = new (string, float)[]
+        {
+            ("SticksAndStones", 1f),
+            ("Agrarian", 1f),
+            ("Bronze", 0.95f),
+            ("Classical", 0.9f),
+            ("Medieval", 0.85f),
+            ("Industrial", 0.45f),
+            ("Information", 0.1f),
+            ("Exotic", 0.05f),
+        };
+
+        /// <summary>The age's ceiling (<see cref="Ages"/>) for the civilization's current age; 1 with no age known.</summary>
+        public static float AgeFactor()
+        {
+            EraDef? era = Find.ResearchManager?.CurrentEra;
+            if (era == null) return 1f;
+            for (int i = 0; i < Ages.Count; i++)
+            {
+                if (Ages[i].Era == era.defName) return Ages[i].Factor;
+            }
+            // An endless age past the table, or one the table does not name: the latest named age at or before it.
+            float best = 1f;
+            int bestOrder = int.MinValue;
+            for (int i = 0; i < Ages.Count; i++)
+            {
+                EraDef? named = DefDatabase<EraDef>.GetNamedSilentFail(Ages[i].Era);
+                if (named != null && named.order <= era.order && named.order > bestOrder)
+                {
+                    best = Ages[i].Factor;
+                    bestOrder = named.order;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>What the town's age and its learning together leave of the risk: the lower of the two, since the
+        /// age's ceiling already holds the commonplace advances of that age.</summary>
+        public static float Factor() => Math.Min(AgeFactor(), KnowledgeFactor());
+
         /// <summary>The product of every known advance's factor; 1 with none known.</summary>
         public static float KnowledgeFactor()
         {
@@ -75,7 +125,7 @@ namespace SimWorld.Pawns
             if (child.Dead || !child.RaceProps.Humanlike) return 0f;
             float age = child.ageTracker.AgeBiologicalYearsFloat;
             if (age >= UnderYears) return 0f;
-            float chance = (age < 1f ? FirstYearDeathChance : LaterChildhoodDeathChance) * KnowledgeFactor();
+            float chance = (age < 1f ? FirstYearDeathChance : LaterChildhoodDeathChance) * Factor();
             if (HediffDefOf.Malnutrition != null && child.health.hediffSet.HasHediff(HediffDefOf.Malnutrition)) chance *= HungryFactor;
             return Math.Min(1f, chance);
         }

@@ -91,6 +91,66 @@ namespace SimWorld.Tests.Pawns
             Assert.True(last < none / 6f, "all known " + last + " against " + none);
         }
 
+        private static EraDef Era(string name) => DefDatabase<EraDef>.GetNamed(name);
+
+        private static void PlayerIn(string era)
+        {
+            foreach (ResearchProjectDef p in DefDatabase<ResearchProjectDef>.AllDefsListForReading)
+            {
+                if (p.era != null && p.era.order < Era(era).order) Find.ResearchManager.SetProjectFinishedForSetup(p);
+            }
+            Assert.Same(Era(era), Find.ResearchManager.CurrentEra);
+        }
+
+        private static float BeforeFive()
+        {
+            float baby = ChildhoodRisk.DeathChance(ChildAged(0.3f));
+            float toddler = ChildhoodRisk.DeathChance(ChildAged(2.5f));
+            return 1f - (1f - baby) * (float)System.Math.Pow(1f - toddler, 4);
+        }
+
+        [Fact]
+        public void Every_age_named_is_real_and_the_ceiling_never_rises_with_the_ages()
+        {
+            float last = 1f;
+            int lastOrder = -1;
+            foreach ((string era, float factor) in ChildhoodRisk.Ages)
+            {
+                EraDef def = Era(era);
+                Assert.True(def.order > lastOrder, era + " out of order");
+                Assert.True(factor <= last && factor > 0f, era + ": " + factor);
+                last = factor;
+                lastOrder = def.order;
+            }
+        }
+
+        /// <summary>The coordinator's call (Dec 21) and the record: about the historical rate in the early ages, down by
+        /// half and more in the industrial age, a few in a hundred after it, whatever was researched.</summary>
+        [Fact]
+        public void The_risk_falls_with_the_ages()
+        {
+            float band = BeforeFive();
+            Assert.InRange(band, 0.2f, 0.4f);
+
+            PlayerIn("Industrial");
+            float industrial = BeforeFive();
+            Assert.True(industrial < band * 0.6f, "Industrial " + industrial + " against " + band);
+            Assert.True(industrial > 0.05f, "the Victorian town still lost many children: " + industrial);
+
+            PlayerIn("Information");
+            float information = BeforeFive();
+            Assert.InRange(information, 0.005f, 0.05f);
+        }
+
+        [Fact]
+        public void Learning_still_lowers_the_risk_below_the_age_s_ceiling()
+        {
+            PlayerIn("Industrial");
+            float ceiling = ChildhoodRisk.DeathChance(ChildAged(0.3f));
+            Learn("Vaccination", "GermTheory", "Biochemistry");
+            Assert.True(ChildhoodRisk.DeathChance(ChildAged(0.3f)) < ceiling);
+        }
+
         [Fact]
         public void A_hungry_child_falls_ill_more_easily()
         {
