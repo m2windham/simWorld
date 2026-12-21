@@ -24,8 +24,8 @@ namespace SimWorld.God
     /// plebs walked out of the city in 494 BC rather than serve under the debt laws. The English poll tax of 1380 was
     /// met by the rising of 1381, and the poll tax of 1990 was dropped within a year of the refusals to pay. In each case
     /// the measure was resented for months, the grievance was spoken, and when nothing changed people stopped obeying
-    /// it. So here: when a town's grievance letter (<see cref="EdictReview"/>) names the same standing order as what weighs
-    /// most on its people <see cref="GrievancesToDefy"/> times within <see cref="WindowDays"/> days, the order lapses.
+    /// it. So here: when a town has written its grievance (<see cref="EdictReview"/>) <see cref="GrievancesToDefy"/> times
+    /// within <see cref="WindowDays"/> days, the standing order weighing most on its people at the last of them lapses.
     /// The town tells the player in a letter, the order stands down as a rescinded one does, and the player may give it
     /// again: it starts fresh, so its wear starts again from new.
     ///
@@ -47,10 +47,13 @@ namespace SimWorld.God
         public const string ChroniclePrefix = "Order lapsed: ";
 
         /// <summary>
-        /// Called once a grievance letter has been written and recorded: when its heaviest cause comes from a standing
-        /// order in force (<see cref="EdictWear.SourceOf"/>) and the chronicle holds <see cref="GrievancesToDefy"/>
-        /// grievances naming that cause within <see cref="WindowDays"/> days, the order lapses. Returns the order that
-        /// lapsed, or null.
+        /// Called once a grievance letter has been written and recorded: when the chronicle holds
+        /// <see cref="GrievancesToDefy"/> grievances within <see cref="WindowDays"/> days, none of them before the last
+        /// order lapsed, and the heaviest cause now comes from a standing order in force (<see cref="EdictWear.SourceOf"/>),
+        /// that order lapses. The grievances need not all name the same order: in militarist seed 99 the call to arms,
+        /// then the great works mandate, then industrial mobilization each weighed most in turn while two thirds of the
+        /// town broke, and it is the order weighing most when patience runs out that stops being heeded. Returns the
+        /// order that lapsed, or null.
         /// </summary>
         public static EdictDef? AfterGrievance(string town, string causeLabel, ThoughtDef topCause, int now)
         {
@@ -58,7 +61,8 @@ namespace SimWorld.God
             EdictDef? edict = EdictWear.SourceOf(topCause);
             if (edict == null || !EdictWear.Wears(edict)) return null;
 
-            int count = GrievancesNaming(causeLabel, now - WindowDays * GenDate.TicksPerDay);
+            int since = Math.Max(now - WindowDays * GenDate.TicksPerDay, LastLapseTick() + 1);
+            int count = GrievancesSince(since);
             if (count < GrievancesToDefy) return null;
 
             int stood = EdictWear.DaysInForce(edict);
@@ -69,34 +73,37 @@ namespace SimWorld.God
             return edict;
         }
 
-        /// <summary>The grievance entries since <paramref name="sinceTick"/> whose heaviest cause was
-        /// <paramref name="causeLabel"/>.</summary>
-        public static int GrievancesNaming(string causeLabel, int sinceTick)
+        /// <summary>The grievance entries at or after <paramref name="sinceTick"/>.</summary>
+        public static int GrievancesSince(int sinceTick)
         {
-            string tail = Phrase(causeLabel);
             IReadOnlyList<ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
             int count = 0;
             for (int i = chronicle.Count - 1; i >= 0; i--)
             {
                 if (chronicle[i].tick < sinceTick) break;
-                string line = chronicle[i].incidentDefName;
-                if (line.StartsWith(EdictReview.GrievanceChroniclePrefix, StringComparison.Ordinal)
-                    && line.EndsWith(tail, StringComparison.Ordinal)) count++;
+                if (chronicle[i].incidentDefName.StartsWith(EdictReview.GrievanceChroniclePrefix, StringComparison.Ordinal)) count++;
             }
             return count;
         }
 
-        /// <summary>The end of a grievance chronicle line that names <paramref name="causeLabel"/> as its heaviest cause; the
-        /// same words <see cref="EdictReview"/> writes.</summary>
-        public static string Phrase(string causeLabel) => "most of all " + SeasonDispatch.Uncap(causeLabel) + ".";
+        /// <summary>The tick of the last lapse the chronicle holds, or -1.</summary>
+        public static int LastLapseTick()
+        {
+            IReadOnlyList<ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
+            for (int i = chronicle.Count - 1; i >= 0; i--)
+            {
+                if (chronicle[i].incidentDefName.StartsWith(ChroniclePrefix, StringComparison.Ordinal)) return chronicle[i].tick;
+            }
+            return -1;
+        }
 
-        /// <summary>"Three times since the spring the people of Bramblemarsh said the order to take up arms weighed on them
-        /// most, and it has stood 466 days. They no longer heed it: it has lapsed. It can be given again, and starts
-        /// fresh."</summary>
+        /// <summary>"Three times in recent months a third or more of Bramblemarsh has been at breaking point, and what
+        /// weighs on them most now is the order to take up arms, which has stood 466 days. They no longer heed it: it has
+        /// lapsed. It can be given again, and starts fresh."</summary>
         public static string Text(EdictDef edict, string town, int grievances, int stood)
         {
-            string text = Words(grievances) + " times in recent months the people of " + town + " said the order to " + edict.label
-                + " weighed on them most" + (stood >= 0 ? ", and it has stood " + stood.ToString(CultureInfo.InvariantCulture) + " days" : "")
+            string text = Words(grievances) + " times in recent months a third or more of " + town + " has been at breaking point, and what weighs on them most now is the order to "
+                + edict.label + (stood >= 0 ? ", which has stood " + stood.ToString(CultureInfo.InvariantCulture) + " days" : "")
                 + ". They no longer heed it: it has lapsed.";
             int wait = edict.cooldownDays > 0f ? (int)Math.Ceiling(edict.cooldownDays) : 0;
             text += wait > 0

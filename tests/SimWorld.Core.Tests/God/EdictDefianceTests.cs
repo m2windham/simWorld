@@ -83,9 +83,17 @@ namespace SimWorld.Tests.God
             Assert.Equal(3, Grievances());
             Assert.False(Find.God.IsIssued(Arms), "the order still stands after three grievances in a season");
             Letter lapse = Assert.Single(Find.LetterStack.LettersListForReading, l => l.label == "The people no longer heed the order to " + Arms.label);
-            Assert.StartsWith("Three times in recent months the people of Bramblemarsh said the order to " + Arms.label, lapse.text, StringComparison.Ordinal);
+            Assert.StartsWith("Three times in recent months a third or more of Bramblemarsh has been at breaking point, and what weighs on them most now is the order to " + Arms.label, lapse.text, StringComparison.Ordinal);
             Assert.Contains("it has lapsed", lapse.text, StringComparison.Ordinal);
             Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith(EdictDefiance.ChroniclePrefix, StringComparison.Ordinal));
+
+            // The grievances before the lapse are spent: the next one does not end the order again at once.
+            Advance((int)Math.Ceiling(Arms.cooldownDays) + 1);
+            Assert.True(Find.God.Activate(Arms));
+            Advance(EdictReview.GrievanceSpacingDays + 1);
+            Breaking(people);
+            Assert.True(Find.God.IsIssued(Arms), "one grievance after a lapse ended the order again");
+            Assert.True(Find.God.Deactivate(Arms));
 
             // It can be given again once any wait is over, and it starts fresh: its wear starts from new.
             Advance((int)Math.Ceiling(Arms.cooldownDays) + 1);
@@ -113,7 +121,7 @@ namespace SimWorld.Tests.God
         public void The_lapse_letter_says_when_the_order_can_be_given_again()
         {
             string text = EdictDefiance.Text(Arms, "Bramblemarsh", 3, 466);
-            Assert.Contains("has stood 466 days", text, StringComparison.Ordinal);
+            Assert.Contains("which has stood 466 days", text, StringComparison.Ordinal);
             Assert.Contains(Arms.cooldownDays > 0f ? "It can be given again in " : "It can be given again, and starts fresh.", text, StringComparison.Ordinal);
         }
     }
