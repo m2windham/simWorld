@@ -261,8 +261,13 @@ namespace SimWorld.Research
                 if (AnyPeopleAtPeace())
                     text += "; an ore caravan may still bring some when one visits";
                 else
+                {
+                    // The other way to it at war (Director.Plunder): the camps of a people whose caravans carry it.
+                    string? holder = HostilePeopleTrading(ores);
                     return new EraConditionBlocker(text + "; with every people in reach hostile, no ore caravan comes to sell it, though a neighbour not at war may sell a batch once it has some to spare",
-                        "Peace with a neighbour brings their caravans, and the ore they carry", "ore");
+                        "Peace with a neighbour brings their caravans, and the ore they carry"
+                        + (holder != null ? "; a war party that burns one of " + holder + "'s camps brings some of theirs home" : ""), "ore");
+                }
             }
             return new EraConditionBlocker(text, null, "ore");
         }
@@ -291,6 +296,25 @@ namespace SimWorld.Research
                 }
             }
             return (sold, affordable, woodTooFar);
+        }
+
+        /// <summary>The name of a people hostile to the town that holds a camp in the world and whose caravans carry one of
+        /// <paramref name="ores"/>, or null.</summary>
+        private static string? HostilePeopleTrading(List<ThingDef> ores)
+        {
+            Factions.Faction? player = Find.FactionManager?.OfPlayer;
+            World.World? world = Find.World;
+            if (player == null || world == null) return null;
+            foreach (World.Settlement camp in world.Settlements)
+            {
+                Factions.Faction? f = camp.faction;
+                if (f == null || ReferenceEquals(f, player) || f.defeated || !f.HostileTo(player)) continue;
+                for (int i = 0; i < ores.Count; i++)
+                {
+                    if (Director.Plunder.Trades(f.def, ores[i])) return f.name;
+                }
+            }
+            return null;
         }
 
         /// <summary>Whether any people the town could trade with is not hostile to it.</summary>

@@ -168,6 +168,23 @@ namespace SimWorld.Sim
             /// in proportion to score: the band takes one of its homeland's best sites, not always the very best.</summary>
             public float ChoiceShareOfBeltBest = 0.6f;
 
+            /// <summary>In the frost-free belt, the gap between the warmest and the coldest twelfth (°C) at or above
+            /// which a site counts as fully seasonal (<see cref="SeasonFactor"/>). The Nile and the Indus swing about
+            /// 14 °C between their coolest and hottest month; the everwet equator swings 2 to 7.</summary>
+            public float FullSeasonSwingC = 14f;
+
+            /// <summary>What an everwet, seasonless site keeps of its score in the frost-free belt: a band can still
+            /// found there, but a land with a cool or dry season draws it first.</summary>
+            public float SeasonlessShare = 0.2f;
+
+            /// <summary>How much of its score a frost-free site keeps for its seasons: from <see cref="SeasonlessShare"/>
+            /// with no swing up to 1 at <see cref="FullSeasonSwingC"/>.</summary>
+            public float SeasonFactor(in Candidate c)
+            {
+                float swing = c.WarmestTwelfthC - c.ColdestTwelfthC;
+                return SeasonlessShare + (1f - SeasonlessShare) * GenMath.Clamp01(swing / FullSeasonSwingC);
+            }
+
             /// <summary>The shipped tuning.</summary>
             public static readonly Tuning Default = new Tuning();
         }
@@ -190,6 +207,14 @@ namespace SimWorld.Sim
         /// sites of that belt in proportion to score. Taking the single best-scored site on the whole world, as this
         /// used to, put every Normal-world town in the tropics (40 seeds, not one with a frost), because warm land
         /// always scores a little higher on game and timber.
+        /// <para/>
+        /// <b>Then, in the frost-free belt, the seasons.</b> Even after the winter draw, 27 of 40 Normal seats lay
+        /// within 15° of the equator (median 7.6°), most of them in rainforest. The frost-free places where farming
+        /// began were seasonal ones: the Nile and the Indus near 25 to 30° with a cool season and a flood, the
+        /// Sahel's summer rains, the Maya lowlands' dry season. Wild grasses that store their seed for a dry or cool
+        /// season are what the first fields were sown from; the everwet equator grew tubers in shifting plots and
+        /// its towns came late. So a frost-free site's score is weighed by how far its warmest and coldest twelfth
+        /// lie apart (<see cref="Tuning.SeasonFactor"/>), and a seasonless site keeps only part of it.
         /// <para/>
         /// Our own rule (translation): RimWorld's player picks the tile. Pinned by behaviour, not by its shares.
         /// </summary>
@@ -244,14 +269,18 @@ namespace SimWorld.Sim
             bool frostBelt = frostCounts && (!frostFreeCounts || frostRoll);
 
             List<Candidate> inBelt = open.Where(c => (WinterOf(c) != Winter.None) == frostBelt).ToList();
-            float top = inBelt.Max(c => c.Score);
-            List<Candidate> choices = inBelt.Where(c => c.Score >= tuning.ChoiceShareOfBeltBest * top).ToList();
-            float total = choices.Sum(c => Math.Max(c.Score, 0f));
+            // In the frost-free belt the seasons weigh as well as the land: see the remarks on this method.
+            Func<Candidate, float> weigh = frostBelt
+                ? (Candidate c) => Math.Max(c.Score, 0f)
+                : (Candidate c) => Math.Max(c.Score, 0f) * tuning.SeasonFactor(c);
+            float top = inBelt.Max(weigh);
+            List<Candidate> choices = inBelt.Where(c => weigh(c) >= tuning.ChoiceShareOfBeltBest * top).ToList();
+            float total = choices.Sum(weigh);
             if (total <= 0f) return choices[0].Tile;
             float roll = rand.Value * total;
             foreach (Candidate c in choices)
             {
-                roll -= Math.Max(c.Score, 0f);
+                roll -= weigh(c);
                 if (roll < 0f) return c.Tile;
             }
             return choices[choices.Count - 1].Tile;

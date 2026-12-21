@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-13",
-  "testsTotal": 5686,
+  "testsTotal": 5691,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -403,7 +403,7 @@
         },
         {
           "id": "worldgen.foundingwinter",
-          "label": "The founding seat is drawn by its winter (Sim.FoundingSite.Pick): among open farmland whose crop ripens, the frost-free and the frosty belt are each about equally likely (FrostBeltChance 0.5, more on colder worlds and less on hotter ones), then a top site of that belt by score, from a stream seeded by the world seed. Taking the single best-scored site had put 40 of 40 Normal seeds in the tropics with no frost. Now 200 solo Normal seeds found under frost 46% of the time (hard winters 31%), populated 28%; Cold solo 76%. A crowded world founds on farmland in the widest gap instead of a tundra (Cold seed 102). Bench --suite founding surveys it (2026-12-18).",
+          "label": "The founding seat is drawn by its winter (Sim.FoundingSite.Pick): among open farmland whose crop ripens, the frost-free and the frosty belt are each about equally likely (FrostBeltChance 0.5, more on colder worlds and less on hotter ones), then a top site of that belt by score, from a stream seeded by the world seed. Taking the single best-scored site had put 40 of 40 Normal seeds in the tropics with no frost. Now 200 solo Normal seeds found under frost 46% of the time (hard winters 31%), populated 28%; Cold solo 76%. A crowded world founds on farmland in the widest gap instead of a tundra (Cold seed 102). Bench --suite founding surveys it (2026-12-18). In the frost-free belt a site's score is also weighed by its seasons (Tuning.SeasonFactor: the swing between its warmest and coldest twelfth, a seasonless site keeping 0.2), because the frost-free first farming towns rose in seasonal lands (Nile, Indus, Sahel), not the everwet equator: 40 populated Normal seeds within 15 degrees of the equator 27 -> 21, median latitude 7.6 -> 13.8 (2026-12-20).",
           "done": true
         },
         {
@@ -1630,7 +1630,7 @@
         },
         {
           "id": "director.strike",
-          "label": "A town can strike a raiders' camp (GodCommands.StrikeCamp, offered on GodViewSnapshot.StrikeOptions with the command's own refusal): its best fighters muster off the map but stay citizens, carry the granary's food, march the raid-reach days, fight one abstract Lanchester battle with losses on both sides, burn the camp on a win and come home with a letter and a chronicle line; the party survives a save (backlog 72; PunitiveStrikeTests).",
+          "label": "A town can strike a raiders' camp (GodCommands.StrikeCamp, offered on GodViewSnapshot.StrikeOptions with the command's own refusal): its best fighters muster off the map but stay citizens, carry the granary's food, march the raid-reach days, fight one abstract Lanchester battle with losses on both sides, burn the camp on a win and come home with a letter and a chronicle line; the party survives a save (backlog 72; PunitiveStrikeTests). A party that burns a camp carries home its spoil (Director.Plunder): the goods that people's caravans trade, most valuable first, bounded by what the camp held (6 units a head) and what the survivors carry (10 each), silver on top, into the town's stores; so a town at war with the people who sold it ore can still get some, and the age's ore line names it (militarist seed 99: 0 -> 20 of the 50 bronze the Bronze age asks for, 2026-12-20).",
           "done": true
         },
         {

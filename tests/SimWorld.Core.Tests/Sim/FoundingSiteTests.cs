@@ -110,6 +110,28 @@ namespace SimWorld.Tests.Sim
             Assert.True(FrostShare(survey, OverallTemperature.Hot) < normal - 0.1);
         }
 
+        /// <summary>The first frost-free towns rose where the year has a season, a cool month or a dry one: the
+        /// Nile, the Indus, the Sahel. An everwet equatorial site that scores a little higher on game and timber is
+        /// drawn less often than a seasonal one.</summary>
+        [Fact]
+        public void In_frost_free_land_a_seasonal_site_is_drawn_ahead_of_a_seasonless_one_that_scores_a_little_higher()
+        {
+            var survey = new List<FoundingSite.Candidate>
+            {
+                new FoundingSite.Candidate(0, 10f, true, true, true, float.PositiveInfinity, latitude: 2f,
+                    coldestTwelfthC: 24f, warmestTwelfthC: 28f, growingTwelfths: 12),
+                new FoundingSite.Candidate(1, 7f, true, true, true, float.PositiveInfinity, latitude: 26f,
+                    coldestTwelfthC: 15f, warmestTwelfthC: 31f, growingTwelfths: 12),
+            };
+            int seasonal = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                if (FoundingSite.Pick(survey, new RandomStream(2000 + i), FoundingSite.Tuning.Default) == 1) seasonal++;
+            }
+            Assert.True(seasonal > 200, "the seasonal site was drawn " + seasonal + " times in 400");
+            Assert.True(seasonal < 400, "the seasonless site, still good land, was never drawn");
+        }
+
         [Fact]
         public void A_belt_of_scrap_land_is_not_drawn_when_the_world_offers_good_land()
         {
