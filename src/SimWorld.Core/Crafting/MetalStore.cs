@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 using SimWorld.AI;
 using SimWorld.Defs;
+using SimWorld.Research;
+using SimWorld.Sim;
 using SimWorld.Things;
 
 namespace SimWorld.Crafting
@@ -77,7 +79,33 @@ namespace SimWorld.Crafting
             if (map == null) throw new ArgumentNullException(nameof(map));
             int citizens = LivingCitizens(map);
             if (citizens == 0 || metal == null || !Kept(map).Contains(metal)) return 0;
-            return citizens * UnitsPerCitizen;
+            return citizens * UnitsPerCitizen + AgeStillAsks(metal);
+        }
+
+        /// <summary>
+        /// Units of <paramref name="metal"/> the town's current age still asks to be made (an
+        /// <see cref="EraCondition_Made"/> naming it, less what the town has made of it), or zero. The store grows by
+        /// this much while the ask stands, so the furnace keeps working toward it.
+        /// <para/><b>Why.</b> A household's store is a few units a head, and the industrial age asks for 500 steel made:
+        /// a town whose plate, guns and works were all supplied stopped at the store and stood at 360 of 500 steel for
+        /// the last 240 days of a 600-day run (Dec 19, hands-off seed 99), buying iron ore it then had no call to work.
+        /// An industrial town did not stop making steel when its homes had their share: its works ran for rails,
+        /// engines, bridges and the next building. Counted toward the age only once made, as before.
+        /// </summary>
+        public static int AgeStillAsks(ThingDef metal)
+        {
+            if (metal == null) return 0;
+            EraDef? era = Find.ResearchManager?.CurrentEra;
+            if (era == null) return 0;
+            int rest = 0;
+            for (int i = 0; i < era.conditions.Count; i++)
+            {
+                if (era.conditions[i] is not EraCondition_Made made || !made.things.Contains(metal)) continue;
+                int done = 0;
+                for (int t = 0; t < made.things.Count; t++) done += Find.ResearchManager!.Industry.MadeCount(made.things[t]);
+                rest = Math.Max(rest, made.count - done);
+            }
+            return rest;
         }
 
         /// <summary>
@@ -94,7 +122,7 @@ namespace SimWorld.Crafting
             World.Settlement? settlement = HuntingInitiative.SettlementFor(map);
             foreach (ThingDef metal in Kept(map))
             {
-                int lacking = citizens * UnitsPerCitizen - (settlement?.StoreCountOf(metal) ?? 0);
+                int lacking = citizens * UnitsPerCitizen + AgeStillAsks(metal) - (settlement?.StoreCountOf(metal) ?? 0);
                 if (lacking > 0) wanted[metal] = lacking;
             }
             return wanted;
