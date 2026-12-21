@@ -52,9 +52,7 @@ namespace SimWorld.Research
                 return;
             }
 
-            string text = researcher != null
-                ? $"{researcher.Label} has worked out {name}."
-                : $"{name} has been worked out.";
+            string text = Credit(name, researcher);
             text += OpensText(things, works);
             if (finishedEra != null)
             {
@@ -62,6 +60,18 @@ namespace SimWorld.Research
             }
             Letters.Letter? letter = Find.LetterStack.ReceiveLetter(LabelPrefix + name, text, ResearchLetterDefOf.ResearchFinished);
             if (letter != null) letter.subjectDefName = project.defName;
+        }
+
+        /// <summary>
+        /// Who worked it out, in a sentence. A scholar who died before the work came in is not said to have worked it
+        /// out today: round 6 review, hands-off seed 101, day 7, "Eastwick has worked out Cooking" came the hour after
+        /// Eastwick's death letter. The others finished it from what they left, as a dead scholar's notes are.
+        /// </summary>
+        internal static string Credit(string name, Pawn? researcher)
+        {
+            if (researcher == null) return $"{name} has been worked out.";
+            if (researcher.Dead) return $"{name} has been worked out, from what {researcher.Label} left unfinished.";
+            return $"{researcher.Label} has worked out {name}.";
         }
 
         /// <summary>What <paramref name="project"/> put in reach just now: every def naming it whose research is
