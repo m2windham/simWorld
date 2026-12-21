@@ -171,6 +171,11 @@ namespace SimWorld.Director
         private static int FiringTick(string source)
         {
             int now = Find.TickManager.TicksGame;
+            // An incident killing inside its own firing (a quake's falling roofs) has no chronicle line yet: the
+            // storyteller writes it once the worker returns. The last line of that kind is an earlier one, and the
+            // dead of today's quake were put down to "the earthquake of day 336" (round 6 review, rusher seed 101,
+            // day 588).
+            if (string.Equals(Health.WoundProvenance.Ambient, source, StringComparison.Ordinal)) return now;
             Storyteller? st = Find.Storyteller;
             if (st == null) return now;
             IReadOnlyList<ChronicleEntry> chronicle = st.Chronicle;

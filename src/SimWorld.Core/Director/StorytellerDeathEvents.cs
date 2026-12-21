@@ -283,6 +283,10 @@ namespace SimWorld.Director
                 {
                     Pawns.DeathCause.Childbirth => pawn.Label + " died in childbirth.",
                     Pawns.DeathCause.Age => pawn.Label + " has died of old age.",
+                    // Killed off the map, where no blow is read: the strike, the raid or the battle the killing
+                    // site named. Round 6 review, militarist seed 101, day 61: "Gareth has died." was a fighter
+                    // lost burning an enemy camp, and the letter beside it said so only in a count.
+                    _ when DeathReason.Occasion is string during => pawn.Label + " was killed " + during + ".",
                     _ => pawn.Label + " has died.",
                 };
             }

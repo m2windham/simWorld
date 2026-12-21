@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 using SimWorld.AI;
 using SimWorld.Defs;
+using SimWorld.Director;
 using SimWorld.Map;
 using SimWorld.Pawns;
 using SimWorld.Research;
@@ -188,17 +191,49 @@ namespace SimWorld.Building
             BurnOut();
         }
 
+        /// <summary>
+        /// One chronicle line a day for the pyres: a second pyre burned the same day adds its dead to the day's line
+        /// instead of writing another. After a raid several small pyres burn out within hours, and the chronicle read
+        /// "the body of a stranger was burned on a pyre" three times on one day, 24 to 31 times a run (round 6 blind
+        /// review, chaotic seeds 99 and 101). A town records the day it burned the raiders' dead, not each fire.
+        /// </summary>
+        internal static void Chronicle(int burned)
+        {
+            Storyteller teller = Find.Storyteller;
+            int now = Find.TickManager?.TicksGame ?? 0;
+            int today = now / GenDate.TicksPerDay;
+            IReadOnlyList<ChronicleEntry> lines = teller.Chronicle;
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                ChronicleEntry e = lines[i];
+                if (e.tick / GenDate.TicksPerDay != today) break;
+                string text = e.incidentDefName ?? "";
+                if (!text.StartsWith(PyreTuning.ChroniclePrefix, StringComparison.Ordinal)) continue;
+                e.incidentDefName = PyreTuning.ChroniclePrefix + Line(CountIn(text) + burned);
+                return;
+            }
+            teller.RecordChronicle(PyreTuning.ChroniclePrefix + Line(burned));
+        }
+
+        private static string Line(int burned) => burned == 1
+            ? "the body of a stranger was burned on a pyre."
+            : "the bodies of " + burned.ToString(CultureInfo.InvariantCulture) + " strangers were burned on a pyre.";
+
+        private static int CountIn(string text)
+        {
+            const string many = "the bodies of ";
+            int at = text.IndexOf(many, StringComparison.Ordinal);
+            if (at < 0) return 1;
+            int start = at + many.Length, end = text.IndexOf(' ', start);
+            return end > start && int.TryParse(text.Substring(start, end - start), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 1;
+        }
+
         /// <summary>The fire has done its work: the bodies are ash and the pyre is gone.</summary>
         public void BurnOut()
         {
             int burned = BodyCount;
             innerContainer.ClearAndDestroyContents(DestroyMode.Vanish);
-            if (burned > 0 && Find.Storyteller != null)
-            {
-                Find.Storyteller.RecordChronicle(PyreTuning.ChroniclePrefix + (burned == 1
-                    ? "the body of a stranger was burned on a pyre."
-                    : "the bodies of " + burned + " strangers were burned on a pyre."));
-            }
+            if (burned > 0 && Find.Storyteller != null) Chronicle(burned);
             if (!Destroyed) Destroy(DestroyMode.Vanish);
         }
     }

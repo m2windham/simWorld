@@ -102,6 +102,19 @@ namespace SimWorld.Tests.Director
             Assert.Equal(0f, TownIntake.WandererStayChance(town));
         }
 
+        /// <summary>One person off their food in a town of thirty, a breakdown or a sickbed with the granary full, is
+        /// not a hungry town; a tenth of them going without is (round 6 review, rusher seed 101, day 537).</summary>
+        [Fact]
+        public void One_hungry_person_in_a_large_town_is_not_a_famine_but_a_tenth_of_them_is()
+        {
+            (_, Settlement town) = Town("famine-share", 30, 0, farming: true);
+            Starve(town.Citizens[0]);
+            Starve(town.Citizens[1]);
+            Assert.False(TownIntake.Starving(town));
+            Starve(town.Citizens[2]);
+            Assert.True(TownIntake.Starving(town));
+        }
+
         /// <summary>A full granary in the ledger does not make a starving town one a stranger joins: the people at
         /// the gate are what the stranger sees.</summary>
         [Fact]

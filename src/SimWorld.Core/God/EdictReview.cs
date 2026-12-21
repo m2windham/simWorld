@@ -301,7 +301,7 @@ namespace SimWorld.God
             if (edict != null)
             {
                 int stood = EdictWear.DaysInForce(edict);
-                string text = ", from the order to " + edict.label + (stood >= 0 ? ", which has stood " + Num(stood) + " days" : "");
+                string text = ", from " + OrderPhrase(edict) + (stood >= 0 ? ", which has stood " + Num(stood) + " days" : "");
                 if (edict.reason == EdictReason.Threat)
                 {
                     int quiet = EdictNeed.QuietDays(edict, now);
@@ -321,6 +321,23 @@ namespace SimWorld.God
             if (path != null && path.moodThought == thought) return ", from the age's path, " + path.label;
             return "";
         }
+
+        /// <summary>
+        /// How a letter names an order: "the order to take up arms" where the edict's label is a command, "the great
+        /// works mandate" where it names a thing. "From the order to great works mandate" (round 6 review, rusher seed
+        /// 101, every grumbling letter from day 180) read as a broken sentence. A label that is a command starts with
+        /// one of <see cref="CommandVerbs"/>.
+        /// </summary>
+        internal static string OrderPhrase(EdictDef edict)
+        {
+            string label = edict.label ?? edict.defName;
+            int space = label.IndexOf(' ');
+            string first = space > 0 ? label.Substring(0, space) : label;
+            return Array.IndexOf(CommandVerbs, first) >= 0 ? "the order to " + label : "the " + label;
+        }
+
+        /// <summary>The first words that make an edict's label a command ("take up arms", "break the sod").</summary>
+        private static readonly string[] CommandVerbs = { "take", "break", "raise", "lay", "open", "close", "build", "hold", "ban", "send" };
 
         private static bool ChronicleSince(string prefix, int sinceTick)
         {

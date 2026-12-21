@@ -90,7 +90,7 @@ namespace SimWorld.Economy
             Starving(town) ? 0f : ForagersShare() ? 1f : StayChance(DaysPutBy(town), CropStanding(town)) * LandRoom.SettleFactor(town);
 
         /// <summary>
-        /// Whether any of <paramref name="town"/>'s living people is starving now (<c>Need_Food.Starving</c>): a town
+        /// Whether enough of <paramref name="town"/>'s living people are starving now (<c>Need_Food.Starving</c>): a town
         /// in famine, whatever stands in its fields and whatever age it is in. Nobody settles in one
         /// (<see cref="WandererStayChance"/>).
         /// <para/>
@@ -101,17 +101,31 @@ namespace SimWorld.Economy
         /// newcomer can see it. Measured on builder seed 99: four wanderers settled into the town through a
         /// hundred and fifty days in which some of its people starved every day (days 175 to 294), each on the
         /// floor <see cref="FieldsStayChance"/> gives a town with a crop standing.
+        /// <para/>
+        /// <b>A hungry town, not one hungry person.</b> Famine is what the stranger sees in the streets, so it takes
+        /// at least <see cref="StarvingShare"/> of the living going without (and always at least one). A single
+        /// person off their food in a town of sixty, a breakdown or a sickbed with the granary full, is not a hungry
+        /// town: round 6 review, rusher seed 101, day 537, "Nobody settles in a hungry town" with 2,327 meals put by.
+        /// In a band of five, one starving is a fifth of them, and the band is hungry.
         /// </summary>
         public static bool Starving(Settlement town)
         {
             if (town == null) throw new ArgumentNullException(nameof(town));
             IReadOnlyList<Pawns.Pawn> people = town.Citizens;
+            int living = 0;
+            int starving = 0;
             for (int i = 0; i < people.Count; i++)
             {
-                if (!people[i].Dead && people[i].needs?.food?.Starving == true) return true;
+                if (people[i].Dead) continue;
+                living++;
+                if (people[i].needs?.food?.Starving == true) starving++;
             }
-            return false;
+            return starving > 0 && starving >= Math.Ceiling(living * StarvingShare);
         }
+
+        /// <summary>The least share of a town's living people who must be starving for a stranger to see a hungry
+        /// town (<see cref="Starving"/>): one in ten. This port's own reading, not a measured figure.</summary>
+        public const float StarvingShare = 0.1f;
 
         /// <summary>
         /// True while the town is still a foraging band (the first age, era order 0): it takes in whoever comes, as

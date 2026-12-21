@@ -178,6 +178,34 @@ namespace SimWorld.Tests.Economy
             Assert.True(bought.SilverPaid > 0);
         }
 
+        /// <summary>A caravan the town buys from hour after hour is one line a day, its counts and payments summed
+        /// (round 6 review, hands-off seed 101: fourteen "bought 1 tin" lines on days 181 and 182).</summary>
+        [Fact]
+        public void A_day_of_purchases_from_one_caravan_is_one_chronicle_line()
+        {
+            (CoreWorld world, Settlement town, Faction home) = PosedWorld("gate-fold");
+            TraderCaravan caravan = LandCaravan(world, town, home, ("CopperOre", 100));
+            Find.Storyteller = new global::SimWorld.Director.Storyteller();
+            ThingDef ore = Def("CopperOre");
+            ThingDef meal = Def("MealSimple");
+            int Lines() => Find.Storyteller.Chronicle.Count(e => (e.incidentDefName ?? "").StartsWith("Trade at the gate: ", System.StringComparison.Ordinal));
+
+            Find.TickManager.DebugSetTicksGame(10 * GenDate.TicksPerDay + GenDate.TicksPerHour);
+            CaravanTradeLine.Record(town, caravan, new CaravanOreTrade.Purchase(ore, 1, 0, new[] { (meal, 4) }, 0));
+            Find.TickManager.DebugSetTicksGame(10 * GenDate.TicksPerDay + 2 * GenDate.TicksPerHour);
+            CaravanTradeLine.Record(town, caravan, new CaravanOreTrade.Purchase(ore, 2, 3, new[] { (meal, 7) }, 0));
+
+            Assert.Equal(1, Lines());
+            string line = Find.Storyteller.Chronicle.Last().incidentDefName;
+            Assert.Contains("bought 3 " + ore.label, line);
+            Assert.Contains("3 silver", line);
+            Assert.Contains("11 " + meal.label, line);
+
+            Find.TickManager.DebugSetTicksGame(11 * GenDate.TicksPerDay + GenDate.TicksPerHour);
+            CaravanTradeLine.Record(town, caravan, new CaravanOreTrade.Purchase(ore, 1, 0, new[] { (meal, 4) }, 0));
+            Assert.Equal(2, Lines());
+        }
+
         [Fact]
         public void The_chronicle_line_names_every_good_the_ore_was_paid_with()
         {
