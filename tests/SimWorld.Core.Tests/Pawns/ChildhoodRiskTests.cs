@@ -151,67 +151,17 @@ namespace SimWorld.Tests.Pawns
             Assert.Contains("died of a childhood fever", letter.text);
         }
 
-        /// <summary>Through the settlement's daily tick: a year of days takes about the year's share of a crowd of
-        /// babies, on many different days, not all at once; and the yearly demography sweep takes none.</summary>
+        /// <summary>Wired into the yearly demography sweep, not only callable: a year's sweep over a crowd of babies
+        /// loses some of them.</summary>
         [Fact]
-        public void A_year_of_daily_ticks_takes_the_year_s_share_spread_over_many_days()
+        public void The_demography_sweep_runs_the_childhood_roll()
         {
             Rand.Current = new RandomStream(9001);
             var population = new List<Pawn>();
-            for (int i = 0; i < 300; i++) population.Add(ChildAged(0.3f));
-            var days = new HashSet<int>();
-            for (int day = 1; day <= GenDate.DaysPerYear; day++)
-            {
-                Find.TickManager.DebugSetTicksGame(day * GenDate.TicksPerDay);
-                int before = population.Count(p => p.Dead);
-                Find.FamilyManager.ChildhoodTick(population);
-                if (population.Count(p => p.Dead) > before) days.Add(day);
-            }
-            int dead = population.Count(p => p.Dead);
-            // 20% of 300 is 60, a little fewer once some pass their first birthday in the year.
-            Assert.InRange(dead, 30, 90);
-            Assert.True(days.Count >= 15, "deaths fell on only " + days.Count + " days");
-
-            var later = new List<Pawn>();
-            for (int i = 0; i < 100; i++) later.Add(ChildAged(0.3f));
-            Find.TickManager.DebugSetTicksGame(DemographyTuning.DemographyIntervalTicks * 2);
-            Find.FamilyManager.DemographyTick(later);
-            Assert.DoesNotContain(later, p => p.Dead);
-        }
-
-        /// <summary>Wired into the settlement's own tick, not only callable.</summary>
-        [Fact]
-        public void A_settlement_s_own_tick_runs_the_childhood_roll()
-        {
-            Rand.Current = new RandomStream(4711);
-            var world = SimWorld.World.Gen.WorldGenerator.GenerateWorld("childhood-tick", 0.3f,
-                SimWorld.World.OverallRainfall.Normal, SimWorld.World.OverallTemperature.Normal,
-                SimWorld.World.OverallPopulation.Normal, "ChildWorld", 2, soloStart: true);
-            Find.World = world;
-            var town = new SimWorld.World.Settlement(SimWorld.World.WorldObjectDefOf.Settlement, 1, null, "Cradle", 0);
-            var babies = new List<Pawn>();
-            for (int i = 0; i < 100; i++)
-            {
-                Pawn b = ChildAged(0.3f);
-                babies.Add(b);
-                town.AddCitizen(b);
-            }
-            for (int day = 1; day <= GenDate.DaysPerYear; day++)
-            {
-                Find.TickManager.DebugSetTicksGame(day * GenDate.TicksPerDay);
-                town.Tick(world);
-            }
-            Assert.Contains(babies, p => p.Dead);
-        }
-
-        [Fact]
-        public void The_daily_chance_compounds_to_the_yearly_chance()
-        {
-            Pawn baby = ChildAged(0.3f);
-            float year = ChildhoodRisk.DeathChance(baby);
-            float daily = ChildhoodRisk.DailyChance(baby);
-            Assert.Equal(year, 1f - (float)System.Math.Pow(1f - daily, GenDate.DaysPerYear), 3);
-            Assert.Equal(0f, ChildhoodRisk.DailyChance(Adult()));
+            for (int i = 0; i < 100; i++) population.Add(ChildAged(0.5f));
+            Find.TickManager.DebugSetTicksGame(DemographyTuning.DemographyIntervalTicks);
+            Find.FamilyManager.DemographyTick(population);
+            Assert.Contains(population, p => p.Dead);
         }
 
         [Fact]

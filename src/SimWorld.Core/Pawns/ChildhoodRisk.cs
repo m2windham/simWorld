@@ -17,7 +17,7 @@ namespace SimWorld.Pawns
     /// them in their first year, of fevers, the flux and coughs (England 1550-1750: about 150-200 infant deaths per
     /// 1,000 births and 250-300 under five, Wrigley and Schofield; most pre-modern populations similar or worse).
     ///
-    /// <para/><b>The rule.</b> Over a year, a day at a time (<see cref="DailyChance"/>), a child in its first year dies with
+    /// <para/><b>The rule.</b> Once a year, at the demographic sweep, a child in its first year dies with
     /// <see cref="FirstYearDeathChance"/> and a child of one to four with <see cref="LaterChildhoodDeathChance"/>,
     /// together about 29% before five, times what the civilization knows (<see cref="KnowledgeFactor"/>), and twice
     /// that for a child already wasting from hunger. What brought it down is a well-recorded sequence, read here as:
@@ -78,16 +78,6 @@ namespace SimWorld.Pawns
             float chance = (age < 1f ? FirstYearDeathChance : LaterChildhoodDeathChance) * KnowledgeFactor();
             if (HediffDefOf.Malnutrition != null && child.health.hediffSet.HasHediff(HediffDefOf.Malnutrition)) chance *= HungryFactor;
             return Math.Min(1f, chance);
-        }
-
-        /// <summary>One day's share of <see cref="DeathChance"/>: the chance that compounded over a year's days gives
-        /// the year's chance, so the risk is spread through the year.</summary>
-        public static float DailyChance(Pawn child)
-        {
-            float year = DeathChance(child);
-            if (year <= 0f) return 0f;
-            if (year >= 1f) return 1f;
-            return 1f - (float)Math.Pow(1.0 - year, 1.0 / GenDate.DaysPerYear);
         }
     }
 
