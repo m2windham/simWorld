@@ -82,9 +82,10 @@ namespace SimWorld.Tests.Director
 
         private static FactionDef Reavers => DefDatabase<FactionDef>.GetNamed("RoughOutlanders");
 
-        private static (Faction band, Settlement camp) Band(Pose pose, int people, string name = "Reavers", int reachIndex = 2)
+        private static (Faction band, Settlement camp) Band(Pose pose, int people, string name = "Reavers", int reachIndex = 2,
+            FactionDef? def = null)
         {
-            var band = new Faction(Reavers, name, "F_" + name);
+            var band = new Faction(def ?? Reavers, name, "F_" + name);
             Find.FactionManager.Add(band);
             pose.World.factions.Add(band);
             pose.Player.SetRelationDirect(band, FactionRelationKind.Hostile, -100);
@@ -552,6 +553,100 @@ namespace SimWorld.Tests.Director
         }
 
         // ---- save and load ----
+
+        private static FactionDef Tribe => DefDatabase<FactionDef>.GetNamed("TribalCivilization");
+
+        /// <summary>A people whose caravans sell copper ore and tin keeps them in its camps: a party that burns one of its
+        /// camps carries some home, and they are in the town's stores when it gets there (<see cref="Plunder"/>).</summary>
+        [Fact]
+        public void A_burned_camp_of_an_ore_trading_people_sends_its_ore_home_with_the_party()
+        {
+            ThingDef copper = DefDatabase<ThingDef>.GetNamed("CopperOre");
+            ThingDef tin = DefDatabase<ThingDef>.GetNamed("Tin");
+            int burned = 0;
+            for (int trial = 0; trial < 6; trial++)
+            {
+                Pose pose = NewWorld();
+                (_, Settlement camp) = Band(pose, 12, "Ore" + trial, def: Tribe);
+                Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + trial * GenDate.TicksPerDay);
+                Stock(pose);
+                int copperBefore = pose.Home.StoreCountOf(copper), tinBefore = pose.Home.StoreCountOf(tin);
+                StrikeParty party = Strike(pose, camp, PunitiveStrike.AbleFighters(pose.Home).Count);
+                MarchOut(pose, party);
+                if (party.Result != StrikeResult.CampBurned)
+                {
+                    Assert.Empty(party.Spoil);
+                    continue;
+                }
+                burned++;
+                Assert.Contains(party.Spoil, s => s.Def == copper || s.Def == tin);
+                Assert.Equal(copperBefore, pose.Home.StoreCountOf(copper));
+
+                MarchHome(pose, party);
+                int copperGot = pose.Home.StoreCountOf(copper) - copperBefore, tinGot = pose.Home.StoreCountOf(tin) - tinBefore;
+                Assert.True(copperGot + tinGot > 0, "the party came home with no ore");
+                Assert.Contains(Find.LetterStack.LettersListForReading,
+                    l => l.label == "Camp burned: " + camp.name && l.text.Contains("carried home"));
+            }
+            Assert.True(burned >= 5, "only " + burned + " of 6 strikes burned the camp");
+        }
+
+        [Fact]
+        public void A_bigger_camp_holds_more_and_fewer_carriers_bring_home_less_and_a_people_that_trades_nothing_yields_nothing()
+        {
+            int Units(int campPeople, int carriers) => Plunder.Take(Tribe, campPeople, carriers, new RandomStream(5))
+                .Where(s => s.Def != EconomyThingDefOf.Silver).Sum(s => s.Count);
+
+            Assert.True(Units(20, 40) > Units(5, 40), "a camp of 20 held no more than a camp of 5");
+            Assert.True(Units(20, 2) < Units(20, 40), "two carriers brought home as much as forty");
+            Assert.True(Units(20, 2) <= 2 * Plunder.CarryUnitsPerFighter);
+            Assert.True(Units(5, 40) <= 5 * Plunder.HeldUnitsPerCampMember);
+            Assert.DoesNotContain(Plunder.Take(Reavers, 20, 40, new RandomStream(5)), s => s.Def != EconomyThingDefOf.Silver);
+        }
+
+        /// <summary>Men on foot take what is worth carrying: the spoil of a small party is its most valuable goods, not
+        /// its logs.</summary>
+        [Fact]
+        public void A_small_party_takes_the_most_valuable_goods_first()
+        {
+            List<(ThingDef Def, int Count)> spoil = Plunder.Take(Tribe, 30, 1, new RandomStream(9))
+                .Where(s => s.Def != EconomyThingDefOf.Silver).ToList();
+            Assert.NotEmpty(spoil);
+            Assert.DoesNotContain(spoil, s => s.Def.defName == "WoodLog");
+        }
+
+        [Fact]
+        public void Scribe_round_trip_between_the_fight_and_the_return_keeps_the_spoil()
+        {
+            ThingDef copper = DefDatabase<ThingDef>.GetNamed("CopperOre");
+            for (int trial = 0; trial < 6; trial++)
+            {
+                Pose pose = NewWorld();
+                (_, Settlement camp) = Band(pose, 12, "Kept" + trial, def: Tribe);
+                Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + trial * GenDate.TicksPerDay);
+                Stock(pose);
+                StrikeParty party = Strike(pose, camp, PunitiveStrike.AbleFighters(pose.Home).Count);
+                MarchOut(pose, party);
+                if (party.Result != StrikeResult.CampBurned) continue;
+                var spoil = party.Spoil.ToList();
+                int homeTile = pose.Home.tile;
+
+                string xml = Scribe.SaveToString(pose.Game, "game");
+                Game loaded = Scribe.Load<Game>(xml, "game", out IReadOnlyList<string> errors, Content.Database);
+                Assert.Empty(errors);
+                StrikeParty again = loaded.World!.worldObjects.OfType<StrikeParty>().Single();
+                Assert.Equal(spoil.Select(s => (s.Def.defName, s.Count)), again.Spoil.Select(s => (s.Def.defName, s.Count)));
+
+                Settlement home = loaded.World.worldObjects.OfType<Settlement>().Single(s => s.tile == homeTile);
+                int before = home.StoreCountOf(copper);
+                var loadedPose = new Pose { Game = loaded, World = loaded.World, Player = Find.FactionManager.OfPlayer!, Home = home };
+                MarchHome(loadedPose, again);
+                int expected = spoil.Where(s => s.Def == copper).Sum(s => s.Count);
+                Assert.Equal(before + expected, home.StoreCountOf(copper));
+                return;
+            }
+            Assert.Fail("no strike burned its camp in 6 trials");
+        }
 
         [Fact]
         public void Scribe_round_trip_mid_march_keeps_the_party_and_it_still_fights_and_comes_home()
