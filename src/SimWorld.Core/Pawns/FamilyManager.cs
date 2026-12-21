@@ -131,7 +131,6 @@ namespace SimWorld.Pawns
             if (Find.TickManager.TicksGame % DemographyTuning.DemographyIntervalTicks != 0) return;
 
             ProcessDeathsFromAge(population);
-            ProcessChildhoodDeaths(population);
 
             // After the deaths, so the oldest living citizen really is living. This is the cadence a
             // civilization-scale "has anyone outlived everyone before them" question wants — once a year,
@@ -857,28 +856,6 @@ namespace SimWorld.Pawns
             return "the " + household.surname + " household";
         }
 
-        /// <summary>
-        /// The small children illness takes this year (<see cref="ChildhoodRisk"/>): one roll per living child under
-        /// <see cref="ChildhoodRisk.UnderYears"/>, in thing-id order so a sweep draws the same way every run.
-        /// </summary>
-        public void ProcessChildhoodDeaths(List<Pawn> population)
-        {
-            if (population == null) throw new ArgumentNullException(nameof(population));
-            Dictionary<int, Pawn>? byId = null;
-            List<Pawn> children = population.Where(p => !p.Dead && p.RaceProps.Humanlike
-                    && p.ageTracker.AgeBiologicalYearsFloat < ChildhoodRisk.UnderYears)
-                .OrderBy(p => p.thingIDNumber).ToList();
-            foreach (Pawn child in children)
-            {
-                float chance = ChildhoodRisk.DeathChance(child);
-                if (chance <= 0f || !Rand.Chance(chance)) continue;
-                byId ??= population.ToDictionary(x => x.thingIDNumber);
-                // Named, not run: the hediff only tells the letter and the chronicle what took the child.
-                Hediff fever = HediffMaker.MakeHediff(ChildhoodRiskDefOf.ChildhoodFever, child);
-                HandleDeath(child, DeathCause.Disease, byId, fever);
-            }
-        }
-
         /// <summary><see cref="HandleDeath(Pawn, DeathCause, IReadOnlyDictionary{int, Pawn})"/> naming the illness or
         /// wound that killed, so the letter and the chronicle can say it.</summary>
         public void HandleDeath(Pawn pawn, DeathCause cause, IReadOnlyDictionary<int, Pawn> population, Hediff? culprit)
@@ -886,7 +863,7 @@ namespace SimWorld.Pawns
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             if (population == null) throw new ArgumentNullException(nameof(population));
 
-            pawn.health.Kill(null, culprit, cause);
+            pawn.health.Kill(null, null, cause);
 
             Family? family = GetFamily(pawn.relations.familyId);
             if (family != null) family.livingCount = Math.Max(0, family.livingCount - 1);

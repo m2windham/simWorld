@@ -23,11 +23,10 @@ namespace SimWorld.Tests.Letters
         private static ResearchProjectDef Project(string name) => DefDatabase<ResearchProjectDef>.GetNamed(name);
 
         [Fact]
-        public void Vaccination_brings_protection_and_fewer_children_dying_young()
+        public void Vaccination_brings_protection()
         {
             List<string> effects = ResearchEffects.Of(Project("Vaccination"));
             Assert.Contains(effects, e => e.StartsWith("protection from ", System.StringComparison.Ordinal));
-            Assert.Contains("fewer small children dying young", effects);
         }
 
         [Fact]

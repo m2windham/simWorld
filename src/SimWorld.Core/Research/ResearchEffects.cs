@@ -2,14 +2,12 @@ using System.Collections.Generic;
 
 using SimWorld.Defs;
 using SimWorld.Health;
-using SimWorld.Pawns;
 
 namespace SimWorld.Research
 {
     /// <summary>
     /// What a finished project changes in the town's life when it opens nothing to build or make: the medicine it
-    /// brings (<see cref="MedicalAdvanceDef"/>) and the children it saves (<see cref="ChildhoodRisk"/>), in plain
-    /// words for the season's dispatch.
+    /// brings (<see cref="MedicalAdvanceDef"/>), in plain words for the season's dispatch.
     ///
     /// <para/><b>Why.</b> Round 6 review, trader seed 101, day 405: "Vaccination opens nothing new to build or make".
     /// True of the workshop and false of the town: from that day fewer of its people catch smallpox and fewer of its
@@ -37,10 +35,6 @@ namespace SimWorld.Research
                 if (a.tendQualityOffset > 0f || a.tendQualityMaxOffset > 0f || a.wardTendQualityOffset > 0f) Add(effects, "better care for the sick");
             }
 
-            for (int i = 0; i < ChildhoodRisk.Advances.Count; i++)
-            {
-                if (ChildhoodRisk.Advances[i].Research == project.defName) Add(effects, "fewer small children dying young");
-            }
             return effects;
         }
 
