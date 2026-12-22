@@ -177,7 +177,7 @@ namespace SimWorld.Map.View
 
             if (!(map.zoneManager.ZoneAt(anyCellInZone) is Zone_Stockpile stockpile))
             {
-                return MapCommandResult.Refused("No stockpile stands at " + anyCellInZone + ".");
+                return MapCommandResult.Refused("No stockpile is there.");
             }
 
             var resolved = new List<ThingDef>(allowedDefNames?.Count ?? 0);
@@ -195,7 +195,7 @@ namespace SimWorld.Map.View
             for (int i = 0; i < resolved.Count; i++) stockpile.filter.SetAllow(resolved[i], true);
 
             return MapCommandResult.Done(
-                "Stockpile at " + anyCellInZone + " now allows " + resolved.Count + " kind(s) of goods.");
+                "That stockpile now takes " + (resolved.Count == 1 ? "1 kind" : resolved.Count + " kinds") + " of goods.");
         }
 
         /// <summary>
@@ -241,7 +241,7 @@ namespace SimWorld.Map.View
                 if (touchedZones[i].CellCount == 0) map.zoneManager.DeregisterZone(touchedZones[i]);
             }
 
-            return MapCommandResult.Done("Unmarked " + removed + " cell(s) from " + touchedZones.Count + " zone(s).");
+            return MapCommandResult.Done("Unmarked " + Cells(removed) + " from " + (touchedZones.Count == 1 ? "1 zone" : touchedZones.Count + " zones") + ".");
         }
 
         /// <summary>
@@ -272,7 +272,7 @@ namespace SimWorld.Map.View
             }
 
             return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + cells.Count + " cell(s) "
+                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
                 + (included ? "to" : "from") + " the town bounds.");
         }
 
@@ -296,8 +296,8 @@ namespace SimWorld.Map.View
             }
 
             return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + cells.Count + " cell(s) "
-                + (included ? "to" : "from") + " the snow-shovelling area.");
+                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
+                + (included ? "to" : "from") + " the snow clearing area.");
         }
 
         /// <summary>
@@ -321,7 +321,21 @@ namespace SimWorld.Map.View
             if (map == null) return MapCommandResult.NoMap(mapReason!);
 
             map.medicalCare = category;
-            return MapCommandResult.Done("Medical care set to " + category + ".");
+            return MapCommandResult.Done("Medical care set to " + MedicalCareWords(category) + ".");
+        }
+
+        /// <summary>A medical care level in the player's words, as the build panel's buttons name it.</summary>
+        internal static string MedicalCareWords(Health.MedicalCareCategory category)
+        {
+            switch (category)
+            {
+                case Health.MedicalCareCategory.NoCare: return "no care";
+                case Health.MedicalCareCategory.NoMeds: return "care without medicine";
+                case Health.MedicalCareCategory.HerbalOrWorse: return "herbal medicine at most";
+                case Health.MedicalCareCategory.NormalOrWorse: return "normal medicine at most";
+                case Health.MedicalCareCategory.Best: return "the best medicine";
+                default: return category.ToString();
+            }
         }
 
         // -----------------------------------------------------------------------------------------------

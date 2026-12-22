@@ -145,17 +145,17 @@ namespace SimWorld.Map.View
             if (!hasInitiative)
             {
                 return MapCommandResult.Refused(
-                    "The settlement never does " + def.label + " work on its own initiative, so there is nothing to switch.");
+                    "The settlement never chooses what to " + def.label + " on its own, so there is nothing to switch.");
             }
 
             if (map.designationManager.SettlementInitiativeOn(def) == on)
             {
-                return MapCommandResult.NoChange("The settlement's own " + def.label + " initiative is already " + (on ? "on" : "off") + ".");
+                return MapCommandResult.NoChange("The settlement already " + (on ? "chooses what to " + def.label + " on its own." : "waits for your marks before it will " + def.label + "."));
             }
             map.designationManager.SetSettlementInitiative(def, on);
             return MapCommandResult.Done(on
-                ? "The settlement will again do " + def.label + " work on its own initiative."
-                : "The settlement will only do " + def.label + " work it is shown.");
+                ? "The settlement will again choose what to " + def.label + " on its own."
+                : "The settlement will " + def.label + " only where you mark.");
         }
 
         private static DesignationDef? ResolvePlayerDesignation(string? defName)

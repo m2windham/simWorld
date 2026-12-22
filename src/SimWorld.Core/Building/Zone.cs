@@ -111,7 +111,7 @@ namespace SimWorld.Building
 
         public bool allowSow = true;
 
-        public Zone_Growing() : base("Growing zone")
+        public Zone_Growing() : base("Field")
         {
         }
 

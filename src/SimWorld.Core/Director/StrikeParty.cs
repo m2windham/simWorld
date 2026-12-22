@@ -483,7 +483,7 @@ namespace SimWorld.Director
                         LetterDefOf.NeutralEvent);
                     break;
                 default:
-                    letters.ReceiveLetter("War party lost: " + campName,
+                    letters.ReceiveLetter("Strike lost: " + campName,
                         "The war party from " + home + " never reached " + campName + ". " + back,
                         LetterDefOf.NegativeEvent);
                     break;
