@@ -331,7 +331,7 @@ namespace SimWorld.Map.View
             {
                 case Health.MedicalCareCategory.NoCare: return "no care";
                 case Health.MedicalCareCategory.NoMeds: return "care without medicine";
-                case Health.MedicalCareCategory.HerbalOrWorse: return "herbal medicine at most";
+                case Health.MedicalCareCategory.HerbalOrWorse: return "herbal salve at most";
                 case Health.MedicalCareCategory.NormalOrWorse: return "normal medicine at most";
                 case Health.MedicalCareCategory.Best: return "the best medicine";
                 default: return category.ToString();
