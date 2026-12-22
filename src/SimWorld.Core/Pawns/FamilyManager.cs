@@ -856,6 +856,44 @@ namespace SimWorld.Pawns
             return "the " + household.surname + " household";
         }
 
+        /// <summary>
+        /// The small children illness takes this year (<see cref="ChildhoodRisk"/>): one roll per living child under
+        /// <see cref="ChildhoodRisk.UnderYears"/>, in thing-id order so a sweep draws the same way every run.
+        /// </summary>
+        public void ProcessChildhoodDeaths(List<Pawn> population) => ProcessChildhoodDeaths(population, ChildhoodRisk.DeathChance);
+
+        /// <summary>
+        /// A day of the illnesses that take small children, rolled once a day (at the day's turn) at the daily share
+        /// of each child's yearly chance (<see cref="ChildhoodRisk.DailyChance"/>), so a town loses its children
+        /// through the year as a real one did, not three on the same morning at the year's turn (cmp11, Dec 21:
+        /// "moment day 60" named three children dead of a fever on one day). Called from the settlement's own tick.
+        /// </summary>
+        public void ChildhoodTick(List<Pawn> population)
+        {
+            if (population == null) throw new ArgumentNullException(nameof(population));
+            int now = Find.TickManager.TicksGame;
+            if (now <= 0 || now % GenDate.TicksPerDay != 0) return;
+            ProcessChildhoodDeaths(population, ChildhoodRisk.DailyChance);
+        }
+
+        private void ProcessChildhoodDeaths(List<Pawn> population, Func<Pawn, float> chanceOf)
+        {
+            if (population == null) throw new ArgumentNullException(nameof(population));
+            Dictionary<int, Pawn>? byId = null;
+            List<Pawn> children = population.Where(p => !p.Dead && p.RaceProps.Humanlike
+                    && p.ageTracker.AgeBiologicalYearsFloat < ChildhoodRisk.UnderYears)
+                .OrderBy(p => p.thingIDNumber).ToList();
+            foreach (Pawn child in children)
+            {
+                float chance = chanceOf(child);
+                if (chance <= 0f || !Rand.Chance(chance)) continue;
+                byId ??= population.ToDictionary(x => x.thingIDNumber);
+                // Named, not run: the hediff only tells the letter and the chronicle what took the child.
+                Hediff fever = HediffMaker.MakeHediff(ChildhoodRiskDefOf.ChildhoodFever, child);
+                HandleDeath(child, DeathCause.Disease, byId, fever);
+            }
+        }
+
         /// <summary><see cref="HandleDeath(Pawn, DeathCause, IReadOnlyDictionary{int, Pawn})"/> naming the illness or
         /// wound that killed, so the letter and the chronicle can say it.</summary>
         public void HandleDeath(Pawn pawn, DeathCause cause, IReadOnlyDictionary<int, Pawn> population, Hediff? culprit)
@@ -863,7 +901,7 @@ namespace SimWorld.Pawns
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             if (population == null) throw new ArgumentNullException(nameof(population));
 
-            pawn.health.Kill(null, null, cause);
+            pawn.health.Kill(null, culprit, cause);
 
             Family? family = GetFamily(pawn.relations.familyId);
             if (family != null) family.livingCount = Math.Max(0, family.livingCount - 1);
