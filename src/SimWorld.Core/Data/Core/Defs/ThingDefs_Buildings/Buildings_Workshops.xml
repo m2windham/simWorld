@@ -17,7 +17,7 @@
 
   <ThingDef>
     <defName>Blueprint_Smithy</defName>
-    <label>smithy (blueprint)</label>
+    <label>smithy (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -36,7 +36,7 @@
 
   <ThingDef>
     <defName>Blueprint_TableTailor</defName>
-    <label>tailoring bench (blueprint)</label>
+    <label>tailoring bench (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -55,7 +55,7 @@
 
   <ThingDef>
     <defName>Blueprint_TableButcher</defName>
-    <label>butcher table (blueprint)</label>
+    <label>butcher table (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

@@ -104,23 +104,16 @@ namespace SimWorld.Director
 
         /// <summary>The most outlaws that come against a civilization of <paramref name="people"/> living people:
         /// <see cref="ShareOfTown"/> of them, between <see cref="MinBand"/> and <see cref="MaxBand"/>.</summary>
-        public static int BandCap(int people) => BandCap(people, 1f);
-
-        /// <summary>The same, for a band grown <paramref name="factor"/> times by being left loose
-        /// (<see cref="OutlawBoldness"/>): the dozen grows, the share of the town does not.</summary>
-        public static int BandCap(int people, float factor) =>
-            Math.Max(MinBand, Math.Min((int)Math.Round(MaxBand * Math.Max(1f, factor)), (int)Math.Round(people * ShareOfTown)));
+        public static int BandCap(int people) =>
+            Math.Max(MinBand, Math.Min(MaxBand, (int)Math.Round(people * ShareOfTown)));
 
         /// <summary>Holds <paramref name="squad"/> to <see cref="BandCap"/> for <paramref name="target"/>, dropping the
         /// tail as <see cref="WarBand.HoldToBand"/> does. Returns how many were dropped.</summary>
-        public static int HoldToBand(List<Pawn> squad, IIncidentTarget? target) => HoldToBand(squad, target, 1f);
-
-        /// <summary>The same, for a band grown <paramref name="factor"/> times (<see cref="BandCap(int, float)"/>).</summary>
-        public static int HoldToBand(List<Pawn> squad, IIncidentTarget? target, float factor)
+        public static int HoldToBand(List<Pawn> squad, IIncidentTarget? target)
         {
             if (squad == null) throw new ArgumentNullException(nameof(squad));
             int people = target?.PlayerPawnsForStoryteller.Count(p => !p.Dead) ?? 0;
-            int cap = BandCap(people, factor);
+            int cap = BandCap(people);
             if (squad.Count <= cap) return 0;
             int dropped = squad.Count - cap;
             squad.RemoveRange(cap, dropped);

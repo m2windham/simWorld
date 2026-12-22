@@ -58,7 +58,7 @@
 
   <ThingDef>
     <defName>Blueprint_PassiveCooler</defName>
-    <label>clay cooler (blueprint)</label>
+    <label>clay cooler (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

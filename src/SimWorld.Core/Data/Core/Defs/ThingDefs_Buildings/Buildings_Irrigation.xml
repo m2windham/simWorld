@@ -41,7 +41,7 @@
 
   <ThingDef>
     <defName>Blueprint_IrrigationChannel</defName>
-    <label>irrigation channel (blueprint)</label>
+    <label>irrigation channel (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

@@ -69,10 +69,6 @@ namespace SimWorld.Director
         /// same reason as <see cref="Forewarning"/>: saved and ticked already, and no new storyteller field.</summary>
         public PackAccounts Packs { get; private set; } = new PackAccounts();
 
-        /// <summary>How bold the outlaws have grown for being left loose (<see cref="OutlawBoldness"/>). Held here for the
-        /// same reason as the rest: the raid director reads and saves it with the raid state.</summary>
-        public OutlawBoldness Outlaws { get; private set; } = new OutlawBoldness();
-
         private List<int> lossTicks = new List<int>();
         private int seenRaidDeaths = -1;
         private int respiteUntilTick = -1;
@@ -203,9 +199,6 @@ namespace SimWorld.Director
             PackAccounts? packs = Packs;
             Scribe_Deep.Look(ref packs, "packs");
             Packs = packs ?? new PackAccounts();
-            OutlawBoldness? outlaws = Outlaws;
-            Scribe_Deep.Look(ref outlaws, "outlaws");
-            Outlaws = outlaws ?? new OutlawBoldness();
         }
     }
 }

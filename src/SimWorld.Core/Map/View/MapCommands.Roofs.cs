@@ -47,7 +47,7 @@ namespace SimWorld.Map.View
             }
 
             return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + cells.Count + " cell(s) "
+                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
                 + (included ? "to" : "from") + " the roofing area.");
         }
 
@@ -88,7 +88,7 @@ namespace SimWorld.Map.View
             }
 
             return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + cells.Count + " cell(s) "
+                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
                 + (included ? "to" : "from") + " the open-to-the-sky area.");
         }
     }

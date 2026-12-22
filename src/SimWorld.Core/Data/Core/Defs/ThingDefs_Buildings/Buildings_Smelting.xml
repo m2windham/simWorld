@@ -107,7 +107,7 @@
 
   <ThingDef>
     <defName>Blueprint_SmeltingFurnace</defName>
-    <label>smelting furnace (blueprint)</label>
+    <label>smelting furnace (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -126,7 +126,7 @@
 
   <ThingDef>
     <defName>Blueprint_Bloomery</defName>
-    <label>bloomery (blueprint)</label>
+    <label>bloomery (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -145,7 +145,7 @@
 
   <ThingDef>
     <defName>Blueprint_ElectricSmelter</defName>
-    <label>electric smelter (blueprint)</label>
+    <label>electric smelter (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

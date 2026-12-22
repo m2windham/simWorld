@@ -157,16 +157,12 @@ namespace SimWorld.Director
 
             int fighters = PunitiveStrike.AbleFighters(town).Count;
             string place = RefugeeTerms.PlaceLabel(town);
-            // Read before this robbery is counted: the band it is measured against is the one that first robbed.
-            OutlawBoldness boldness = Find.Storyteller.raidAftermath.Outlaws;
-            string grown = boldness.GrownSentence(band);
-            boldness.Notify_Robbed(band);
             Find.Storyteller.RecordChronicle(ChroniclePrefix + "a band of " + Num(band) + " robbed the carts coming into "
                 + place + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) : "") + ".");
             string text = "A band of about " + Num(band) + " outlaws would not face " + place + "'s " + Num(fighters)
                 + " fighters, and kept to the roads instead. They robbed the carts and travellers coming in"
                 + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) + TownShare(robbery, town.TotalPopulation) : ", but found little worth taking")
-                + "." + grown + " They will be back while they are loose, and more of them.";
+                + ". They will be back while they are loose.";
             Find.LetterStack.ReceiveLetter("Outlaws on the road", text, LetterDefOf.NegativeEvent);
 
             OfferPosse(town, band);
