@@ -17,7 +17,7 @@ namespace SimWorld.Map.View
     /// <para/>It lists; it does not select. Each choice is made through <see cref="MapCommands"/>, and every
     /// list comes back empty rather than throwing when no content is loaded.
     /// </summary>
-    public static class LeverCatalogue
+    public static partial class LeverCatalogue
     {
         /// <summary>
         /// Every ThingDef that carries a bill-giver comp, with its <c>ThingDef.AllRecipes</c> — the recipes
