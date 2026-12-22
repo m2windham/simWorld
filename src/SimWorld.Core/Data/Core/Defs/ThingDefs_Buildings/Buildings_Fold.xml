@@ -41,7 +41,7 @@
 
   <ThingDef>
     <defName>Blueprint_Fence</defName>
-    <label>fence (blueprint)</label>
+    <label>fence (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

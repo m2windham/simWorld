@@ -92,7 +92,7 @@
 
   <ThingDef>
     <defName>Blueprint_SculptureGold</defName>
-    <label>gold sculpture (blueprint)</label>
+    <label>gold sculpture (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -111,7 +111,7 @@
 
   <ThingDef>
     <defName>Blueprint_SculptureJade</defName>
-    <label>jade sculpture (blueprint)</label>
+    <label>jade sculpture (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

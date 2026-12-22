@@ -48,7 +48,7 @@
 
   <ThingDef>
     <defName>Blueprint_DiningTable</defName>
-    <label>table (blueprint)</label>
+    <label>table (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -91,7 +91,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Agrarian</defName>
-    <label>woven hangings (blueprint)</label>
+    <label>woven hangings (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -100,7 +100,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Agrarian</defName>
-    <label>woven hangings (being made)</label>
+    <label>woven hangings (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>
@@ -134,7 +134,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Bronze</defName>
-    <label>dyed hangings and chests (blueprint)</label>
+    <label>dyed hangings and chests (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -143,7 +143,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Bronze</defName>
-    <label>dyed hangings and chests (being made)</label>
+    <label>dyed hangings and chests (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>
@@ -177,7 +177,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Classical</defName>
-    <label>painted plaster (blueprint)</label>
+    <label>painted plaster (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -186,7 +186,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Classical</defName>
-    <label>painted plaster (being made)</label>
+    <label>painted plaster (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>
@@ -220,7 +220,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Medieval</defName>
-    <label>carved furniture (blueprint)</label>
+    <label>carved furniture (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -229,7 +229,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Medieval</defName>
-    <label>carved furniture (being made)</label>
+    <label>carved furniture (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>
@@ -263,7 +263,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Industrial</defName>
-    <label>parlour suite (blueprint)</label>
+    <label>parlour suite (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -272,7 +272,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Industrial</defName>
-    <label>parlour suite (being made)</label>
+    <label>parlour suite (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>
@@ -306,7 +306,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Information</defName>
-    <label>fitted furnishings (blueprint)</label>
+    <label>fitted furnishings (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -315,7 +315,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Information</defName>
-    <label>fitted furnishings (being made)</label>
+    <label>fitted furnishings (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>
@@ -349,7 +349,7 @@
 
   <ThingDef>
     <defName>Blueprint_Furnishing_Exotic</defName>
-    <label>adaptive furnishings (blueprint)</label>
+    <label>adaptive furnishings (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -358,7 +358,7 @@
 
   <ThingDef>
     <defName>Frame_Furnishing_Exotic</defName>
-    <label>adaptive furnishings (being made)</label>
+    <label>adaptive furnishings (under construction)</label>
     <category>Frame</category>
     <thingClass>SimWorld.Building.Frame</thingClass>
     <passability>PassThroughOnly</passability>

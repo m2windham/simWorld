@@ -68,7 +68,7 @@ namespace SimWorld.Map.View
         internal static MapCommandResult Done(string reason) => new MapCommandResult(MapCommandOutcome.Done, reason);
 
         internal static MapCommandResult UnknownDef(string? defName) =>
-            new MapCommandResult(MapCommandOutcome.UnknownDef, "No def named '" + defName + "'.");
+            new MapCommandResult(MapCommandOutcome.UnknownDef, "Nothing called '" + defName + "' is known here.");
 
         internal static MapCommandResult NoMap(string reason) => new MapCommandResult(MapCommandOutcome.NoMap, reason);
 
@@ -194,24 +194,60 @@ namespace SimWorld.Map.View
         /// </summary>
         public static MapCommandResult PlaceBlueprint(string defName, IntVec3 cell, Rot4 rot = default, string? stuffDefName = null)
         {
-            SimWorld.Map.Map? map = ResolveMap(out string? mapReason);
+            MapCommandResult? refused = CheckPlacementOn(defName, cell, rot, stuffDefName, out SimWorld.Map.Map? map,
+                out ThingDef? entityDef, out ThingDef? stuff, out ThingDef? blueprintDef);
+            if (refused != null) return refused;
+
+            var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef!);
+            blueprint.stuffToUse = stuff;
+            // A stuff the player named is theirs: the settlement's own material passes leave it alone.
+            blueprint.stuffChosenByPlayer = stuff != null;
+            GenSpawn.Spawn(blueprint, cell, map!, rot);
+            return MapCommandResult.Done(entityDef!.LabelCap + " planned. A builder raises it once its materials are here.");
+        }
+
+        /// <summary>
+        /// Would <see cref="PlaceBlueprint"/> accept this? Asked without placing anything: the read a host tints a
+        /// placement ghost from, green or red, before the click, as every building game players know does. One
+        /// rule, not a copy of it: <see cref="PlaceBlueprint"/> runs these same checks and only then spawns, so the
+        /// ghost can never be green where the click would be refused, or red where it would be accepted.
+        ///
+        /// <para/><see cref="MapCommandOutcome.Done"/> (<see cref="MapCommandResult.Changed"/> true) means "it can go
+        /// here"; nothing on the map changes either way. Any other outcome is exactly the refusal the click would
+        /// get, in the same words.
+        /// </summary>
+        public static MapCommandResult CheckPlacement(string defName, IntVec3 cell, Rot4 rot = default, string? stuffDefName = null)
+        {
+            MapCommandResult? refused = CheckPlacementOn(defName, cell, rot, stuffDefName, out _, out ThingDef? entityDef, out _, out _);
+            if (refused != null) return refused;
+            return MapCommandResult.Done(entityDef!.LabelCap + " can go here.");
+        }
+
+        /// <summary>Every check <see cref="PlaceBlueprint"/> makes, in its order, without spawning: null when the
+        /// placement would be accepted, otherwise the refusal.</summary>
+        private static MapCommandResult? CheckPlacementOn(string defName, IntVec3 cell, Rot4 rot, string? stuffDefName,
+            out SimWorld.Map.Map? map, out ThingDef? entityDef, out ThingDef? stuff, out ThingDef? blueprintDef)
+        {
+            entityDef = null;
+            stuff = null;
+            blueprintDef = null;
+            map = ResolveMap(out string? mapReason);
             if (map == null) return MapCommandResult.NoMap(mapReason!);
 
-            ThingDef? entityDef = ResolveThingDef(defName);
+            entityDef = ResolveThingDef(defName);
             if (entityDef == null) return MapCommandResult.UnknownDef(defName);
 
             // Not yet learned: nothing downstream asks again, so a blueprint placed here would be built.
             string? locked = BuildGate.WhyNotBuildable(entityDef);
             if (locked != null) return MapCommandResult.Refused(locked);
 
-            ThingDef? stuff = null;
             if (stuffDefName != null)
             {
                 stuff = ResolveThingDef(stuffDefName);
                 if (stuff == null) return MapCommandResult.UnknownDef(stuffDefName);
                 if (!entityDef.MadeFromStuff)
                 {
-                    return MapCommandResult.Refused(entityDef.LabelCap + " is not made from stuff, so it cannot be built of " + stuff.label + ".");
+                    return MapCommandResult.Refused(entityDef.LabelCap + " is not made from a material, so it cannot be built of " + stuff.label + ".");
                 }
                 if (!Crafting.GenStuff.CanMake(stuff, entityDef))
                 {
@@ -225,24 +261,29 @@ namespace SimWorld.Map.View
 
             if (!GenConstruct.CanPlaceBlueprintAt(entityDef, cell, map, out string? failReason, rot))
             {
-                return MapCommandResult.Occupied(failReason ?? "That cell cannot take " + entityDef.LabelCap + ".");
+                return MapCommandResult.Occupied(failReason != null ? AsSentence(failReason) : "That cell cannot take " + entityDef.LabelCap + ".");
             }
 
-            ThingDef? blueprintDef = GenConstruct.BlueprintDefFor(entityDef);
+            blueprintDef = GenConstruct.BlueprintDefFor(entityDef);
             if (blueprintDef == null)
             {
                 // Content has no Blueprint_X authored for this entity at all — nothing this call can spawn.
                 // Physically impossible in the same sense an unsowable "crop" is: there is no path from here
                 // to the thing the player asked for, ever, not merely a bad one.
-                return MapCommandResult.Refused("No Blueprint is authored for " + entityDef.LabelCap + ".");
+                return MapCommandResult.Refused("There is no way to build " + entityDef.LabelCap + ".");
             }
+            return null;
+        }
 
-            var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
-            blueprint.stuffToUse = stuff;
-            // A stuff the player named is theirs: the settlement's own material passes leave it alone.
-            blueprint.stuffChosenByPlayer = stuff != null;
-            GenSpawn.Spawn(blueprint, cell, map, rot);
-            return MapCommandResult.Done("Blueprint for " + entityDef.LabelCap + " placed.");
+        /// <summary>A reason written as a fragment ("out of bounds") made a sentence: capital first, full stop
+        /// last, like every other answer on this seam.</summary>
+        internal static string AsSentence(string reason)
+        {
+            string t = reason.Trim();
+            if (t.Length == 0) return t;
+            t = char.ToUpperInvariant(t[0]) + t.Substring(1);
+            char last = t[t.Length - 1];
+            return last == '.' || last == '!' || last == '?' ? t : t + ".";
         }
 
         /// <summary>
@@ -312,7 +353,7 @@ namespace SimWorld.Map.View
             if (crop == null) return MapCommandResult.UnknownDef(cropDefName);
             if (crop.plant == null)
             {
-                return MapCommandResult.Refused(crop.LabelCap + " cannot be grown — it has no plant properties.");
+                return MapCommandResult.Refused(crop.LabelCap + " is not a crop, so it cannot be sown.");
             }
 
             var zone = new Zone_Growing { plantDefToGrow = crop, allowSow = true };
@@ -320,7 +361,7 @@ namespace SimWorld.Map.View
             for (int i = 0; i < cells.Count; i++) map.zoneManager.AddCell(zone, cells[i]);
 
             return MapCommandResult.Done(
-                "Growing zone for " + crop.LabelCap + " marked over " + cells.Count + " cell(s).");
+                "Field of " + crop.label + " marked over " + Cells(cells.Count) + ".");
         }
 
         /// <summary>
@@ -371,8 +412,8 @@ namespace SimWorld.Map.View
             map.zoneManager.RegisterZone(zone);
             for (int i = 0; i < usable.Count; i++) map.zoneManager.AddCell(zone, usable[i]);
 
-            string skipped = leftOut == null ? "" : " " + (cells.Count - usable.Count) + " cell(s) of " + leftOut.label + " were left out.";
-            return MapCommandResult.Done("Stockpile marked over " + usable.Count + " cell(s)." + skipped);
+            string skipped = leftOut == null ? "" : " " + Cells(cells.Count - usable.Count) + " of " + leftOut.label + (cells.Count - usable.Count == 1 ? " was" : " were") + " left out.";
+            return MapCommandResult.Done("Stockpile marked over " + Cells(usable.Count) + "." + skipped);
         }
 
         // -----------------------------------------------------------------------------------------------
@@ -428,7 +469,7 @@ namespace SimWorld.Map.View
             {
                 if (map.zoneManager.ZoneAt(cells[i]) != null)
                 {
-                    return MapCommandResult.Occupied(cells[i] + " already belongs to another zone.");
+                    return MapCommandResult.Occupied("Part of that ground already belongs to another zone.");
                 }
             }
             return null;
