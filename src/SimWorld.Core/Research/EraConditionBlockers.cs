@@ -101,7 +101,7 @@ namespace SimWorld.Research
                 Map.Map map = context.Settlements[s].InteriorMap!;
                 for (int t = 0; t < condition.things.Count; t++) planned += SettlementWorksInitiative.CountBuiltOrPlanned(map, condition.things[t]);
             }
-            if (planned > built) return new EraConditionBlocker(name + " is going up", null, "building:planned");
+            if (planned > built) return new EraConditionBlocker(GoingUp(name, context, condition.things), null, "building:planned");
 
             string lever = name + " can be placed from the town's build menu";
             if (thing.defName == SettlementWorkshops.SmithyDefName)
@@ -487,6 +487,51 @@ namespace SimWorld.Research
             return routes;
         }
 
+        /// <summary>
+        /// "a steam generator is going up", and when its site stands still, what holds it: "a steam generator is
+        /// going up: waiting for 40 steel, and the settlement has only 12". Round 6 (builder 99, trader 99,
+        /// rusher 101) read "a steam generator is going up" for 170 to 400 days with no word of why, while the
+        /// real reason was steel or fuel the town could not get. A works clerk would say what the job waits on,
+        /// not that it is under way. The site is asked the same questions a builder asks
+        /// (<see cref="ConstructionHold"/>), a frame before a blueprint; a site somebody is working on, or one
+        /// held only by a passer-by, adds nothing. The stall letter is keyed on the cause, not the words, so the
+        /// changing figures do not re-send it.
+        /// </summary>
+        private static string GoingUp(string name, EraConditionContext context, IList<ThingDef> things)
+        {
+            string? hold = SiteHold(context, things);
+            return hold == null ? name + " is going up" : name + " is going up: " + hold;
+        }
+
+        /// <summary>What holds the first site of one of <paramref name="things"/> on the town's maps, as a clause in
+        /// lower case with no full stop, or null when nothing (or only someone standing in the way) holds it.</summary>
+        internal static string? SiteHold(EraConditionContext context, IList<ThingDef> things)
+        {
+            for (int s = 0; s < context.Settlements.Count; s++)
+            {
+                Map.Map? map = context.Settlements[s].InteriorMap;
+                if (map == null) continue;
+                Thing? site = FirstSite(map.listerThings.ThingsInGroup(Map.ThingRequestGroup.BuildingFrame), things)
+                    ?? FirstSite(map.listerThings.ThingsInGroup(Map.ThingRequestGroup.Blueprint), things);
+                if (site == null) continue;
+                ConstructionHold hold = ConstructionHold.For(site);
+                if (!hold.IsHeld || hold.Kind == ConstructionHoldKind.NotASite || hold.Kind == ConstructionHoldKind.SomeoneInTheWay) return null;
+                string text = hold.Text.TrimEnd('.');
+                return text.Length == 0 ? null : char.ToLowerInvariant(text[0]) + text.Substring(1);
+            }
+            return null;
+        }
+
+        private static Thing? FirstSite(IReadOnlyList<Thing> sites, IList<ThingDef> things)
+        {
+            for (int i = 0; i < sites.Count; i++)
+            {
+                ThingDef? building = sites[i] is Frame f ? f.EntityToBuild : sites[i] is Blueprint b ? b.EntityToBuild : null;
+                if (building != null && things.Contains(building)) return sites[i];
+            }
+            return null;
+        }
+
         private static EraConditionBlocker ForPower(EraConditionContext context)
         {
             List<ThingDef> plants = PowerPlants();
@@ -519,7 +564,7 @@ namespace SimWorld.Research
             if (!built)
             {
                 return planned
-                    ? new EraConditionBlocker("a " + plantName + " is going up", null, "power:planned")
+                    ? new EraConditionBlocker(GoingUp("a " + plantName, context, plants), null, "power:planned")
                     : new EraConditionBlocker("no " + plantName + " stands", "a " + plantName + " can be placed from the town's build menu", "power:none");
             }
             if (!fuelled) return new EraConditionBlocker("the " + plantName + " has no fuel", null, "power:fuel");
