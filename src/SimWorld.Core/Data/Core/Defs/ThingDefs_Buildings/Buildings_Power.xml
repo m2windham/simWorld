@@ -152,7 +152,7 @@
 
   <ThingDef>
     <defName>Blueprint_Heater</defName>
-    <label>heater (blueprint)</label>
+    <label>heater (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

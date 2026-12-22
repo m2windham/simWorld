@@ -68,7 +68,7 @@
 
   <ThingDef>
     <defName>Blueprint_IronStove</defName>
-    <label>iron stove (blueprint)</label>
+    <label>iron stove (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

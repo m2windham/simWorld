@@ -48,7 +48,7 @@
 
   <ThingDef>
     <defName>Blueprint_Granary</defName>
-    <label>granary (blueprint)</label>
+    <label>granary (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -92,7 +92,7 @@
 
   <ThingDef>
     <defName>Blueprint_Storehouse</defName>
-    <label>storehouse (blueprint)</label>
+    <label>storehouse (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -136,7 +136,7 @@
 
   <ThingDef>
     <defName>Blueprint_Horreum</defName>
-    <label>horreum (blueprint)</label>
+    <label>horreum (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -180,7 +180,7 @@
 
   <ThingDef>
     <defName>Blueprint_TitheBarn</defName>
-    <label>tithe barn (blueprint)</label>
+    <label>tithe barn (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -224,7 +224,7 @@
 
   <ThingDef>
     <defName>Blueprint_Warehouse</defName>
-    <label>warehouse (blueprint)</label>
+    <label>warehouse (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -268,7 +268,7 @@
 
   <ThingDef>
     <defName>Blueprint_DistributionCentre</defName>
-    <label>distribution centre (blueprint)</label>
+    <label>distribution centre (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -312,7 +312,7 @@
 
   <ThingDef>
     <defName>Blueprint_AutomatedDepot</defName>
-    <label>automated depot (blueprint)</label>
+    <label>automated depot (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

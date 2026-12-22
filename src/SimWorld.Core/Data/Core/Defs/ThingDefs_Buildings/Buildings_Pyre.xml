@@ -55,7 +55,7 @@
 
   <ThingDef>
     <defName>Blueprint_FuneralPyre</defName>
-    <label>funeral pyre (blueprint)</label>
+    <label>funeral pyre (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

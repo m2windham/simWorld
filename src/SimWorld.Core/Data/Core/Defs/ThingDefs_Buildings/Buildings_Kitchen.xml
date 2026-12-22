@@ -24,7 +24,7 @@
 
   <ThingDef>
     <defName>Blueprint_FueledStove</defName>
-    <label>fueled stove (blueprint)</label>
+    <label>fueled stove (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

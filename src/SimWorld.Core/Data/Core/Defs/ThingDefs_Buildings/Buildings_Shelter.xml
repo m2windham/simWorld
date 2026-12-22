@@ -41,7 +41,7 @@
 
   <ThingDef>
     <defName>Blueprint_WallEarth</defName>
-    <label>earth bank (blueprint)</label>
+    <label>earth bank (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -102,7 +102,7 @@
 
   <ThingDef>
     <defName>Blueprint_Campfire</defName>
-    <label>hearth (blueprint)</label>
+    <label>hearth (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -161,7 +161,7 @@
 
   <ThingDef>
     <defName>Blueprint_Cooler</defName>
-    <label>cooler (blueprint)</label>
+    <label>cooler (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

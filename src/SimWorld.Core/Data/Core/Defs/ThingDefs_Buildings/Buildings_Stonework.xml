@@ -94,7 +94,7 @@
 
   <ThingDef>
     <defName>Blueprint_WallSandstone</defName>
-    <label>sandstone wall (blueprint)</label>
+    <label>sandstone wall (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -114,7 +114,7 @@
 
   <ThingDef>
     <defName>Blueprint_WallLimestone</defName>
-    <label>limestone wall (blueprint)</label>
+    <label>limestone wall (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -134,7 +134,7 @@
 
   <ThingDef>
     <defName>Blueprint_WallGranite</defName>
-    <label>granite wall (blueprint)</label>
+    <label>granite wall (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -162,7 +162,7 @@
 
   <ThingDef>
     <defName>Blueprint_TableStonecutter</defName>
-    <label>masons' bench (blueprint)</label>
+    <label>masons' bench (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

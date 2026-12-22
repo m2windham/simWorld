@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    An accident at the works (round 6 blind review; engagement blueprint Boredom C4, "each era brings its own
+    incidents"). The mill towns paid for the machines in hands: burst boilers, snapped belts, falling loads, most of
+    them late in a long shift. The Ten Hours Act of 1847 shortened the day and with it the toll; the safety rules of
+    the twentieth century all but ended it, so the Information age does not see it (as cholera ends with sanitation).
+    See Director/IncidentWorker_WorksAccident.
+
+    baseChance and minRefireDays are this port's own, set under cholera's: in a mill town an accident was a monthly
+    thing, but here each one is a letter, and an age that lasts a hundred days should see a few, not a column of them.
+  -->
+
+  <IncidentDef>
+    <defName>WorksAccident</defName>
+    <label>accident at the works</label>
+    <description>Something gives way at the works and hurts the people at the machines.</description>
+    <category>Misc</category>
+    <targetTags><li>Map_PlayerHome</li></targetTags>
+    <workerClass>SimWorld.Director.IncidentWorker_WorksAccident</workerClass>
+    <baseChance>0.5</baseChance>
+    <minRefireDays>30</minRefireDays>
+    <minEra>Industrial</minEra>
+    <maxEra>Industrial</maxEra>
+  </IncidentDef>
+
+</Defs>

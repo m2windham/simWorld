@@ -13,7 +13,7 @@
 
   <ThingDef>
     <defName>Blueprint_Wall</defName>
-    <label>wall (blueprint)</label>
+    <label>wall (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -33,7 +33,7 @@
 
   <ThingDef>
     <defName>Blueprint_Door</defName>
-    <label>door (blueprint)</label>
+    <label>door (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -52,7 +52,7 @@
 
   <ThingDef>
     <defName>Blueprint_PowerConduit</defName>
-    <label>power conduit (blueprint)</label>
+    <label>power conduit (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -72,7 +72,7 @@
 
   <ThingDef>
     <defName>Blueprint_WoodFiredGenerator</defName>
-    <label>steam generator (blueprint)</label>
+    <label>steam generator (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -92,7 +92,7 @@
 
   <ThingDef>
     <defName>Blueprint_Battery</defName>
-    <label>battery (blueprint)</label>
+    <label>battery (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -111,7 +111,7 @@
 
   <ThingDef>
     <defName>Blueprint_Bed</defName>
-    <label>bed (blueprint)</label>
+    <label>bed (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -130,7 +130,7 @@
 
   <ThingDef>
     <defName>Blueprint_StorageHut</defName>
-    <label>storage hut (blueprint)</label>
+    <label>storage hut (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -149,7 +149,7 @@
 
   <ThingDef>
     <defName>Blueprint_Heater</defName>
-    <label>heater (blueprint)</label>
+    <label>heater (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

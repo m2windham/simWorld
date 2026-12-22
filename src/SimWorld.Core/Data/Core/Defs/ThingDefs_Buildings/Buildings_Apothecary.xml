@@ -44,7 +44,7 @@
 
   <ThingDef>
     <defName>Blueprint_Apothecary</defName>
-    <label>apothecary's bench (blueprint)</label>
+    <label>apothecary's bench (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

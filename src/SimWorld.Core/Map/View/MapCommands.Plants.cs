@@ -74,7 +74,7 @@ namespace SimWorld.Map.View
 
             bool nobodyCanSow = !AnyoneCanSow(map, crop);
             return MapCommandResult.Done(
-                "That field now grows " + crop.LabelCap + " (" + zone.CellCount + " cell(s))."
+                "That field now grows " + crop.LabelCap + " (" + Cells(zone.CellCount) + ")."
                 + (adopted ? " It is yours now; the settlement will lay out its own if it still needs one." : "")
                 + (nobodyCanSow
                     ? " Nobody here can sow " + crop.LabelCap
