@@ -409,6 +409,7 @@ namespace SimWorld.World
             base.Tick(world);
             int before = citizens.Count;
             Find.FamilyManager.DeliverDueBirths(citizens); // lane L4: births on their own day of the year (backlog 88)
+            Find.FamilyManager.ChildhoodTick(citizens); // small children's illnesses, spread through the year (ChildhoodRisk)
             ledger.NoteArrival(Arrival.Born, citizens.Count - before);
             GrowthTick();
             if (Find.TickManager.TicksGame % SettlementTuning.CitizenMapSyncIntervalTicks == 0)
