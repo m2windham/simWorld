@@ -68,7 +68,7 @@ namespace SimWorld.God
             int stood = EdictWear.DaysInForce(edict);
             if (!Find.God.Lapse(edict, ChroniclePrefix + edict.LabelCap + ", the people of " + town + " no longer heed it.")) return null;
 
-            Find.LetterStack?.ReceiveLetter("The people no longer heed the order to " + edict.label, Text(edict, town, count, stood),
+            Find.LetterStack?.ReceiveLetter("The people no longer heed " + EdictReview.OrderPhrase(edict), Text(edict, town, count, stood),
                 LetterDefOf.NegativeEvent);
             return edict;
         }
@@ -102,8 +102,8 @@ namespace SimWorld.God
         /// lapsed. It can be given again, and starts fresh."</summary>
         public static string Text(EdictDef edict, string town, int grievances, int stood)
         {
-            string text = Words(grievances) + " times in recent months a third or more of " + town + " has been at breaking point, and what weighs on them most now is the order to "
-                + edict.label + (stood >= 0 ? ", which has stood " + stood.ToString(CultureInfo.InvariantCulture) + " days" : "")
+            string text = Words(grievances) + " times in recent months a third or more of " + town + " has been at breaking point, and what weighs on them most now is "
+                + EdictReview.OrderPhrase(edict) + (stood >= 0 ? ", which has stood " + stood.ToString(CultureInfo.InvariantCulture) + " days" : "")
                 + ". They no longer heed it: it has lapsed.";
             int wait = edict.cooldownDays > 0f ? (int)Math.Ceiling(edict.cooldownDays) : 0;
             text += wait > 0

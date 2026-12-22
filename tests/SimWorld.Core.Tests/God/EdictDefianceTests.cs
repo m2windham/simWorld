@@ -19,8 +19,8 @@ using CoreWorld = SimWorld.World.World;
 namespace SimWorld.Tests.God
 {
     /// <summary>
-    /// A standing order the town names as its heaviest grievance three times in a season stops being obeyed and lapses
-    /// (<see cref="EdictDefiance"/>, backlog 91): the 1917 mutinies, the Roman secession, the poll tax risings.
+    /// When a town is at breaking point three times in a season, the standing order weighing most on it at the third
+    /// stops being obeyed and lapses (<see cref="EdictDefiance"/>, backlog 91): the 1917 mutinies, the Roman secession, the poll tax risings.
     /// </summary>
     [Collection("GlobalDefs")]
     public class EdictDefianceTests : ContentTestBase
@@ -82,8 +82,8 @@ namespace SimWorld.Tests.God
             Breaking(people);
             Assert.Equal(3, Grievances());
             Assert.False(Find.God.IsIssued(Arms), "the order still stands after three grievances in a season");
-            Letter lapse = Assert.Single(Find.LetterStack.LettersListForReading, l => l.label == "The people no longer heed the order to " + Arms.label);
-            Assert.StartsWith("Three times in recent months a third or more of Bramblemarsh has been at breaking point, and what weighs on them most now is the order to " + Arms.label, lapse.text, StringComparison.Ordinal);
+            Letter lapse = Assert.Single(Find.LetterStack.LettersListForReading, l => l.label == "The people no longer heed the order to take up arms");
+            Assert.StartsWith("Three times in recent months a third or more of Bramblemarsh has been at breaking point, and what weighs on them most now is the order to take up arms", lapse.text, StringComparison.Ordinal);
             Assert.Contains("it has lapsed", lapse.text, StringComparison.Ordinal);
             Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith(EdictDefiance.ChroniclePrefix, StringComparison.Ordinal));
 
@@ -123,6 +123,12 @@ namespace SimWorld.Tests.God
             string text = EdictDefiance.Text(Arms, "Bramblemarsh", 3, 466);
             Assert.Contains("which has stood 466 days", text, StringComparison.Ordinal);
             Assert.Contains(Arms.cooldownDays > 0f ? "It can be given again in " : "It can be given again, and starts fresh.", text, StringComparison.Ordinal);
+
+            // An order named as a thing reads as one: "the great works mandate", never "the order to great works mandate".
+            EdictDef works = DefDatabase<EdictDef>.GetNamed("GreatWorksMandate");
+            string worksText = EdictDefiance.Text(works, "Windcombe", 3, 120);
+            Assert.Contains("what weighs on them most now is the great works mandate, which has stood 120 days", worksText, StringComparison.Ordinal);
+            Assert.DoesNotContain("order to great", worksText, StringComparison.Ordinal);
         }
     }
 }
