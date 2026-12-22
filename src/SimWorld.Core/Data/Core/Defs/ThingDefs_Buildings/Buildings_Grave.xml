@@ -68,7 +68,7 @@
 
   <ThingDef>
     <defName>Blueprint_Grave</defName>
-    <label>grave (blueprint)</label>
+    <label>grave (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

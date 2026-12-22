@@ -40,7 +40,7 @@
 
   <ThingDef>
     <defName>Blueprint_WindTurbine</defName>
-    <label>wind turbine (blueprint)</label>
+    <label>wind turbine (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

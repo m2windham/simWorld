@@ -40,7 +40,7 @@
 
   <ThingDef>
     <defName>Blueprint_Well</defName>
-    <label>well (blueprint)</label>
+    <label>well (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
@@ -81,7 +81,7 @@
 
   <ThingDef>
     <defName>Blueprint_WaterPump</defName>
-    <label>town pump (blueprint)</label>
+    <label>town pump (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

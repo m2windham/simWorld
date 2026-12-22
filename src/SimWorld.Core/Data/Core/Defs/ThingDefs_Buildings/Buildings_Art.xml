@@ -44,7 +44,7 @@
 
   <ThingDef>
     <defName>Blueprint_Sculpture</defName>
-    <label>sculpture (blueprint)</label>
+    <label>sculpture (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>

@@ -53,7 +53,7 @@
 
   <ThingDef>
     <defName>Blueprint_ResearchBench</defName>
-    <label>research bench (blueprint)</label>
+    <label>research bench (planned)</label>
     <category>Blueprint</category>
     <thingClass>SimWorld.Building.Blueprint</thingClass>
     <passability>Standable</passability>
