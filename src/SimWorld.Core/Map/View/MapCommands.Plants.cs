@@ -72,16 +72,31 @@ namespace SimWorld.Map.View
                 zone.allowSow = true;
             }
 
-            bool nobodyCanSow = !AnyoneCanSow(map, crop);
+            string? nobodyCanSow = WhyNobodyCanSow(map, crop);
             return MapCommandResult.Done(
                 "That field now grows " + crop.LabelCap + " (" + Cells(zone.CellCount) + ")."
                 + (adopted ? " It is yours now; the settlement will lay out its own if it still needs one." : "")
-                + (nobodyCanSow
-                    ? " Nobody here can sow " + crop.LabelCap
-                      + (crop.plant.sowMinSkill > 0 ? " yet: it needs Plants " + crop.plant.sowMinSkill + "." : " yet.")
-                      + " The field will stay unsown until somebody can."
+                + (nobodyCanSow != null
+                    ? " " + nobodyCanSow + " The field will stay unsown until somebody can."
                     : ""));
         }
+
+        /// <summary>
+        /// The warning <see cref="SetZonePlant"/> gives when nobody on <paramref name="map"/> could sow
+        /// <paramref name="crop"/> ("Nobody here can sow Comfrey yet: it needs Plants 8."), or null when somebody
+        /// can. One sentence in one place, so the field's crop picker
+        /// (<see cref="LeverCatalogue.SowableCrops"/>) and the command can never word it differently.
+        /// </summary>
+        internal static string? WhyNobodyCanSow(SimWorld.Map.Map map, ThingDef crop)
+        {
+            if (crop.plant == null || AnyoneCanSow(map, crop)) return null;
+            return "Nobody here can sow " + crop.LabelCap
+                + (crop.plant.sowMinSkill > 0 ? " yet: it needs Plants " + crop.plant.sowMinSkill + "." : " yet.");
+        }
+
+        /// <summary>The open settlement's map, or null with no game, no settlement open or no interior — the
+        /// same resolution every command here makes.</summary>
+        internal static SimWorld.Map.Map? OpenMap() => ResolveMap(out _);
 
         /// <summary>Whether <paramref name="label"/> names a field the settlement keeps for itself.</summary>
         private static bool IsSettlementField(string? label)
