@@ -24,7 +24,6 @@ namespace SimWorld.Alerts
         public override AlertReport GetReport(AlertContext context) => ColonistsWhere(context, NeedsRescue);
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "These citizens are downed and lying where they fell. Someone must carry them to a bed, or they " +
-            "may bleed, freeze or starve where they lie:" + CulpritList(report);
+            "Downed. Carry them to a bed:" + CulpritList(report);
     }
 }

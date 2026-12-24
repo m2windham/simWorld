@@ -24,7 +24,7 @@ namespace SimWorld.Map.View
     /// <para/><b>Multi-cell, RimWorld's way.</b> A list of cells is a drag rectangle: for a cell designation
     /// (Mine) each cell is marked; for a thing designation every thing on each cell that can take the mark is
     /// marked (<c>Designator.DesignateMultiCell</c>). The cells that took nothing are reported by reason, so a
-    /// host can say "designated 6; 3 had nothing that can be mined".
+    /// host can say "6 marked to mine. Skipped: nothing to mine (3)."
     /// </summary>
     public static partial class MapCommands
     {
@@ -41,7 +41,7 @@ namespace SimWorld.Map.View
             if (map == null) return MapCommandResult.NoMap(mapReason!);
             DesignationDef? def = ResolvePlayerDesignation(designationDefName);
             if (def == null) return MapCommandResult.UnknownDef(designationDefName);
-            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("No cells given.");
+            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("Nothing selected.");
 
             int placed = 0;
             var rejected = new List<KeyValuePair<string, int>>();
@@ -51,7 +51,7 @@ namespace SimWorld.Map.View
                 placed += n;
                 if (n == 0) Tally(rejected, refusal!);
             }
-            return Summarise(def, placed, cells.Count, rejected);
+            return Summarise(def, placed, rejected);
         }
 
         /// <summary>
@@ -67,16 +67,16 @@ namespace SimWorld.Map.View
             if (def == null) return MapCommandResult.UnknownDef(designationDefName);
             if (def.targetType != TargetType.Thing)
             {
-                return MapCommandResult.Refused(def.LabelCap + " marks ground, not things — mark the ground instead.");
+                return MapCommandResult.Refused(def.LabelCap + " works on ground, not things.");
             }
             Thing? t = FindThingById(map, thingId);
-            if (t == null) return MapCommandResult.Refused("Nothing with id " + thingId + " is on the open settlement's map.");
+            if (t == null) return MapCommandResult.Refused("Not found.");
 
+            // Asked before the rule, not read back from its wording: a repeat changes nothing, which is no refusal.
+            if (DesignatorUtility.MarkedByPlayer(def, t, map)) return MapCommandResult.NoChange(t.Label + " is already marked.");
             string? refusal = DesignatorUtility.TryDesignateThing(def, t, map);
-            if (refusal == null) return MapCommandResult.Done(t.Label + " marked: " + def.label + ".");
-            return refusal.EndsWith("already marked", System.StringComparison.Ordinal)
-                ? MapCommandResult.NoChange(refusal + ".")
-                : MapCommandResult.Refused(refusal + ".");
+            if (refusal == null) return MapCommandResult.Done(t.Label + " marked to " + def.label + ".");
+            return MapCommandResult.Refused(AsSentence(refusal));
         }
 
         /// <summary>
@@ -96,13 +96,13 @@ namespace SimWorld.Map.View
                 def = ResolvePlayerDesignation(designationDefName);
                 if (def == null) return MapCommandResult.UnknownDef(designationDefName);
             }
-            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("No cells given.");
+            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("Nothing selected.");
 
             int removed = 0;
             for (int i = 0; i < cells.Count; i++) removed += DesignatorUtility.RemoveDesignationsIn(def, cells[i], map);
             return removed == 0
-                ? MapCommandResult.NoChange("Nothing is marked there.")
-                : MapCommandResult.Done("Removed " + removed + (removed == 1 ? " mark." : " marks."));
+                ? MapCommandResult.NoChange("Nothing marked here.")
+                : MapCommandResult.Done(removed + (removed == 1 ? " mark removed." : " marks removed."));
         }
 
         /// <summary>Removes the marks (of one kind, or every kind when null) on the thing with
@@ -118,11 +118,11 @@ namespace SimWorld.Map.View
                 if (def == null) return MapCommandResult.UnknownDef(designationDefName);
             }
             Thing? t = FindThingById(map, thingId);
-            if (t == null) return MapCommandResult.Refused("Nothing with id " + thingId + " is on the open settlement's map.");
+            if (t == null) return MapCommandResult.Refused("Not found.");
             int removed = DesignatorUtility.RemoveDesignationsOn(def, t, map);
             return removed == 0
-                ? MapCommandResult.NoChange(t.Label + " is not marked.")
-                : MapCommandResult.Done("Removed " + removed + (removed == 1 ? " mark" : " marks") + " from " + t.Label + ".");
+                ? MapCommandResult.NoChange(t.Label + " isn't marked.")
+                : MapCommandResult.Done(t.Label + ": " + removed + (removed == 1 ? " mark removed." : " marks removed."));
         }
 
         /// <summary>
@@ -144,18 +144,15 @@ namespace SimWorld.Map.View
             for (int i = 0; i < kinds.Count; i++) hasInitiative |= kinds[i] == def;
             if (!hasInitiative)
             {
-                return MapCommandResult.Refused(
-                    "The settlement never chooses what to " + def.label + " on its own, so there is nothing to switch.");
+                return MapCommandResult.Refused(def.LabelCap + " is only ever done where you mark.");
             }
 
             if (map.designationManager.SettlementInitiativeOn(def) == on)
             {
-                return MapCommandResult.NoChange("The settlement already " + (on ? "chooses what to " + def.label + " on its own." : "waits for your marks before it will " + def.label + "."));
+                return MapCommandResult.NoChange(on ? "Already automatic." : "Already only where marked.");
             }
             map.designationManager.SetSettlementInitiative(def, on);
-            return MapCommandResult.Done(on
-                ? "The settlement will again choose what to " + def.label + " on its own."
-                : "The settlement will " + def.label + " only where you mark.");
+            return MapCommandResult.Done(def.LabelCap + (on ? ": automatic." : ": only where marked."));
         }
 
         private static DesignationDef? ResolvePlayerDesignation(string? defName)
@@ -176,20 +173,25 @@ namespace SimWorld.Map.View
             rejected.Add(new KeyValuePair<string, int>(reason, 1));
         }
 
-        private static MapCommandResult Summarise(DesignationDef def, int placed, int cellCount, List<KeyValuePair<string, int>> rejected)
+        private static MapCommandResult Summarise(DesignationDef def, int placed, List<KeyValuePair<string, int>> rejected)
         {
-            var sb = new StringBuilder();
-            sb.Append("Marked ").Append(placed).Append(" to ").Append(def.label)
-              .Append(" across ").Append(Cells(cellCount));
+            // Why the rest took nothing, each reason once with its count of cells: "nothing to mine (4), off the
+            // map (2)". A single reason with nothing placed needs no count: the drag was all that.
+            var why = new StringBuilder();
             for (int i = 0; i < rejected.Count; i++)
             {
-                sb.Append(i == 0 ? "; " : ", ").Append(Cells(rejected[i].Value)).Append(": ").Append(rejected[i].Key);
+                if (i > 0) why.Append(", ");
+                why.Append(rejected[i].Key);
+                if (placed > 0 || rejected.Count > 1) why.Append(" (").Append(rejected[i].Value).Append(')');
             }
-            sb.Append('.');
-            string reason = sb.ToString();
 
-            if (placed > 0) return MapCommandResult.Done(reason);
-            bool allAlready = rejected.Count == 1 && rejected[0].Key == "already marked";
+            if (placed > 0)
+            {
+                string done = placed + " marked to " + def.label + ".";
+                return MapCommandResult.Done(why.Length == 0 ? done : done + " Skipped: " + why + ".");
+            }
+            string reason = AsSentence(why.ToString());
+            bool allAlready = rejected.Count == 1 && rejected[0].Key == DesignatorUtility.AlreadyMarked;
             return allAlready ? MapCommandResult.NoChange(reason) : MapCommandResult.Refused(reason);
         }
 

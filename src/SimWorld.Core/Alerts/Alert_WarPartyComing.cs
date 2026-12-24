@@ -61,18 +61,18 @@ namespace SimWorld.Alerts
             }
             text.Append(RaidForewarning.UnderArms()
                 ? "\nThe town is under arms."
-                : "\nTake up arms would put a weapon in every hand before they come.");
+                : "\nIssue Take up arms to arm everyone.");
             return text.ToString();
         }
 
-        /// <summary>One band as the watch reported it: "Steel Vale: about 25, maybe more, from the west, expected in
-        /// about a day." An army on campaign says so; a band past its told hour is "expected any hour now".</summary>
+        /// <summary>One band as the watch reported it: "Steel Vale: about 25, maybe more, from the west, in about a
+        /// day." An army on campaign says so; a band past its told hour is "any hour now".</summary>
         public static string Line(PendingWarParty p, int now)
         {
             string who = p.faction == null || string.IsNullOrEmpty(p.faction.name) ? "Raiders" : p.faction.name;
             int left = p.ToldArriveTick - now;
-            string when = left > 0 ? "expected " + RaidForewarning.WhenText(left) : "expected any hour now";
-            return who + (p.campaign ? " (an army on campaign)" : "") + ": " + RaidForewarning.RoughSize(p.toldSize)
+            string when = left > 0 ? RaidForewarning.WhenText(left) : "any hour now";
+            return who + (p.campaign ? " (army)" : "") + ": " + RaidForewarning.RoughSize(p.toldSize)
                 + ", from the " + RaidForewarning.SideName(p.side) + ", " + when + ".";
         }
 

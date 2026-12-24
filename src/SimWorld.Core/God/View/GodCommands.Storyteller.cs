@@ -90,7 +90,7 @@ namespace SimWorld.God.View
             if (Find.CurrentGame == null)
             {
                 return GodCommandResult.Refused(
-                    "No game is running, so there is no story for a storyteller to tell.");
+                    "No game running.");
             }
 
             Storyteller storyteller = Find.Storyteller;
@@ -141,7 +141,7 @@ namespace SimWorld.God.View
             if (Find.CurrentGame == null)
             {
                 return GodCommandResult.Refused(
-                    "No game is running, so there is no difficulty to play it at.");
+                    "No game running.");
             }
 
             Storyteller storyteller = Find.Storyteller;

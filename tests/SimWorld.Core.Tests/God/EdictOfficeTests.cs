@@ -20,7 +20,7 @@ namespace SimWorld.Tests.God
 {
     /// <summary>
     /// offices.edicts: an edict naming <see cref="EdictDef.requiredOffice"/> cannot be issued while that seat
-    /// is vacant everywhere, says so in the words the host shows ("Needs a seated Steward."), and an issued one
+    /// is vacant everywhere, says so in the words the host shows ("Needs a Steward."), and an issued one
     /// is suspended while its seat stands empty and resumes when it is filled.
     /// </summary>
     [Collection("GlobalDefs")]
@@ -73,7 +73,7 @@ namespace SimWorld.Tests.God
 
             EdictOption option = EdictOption.For(edict, Find.God);
             Assert.Equal(EdictAvailability.NeedsSeatedOffice, option.Availability);
-            Assert.Equal("Needs a seated Steward.", option.Reason);
+            Assert.Equal("Needs a Steward.", option.Reason);
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace SimWorld.Tests.God
 
             GodCommandResult result = GodCommands.IssueEdict("GreatWorksMandate");
             Assert.False(result.Changed);
-            Assert.Equal("Needs a seated Steward.", result.Reason);
+            Assert.Equal("Needs a Steward.", result.Reason);
 
             EdictOption option = GodViewSnapshot.Capture().Edicts.Single(o => o.DefName == "GreatWorksMandate");
             Assert.Equal(EdictAvailability.NeedsSeatedOffice, option.Availability);
@@ -127,7 +127,7 @@ namespace SimWorld.Tests.God
             Assert.Contains(edict, Find.God.IssuedEdicts); // it keeps its slot
             EdictOption suspended = EdictOption.For(edict, Find.God);
             Assert.Equal(EdictAvailability.Suspended, suspended.Availability);
-            Assert.Contains("Needs a seated Steward.", suspended.Reason);
+            Assert.Contains("Needs a Steward.", suspended.Reason);
             Assert.Contains(Find.Storyteller.Chronicle, e => e.incidentDefName.StartsWith("Edict suspended:"));
 
             OfficeManager.ReconcileWorld(world); // the next sweep seats a successor

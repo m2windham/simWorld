@@ -46,9 +46,7 @@ namespace SimWorld.Map.View
                 if (included) map.areaManager.NoRoof[cells[i]] = false;
             }
 
-            return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
-                + (included ? "to" : "from") + " the roofing area.");
+            return MapCommandResult.Done(AreaChanged("Roof area", included, cells.Count));
         }
 
         /// <summary>
@@ -75,8 +73,7 @@ namespace SimWorld.Map.View
                     RoofDef? roof = map.roofGrid.RoofAt(cells[i]);
                     if (roof != null && roof.isThickRoof)
                     {
-                        return MapCommandResult.Refused(
-                            "The mountain overhead cannot be dug away at " + cells[i] + ".");
+                        return MapCommandResult.Refused("Mountain roof can't be removed.");
                     }
                 }
             }
@@ -87,9 +84,11 @@ namespace SimWorld.Map.View
                 if (included) map.areaManager.BuildRoof[cells[i]] = false;
             }
 
-            return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
-                + (included ? "to" : "from") + " the open-to-the-sky area.");
+            return MapCommandResult.Done(AreaChanged("Open sky area", included, cells.Count));
         }
+
+        /// <summary>The result of an area paint: "Roof area: 9 cells added." One shape for every area tool.</summary>
+        private static string AreaChanged(string area, bool included, int cells) =>
+            area + ": " + Cells(cells) + (included ? " added." : " removed.");
     }
 }

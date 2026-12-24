@@ -59,9 +59,7 @@ namespace SimWorld.Tests.Map
             MapCommandResult result = MapCommands.Designate("Mine", new List<IntVec3> { rock.Position, empty, new IntVec3(-5, 0, -5) });
 
             Assert.Equal(MapCommandOutcome.Done, result.Outcome);
-            Assert.Contains("Marked 1", result.Reason);
-            Assert.Contains("nothing here can be mined", result.Reason);
-            Assert.Contains("off the map", result.Reason);
+            Assert.Equal("1 marked to mine. Skipped: nothing to mine (1), off the map (1).", result.Reason);
 
             DesignationsView view = MapViewSnapshot.DesignationsOf();
             Assert.True(view.HasMap);
@@ -70,8 +68,12 @@ namespace SimWorld.Tests.Map
             Assert.False(mark.TargetsThing);
             Assert.Equal(rock.Position, mark.Cell);
 
-            Assert.Equal(MapCommandOutcome.NoChange, MapCommands.Designate("Mine", new List<IntVec3> { rock.Position }).Outcome);
-            Assert.Equal(MapCommandOutcome.Refused, MapCommands.Designate("Mine", new List<IntVec3> { empty }).Outcome);
+            MapCommandResult again = MapCommands.Designate("Mine", new List<IntVec3> { rock.Position });
+            Assert.Equal(MapCommandOutcome.NoChange, again.Outcome);
+            Assert.Equal("Already marked.", again.Reason);
+            MapCommandResult nothing = MapCommands.Designate("Mine", new List<IntVec3> { empty });
+            Assert.Equal(MapCommandOutcome.Refused, nothing.Outcome);
+            Assert.Equal("Nothing to mine.", nothing.Reason);
             Assert.Equal(MapCommandOutcome.UnknownDef, MapCommands.Designate("Juggle", new List<IntVec3> { empty }).Outcome);
 
             int before = view.Version;

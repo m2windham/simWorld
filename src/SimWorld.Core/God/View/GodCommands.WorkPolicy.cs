@@ -74,7 +74,7 @@ namespace SimWorld.God.View
             World.World? world = Find.World;
             if (world == null)
             {
-                return GodCommandResult.Refused("No game is running, so there is no civilization to apply a role across.");
+                return GodCommandResult.Refused("No game running.");
             }
 
             int applied = 0;

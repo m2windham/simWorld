@@ -50,7 +50,6 @@ namespace SimWorld.Alerts
         }
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "These citizens need medical care, and nobody able to walk has Doctor work enabled. Enable Doctor " +
-            "work for someone who can do it:" + CulpritList(report);
+            "No doctor on duty. Turn on Doctor work for someone able:" + CulpritList(report);
     }
 }

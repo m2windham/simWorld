@@ -107,7 +107,7 @@ namespace SimWorld.Tests.Map
         [Fact]
         public void A_refusal_reads_as_a_sentence()
         {
-            Assert.Equal("Out of bounds.", MapCommands.AsSentence("out of bounds"));
+            Assert.Equal("Off the map.", MapCommands.AsSentence("off the map"));
             Assert.Equal("Already a sentence.", MapCommands.AsSentence("Already a sentence."));
         }
     }

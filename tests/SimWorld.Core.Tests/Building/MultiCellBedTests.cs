@@ -172,7 +172,7 @@ namespace SimWorld.Tests.Building
                 GenSpawn.Spawn(ThingMaker.MakeThing(Def("Wall")), blocked, map);
 
                 Assert.False(GenConstruct.CanPlaceBlueprintAt(Bed, Centre, map, out string? reason, rot), "blocked at " + blocked);
-                Assert.Equal(Def("Wall").LabelCap + " already stands on this cell", reason);
+                Assert.Equal("blocked by " + Def("Wall").label, reason);
             }
 
             // The cell behind the head is not the bed's: a wall there takes nothing from it.
@@ -192,7 +192,7 @@ namespace SimWorld.Tests.Building
             // Two cells further on, facing back: its foot lands on the first bed's foot.
             IntVec3 other = Centre + rot.FacingCell + rot.FacingCell;
             Assert.False(GenConstruct.CanPlaceBlueprintAt(Bed, other, map, out string? reason, rot.Opposite));
-            Assert.Equal("something is already planned here", reason);
+            Assert.Equal("already planned here", reason);
 
             // Three cells on, facing back, they meet foot to foot and do not overlap.
             Assert.True(GenConstruct.CanPlaceBlueprintAt(Bed, other + rot.FacingCell, map, out _, rot.Opposite));
@@ -212,7 +212,7 @@ namespace SimWorld.Tests.Building
                 rot.FacingCell.z > 0 ? map.Size.z - 1 : rot.FacingCell.z < 0 ? 0 : Centre.z);
 
             Assert.False(GenConstruct.CanPlaceBlueprintAt(Bed, edge, map, out string? reason, rot));
-            Assert.Equal("out of bounds", reason);
+            Assert.Equal("off the map", reason);
             Assert.Throws<ArgumentOutOfRangeException>(() => SpawnBed(map, edge, rot));
 
             // Facing back into the map, the same cell takes a bed.

@@ -34,7 +34,7 @@ namespace SimWorld.Map.View
         {
             if (def.IsResearchFinished) return null;
             List<string> missing = MissingResearch(def);
-            return def.LabelCap + " needs research first: " + string.Join(", ", missing) + ".";
+            return "Needs research: " + string.Join(", ", missing) + ".";
         }
 
         /// <summary>Labels of the research <paramref name="def"/> still waits on, in its own order.</summary>
@@ -55,8 +55,7 @@ namespace SimWorld.Map.View
         internal static string? WhyNotStuff(ThingDef def, ThingDef stuff, SimWorld.Map.Map map)
         {
             if (StuffOffered(stuff, map)) return null;
-            return stuff.LabelCap + " belongs to a later age and none is held here, so " + (def.label ?? def.defName)
-                + " cannot be built of it.";
+            return stuff.LabelCap + " is from a later age. None in stock.";
         }
 
         internal static bool StuffOffered(ThingDef stuff, SimWorld.Map.Map map) =>

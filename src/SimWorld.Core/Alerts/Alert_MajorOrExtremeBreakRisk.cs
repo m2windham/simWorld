@@ -34,7 +34,6 @@ namespace SimWorld.Alerts
         }
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "These citizens are so unhappy they could snap at any moment. Find out " +
-            "what is weighing on them and give them something better:" + CulpritList(report);
+            "Could snap any moment. See what weighs on them:" + CulpritList(report);
     }
 }

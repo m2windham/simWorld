@@ -101,7 +101,7 @@ namespace SimWorld.Tests.God
             GodCommandResult issued = GodCommands.IssueEdict(edict.defName);
 
             Assert.Equal(GodCommandOutcome.Done, issued.Outcome);
-            string stalled = "nobody is allowed to do " + (work.gerundLabel ?? work.label);
+            string stalled = "nobody may do " + (work.gerundLabel ?? work.label);
             Assert.Contains(stalled, issued.Reason);
             Assert.Contains(stalled, GodViewSnapshot.Capture().Edicts.Single(o => o.DefName == edict.defName).Reason);
 

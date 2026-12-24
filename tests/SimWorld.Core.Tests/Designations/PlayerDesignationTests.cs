@@ -117,7 +117,7 @@ namespace SimWorld.Tests.Designations
         public void Mine_refuses_a_cell_with_nothing_to_mine_and_claims_a_settlement_mark()
         {
             CoreMap map = NewMap();
-            Assert.Equal("nothing here can be mined", DesignatorUtility.TryDesignateCell(DesignationDefOf.Mine, new IntVec3(5, 0, 5), map));
+            Assert.Equal("nothing to mine", DesignatorUtility.TryDesignateCell(DesignationDefOf.Mine, new IntVec3(5, 0, 5), map));
             Thing rock = Spawn(map, "Limestone", 6, 6);
             var settlementMark = new Designation(new LocalTargetInfo(rock.Position), DesignationDefOf.Mine);
             map.designationManager.AddDesignation(settlementMark);
@@ -125,7 +125,7 @@ namespace SimWorld.Tests.Designations
             Assert.Null(DesignatorUtility.TryDesignateCell(DesignationDefOf.Mine, rock.Position, map));
             Assert.Equal(DesignationSource.Player, settlementMark.source);
             Assert.Single(map.designationManager.AllDesignations);
-            Assert.Equal("already marked", DesignatorUtility.TryDesignateCell(DesignationDefOf.Mine, rock.Position, map));
+            Assert.Equal(DesignatorUtility.AlreadyMarked, DesignatorUtility.TryDesignateCell(DesignationDefOf.Mine, rock.Position, map));
         }
 
         // ---- CutPlant / HarvestPlant ----
@@ -258,7 +258,7 @@ namespace SimWorld.Tests.Designations
             Pawn chicken = Animal(map, "Chicken", 8, 8);
             chicken.faction = settlers;
             Pawn wild = Animal(map, "Chicken", 9, 9);
-            Assert.Contains("not the settlement's own", DesignationsRefusal(PlayerDesignationDefOf.Slaughter, wild, map));
+            Assert.Contains("isn't ours", DesignationsRefusal(PlayerDesignationDefOf.Slaughter, wild, map));
 
             PlayerMark(map, PlayerDesignationDefOf.Slaughter, chicken);
             Assert.Equal(DesignationJobDefOf.Slaughter, NextJob(handler)!.def);
@@ -286,7 +286,7 @@ namespace SimWorld.Tests.Designations
             List<global::SimWorld.Crafting.ThingDefCountClass> cost = wall.def.CostListAdjusted(wall.Stuff);
             Assert.NotEmpty(cost);
 
-            Assert.Contains("mined, not taken down", DesignationsRefusal(PlayerDesignationDefOf.Deconstruct, rock, map));
+            Assert.Contains("is rock. Mine it instead", DesignationsRefusal(PlayerDesignationDefOf.Deconstruct, rock, map));
             PlayerMark(map, PlayerDesignationDefOf.Deconstruct, wall);
             Assert.Equal(DesignationJobDefOf.Deconstruct, NextJob(builder)!.def);
 

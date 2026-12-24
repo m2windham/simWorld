@@ -130,7 +130,7 @@
   <ThingDef>
     <defName>Cooler</defName>
     <label>cooler</label>
-    <description>An air-cooling machine that fits into a wall. Cool air comes out one side, while hot exhaust comes out the other. Can be used to cool down rooms during summer, or to create a walk-in freezer.</description>
+    <description>Set into a wall. Blows cold air into the room and vents heat out the back. Keeps a room cool in summer, or cold enough to store food.</description>
     <category>Building</category>
     <thingClass>SimWorld.Building.Building_Cooler</thingClass>
     <passability>Impassable</passability>

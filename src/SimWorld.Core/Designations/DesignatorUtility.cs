@@ -40,21 +40,38 @@ namespace SimWorld.Designations
     /// </summary>
     public static class DesignatorUtility
     {
-        /// <summary>The verb a refusal reads in — "nothing here can be <i>hunted</i>".</summary>
+        /// <summary>
+        /// The refusal for a cell or thing that already carries the player's mark. A constant so that a caller
+        /// telling "no change" from "refused" compares against it, never against wording that may be edited.
+        /// </summary>
+        public const string AlreadyMarked = "already marked";
+
+        /// <summary>The verb a refusal reads in — "nothing to <i>hunt</i>".</summary>
         public static string Verb(DesignationDef def)
         {
             switch (def.defName)
             {
-                case "Mine": return "mined";
-                case "CutPlant": return "cleared";
-                case "HarvestPlant": return "harvested";
-                case "Hunt": return "hunted";
-                case "Tame": return "tamed";
-                case "Slaughter": return "slaughtered";
-                case "Deconstruct": return "taken down";
-                case "HaulUrgently": return "carried first";
-                default: return "marked " + def.defName;
+                case "Mine": return "mine";
+                case "CutPlant": return "clear";
+                case "HarvestPlant": return "harvest";
+                case "Hunt": return "hunt";
+                case "Tame": return "tame";
+                case "Slaughter": return "slaughter";
+                case "Deconstruct": return "take down";
+                case "HaulUrgently": return "carry";
+                default: return "mark";
             }
+        }
+
+        /// <summary>The refusal for a cell holding nothing <paramref name="def"/> can mark: "nothing to mine".</summary>
+        public static string NothingTo(DesignationDef def) => "nothing to " + Verb(def);
+
+        /// <summary>Whether <paramref name="t"/> already carries the player's own <paramref name="def"/> mark: a
+        /// repeat of it changes nothing, which is not a refusal.</summary>
+        public static bool MarkedByPlayer(DesignationDef def, Thing t, Map.Map map)
+        {
+            Designation? existing = map.designationManager.DesignationOn(t, def);
+            return existing != null && existing.source == DesignationSource.Player;
         }
 
         /// <summary>Whether <paramref name="def"/> is one the player can place (has a rule here).</summary>
@@ -68,11 +85,11 @@ namespace SimWorld.Designations
         /// cell the settlement already marked is accepted — <see cref="TryDesignateCell"/> claims it.</summary>
         public static string? CanDesignateCell(DesignationDef def, IntVec3 c, Map.Map map)
         {
-            if (!GenGrid.InBounds(c, map)) return c + " is off the map";
+            if (!GenGrid.InBounds(c, map)) return "off the map";
             if (def != DesignationDefOf.Mine) throw new ArgumentException(def.defName + " aims at things, not cells.", nameof(def));
             Designation? existing = map.designationManager.DesignationAt(c, def);
-            if (existing != null && existing.source == DesignationSource.Player) return "already marked";
-            if (AI.WorkGiver_Miner.FirstMineable(c, map) == null) return "nothing here can be mined";
+            if (existing != null && existing.source == DesignationSource.Player) return AlreadyMarked;
+            if (AI.WorkGiver_Miner.FirstMineable(c, map) == null) return NothingTo(def);
             return null;
         }
 
@@ -82,7 +99,7 @@ namespace SimWorld.Designations
             if (t == null) throw new ArgumentNullException(nameof(t));
             if (!t.Spawned || t.Map != map) return t.Label + " is not on this map";
             Designation? existing = map.designationManager.DesignationOn(t, def);
-            if (existing != null && existing.source == DesignationSource.Player) return t.Label + " is already marked";
+            if (existing != null && existing.source == DesignationSource.Player) return t.Label + " is " + AlreadyMarked;
 
             if (def == PlayerDesignationDefOf.CutPlant)
             {
@@ -105,13 +122,13 @@ namespace SimWorld.Designations
             {
                 if (!(t is Pawn animal) || !animal.RaceProps.Animal) return t.Label + " is not an animal";
                 if (animal.Dead) return t.Label + " is dead";
-                if (animal.faction == null || !IsColonyFaction(animal.faction, map)) return t.Label + " is not the settlement's own animal";
+                if (animal.faction == null || !IsColonyFaction(animal.faction, map)) return t.Label + " isn't ours";
                 return null;
             }
             if (def == PlayerDesignationDefOf.Deconstruct)
             {
                 if (t.def.category != ThingCategory.Building) return t.Label + " is not a building";
-                if (t.def.mineable) return t.Label + " is rock — it is mined, not taken down";
+                if (t.def.mineable) return t.Label + " is rock. Mine it instead";
                 if (t.Faction != null && !IsColonyFaction(t.Faction, map)) return t.Label + " belongs to someone else";
                 return null;
             }
@@ -186,7 +203,7 @@ namespace SimWorld.Designations
                 }
                 if (TryDesignateThing(def, here[i], map) == null) placed++;
             }
-            refusal = placed > 0 ? null : anyAlready ? "already marked" : "nothing here can be " + Verb(def);
+            refusal = placed > 0 ? null : anyAlready ? AlreadyMarked : NothingTo(def);
             return placed;
         }
 

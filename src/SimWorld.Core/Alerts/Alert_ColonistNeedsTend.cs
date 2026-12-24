@@ -25,7 +25,6 @@ namespace SimWorld.Alerts
                 && !Alert_ColonistNeedsRescuing.NeedsRescue(p));
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "These citizens have wounds or illnesses that need a doctor's care. Untended wounds bleed and " +
-            "can become infected:" + CulpritList(report);
+            "Need a doctor:" + CulpritList(report);
     }
 }

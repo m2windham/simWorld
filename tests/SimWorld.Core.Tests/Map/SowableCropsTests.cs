@@ -130,7 +130,7 @@ namespace SimWorld.Tests.Map
                 MapCommandResult result = MapCommands.SetZonePlant(cell, crop.DefName);
                 Assert.Equal(MapCommandOutcome.Done, result.Outcome);
                 if (crop.CanSowNow)
-                    Assert.DoesNotContain("Nobody here can sow", result.Reason);
+                    Assert.DoesNotContain("Unsown", result.Reason);
                 else
                     Assert.Contains(crop.Reason!, result.Reason);
             }

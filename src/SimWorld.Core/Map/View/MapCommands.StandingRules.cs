@@ -98,21 +98,19 @@ namespace SimWorld.Map.View
             if (!GenGrid.InBounds(benchCell, map)) return MapCommandResult.OffMap(benchCell);
 
             CompBillGiver? bench = BillGiverAt(map, benchCell);
-            if (bench == null) return MapCommandResult.Refused("No bench that takes work orders stands there.");
+            if (bench == null) return MapCommandResult.Refused("No workbench here.");
 
             RecipeDef? recipe = ResolveRecipeDef(recipeDefName);
             if (recipe == null) return MapCommandResult.UnknownDef(recipeDefName);
 
             if (!bench.parent.def.AllRecipes.Contains(recipe))
             {
-                return MapCommandResult.Refused(
-                    bench.parent.def.LabelCap + " cannot run " + recipe.LabelCap + " at all.");
+                return MapCommandResult.Refused(bench.parent.def.LabelCap + " can't make " + recipe.label + ".");
             }
 
             var bill = new Bill_Production(recipe) { repeatMode = BillRepeatMode.Forever };
             bench.BillStack.AddBill(bill);
-            return MapCommandResult.Done(
-                recipe.LabelCap + " queued at the " + bench.parent.def.label + ".");
+            return MapCommandResult.Done("Queued: " + recipe.label + ".");
         }
 
         /// <summary>
@@ -139,18 +137,16 @@ namespace SimWorld.Map.View
             if (!GenGrid.InBounds(benchCell, map)) return MapCommandResult.OffMap(benchCell);
 
             CompBillGiver? bench = BillGiverAt(map, benchCell);
-            if (bench == null) return MapCommandResult.Refused("No bench that takes work orders stands there.");
+            if (bench == null) return MapCommandResult.Refused("No workbench here.");
 
             IReadOnlyList<Bill> bills = bench.BillStack.Bills;
             if (billIndex < 0 || billIndex >= bills.Count)
             {
-                return MapCommandResult.Refused(
-                    "The " + bench.parent.def.label + " has no work order at index " + billIndex + ".");
+                return MapCommandResult.Refused("No such order.");
             }
 
             bills[billIndex].suspended = suspended;
-            return MapCommandResult.Done(
-                "Work order " + (billIndex + 1) + " at the " + bench.parent.def.label + (suspended ? " suspended." : " resumed."));
+            return MapCommandResult.Done("Order " + (billIndex + 1) + (suspended ? " paused." : " resumed."));
         }
 
         /// <summary>
@@ -177,7 +173,7 @@ namespace SimWorld.Map.View
 
             if (!(map.zoneManager.ZoneAt(anyCellInZone) is Zone_Stockpile stockpile))
             {
-                return MapCommandResult.Refused("No stockpile is there.");
+                return MapCommandResult.Refused("No stockpile here.");
             }
 
             var resolved = new List<ThingDef>(allowedDefNames?.Count ?? 0);
@@ -194,8 +190,7 @@ namespace SimWorld.Map.View
             stockpile.filter.SetDisallowAll();
             for (int i = 0; i < resolved.Count; i++) stockpile.filter.SetAllow(resolved[i], true);
 
-            return MapCommandResult.Done(
-                "That stockpile now takes " + (resolved.Count == 1 ? "1 kind" : resolved.Count + " kinds") + " of goods.");
+            return MapCommandResult.Done("Stockpile takes " + (resolved.Count == 1 ? "1 kind" : resolved.Count + " kinds") + " of goods.");
         }
 
         /// <summary>
@@ -234,14 +229,14 @@ namespace SimWorld.Map.View
                 if (!touchedZones.Contains(zone)) touchedZones.Add(zone);
             }
 
-            if (removed == 0) return MapCommandResult.NoChange("None of the given cells belong to a zone.");
+            if (removed == 0) return MapCommandResult.NoChange("No zone here.");
 
             for (int i = 0; i < touchedZones.Count; i++)
             {
                 if (touchedZones[i].CellCount == 0) map.zoneManager.DeregisterZone(touchedZones[i]);
             }
 
-            return MapCommandResult.Done("Unmarked " + Cells(removed) + " from " + (touchedZones.Count == 1 ? "1 zone" : touchedZones.Count + " zones") + ".");
+            return MapCommandResult.Done(Cells(removed) + " removed from " + (touchedZones.Count == 1 ? "1 zone" : touchedZones.Count + " zones") + ".");
         }
 
         /// <summary>
@@ -271,9 +266,7 @@ namespace SimWorld.Map.View
                 map.areaManager.Home[cells[i]] = included;
             }
 
-            return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
-                + (included ? "to" : "from") + " the town bounds.");
+            return MapCommandResult.Done(AreaChanged("Town bounds", included, cells.Count));
         }
 
         /// <summary>
@@ -295,9 +288,7 @@ namespace SimWorld.Map.View
                 map.areaManager.SnowClear[cells[i]] = included;
             }
 
-            return MapCommandResult.Done(
-                (included ? "Added " : "Removed ") + Cells(cells.Count) + " "
-                + (included ? "to" : "from") + " the snow clearing area.");
+            return MapCommandResult.Done(AreaChanged("Snow clearing", included, cells.Count));
         }
 
         /// <summary>
@@ -321,7 +312,7 @@ namespace SimWorld.Map.View
             if (map == null) return MapCommandResult.NoMap(mapReason!);
 
             map.medicalCare = category;
-            return MapCommandResult.Done("Medical care set to " + MedicalCareWords(category) + ".");
+            return MapCommandResult.Done("Care: " + MedicalCareWords(category) + ".");
         }
 
         /// <summary>A medical care level in the player's words, as the build panel's buttons name it.</summary>
@@ -369,7 +360,7 @@ namespace SimWorld.Map.View
         /// an area that can overlap a zone freely by design — see <see cref="Building.Area"/>'s own doc).</summary>
         private static MapCommandResult? ValidateCellsInBounds(IReadOnlyList<IntVec3>? cells, SimWorld.Map.Map map)
         {
-            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("No cells given.");
+            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("Nothing selected.");
             for (int i = 0; i < cells.Count; i++)
             {
                 if (!GenGrid.InBounds(cells[i], map)) return MapCommandResult.OffMap(cells[i]);

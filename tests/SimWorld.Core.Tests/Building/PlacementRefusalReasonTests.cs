@@ -28,8 +28,8 @@ namespace SimWorld.Tests.Building
             GenSpawn.Spawn(ThingMaker.MakeThing(Def("Granite")), cell, map);
 
             Assert.False(GenConstruct.CanPlaceBlueprintAt(Def("Wall"), cell, map, out string? reason));
-            Assert.Contains("Granite", reason);
-            Assert.Contains("mined", reason);
+            Assert.Contains(Def("Granite").label!, reason);
+            Assert.Contains("Mine it first", reason);
             Assert.DoesNotContain("building", reason);
         }
 
@@ -41,7 +41,7 @@ namespace SimWorld.Tests.Building
             GenSpawn.Spawn(ThingMaker.MakeThing(Def("Wall"), GenStuffDefault(Def("Wall"))), cell, map);
 
             Assert.False(GenConstruct.CanPlaceBlueprintAt(ConstructionThingDefOf.StorageHut, cell, map, out string? reason));
-            Assert.Contains(Def("Wall").LabelCap, reason);
+            Assert.Contains(Def("Wall").label!, reason);
         }
 
         private static ThingDef? GenStuffDefault(ThingDef def) => def.MadeFromStuff ? global::SimWorld.Crafting.GenStuff.DefaultStuffFor(def) : null;

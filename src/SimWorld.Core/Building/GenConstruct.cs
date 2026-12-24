@@ -54,11 +54,21 @@ namespace SimWorld.Building
         public static TerrainAffordanceDef? TerrainAffordanceNeed(ThingDef def) =>
             def.terrainAffordanceNeeded ?? (def.category == ThingCategory.Building ? TerrainAffordanceDefOf.Light : null);
 
+        /// <summary>The second clause of a terrain refusal: nothing for light ground (any buildable ground
+        /// offers it, so the terrain alone says why), "firmer ground" for medium and heavy, else the
+        /// affordance by name.</summary>
+        private static string GroundNeeded(TerrainAffordanceDef needed)
+        {
+            if (needed == TerrainAffordanceDefOf.Light) return "";
+            if (needed.defName == "Medium" || needed.defName == "Heavy") return ". Needs firmer ground";
+            return ". Needs " + (needed.label ?? needed.defName) + " ground";
+        }
+
         private static bool CanPlaceOneCell(ThingDef entityToBuild, IntVec3 cell, Map.Map map, out string? failReason)
         {
             if (!GenGrid.InBounds(cell, map))
             {
-                failReason = "out of bounds";
+                failReason = "off the map";
                 return false;
             }
 
@@ -68,7 +78,7 @@ namespace SimWorld.Building
                 TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
                 if (terrain.affordances == null || !terrain.affordances.Contains(needed))
                 {
-                    failReason = terrain.LabelCap + " cannot support " + (entityToBuild.label ?? entityToBuild.defName) + " (it needs " + (needed.label ?? needed.defName) + " ground)";
+                    failReason = "can't build on " + (terrain.label ?? terrain.defName) + GroundNeeded(needed);
                     return false;
                 }
             }
@@ -79,7 +89,7 @@ namespace SimWorld.Building
                 Thing t = here[i];
                 if (t.def.category == ThingCategory.Blueprint || t.def.category == ThingCategory.Frame)
                 {
-                    failReason = "something is already planned here";
+                    failReason = "already planned here";
                     return false;
                 }
             }
@@ -94,8 +104,8 @@ namespace SimWorld.Building
                 // Named, as RimWorld's "Blocked by {0}" names it: a cliff is natural rock, not a building, and
                 // the player's lever differs (mine it out, versus deconstruct or build elsewhere).
                 failReason = edifice.def.mineable
-                    ? edifice.def.LabelCap + " is in the way: natural rock has to be mined out first"
-                    : edifice.def.LabelCap + " already stands on this cell";
+                    ? "blocked by " + (edifice.def.label ?? edifice.def.defName) + ". Mine it first"
+                    : "blocked by " + (edifice.def.label ?? edifice.def.defName);
                 return false;
             }
 
@@ -221,13 +231,13 @@ namespace SimWorld.Building
         {
             if (!GenGrid.InBounds(cell, map))
             {
-                failReason = "out of bounds";
+                failReason = "off the map";
                 return false;
             }
             Thing? edifice = map.edificeGrid[cell];
             if (edifice == null || !CanReplace(placing, stuff, edifice))
             {
-                failReason = "nothing here that a " + (placing.label ?? placing.defName) + " can replace";
+                failReason = "nothing here to replace";
                 return false;
             }
             IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(cell);
@@ -235,7 +245,7 @@ namespace SimWorld.Building
             {
                 if (here[i].def.category == ThingCategory.Blueprint || here[i].def.category == ThingCategory.Frame)
                 {
-                    failReason = "something is already planned here";
+                    failReason = "already planned here";
                     return false;
                 }
             }
@@ -243,7 +253,7 @@ namespace SimWorld.Building
             TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
             if (needed != null && (terrain.affordances == null || !terrain.affordances.Contains(needed)))
             {
-                failReason = terrain.LabelCap + " cannot support " + (placing.label ?? placing.defName);
+                failReason = "can't build on " + (terrain.label ?? terrain.defName);
                 return false;
             }
             failReason = null;

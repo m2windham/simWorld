@@ -458,7 +458,7 @@ namespace SimWorld.Tests.God
 
             Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
             Assert.False(result.Changed);
-            Assert.Contains("No game is running", result.Reason);
+            Assert.Contains("No game running", result.Reason);
             Assert.Null(GodViewSnapshot.Capture().Storyteller.Current);
         }
 
@@ -471,7 +471,7 @@ namespace SimWorld.Tests.God
 
             Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
             Assert.False(result.Changed);
-            Assert.Contains("No game is running", result.Reason);
+            Assert.Contains("No game running", result.Reason);
             Assert.Null(GodViewSnapshot.Capture().Storyteller.CurrentDifficulty);
         }
 

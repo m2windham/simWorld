@@ -51,17 +51,17 @@ namespace SimWorld.Map.View
             if (crop == null) return MapCommandResult.UnknownDef(cropDefName);
             if (crop.plant == null)
             {
-                return MapCommandResult.Refused(crop.LabelCap + " cannot be grown — it has no plant properties.");
+                return MapCommandResult.Refused(crop.LabelCap + " can't be grown.");
             }
 
             if (!(map.zoneManager.ZoneAt(anyCellInZone) is Zone_Growing zone))
             {
-                return MapCommandResult.Refused("No growing zone stands at " + anyCellInZone + ".");
+                return MapCommandResult.Refused("No field here.");
             }
 
             if (zone.plantDefToGrow == crop)
             {
-                return MapCommandResult.NoChange("That field already grows " + crop.LabelCap + ".");
+                return MapCommandResult.NoChange("Already growing " + crop.label + ".");
             }
 
             zone.plantDefToGrow = crop;
@@ -74,24 +74,21 @@ namespace SimWorld.Map.View
 
             string? nobodyCanSow = WhyNobodyCanSow(map, crop);
             return MapCommandResult.Done(
-                "That field now grows " + crop.LabelCap + " (" + Cells(zone.CellCount) + ")."
-                + (adopted ? " It is yours now; the settlement will lay out its own if it still needs one." : "")
-                + (nobodyCanSow != null
-                    ? " " + nobodyCanSow + " The field will stay unsown until somebody can."
-                    : ""));
+                "Field now grows " + crop.label + " (" + Cells(zone.CellCount) + ")."
+                + (adopted ? " Now yours to tend." : "")
+                + (nobodyCanSow != null ? " Unsown for now. " + nobodyCanSow : ""));
         }
 
         /// <summary>
         /// The warning <see cref="SetZonePlant"/> gives when nobody on <paramref name="map"/> could sow
-        /// <paramref name="crop"/> ("Nobody here can sow Comfrey yet: it needs Plants 8."), or null when somebody
+        /// <paramref name="crop"/> ("Needs a grower with Plants 8."), or null when somebody
         /// can. One sentence in one place, so the field's crop picker
         /// (<see cref="LeverCatalogue.SowableCrops"/>) and the command can never word it differently.
         /// </summary>
         internal static string? WhyNobodyCanSow(SimWorld.Map.Map map, ThingDef crop)
         {
             if (crop.plant == null || AnyoneCanSow(map, crop)) return null;
-            return "Nobody here can sow " + crop.LabelCap
-                + (crop.plant.sowMinSkill > 0 ? " yet: it needs Plants " + crop.plant.sowMinSkill + "." : " yet.");
+            return crop.plant.sowMinSkill > 0 ? "Needs a grower with Plants " + crop.plant.sowMinSkill + "." : "No grower here yet.";
         }
 
         /// <summary>The open settlement's map, or null with no game, no settlement open or no interior — the

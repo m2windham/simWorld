@@ -17,6 +17,6 @@ namespace SimWorld.Alerts
             ColonistsWhere(context, p => Alert_MajorOrExtremeBreakRisk.RiskOf(p) == MentalBreakIntensity.Minor);
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "These citizens are low enough that they could lose their composure:" + CulpritList(report);
+            "Could lose their composure:" + CulpritList(report);
     }
 }

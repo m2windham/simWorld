@@ -173,9 +173,12 @@ namespace SimWorld.God
             return false;
         }
 
-        /// <summary>The words a refusal or a suspension uses for a vacant seat: "Needs a seated Steward."</summary>
-        public static string NeedsSeatedReason(Offices.OfficeDef office) =>
-            "Needs a seated " + office.role.LabelCap + ".";
+        /// <summary>The words a refusal or a suspension uses for a vacant seat: "Needs a Steward."</summary>
+        public static string NeedsSeatedReason(Offices.OfficeDef office)
+        {
+            string role = office.role.LabelCap;
+            return (role.Length > 0 && "AEIOU".IndexOf(role[0]) >= 0 ? "Needs an " : "Needs a ") + role + ".";
+        }
 
         /// <summary>
         /// True when <paramref name="def"/> could be activated right now: not already active, the civilization

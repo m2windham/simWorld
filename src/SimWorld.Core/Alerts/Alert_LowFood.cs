@@ -38,10 +38,10 @@ namespace SimWorld.Alerts
             float nutrition = HuntingInitiative.NutritionReachable(context.Map);
             int colonists = Math.Max(1, context.Colonists.Count);
             int perHead = (int)Math.Floor(nutrition / colonists);
-            return "You are running low on food. There is " + nutrition.ToString("F0", CultureInfo.InvariantCulture) +
-                " nutrition on the map for " + colonists.ToString(CultureInfo.InvariantCulture) +
-                " citizens: " + perHead.ToString(CultureInfo.InvariantCulture) +
-                " each. Hunt, harvest, gather or trade for more.";
+            return "Food " + nutrition.ToString("F0", CultureInfo.InvariantCulture) +
+                " for " + colonists.ToString(CultureInfo.InvariantCulture) +
+                " people (" + perHead.ToString(CultureInfo.InvariantCulture) +
+                " each). Hunt, harvest, gather or trade.";
         }
     }
 }

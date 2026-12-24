@@ -71,7 +71,7 @@ namespace SimWorld.Tests.Building
             {
                 var river = new CoreMap(n, n, Terrain((string)row[0]));
                 Assert.False(GenConstruct.CanPlaceBlueprintAt(def, centre, river, out string? reason), defName + " on " + row[0]);
-                Assert.Contains("cannot support", reason);
+                Assert.Contains("can't build on", reason);
             }
 
             var field = new CoreMap(n, n, SimWorld.Map.TerrainDefOf.Soil);

@@ -15,7 +15,7 @@ namespace SimWorld.Alerts
     {
         public override AlertPriority Priority => AlertPriority.Critical;
 
-        public override string DefaultLabel => "Fire within the town bounds";
+        public override string DefaultLabel => "Fire in town";
 
         public override AlertReport GetReport(AlertContext context)
         {
@@ -31,7 +31,6 @@ namespace SimWorld.Alerts
         }
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "There is a fire within the town bounds. Citizens on fire watch will try to put it out; if " +
-            "nobody does, it will spread.";
+            "Fire inside the town bounds. It spreads if nobody fights it.";
     }
 }
