@@ -77,7 +77,7 @@ namespace SimWorld.Tests.Building
 
             // Centre in bounds, the rest of the rect not.
             Assert.False(GenConstruct.CanPlaceBlueprintAt(twoByTwo, new IntVec3(9, 0, 9), map, out string? reason));
-            Assert.Equal("out of bounds", reason);
+            Assert.Equal("off the map", reason);
         }
 
         [Fact]
@@ -129,7 +129,7 @@ namespace SimWorld.Tests.Building
             // (6,6) is inside the first blueprint's rect but is not its position — the case the single-cell
             // check accepted.
             Assert.False(GenConstruct.CanPlaceBlueprintAt(twoByTwo, new IntVec3(6, 0, 6), map, out string? reason));
-            Assert.Equal("something is already planned here", reason);
+            Assert.Equal("already planned here", reason);
         }
 
         [Fact]

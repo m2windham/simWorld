@@ -91,12 +91,12 @@ namespace SimWorld.Tests.Director
                 int now = Find.TickManager.TicksGame;
                 string line = Alert_WarPartyComing.Line(p, now);
 
-                Assert.StartsWith("Rough (an army on campaign): " + RaidForewarning.RoughSize(p.toldSize) + ", from the west, expected ",
+                Assert.StartsWith("Rough (army): " + RaidForewarning.RoughSize(p.toldSize) + ", from the west, ",
                     line);
                 Assert.True(p.toldArriveTick > now, "seed " + seed);
                 Assert.EndsWith(RaidForewarning.WhenText(p.ToldArriveTick - now) + ".", line);
-                Assert.Equal("Rough (an army on campaign): " + RaidForewarning.RoughSize(p.toldSize)
-                    + ", from the west, expected any hour now.", Alert_WarPartyComing.Line(p, p.ToldArriveTick));
+                Assert.Equal("Rough (army): " + RaidForewarning.RoughSize(p.toldSize)
+                    + ", from the west, any hour now.", Alert_WarPartyComing.Line(p, p.ToldArriveTick));
             }
         }
 

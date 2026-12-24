@@ -116,7 +116,7 @@ namespace SimWorld.Tests.God
             GodCommandResult result = GodCommands.ApplyRoleToCivilization("Miner");
 
             Assert.Equal(GodCommandOutcome.Refused, result.Outcome);
-            Assert.Contains("No game is running", result.Reason);
+            Assert.Contains("No game running", result.Reason);
         }
 
         // ---- the happy path ----

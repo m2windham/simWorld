@@ -31,7 +31,7 @@ namespace SimWorld.Alerts
             + (report.Culprits.Count == 1 ? " citizen idle" : " citizens idle");
 
         public override string GetExplanation(AlertContext context, AlertReport report) =>
-            "These citizens have nothing to do. Check their work priorities, or give them work:" +
+            "Nothing to do. Check work priorities:" +
             CulpritList(report);
     }
 }

@@ -131,7 +131,8 @@ namespace SimWorld.Tests.Map
 
             Assert.Equal(MapCommandOutcome.Done, result.Outcome);
             Assert.Same(Def("Plant_Healroot"), ((Zone_Growing)map.zoneManager.ZoneAt(cell)!).plantDefToGrow);
-            Assert.Contains("Nobody here can sow", result.Reason);
+            Assert.Contains("Unsown for now.", result.Reason);
+            Assert.Contains("Needs a grower with Plants ", result.Reason);
         }
     }
 }

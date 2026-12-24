@@ -19,7 +19,7 @@ namespace SimWorld.Tests.God
 {
     /// <summary>
     /// The two edict reasons that can both be true at once compose: an edict suspended for a vacant office
-    /// says that, and only that; the "nobody is allowed to do X" stall is a fact about an edict in force, and
+    /// says that, and only that; the "nobody may do X" stall is a fact about an edict in force, and
     /// comes back with it when the office is filled again.
     /// </summary>
     [Collection("GlobalDefs")]
@@ -66,7 +66,7 @@ namespace SimWorld.Tests.God
                 GodCommands.SetWorkPriority(p.thingIDNumber, "Construction", 0);
             }
 
-            string stall = "nobody is allowed to do " + (WorkTypeDefOf.Construction.gerundLabel ?? WorkTypeDefOf.Construction.label);
+            string stall = "nobody may do " + (WorkTypeDefOf.Construction.gerundLabel ?? WorkTypeDefOf.Construction.label);
             EdictOption inForce = EdictOption.For(edict, Find.God);
             Assert.Equal(EdictAvailability.Active, inForce.Availability);
             Assert.Contains(stall, inForce.Reason);
@@ -78,8 +78,8 @@ namespace SimWorld.Tests.God
             EdictOption suspended = EdictOption.For(edict, Find.God);
             Assert.Equal(EdictAvailability.Suspended, suspended.Availability);
             Assert.StartsWith("Suspended.", suspended.Reason);
-            Assert.Contains("Needs a seated Steward.", suspended.Reason);
-            Assert.DoesNotContain("nobody is allowed", suspended.Reason);
+            Assert.Contains("Needs a Steward.", suspended.Reason);
+            Assert.DoesNotContain("nobody may", suspended.Reason);
 
             OfficeManager.ReconcileWorld(world); // a successor takes the seat
             Find.God.ReconcileSuspensions();

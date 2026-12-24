@@ -68,12 +68,12 @@ namespace SimWorld.Map.View
         internal static MapCommandResult Done(string reason) => new MapCommandResult(MapCommandOutcome.Done, reason);
 
         internal static MapCommandResult UnknownDef(string? defName) =>
-            new MapCommandResult(MapCommandOutcome.UnknownDef, "Nothing called '" + defName + "' is known here.");
+            new MapCommandResult(MapCommandOutcome.UnknownDef, "Unknown: '" + defName + "'.");
 
         internal static MapCommandResult NoMap(string reason) => new MapCommandResult(MapCommandOutcome.NoMap, reason);
 
         internal static MapCommandResult OffMap(IntVec3 cell) =>
-            new MapCommandResult(MapCommandOutcome.OffMap, "That cell is off the map.");
+            new MapCommandResult(MapCommandOutcome.OffMap, "Off the map.");
 
         internal static MapCommandResult Occupied(string reason) => new MapCommandResult(MapCommandOutcome.Occupied, reason);
 
@@ -203,7 +203,7 @@ namespace SimWorld.Map.View
             // A stuff the player named is theirs: the settlement's own material passes leave it alone.
             blueprint.stuffChosenByPlayer = stuff != null;
             GenSpawn.Spawn(blueprint, cell, map!, rot);
-            return MapCommandResult.Done(entityDef!.LabelCap + " planned. A builder raises it once its materials are here.");
+            return MapCommandResult.Done(entityDef!.LabelCap + " planned.");
         }
 
         /// <summary>
@@ -220,7 +220,7 @@ namespace SimWorld.Map.View
         {
             MapCommandResult? refused = CheckPlacementOn(defName, cell, rot, stuffDefName, out _, out ThingDef? entityDef, out _, out _);
             if (refused != null) return refused;
-            return MapCommandResult.Done(entityDef!.LabelCap + " can go here.");
+            return MapCommandResult.Done(entityDef!.LabelCap + " fits here.");
         }
 
         /// <summary>Every check <see cref="PlaceBlueprint"/> makes, in its order, without spawning: null when the
@@ -247,11 +247,11 @@ namespace SimWorld.Map.View
                 if (stuff == null) return MapCommandResult.UnknownDef(stuffDefName);
                 if (!entityDef.MadeFromStuff)
                 {
-                    return MapCommandResult.Refused(entityDef.LabelCap + " is not made from a material, so it cannot be built of " + stuff.label + ".");
+                    return MapCommandResult.Refused(entityDef.LabelCap + " can't be made of " + stuff.label + ".");
                 }
                 if (!Crafting.GenStuff.CanMake(stuff, entityDef))
                 {
-                    return MapCommandResult.Refused(entityDef.LabelCap + " cannot be built of " + stuff.label + ".");
+                    return MapCommandResult.Refused(entityDef.LabelCap + " can't be made of " + stuff.label + ".");
                 }
                 string? unheld = BuildGate.WhyNotStuff(entityDef, stuff, map);
                 if (unheld != null) return MapCommandResult.Refused(unheld);
@@ -261,7 +261,7 @@ namespace SimWorld.Map.View
 
             if (!GenConstruct.CanPlaceBlueprintAt(entityDef, cell, map, out string? failReason, rot))
             {
-                return MapCommandResult.Occupied(failReason != null ? AsSentence(failReason) : "That cell cannot take " + entityDef.LabelCap + ".");
+                return MapCommandResult.Occupied(failReason != null ? AsSentence(failReason) : "Can't place " + entityDef.label + " here.");
             }
 
             blueprintDef = GenConstruct.BlueprintDefFor(entityDef);
@@ -270,12 +270,12 @@ namespace SimWorld.Map.View
                 // Content has no Blueprint_X authored for this entity at all — nothing this call can spawn.
                 // Physically impossible in the same sense an unsowable "crop" is: there is no path from here
                 // to the thing the player asked for, ever, not merely a bad one.
-                return MapCommandResult.Refused("There is no way to build " + entityDef.LabelCap + ".");
+                return MapCommandResult.Refused(entityDef.LabelCap + " can't be built.");
             }
             return null;
         }
 
-        /// <summary>A reason written as a fragment ("out of bounds") made a sentence: capital first, full stop
+        /// <summary>A reason written as a fragment ("off the map") made a sentence: capital first, full stop
         /// last, like every other answer on this seam.</summary>
         internal static string AsSentence(string reason)
         {
@@ -313,7 +313,7 @@ namespace SimWorld.Map.View
                 {
                     string label = blueprint.EntityToBuild.LabelCap;
                     blueprint.Destroy(DestroyMode.Cancel);
-                    return MapCommandResult.Done("Cancelled the " + label + " plan.");
+                    return MapCommandResult.Done(label + " plan cancelled.");
                 }
             }
             for (int i = 0; i < here.Count; i++)
@@ -322,10 +322,10 @@ namespace SimWorld.Map.View
                 {
                     string label = frame.EntityToBuild.LabelCap;
                     frame.Cancel();
-                    return MapCommandResult.Done("Stopped building the " + label + "; its materials are back on the ground.");
+                    return MapCommandResult.Done(label + " cancelled. Materials dropped.");
                 }
             }
-            return MapCommandResult.NoChange("Nothing is marked there.");
+            return MapCommandResult.NoChange("Nothing here to cancel.");
         }
 
         /// <summary>
@@ -353,7 +353,7 @@ namespace SimWorld.Map.View
             if (crop == null) return MapCommandResult.UnknownDef(cropDefName);
             if (crop.plant == null)
             {
-                return MapCommandResult.Refused(crop.LabelCap + " is not a crop, so it cannot be sown.");
+                return MapCommandResult.Refused(crop.LabelCap + " can't be sown.");
             }
 
             var zone = new Zone_Growing { plantDefToGrow = crop, allowSow = true };
@@ -361,7 +361,7 @@ namespace SimWorld.Map.View
             for (int i = 0; i < cells.Count; i++) map.zoneManager.AddCell(zone, cells[i]);
 
             return MapCommandResult.Done(
-                "Field of " + crop.label + " marked over " + Cells(cells.Count) + ".");
+                "Field made: " + crop.label + ", " + Cells(cells.Count) + ".");
         }
 
         /// <summary>
@@ -404,7 +404,7 @@ namespace SimWorld.Map.View
             }
             if (usable.Count == 0)
             {
-                return MapCommandResult.Refused("A stockpile cannot be marked on " + leftOut!.label + ".");
+                return MapCommandResult.Refused("Can't put a stockpile on " + leftOut!.label + ".");
             }
 
             var zone = new Zone_Stockpile();
@@ -412,8 +412,8 @@ namespace SimWorld.Map.View
             map.zoneManager.RegisterZone(zone);
             for (int i = 0; i < usable.Count; i++) map.zoneManager.AddCell(zone, usable[i]);
 
-            string skipped = leftOut == null ? "" : " " + Cells(cells.Count - usable.Count) + " of " + leftOut.label + (cells.Count - usable.Count == 1 ? " was" : " were") + " left out.";
-            return MapCommandResult.Done("Stockpile marked over " + Cells(usable.Count) + "." + skipped);
+            string skipped = leftOut == null ? "" : " " + (cells.Count - usable.Count) + " skipped (" + leftOut.label + ").";
+            return MapCommandResult.Done("Stockpile made: " + Cells(usable.Count) + "." + skipped);
         }
 
         // -----------------------------------------------------------------------------------------------
@@ -430,21 +430,21 @@ namespace SimWorld.Map.View
         {
             if (Find.CurrentGame == null)
             {
-                reason = "No game is running, so no map is open.";
+                reason = "No game running.";
                 return null;
             }
 
             World.Settlement? focused = Find.God.Attention.FocusedSettlement;
             if (focused == null)
             {
-                reason = "No settlement is open — the god is at civilization scope.";
+                reason = "No settlement open.";
                 return null;
             }
 
             SimWorld.Map.Map? map = focused.InteriorMap;
             if (map == null)
             {
-                reason = focused.name + " has no interior yet — open it first.";
+                reason = focused.name + " isn't open yet.";
                 return null;
             }
 
@@ -459,7 +459,7 @@ namespace SimWorld.Map.View
         /// claims a single cell — see those methods' own docs for why this is all-or-nothing.</summary>
         private static MapCommandResult? ValidateCells(IReadOnlyList<IntVec3> cells, SimWorld.Map.Map map)
         {
-            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("No cells given.");
+            if (cells == null || cells.Count == 0) return MapCommandResult.Refused("Nothing selected.");
 
             for (int i = 0; i < cells.Count; i++)
             {
@@ -469,7 +469,7 @@ namespace SimWorld.Map.View
             {
                 if (map.zoneManager.ZoneAt(cells[i]) != null)
                 {
-                    return MapCommandResult.Occupied("Part of that ground already belongs to another zone.");
+                    return MapCommandResult.Occupied("Overlaps another zone.");
                 }
             }
             return null;

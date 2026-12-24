@@ -209,14 +209,14 @@ namespace SimWorld.Map.View
         {
             if (Find.CurrentGame == null)
             {
-                reason = "No game is running, so no settlement is open.";
+                reason = "No game running.";
                 return null;
             }
 
             World.Settlement? focused = Find.God.Attention.FocusedSettlement;
             if (focused == null)
             {
-                reason = "No settlement is open — the god is at civilization scope.";
+                reason = "No settlement open.";
                 return null;
             }
 
@@ -553,14 +553,14 @@ namespace SimWorld.Map.View
 
             if (Find.CurrentGame == null)
             {
-                reason = "No game is running, so no settlement has an interior.";
+                reason = "No game running.";
                 return null;
             }
 
             World.Settlement? settlement = God.AttentionManager.SettlementAt(tile);
             if (settlement == null)
             {
-                reason = "No settlement on tile " + tile.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+                reason = "No settlement here.";
                 return null;
             }
 
@@ -568,7 +568,7 @@ namespace SimWorld.Map.View
             SimWorld.Map.Map? map = settlement.InteriorMap;
             if (map == null)
             {
-                reason = settlement.name + " has no interior yet — open it first.";
+                reason = settlement.name + " isn't open yet.";
                 return null;
             }
 

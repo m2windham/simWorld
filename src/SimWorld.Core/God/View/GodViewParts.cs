@@ -495,7 +495,7 @@ namespace SimWorld.God.View
             if (def.cooldownDays > 0f)
                 lines.Add(new EdictEffect("Can be issued again " + Days(def.cooldownDays) + " after it ends.", EdictEffectKind.Cooldown, EffectSide.Neutral, def.cooldownDays, null));
             if (def.requiredOffice != null)
-                lines.Add(new EdictEffect("Needs a seated " + def.requiredOffice.role.LabelCap + ".", EdictEffectKind.Office, EffectSide.Neutral, null, def.requiredOffice.defName));
+                lines.Add(new EdictEffect(GodManager.NeedsSeatedReason(def.requiredOffice), EdictEffectKind.Office, EffectSide.Neutral, null, def.requiredOffice.defName));
             return lines;
         }
 
@@ -575,8 +575,7 @@ namespace SimWorld.God.View
                 availability = EdictAvailability.Active;
                 reason = workNobodyMayDo == null || workNobodyMayDo.Count == 0
                     ? "In force."
-                    : "In force, but nobody is allowed to do " + string.Join(" or ", workNobodyMayDo) +
-                      ": everyone it applies to has it set to never or cannot do it.";
+                    : "In force, but nobody may do " + string.Join(" or ", workNobodyMayDo) + ".";
                 if (fieldWork != null) reason += " " + fieldWork;
             }
             else if (isSuspended)
@@ -588,7 +587,7 @@ namespace SimWorld.God.View
             else if (def.obsoleteEra != null && currentEra != null && currentEra.order >= def.obsoleteEra.order)
             {
                 availability = EdictAvailability.Obsolete;
-                reason = "Belongs to the times before the " + EraName(def.obsoleteEra) + ".";
+                reason = "Obsolete since the " + EraName(def.obsoleteEra) + ".";
             }
             else if (def.requiredEra != null && (currentEra == null || currentEra.order < def.requiredEra.order))
             {
@@ -599,7 +598,7 @@ namespace SimWorld.God.View
             {
                 // After the era (a fact about the age) and before the seat and the slot: a fact about this edict.
                 availability = EdictAvailability.Cooldown;
-                reason = "Can be issued again in " + Days((float)System.Math.Ceiling(cooldownDaysLeft * 10f) / 10f) + ".";
+                reason = "Ready again in " + Days((float)System.Math.Ceiling(cooldownDaysLeft * 10f) / 10f) + ".";
             }
             else if (!officeSeated)
             {
@@ -610,12 +609,12 @@ namespace SimWorld.God.View
             else if (!slotFree)
             {
                 availability = EdictAvailability.NoSlotFree;
-                reason = "No room — rescind another edict first.";
+                reason = "No free slot. Rescind one first.";
             }
             else
             {
                 availability = EdictAvailability.Available;
-                reason = "Ready to issue.";
+                reason = "Ready.";
             }
 
             return new EdictOption(

@@ -194,7 +194,7 @@ namespace SimWorld.God.View
             if (settlement == null) return GodCommandResult.UnknownSettlement(tile);
 
             Game? game = Find.CurrentGame;
-            if (game == null) return GodCommandResult.Refused("No game is running, so no settlement can be opened.");
+            if (game == null) return GodCommandResult.Refused("No game running.");
 
             bool moved = Find.God.Attention.Focus(settlement);
             bool hadMap = settlement.InteriorMap != null;
@@ -227,7 +227,7 @@ namespace SimWorld.God.View
             if (settlement.InteriorMap != null) return GodCommandResult.NoChange(settlement.name + " already has an interior.");
 
             Game? game = Find.CurrentGame;
-            if (game == null) return GodCommandResult.Refused("No game is running, so no interior can be generated.");
+            if (game == null) return GodCommandResult.Refused("No game running.");
 
             game.EnterSettlement(settlement);
             return GodCommandResult.Done("Generated the interior of " + settlement.name + ".");

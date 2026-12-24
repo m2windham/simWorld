@@ -146,8 +146,7 @@ namespace SimWorld.Map.View
             Thing? target = FindThingById(map, targetThingId);
             if (target == null)
             {
-                return MapCommandResult.Refused(
-                    "Nothing with id " + targetThingId + " is on the open settlement's map.");
+                return MapCommandResult.Refused("Target not found.");
             }
 
             return QueueOrder(citizen!, jobDef!, new LocalTargetInfo(target), target.Label);
@@ -179,8 +178,7 @@ namespace SimWorld.Map.View
             Pawn? citizen = FindThingById(map, citizenThingId) as Pawn;
             if (citizen == null)
             {
-                return MapCommandResult.Refused(
-                    "No one with id " + citizenThingId + " is on the open settlement's map.");
+                return MapCommandResult.Refused("Person not found.");
             }
 
             // Draining the queue through the same internal accessor JobGiver_DirectedOrder pulls from, rather
@@ -203,8 +201,7 @@ namespace SimWorld.Map.View
             if (cancelled == 0) return MapCommandResult.NoChange(citizen.Label + " has no orders to cancel.");
 
             return MapCommandResult.Done(
-                "Cancelled " + cancelled + " order(s) for " + citizen.Label
-                + (endedInFlight ? ", including the one in hand." : "."));
+                (cancelled == 1 ? "1 order" : cancelled + " orders") + " cancelled for " + citizen.Label + ".");
         }
 
         // -----------------------------------------------------------------------------------------------
@@ -230,13 +227,12 @@ namespace SimWorld.Map.View
             Thing? thing = FindThingById(map, citizenThingId);
             if (thing == null)
             {
-                return MapCommandResult.Refused(
-                    "No one with id " + citizenThingId + " is on the open settlement's map.");
+                return MapCommandResult.Refused("Person not found.");
             }
             if (!(thing is Pawn pawn))
             {
                 return MapCommandResult.Refused(
-                    thing.Label + " (id " + citizenThingId + ") is a thing, not a person — it takes no orders.");
+                    "Only people take orders.");
             }
 
             MapCommandResult? cannotTakeOrders = WhyThisPawnCannotTakeOrders(pawn);
