@@ -161,8 +161,8 @@ namespace SimWorld.Tests.Sim
             // the works initiative (SimWorld.Building.SettlementWorksInitiative.Tick) made it 14 and the
             // stonework initiative (SimWorld.Crafting.StonecutterInitiative.Tick) made it 13.
             // 24 since the works lane's WellWorks and FoldWorks joined them, 25 since the GameEnder (Game.TownLost.cs),
-            // 26 since the run's story (Game.RunStory.cs).
-            Assert.Equal(26, game.TickManager.PostTickers.Count);
+            // 26 since the run's story (Game.RunStory.cs), 27 since the great work (Game.GreatWork.cs).
+            Assert.Equal(27, game.TickManager.PostTickers.Count);
         }
 
         [Fact]
