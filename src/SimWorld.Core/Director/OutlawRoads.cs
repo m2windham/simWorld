@@ -167,7 +167,8 @@ namespace SimWorld.Director
             string text = "A band of about " + Num(band) + " outlaws would not face " + place + "'s " + Num(fighters)
                 + " fighters, and kept to the roads instead. They robbed the carts and travellers coming in"
                 + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) + TownShare(robbery, town.TotalPopulation) : ", but found little worth taking")
-                + "." + grown + " They will be back while they are loose, and more of them.";
+                + "." + grown + " They will be back while they are loose, and more of them."
+                + " You can send a posse after them, pay them to stay away, or offer them a pardon.";
             Find.LetterStack.ReceiveLetter("Outlaws on the road", text, LetterDefOf.NegativeEvent);
 
             OfferPosse(town, band);
