@@ -25,6 +25,9 @@ namespace SimWorld.God.View
 
         /// <summary>The town reached the last age and the player closed its story there.</summary>
         LastAge,
+
+        /// <summary>The town finished its great work and the player closed its story there.</summary>
+        GreatWork,
     }
 
     /// <summary>What took the last of a lost town's people, as best the chronicle can tell.</summary>
@@ -67,6 +70,9 @@ namespace SimWorld.God.View
 
         /// <summary>The story's end: the town lost, or the ending the player took. Always the last highlight.</summary>
         End,
+
+        /// <summary>The town's great work finished (<see cref="GreatWorks.GreatWorkProject"/>).</summary>
+        GreatWork,
     }
 
     /// <summary>One moment worth showing at the end of a run.</summary>

@@ -18,9 +18,9 @@ namespace SimWorld.Sim
     /// keep playing into the endless ages. Taking it ends the story, not the world: the recap stops at that day and
     /// the world keeps ticking, as RimWorld's does behind its ending screen.
     ///
-    /// <para/><b>The hook.</b> A great work or monument that could also end a run is the owner's decision. When
-    /// there is one, it is a new <see cref="EndingKind"/> and one more test in <see cref="Offer"/>, ahead of the
-    /// last age; nothing else changes.
+    /// <para/><b>The great work.</b> A town that finishes its great work (<see cref="GreatWorks.GreatWorkProject"/>)
+    /// may end its story there too, whatever age it is in: RimWorld's ship, shaped by the arc into the cathedral a
+    /// town raises over generations. It is offered ahead of the last age, and declining keeps the game going.
     /// </summary>
     public static class RunEndings
     {
@@ -37,6 +37,13 @@ namespace SimWorld.Sim
             if (game == null) return (EndingKind.None, "No game running.");
             if (game.GameEnder.Lost) return (EndingKind.None, "The town is gone.");
             if (game.RunStory.Ended) return (EndingKind.None, "The story has already ended.");
+
+            if (game.GreatWork.State == GreatWorks.GreatWorkState.Finished)
+            {
+                GreatWorks.GreatWorkDef? work = game.GreatWork.Def;
+                string name = work != null ? GreatWorks.GreatWorkProject.LabelOf(work) : "great work";
+                return (EndingKind.GreatWork, "Your town has raised the " + name + ".");
+            }
 
             EraDef? last = LastEra();
             EraDef? current = Find.ResearchManager.CurrentEra;

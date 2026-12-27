@@ -533,6 +533,7 @@ namespace SimWorld.Sim
             // RunStory: what the end of the run tells (Game.RunStory.cs). After the GameEnder, so a town lost this tick
             // ends its story this tick.
             tm.PostTickers.Add(_ => RunStoryTick());
+            tm.PostTickers.Add(_ => GreatWorkTick());
             tm.PostTickers.Add(_ => AutosaveTick());
 
             // Starts the cadence from "now" (0 for a new game, whatever TicksGame a load resumed at) rather
@@ -727,6 +728,7 @@ namespace SimWorld.Sim
             // state is put back only once the whole load has finished.
             ExposeGameEnder();
             ExposeRunStory();
+            ExposeGreatWork();
             ExposeRunState();
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)

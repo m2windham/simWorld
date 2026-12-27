@@ -64,7 +64,9 @@ namespace SimWorld.God.View
         }
 
         private static RecapEnding ToRecapEnding(EndingKind kind) =>
-            kind == EndingKind.LastAge ? RecapEnding.LastAge : RecapEnding.None;
+            kind == EndingKind.LastAge ? RecapEnding.LastAge
+            : kind == EndingKind.GreatWork ? RecapEnding.GreatWork
+            : RecapEnding.None;
 
         private static RunRecap? BuildRecap()
         {
@@ -89,8 +91,9 @@ namespace SimWorld.God.View
             Storyteller teller = Find.Storyteller;
             RecapCause cause = lost ? CauseOfLoss(teller, endTick) : RecapCause.Unknown;
 
+            string endLine = lost ? ender.LostLine : ended && story.Ending == EndingKind.GreatWork ? GreatWorkEndLine(game.GreatWork) : "";
             List<RecapChapter> chapters = BuildChapters(story, teller.Moments, founded, endTick, townOrDefault, outcome,
-                lost ? ender.LostLine : "");
+                endLine);
 
             string headline;
             string closing;
@@ -103,7 +106,9 @@ namespace SimWorld.God.View
             else if (ended)
             {
                 headline = "Story complete";
-                closing = ClosingForEnding(townOrDefault, chapters);
+                closing = story.Ending == EndingKind.GreatWork
+                    ? ClosingForGreatWork(townOrDefault, game.GreatWork)
+                    : ClosingForEnding(townOrDefault, chapters);
             }
             else
             {
@@ -113,6 +118,25 @@ namespace SimWorld.God.View
 
             return new RunRecap(outcome, recapEnding, town, founded, endTick, cause, headline, closing, chapters,
                 People(teller.Moments, founded, endTick), Totals(story, teller, chapters.Count, founded, endTick));
+        }
+
+        /// <summary>The closing line of a story ended at its great work: what was raised and how long it took.</summary>
+        private static string ClosingForGreatWork(string town, GreatWorks.GreatWorkProject work)
+        {
+            GreatWorks.GreatWorkDef? def = work.Def;
+            string name = def != null ? GreatWorks.GreatWorkProject.LabelOf(def) : "great work";
+            int days = work.FinishedTick >= 0 && work.StartedTick >= 0
+                ? Math.Max(1, (work.FinishedTick - work.StartedTick) / GenDate.TicksPerDay)
+                : 0;
+            return days > 0
+                ? town + " raised the " + name + " over " + days + (days == 1 ? " day" : " days") + ", and it stands there still."
+                : town + " raised the " + name + ", and it stands there still.";
+        }
+
+        private static string GreatWorkEndLine(GreatWorks.GreatWorkProject work)
+        {
+            GreatWorks.GreatWorkDef? def = work.Def;
+            return "The story ends with the " + (def != null ? GreatWorks.GreatWorkProject.LabelOf(def) : "great work") + " raised.";
         }
 
         private static string ClosingForEnding(string town, List<RecapChapter> chapters)
@@ -167,6 +191,7 @@ namespace SimWorld.God.View
                     bool lost = outcome == RecapOutcome.Lost;
                     string endLine = lost
                         ? (lostLine.Length > 0 ? lostLine : "The last of the town's people is gone.")
+                        : lostLine.Length > 0 ? lostLine
                         : "The story ends in the " + YearReckoning.AgeName(ages[a].label) + ".";
                     lines.Add(new RecapHighlight(endTick, RecapHighlightKind.End, "", lost ? "Town lost" : "The end", endLine,
                         "", town == "The town" ? "" : town, null, Array.Empty<int>()));
@@ -335,6 +360,7 @@ namespace SimWorld.God.View
         {
             switch (kind)
             {
+                case RecapHighlightKind.GreatWork: return 950;
                 case RecapHighlightKind.Comeback: return 850;
                 case RecapHighlightKind.CloseCall: return 750;
                 case RecapHighlightKind.Renown: return 650;
@@ -392,6 +418,10 @@ namespace SimWorld.God.View
                     case LongevityCategory:
                         kind = RecapHighlightKind.Renown;
                         title = "Oldest ever";
+                        break;
+                    case GreatWorks.GreatWorkProject.FinishedCategory:
+                        kind = RecapHighlightKind.GreatWork;
+                        title = "Great work raised";
                         break;
                     default:
                         kind = RecapHighlightKind.First;
