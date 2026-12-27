@@ -70,7 +70,8 @@ namespace SimWorld.Director
         /// <summary>The tick until which a posse has cleared the roads; -1 when none has.</summary>
         public static int ClearedUntil()
         {
-            int until = -1;
+            // Paid to stay away, or broken by a pardon (OutlawDealings): the roads are as clear as a posse leaves them.
+            int until = Find.Storyteller.raidAftermath.Outlaws.QuietUntilTick;
             IReadOnlyList<Quest> quests = Find.QuestManager.QuestsListForReading;
             for (int i = 0; i < quests.Count; i++)
             {
@@ -157,12 +158,17 @@ namespace SimWorld.Director
 
             int fighters = PunitiveStrike.AbleFighters(town).Count;
             string place = RefugeeTerms.PlaceLabel(town);
+            // Read before this robbery is counted: the band it is measured against is the one that first robbed.
+            OutlawBoldness boldness = Find.Storyteller.raidAftermath.Outlaws;
+            string grown = boldness.GrownSentence(band);
+            boldness.Notify_Robbed(band, town.tile);
             Find.Storyteller.RecordChronicle(ChroniclePrefix + "a band of " + Num(band) + " robbed the carts coming into "
                 + place + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) : "") + ".");
             string text = "A band of about " + Num(band) + " outlaws would not face " + place + "'s " + Num(fighters)
                 + " fighters, and kept to the roads instead. They robbed the carts and travellers coming in"
                 + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) + TownShare(robbery, town.TotalPopulation) : ", but found little worth taking")
-                + ". They will be back while they are loose.";
+                + "." + grown + " They will be back while they are loose, and more of them."
+                + " You can send a posse after them, pay them to stay away, or offer them a pardon.";
             Find.LetterStack.ReceiveLetter("Outlaws on the road", text, LetterDefOf.NegativeEvent);
 
             OfferPosse(town, band);

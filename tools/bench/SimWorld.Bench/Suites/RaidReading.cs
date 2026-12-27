@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -29,6 +30,7 @@ namespace SimWorld.Bench.Suites
             public int DeathsBefore;
             public int? DeathsAfter;
             public string Source = "";
+            public bool OutlawRaid;
         }
 
         private readonly List<Raid> pending = new List<Raid>();
@@ -38,6 +40,18 @@ namespace SimWorld.Bench.Suites
         private int wanderersTotal;
         private object? lastWanderer;
         private object? lastSquad;
+
+        /// <summary>Outlaw bands that kept to the roads and robbed the carts.</summary>
+        public int Robberies { get; private set; }
+
+        /// <summary>Outlaw bands that attacked the town itself.</summary>
+        public int OutlawRaids { get; private set; }
+
+        /// <summary>The largest outlaw band, robbing or attacking.</summary>
+        public int OutlawLargest { get; private set; }
+
+        /// <summary>Citizens dead in the three days after an outlaw attack on the town.</summary>
+        public int OutlawRaidDeaths => all.Where(r => r.OutlawRaid).Sum(r => r.DeathsAfter ?? 0);
 
         public RaidReading(Game game)
         {
@@ -57,6 +71,13 @@ namespace SimWorld.Bench.Suites
                 // back a squad list of its own, so a list already counted is a firing that raided nobody.
                 if (ReferenceEquals(worker.LastRaidPawns, lastSquad)) return;
                 lastSquad = worker.LastRaidPawns;
+                // Outlaws (OutlawRoads, OutlawBoldness): a band that kept to the roads robbed the carts; one that did not
+                // attacked the town. Both are counted as raids above, as before; these split them out.
+                bool outlaw = worker.LastOutlaws;
+                bool robbery = outlaw && worker.LastRoadRobbery != null;
+                if (robbery) Robberies++;
+                else if (outlaw) OutlawRaids++;
+                if (outlaw) OutlawLargest = Math.Max(OutlawLargest, worker.LastRoadRobbery?.Band ?? worker.LastRaidPawns.Count);
                 var raid = new Raid
                 {
                     Tick = Find.TickManager.TicksGame,
@@ -66,6 +87,7 @@ namespace SimWorld.Bench.Suites
                     Adaptation = Find.Storyteller.adaptation.TotalThreatPointsFactor(Find.Storyteller.difficulty),
                     DeathsBefore = CitizenDeaths(),
                     Source = fi.source == null ? "queued" : fi.source.GetType().Name.Replace("StorytellerComp_", ""),
+                    OutlawRaid = outlaw && !robbery,
                 };
                 pending.Add(raid);
                 all.Add(raid);
