@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-27",
-  "testsTotal": 5727,
+  "testsTotal": 5741,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -686,7 +686,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Sim",
       "status": "verified",
-      "tests": 164,
+      "tests": 178,
       "items": [
         {
           "id": "simcore.tick",
@@ -796,6 +796,11 @@
         {
           "id": "simcore.gameender",
           "label": "A town with no one left alive is marked lost (GameEnder, RimWorld's GameEnder and its 400-tick countdown): every living person on the roll of the player's settlements, home or away, and the statistical count; a newcomer in the countdown calls it off; once lost it stays lost and is saved. The world keeps running so the player can look around, and nothing throws over an empty town, opened or not (TownLostTests run two days on with every tick fault failing the test). The host reads GodViewSnapshot.TownLost, TownLostDay (counted from 1) and TownLostLine (\"The last of <town>'s people is gone.\"). No victory or ending: that is the owner's decision.",
+          "done": true
+        },
+        {
+          "id": "simcore.ending",
+          "label": "The end of a run, told as a story (Doug, 2026-12-27: a dead village is game over and says so; every ending tells the civilization's story). GodViewSnapshot.Recap is a RunRecap: outcome (lost, ended, or the story so far), town name, founding and end days, a headline and a closing line (a lost town reads '<town> did not survive.' with the cause where the chronicle knows it: hunger, cold, heat, raiders, sickness, wounds, old age, childbirth), one RecapChapter per age with its start and end days, highlights drawn from the curated moments (founding first, end last, at most 16, spread over the ages, repeats of a kind held back, no line twice), the founder, longest-lived and most remembered, and totals with icon keys. RunStory (saved on Game) keeps what nothing else keeps for a whole run: the ages and their days, peak population, births, raids met and beaten off, buildings finished, research since the founding; it stops counting when the story ends. A reached ending: at the last age GodCommands.EndStory ('End this town's story', GodViewSnapshot.Ending with its refusal reason before then) closes the story and leaves the world running; a great work would be one more EndingKind in RunEndings.Offer, left to the owner (RunRecapTests).",
           "done": true
         }
       ],

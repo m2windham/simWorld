@@ -530,6 +530,9 @@ namespace SimWorld.Sim
             // GameEnder: marks the town lost once no one is left (Game.TownLost.cs). Last, so a death anywhere in
             // this tick is counted on this tick.
             tm.PostTickers.Add(_ => GameEnderTick());
+            // RunStory: what the end of the run tells (Game.RunStory.cs). After the GameEnder, so a town lost this tick
+            // ends its story this tick.
+            tm.PostTickers.Add(_ => RunStoryTick());
             tm.PostTickers.Add(_ => AutosaveTick());
 
             // Starts the cadence from "now" (0 for a new game, whatever TicksGame a load resumed at) rather
@@ -723,6 +726,7 @@ namespace SimWorld.Sim
             // (Game.RunState.cs). Both after the world: neither is read by anything the world loads, and the run
             // state is put back only once the whole load has finished.
             ExposeGameEnder();
+            ExposeRunStory();
             ExposeRunState();
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
