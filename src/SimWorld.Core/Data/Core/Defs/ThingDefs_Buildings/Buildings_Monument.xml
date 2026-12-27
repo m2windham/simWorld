@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The great work's site and stages (system: GreatWorks; GreatWorkDefs/GreatWorks.xml). Not raised through a
+    blueprint and frame: GreatWorkProject stands each one on the site when its stage is done, the finished stage
+    replacing the one before. Their own file, touching no shared one. No art yet: the host draws its fallback cube
+    until simWorld.Model delivers MonumentSite, MonumentFoundations, MonumentWalls and Monument.
+
+    Beauty is this port's own and unsourced: a finished monument is the most beautiful thing in town, which is what
+    Need_Beauty reads off the cells people see; the stages less so. Tests do not pin the numbers.
+  -->
+
+  <ThingDef Name="BaseMonumentStage" Abstract="True">
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <size>(5,5)</size>
+    <passability>Impassable</passability>
+    <fillPercent>1</fillPercent>
+  </ThingDef>
+
+  <ThingDef>
+    <defName>MonumentSite</defName>
+    <label>monument site</label>
+    <description>Ground staked out and levelled for the town's great work.</description>
+    <category>Building</category>
+    <thingClass>SimWorld.Building.Building</thingClass>
+    <size>(5,5)</size>
+    <passability>Standable</passability>
+    <statBases>
+      <MaxHitPoints>500</MaxHitPoints>
+      <Flammability>0</Flammability>
+    </statBases>
+  </ThingDef>
+
+  <ThingDef ParentName="BaseMonumentStage">
+    <defName>MonumentFoundations</defName>
+    <label>monument foundations</label>
+    <description>The deep stone footings of the town's great work.</description>
+    <fillPercent>0.3</fillPercent>
+    <passability>PassThroughOnly</passability>
+    <statBases>
+      <MaxHitPoints>2000</MaxHitPoints>
+      <Beauty>5</Beauty>
+      <Flammability>0</Flammability>
+    </statBases>
+  </ThingDef>
+
+  <ThingDef ParentName="BaseMonumentStage">
+    <defName>MonumentWalls</defName>
+    <label>monument walls</label>
+    <description>The walls of the town's great work, open to the sky.</description>
+    <statBases>
+      <MaxHitPoints>4000</MaxHitPoints>
+      <Beauty>20</Beauty>
+      <Flammability>0</Flammability>
+    </statBases>
+  </ThingDef>
+
+  <ThingDef ParentName="BaseMonumentStage">
+    <defName>Monument</defName>
+    <label>monument</label>
+    <description>The town's great work, finished at last. People come a long way to see it.</description>
+    <statBases>
+      <MaxHitPoints>6000</MaxHitPoints>
+      <Beauty>80</Beauty>
+      <Flammability>0</Flammability>
+    </statBases>
+  </ThingDef>
+
+</Defs>

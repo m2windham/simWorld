@@ -21,8 +21,9 @@ namespace SimWorld.Sim
         /// <summary>The town reached the last age of the ladder and the player chose to end its story there.</summary>
         LastAge,
 
-        // A great work or monument would be another kind here, offered by RunEndings.Offer beside LastAge. It is the
-        // owner's decision whether one exists and what it is, so nothing offers it yet.
+        /// <summary>The town finished its great work (<see cref="GreatWorks.GreatWorkProject"/>) and the player chose
+        /// to end its story there.</summary>
+        GreatWork,
     }
 
     /// <summary>One age the town lived in and the tick it began.</summary>

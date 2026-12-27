@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The memory a finished great work leaves on everyone in town (system: GreatWorks). A long, warm pride rather
+    than a spike: the work took seasons, and the town talks about it for a season. +10 for 30 days is this port's
+    own judgement, between a good meal and a wedding feast in RimWorld's terms; tests pin only that it lifts mood.
+  -->
+
+  <ThoughtDef>
+    <defName>RaisedGreatWork</defName>
+    <durationDays>30</durationDays>
+    <stackLimit>1</stackLimit>
+    <stages>
+      <li>
+        <label>we raised the monument</label>
+        <description>Years of hauling stone, and now it stands. I helped build that.</description>
+        <baseMoodEffect>10</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+</Defs>

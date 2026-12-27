@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The town's great work (system: GreatWorks). One wonder, raised in three stages over many seasons.
+
+    THE AGE: MEDIEVAL. The age of the cathedrals, the real-life blueprint for a work a town raises over generations.
+    It also fits the arc: towns left alone reach the medieval age around day 290 (docs/perf/arc-baseline.md) and the
+    last age around day 825, so a work begun there has the room a real one needed, pauses included, before the story
+    could end anyway.
+
+    THE COST, judgement and not sourced (tests pin the behaviour, not these numbers):
+      foundations: 600 stone, 150 builder-days
+      walls:       1,200 stone and 200 wood, 300 builder-days
+      crown:       600 stone and 300 wood, 150 builder-days
+    Stone is counted in cut blocks; a rough stone counts as 20 (one chunk makes 20 blocks, Recipes_Stonecutting.xml),
+    so the whole work is about 120 rough stones' worth and 500 wood. 600 builder-days of 8 hours, from idle hands
+    only: a town of thirty with a few builders free at a time puts in two to four builder-days a day, which is
+    150 to 300 days before frost, hunger and raids are counted.
+  -->
+
+  <GreatWorkDef>
+    <defName>Monument</defName>
+    <label>monument</label>
+    <description>A great stone work the whole town raises together, stage by stage, over many seasons.</description>
+    <minEra>Medieval</minEra>
+    <siteDef>MonumentSite</siteDef>
+    <width>5</width>
+    <height>5</height>
+    <finishedThought>RaisedGreatWork</finishedThought>
+    <stages>
+      <li>
+        <label>foundations</label>
+        <building>MonumentFoundations</building>
+        <builderDays>150</builderDays>
+        <materials>
+          <li>
+            <label>stone</label>
+            <things><li>BlocksGranite</li><li>BlocksLimestone</li><li>BlocksSandstone</li></things>
+            <rough><li>ChunkGranite</li><li>ChunkLimestone</li><li>ChunkSandstone</li></rough>
+            <count>600</count>
+          </li>
+        </materials>
+      </li>
+      <li>
+        <label>walls</label>
+        <building>MonumentWalls</building>
+        <builderDays>300</builderDays>
+        <materials>
+          <li>
+            <label>stone</label>
+            <things><li>BlocksGranite</li><li>BlocksLimestone</li><li>BlocksSandstone</li></things>
+            <rough><li>ChunkGranite</li><li>ChunkLimestone</li><li>ChunkSandstone</li></rough>
+            <count>1200</count>
+          </li>
+          <li>
+            <label>wood</label>
+            <things><li>WoodLog</li></things>
+            <count>200</count>
+          </li>
+        </materials>
+      </li>
+      <li>
+        <label>crown</label>
+        <building>Monument</building>
+        <builderDays>150</builderDays>
+        <materials>
+          <li>
+            <label>stone</label>
+            <things><li>BlocksGranite</li><li>BlocksLimestone</li><li>BlocksSandstone</li></things>
+            <rough><li>ChunkGranite</li><li>ChunkLimestone</li><li>ChunkSandstone</li></rough>
+            <count>600</count>
+          </li>
+          <li>
+            <label>wood</label>
+            <things><li>WoodLog</li></things>
+            <count>300</count>
+          </li>
+        </materials>
+      </li>
+    </stages>
+  </GreatWorkDef>
+
+</Defs>
