@@ -167,7 +167,7 @@ namespace SimWorld.Director
                 && !OutlawRoads.Cleared(Find.TickManager.TicksGame) && Rand.Chance(OutlawBand.Chance))
             {
                 faction = OutlawBand.GetOrMake();
-                parms.points *= OutlawBand.PointsFactor;
+                parms.points *= OutlawBand.PointsFactor * Find.Storyteller.raidAftermath.Outlaws.Factor;
                 LastOutlaws = true;
             }
             else if (unforced && !AnyRaiderInReach(parms) && OutlawBand.CanCome(parms.target))
@@ -184,7 +184,7 @@ namespace SimWorld.Director
                     return false;
                 }
                 faction = OutlawBand.GetOrMake();
-                parms.points *= OutlawBand.PointsFactor;
+                parms.points *= OutlawBand.PointsFactor * Find.Storyteller.raidAftermath.Outlaws.Factor;
                 LastOutlaws = true;
             }
             if (faction == null) return false;
@@ -262,7 +262,7 @@ namespace SimWorld.Director
             // A war party that was seen coming arrives as large as it was seen, not as a fresh muster draws it (backlog 129).
             RaidForewarning.HoldToSighted(pawns, arriving);
             // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).
-            if (outlaws) OutlawBand.HoldToBand(pawns, parms.target);
+            if (outlaws) OutlawBand.HoldToBand(pawns, parms.target, Find.Storyteller.raidAftermath.Outlaws.Factor);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's
@@ -295,6 +295,8 @@ namespace SimWorld.Director
                 LastRoadRobbery = OutlawRoads.Rob(LastRaidSettlement, pawns.Count);
                 return true;
             }
+            // A band that comes at the town spends itself on the walls, win or lose (OutlawBoldness).
+            if (outlaws && unforced) Find.Storyteller.raidAftermath.Outlaws.Notify_CameAtTown();
 
             // Why they came and why this many, read before anybody is hurt: the abstract fight below changes
             // the very wealth and head count the raid was sized from (RaidCause).
