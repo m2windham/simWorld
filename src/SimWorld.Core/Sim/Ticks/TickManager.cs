@@ -34,13 +34,22 @@ namespace SimWorld.Sim
 
         public TickManager()
         {
+            tickListNormal.Faults = Faults;
+            tickListRare.Faults = Faults;
+            tickListLong.Faults = Faults;
         }
 
         /// <summary>Starts the clock at an absolute tick so calendar dates can differ from tick 0.</summary>
-        public TickManager(int startAbsTick)
+        public TickManager(int startAbsTick) : this()
         {
             gameStartAbsTick = startAbsTick;
         }
+
+        /// <summary>
+        /// Everything a tick caught and carried on past, from every tick list and every tick step
+        /// (<see cref="TickFaultLog"/>). Not saved: like RimWorld's log, it describes this session.
+        /// </summary>
+        public TickFaultLog Faults { get; } = new TickFaultLog();
 
         /// <summary>Ticks since this game began.</summary>
         public int TicksGame => ticksGameInt;
@@ -147,11 +156,39 @@ namespace SimWorld.Sim
                 DoSingleTickProfiled(t);
                 return;
             }
-            for (int i = 0; i < PreTickers.Count; i++) PreTickers[i](t);
+            for (int i = 0; i < PreTickers.Count; i++) RunStep(PreTickers[i], t, "pre-tick step ", i);
             tickListNormal.Tick(t);
             tickListRare.Tick(t);
             tickListLong.Tick(t);
-            for (int i = 0; i < PostTickers.Count; i++) PostTickers[i](t);
+            for (int i = 0; i < PostTickers.Count; i++) RunStep(PostTickers[i], t, "post-tick step ", i);
+        }
+
+        /// <summary>
+        /// Runs one tick step behind the same guard the tick lists use (RimWorld wraps each map and game
+        /// component's tick the same way): a step that throws is recorded and the steps after it still run.
+        /// The fault names the system that threw where the exception says (the declaring type of the method
+        /// it came from), and the step's place in the list where it does not.
+        /// </summary>
+        private void RunStep(Action<int> step, int t, string kind, int index)
+        {
+            try
+            {
+                step(t);
+            }
+            catch (Exception e)
+            {
+                Faults.Record(t, StepSource(e, kind, index), e);
+                if (TickFaultLog.RethrowOnThisThread) throw;
+            }
+        }
+
+        private static string StepSource(Exception e, string kind, int index)
+        {
+            Type? thrower = e.TargetSite?.DeclaringType;
+            // A compiler-made closure class is named for nothing a reader would recognise; its outer type is.
+            while (thrower != null && thrower.Name.IndexOf('<') >= 0 && thrower.DeclaringType != null) thrower = thrower.DeclaringType;
+            if (thrower != null && thrower.Name.IndexOf('<') < 0) return thrower.Name;
+            return kind + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static readonly string[] PreKeys = Keys("tick/pre/", 8);
@@ -172,7 +209,7 @@ namespace SimWorld.Sim
             for (int i = 0; i < PreTickers.Count; i++)
             {
                 long p = TickProfiler.Begin();
-                PreTickers[i](t);
+                RunStep(PreTickers[i], t, "pre-tick step ", i);
                 TickProfiler.End(i < PreKeys.Length ? PreKeys[i] : "tick/pre/more", p);
             }
             long n = TickProfiler.Begin();
@@ -187,7 +224,7 @@ namespace SimWorld.Sim
             for (int i = 0; i < PostTickers.Count; i++)
             {
                 long p = TickProfiler.Begin();
-                PostTickers[i](t);
+                RunStep(PostTickers[i], t, "post-tick step ", i);
                 TickProfiler.End(i < PostKeys.Length ? PostKeys[i] : "tick/post/more", p);
             }
             TickProfiler.End("tick", all);

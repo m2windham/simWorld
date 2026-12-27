@@ -28,7 +28,7 @@ namespace SimWorld.Sim
     /// <c>Game.cs</c> mirroring <c>Find.cs</c>'s own one-file shape stays the honest size for what this class
     /// actually does: hold references, define an order, and orchestrate a start and a save.
     /// </summary>
-    public sealed class Game : IExposable
+    public sealed partial class Game : IExposable
     {
         /// <summary>
         /// Default cadence for <see cref="AutosaveDue"/>, in ticks. RimWorld's own default ("Autosave every
@@ -527,6 +527,9 @@ namespace SimWorld.Sim
             tm.PostTickers.Add(_ => FactionManager.FactionManagerTick());
             tm.PostTickers.Add(_ => LetterStack.LetterStackTick());
             tm.PostTickers.Add(_ => QuestManager.QuestManagerTick());
+            // GameEnder: marks the town lost once no one is left (Game.TownLost.cs). Last, so a death anywhere in
+            // this tick is counted on this tick.
+            tm.PostTickers.Add(_ => GameEnderTick());
             tm.PostTickers.Add(_ => AutosaveTick());
 
             // Starts the cadence from "now" (0 for a new game, whatever TicksGame a load resumed at) rather
@@ -647,6 +650,7 @@ namespace SimWorld.Sim
             // whatever thread-static default Find would otherwise lazily create. Setting this before any
             // child is touched is what makes that true on load as well as at NewGame time.
             Find.CurrentGame = this;
+            BeginLoadingRunState();
 
             TickManager? tm = tickManager;
             Scribe_Deep.Look(ref tm, "tickManager");
@@ -714,6 +718,12 @@ namespace SimWorld.Sim
             SimWorld.World.World? w = world;
             Scribe_Deep.Look(ref w, "world");
             world = w;
+
+            // Whether the town has been lost (Game.TownLost.cs), and the shared random stream and id counters
+            // (Game.RunState.cs). Both after the world: neither is read by anything the world loads, and the run
+            // state is put back only once the whole load has finished.
+            ExposeGameEnder();
+            ExposeRunState();
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {

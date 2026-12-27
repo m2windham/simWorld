@@ -162,6 +162,15 @@ namespace SimWorld.Map
         /// </summary>
         public static void ResetMapIdCounter() => nextMapId = 0;
 
+        /// <summary>The id the next map made will get, and a way to put it back: saved with the game
+        /// (<c>Sim.Game</c>'s run state), because the id seeds a new map's wild regrowth (see
+        /// <see cref="ResetMapIdCounter"/>) and a loaded game must make the same map the saved one would have.</summary>
+        public static int NextMapId
+        {
+            get => nextMapId;
+            set => nextMapId = value;
+        }
+
         public int Area => Size.x * Size.z;
 
         public IEnumerable<IntVec3> AllCells

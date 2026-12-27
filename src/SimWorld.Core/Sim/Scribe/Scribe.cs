@@ -109,9 +109,10 @@ namespace SimWorld.Sim
             StreamRoot(root, rootLabel);
         }
 
-        /// <summary>Saves straight into a file, creating or truncating it. Streams, like
-        /// <see cref="SaveToStream{T}"/>; the file handle is closed when the save closes, including on a
-        /// throw partway through.</summary>
+        /// <summary>Saves straight into a file, creating it or replacing it. Streams, like
+        /// <see cref="SaveToStream{T}"/>, into a temporary file beside the target that is swapped into place
+        /// only once the save is whole (<see cref="ScribeSaver.InitSavingToFile"/>): a throw partway through,
+        /// a crash or a full disk leaves the file that was there before untouched.</summary>
         public static void SaveToFile<T>(T root, string rootLabel, string filePath, string documentElementName = "savegame") where T : IExposable
         {
             if (root == null) throw new ArgumentNullException(nameof(root));

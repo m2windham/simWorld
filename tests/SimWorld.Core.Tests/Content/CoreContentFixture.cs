@@ -55,6 +55,11 @@ namespace SimWorld.Tests.Content
             // and one of them passed alone and failed in the suite the moment another class started making
             // maps.
             SimWorld.Map.Map.ResetMapIdCounter();
+
+            // A game catches an exception in one thing's tick and carries on (TickFaultLog). A test must not:
+            // a tick path that throws has to fail the test that drove it, as it did before the guard existed.
+            // The guard's own tests turn this off to watch it catch.
+            TickFaultLog.RethrowOnThisThread = true;
         }
 
         protected static ThingDef Human => DefDatabase<ThingDef>.GetNamed("Human");

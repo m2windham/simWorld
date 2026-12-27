@@ -72,5 +72,13 @@ namespace SimWorld.Quests
 
         /// <summary>Test hook: resets the per-thread id counter so generated quest ids are deterministic across tests.</summary>
         public static void ResetIdCounterForTests() => nextId = 0;
+
+        /// <summary>The last quest id handed out, saved with the game (<c>Sim.Game</c>'s run state) so a loaded
+        /// game's next quest does not reuse the id of one already in the save.</summary>
+        public static int LastId
+        {
+            get => nextId;
+            set => nextId = value;
+        }
     }
 }

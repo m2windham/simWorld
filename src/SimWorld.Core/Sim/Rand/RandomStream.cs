@@ -40,6 +40,20 @@ namespace SimWorld.Sim
         /// <summary>Number of values drawn since the seed was set; with the seed this is the whole state.</summary>
         public uint Iterations => iterations;
 
+        /// <summary>
+        /// Puts the stream back at an exact position: <paramref name="seedValue"/> with
+        /// <paramref name="iterationsValue"/> values already drawn. With <see cref="Seed"/> and
+        /// <see cref="Iterations"/> that is the stream's whole state, so this is how a save brings it back
+        /// (<c>Sim.Game</c>'s run state) and the next value drawn is the one the saved game would have drawn.
+        /// Any pushed state is dropped: a save is taken between ticks, where nothing is pushed.
+        /// </summary>
+        public void SetState(int seedValue, uint iterationsValue)
+        {
+            seed = (uint)seedValue;
+            iterations = iterationsValue;
+            stateStack.Clear();
+        }
+
         public int StateStackDepth => stateStack.Count;
 
         /// <summary>Uniform in [0, 1).</summary>
