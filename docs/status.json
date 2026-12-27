@@ -1,8 +1,8 @@
 {
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
-  "updated": "2026-12-13",
-  "testsTotal": 5697,
+  "updated": "2026-12-27",
+  "testsTotal": 5727,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -686,7 +686,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Sim",
       "status": "verified",
-      "tests": 134,
+      "tests": 164,
       "items": [
         {
           "id": "simcore.tick",
@@ -771,6 +771,31 @@
         {
           "id": "simcore.ablation",
           "label": "Sim.Ablation: switch a named part of the simulation off so a run can be subtracted against one with it on. Ablates the EFFECT, never the selection — dropping an incident from the storyteller's candidate list would change which index its weighted roll lands on and shift every later draw, producing a large reproducible number about nothing. So an ablated incident is still selected, still fires, still spends its refire timer and still advances its own stream. `tools/bench --suite probe --without <names>` runs both arms twice and reports the difference in deaths, moments and mood swing.",
+          "done": true
+        },
+        {
+          "id": "simcore.safesave",
+          "label": "Saves cannot destroy the save they replace (release audit, Dec 27). Scribe.SaveToFile used to open the target with FileMode.Create, so a crash, a full disk or a throw partway through ExposeData left the player with half a file where their town had been. It now writes <file>.tmp beside the target, flushes it to disk, and swaps it in with File.Replace (a move when there is nothing to replace); a failure deletes the half-written copy and leaves the old save byte-identical. RimWorld's SafeSaver keeps the same promise. Pinned by SafeSaveTests.",
+          "done": true
+        },
+        {
+          "id": "simcore.saveversion",
+          "label": "Every save leads with its format version, <meta><saveVersion>, as RimWorld's ScribeMetaHeaderUtility writes gameVersion ahead of the game (release audit, Dec 27). A save with no header (every save made before) is version 0 and loads exactly as before, field defaults and all; a save from a newer build is refused before anything is built, with one plain sentence the host shows as is (SaveVersion.NewerSaveMessage). ScribeLoader.LoadedSaveVersion tells loading code which format it is reading; SaveVersion.ReadFrom reads the header without loading the town. The first save kept in the repository, a real game from Dec 27 with its header stripped, must keep loading with zero errors and play a day on (SaveVersionTests).",
+          "done": true
+        },
+        {
+          "id": "simcore.runstate",
+          "label": "The shared random stream and the id counters are saved with the game (Game.RunState.cs; RimWorld's UniqueIDsManager for the ids). A loaded game used to start from a clock-seeded stream, so loading the same save twice played out two different stories and a player's bug report could not be replayed; now it draws the same next number and makes the same next thing every time, restored after the whole load finishes (ScribeLoader.ExecuteWhenFinished, RimWorld's LongEventHandler.ExecuteWhenFinished). A save without it seeds from the world seed and its tick, so even an old save repeats. Not yet claimed: a loaded game playing on exactly as the saved one would have — a researcher's first tick after the load and a walker's path differ, because jobs and paths do not save everything (RunStateSaveTests says so).",
+          "done": true
+        },
+        {
+          "id": "simcore.tickguard",
+          "label": "One thing that throws no longer stops the world (release audit, Dec 27). As RimWorld's TickList does, every ticker and every tick step runs behind its own catch: the thrower loses its turn, everything else still ticks, and the fault goes in TickManager.Faults (TickFaultLog) — each source at most once a game day, the last 20 kept, a Recorded event carrying the whole exception for the host's log. The god view hands the host GodViewSnapshot.Faults (FaultLine: tick, source defName or system name, one-line message). The shared test base sets TickFaultLog.RethrowOnThisThread, so a tick path that throws still fails the test that drove it. Pinned by TickFaultTests.",
+          "done": true
+        },
+        {
+          "id": "simcore.gameender",
+          "label": "A town with no one left alive is marked lost (GameEnder, RimWorld's GameEnder and its 400-tick countdown): every living person on the roll of the player's settlements, home or away, and the statistical count; a newcomer in the countdown calls it off; once lost it stays lost and is saved. The world keeps running so the player can look around, and nothing throws over an empty town, opened or not (TownLostTests run two days on with every tick fault failing the test). The host reads GodViewSnapshot.TownLost, TownLostDay (counted from 1) and TownLostLine (\"The last of <town>'s people is gone.\"). No victory or ending: that is the owner's decision.",
           "done": true
         }
       ],
