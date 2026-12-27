@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-27",
-  "testsTotal": 5762,
+  "testsTotal": 5774,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -3262,6 +3262,59 @@
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
+    },
+    {
+      "id": "greatworks",
+      "n": 26,
+      "rimworld": "RimWorld.ShipUtility / the ship ending (Building_ShipComputerCore): one optional, costly late project that ends the story when the player chooses",
+      "translation": "The ship becomes a great work raised over generations, shaped by the arc: begun from the medieval age (the age of cathedrals; towns reach it near day 290 and the last age near day 825), built in three stages (foundations, walls, crown) that each need their own materials from the town's stores and their own builder-days from its idle builders only, so it never takes a hand from food, shelter or defence. Hunger, war (raiders on the land or a war party coming) and frost (mortar will not set) stop it, as they stopped real ones. Not a blueprint and frame: a frame takes one builder at a time and botches refund half the stone, neither of which fits a work of hundreds of builder-days, so GreatWorkProject stands each finished stage on its site. Finishing it is an ending (EndingKind.GreatWork), offered ahead of the last age; declining keeps the game going.",
+      "translationState": "recorded",
+      "module": "src/SimWorld.Core/GreatWorks",
+      "status": "ported",
+      "tests": 12,
+      "items": [
+        {
+          "id": "greatworks.def",
+          "label": "GreatWorkDef with stages, materials (cut or rough stone, wood) and builder-days; the Monument in content",
+          "done": true
+        },
+        {
+          "id": "greatworks.project",
+          "label": "GreatWorkProject: start (refused before its age), hourly levy of materials, idle-builder hours, stage buildings on the site, finish",
+          "done": true
+        },
+        {
+          "id": "greatworks.hardtimes",
+          "label": "Hunger, war and frost stop the work",
+          "done": true
+        },
+        {
+          "id": "greatworks.finish",
+          "label": "Celebration letter, town-wide mood memory, chronicle moment",
+          "done": true
+        },
+        {
+          "id": "greatworks.ending",
+          "label": "EndingKind.GreatWork through RunEndings.Offer and GodCommands.EndStory; the recap tells it",
+          "done": true
+        },
+        {
+          "id": "greatworks.view",
+          "label": "GodViewSnapshot.GreatWork and GodCommands.StartGreatWork",
+          "done": true
+        },
+        {
+          "id": "greatworks.priority",
+          "label": "A player-raised priority that lets builders leave other work for it (not built: only idle hands work it today)",
+          "done": false
+        },
+        {
+          "id": "greatworks.art",
+          "label": "Art for MonumentSite, MonumentFoundations, MonumentWalls, Monument (host draws fallback cubes until then)",
+          "done": false
+        }
+      ],
+      "verifiedBy": "GreatWorkTests (12): refusal before its age, materials levy, builder-hours, frost, finish, ending, recap, save round-trip, player text. No long run: the bench player never starts a great work."
     }
   ]
 }

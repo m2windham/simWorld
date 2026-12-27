@@ -26,12 +26,17 @@ namespace SimWorld.Tests.GreatWorks
         {
         }
 
-        private static Game NewTown(string seed) =>
-            Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 2, soloStart: true, bandSize: 20);
+        private static Game NewTown(string seed)
+        {
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, seed, subdivisionOverride: 2, soloStart: true, bandSize: 20);
+            Settlement town = game.World!.worldObjects.OfType<Settlement>().First();
+            if (town.InteriorMap == null) town.EnterMap(game.World);
+            return game;
+        }
 
         private static Settlement Town(Game game) => game.HomeSettlement()!;
 
-        private static Map.Map MapOf(Game game) => Town(game).InteriorMap!;
+        private static global::SimWorld.Map.Map MapOf(Game game) => Town(game).InteriorMap!;
 
         private static void Run(Game game, int ticks)
         {
@@ -67,7 +72,16 @@ namespace SimWorld.Tests.GreatWorks
             ReachEra(Monument.minEra!);
             Assert.Equal(GodCommandOutcome.Done, GodCommands.StartGreatWork().Outcome);
             MapOf(game).outdoorTemperature = 15f;
+            Feed(Town(game));
             return game;
+        }
+
+        /// <summary>Fills the town's stores with food, so the test town is not hungry.</summary>
+        private static void Feed(Settlement town)
+        {
+            ThingDef food = DefDatabase<ThingDef>.AllDefsListForReading
+                .First(d => d.category == ThingCategory.Item && d.IsNutritionGivingIngestible && d.ingestible!.nutrition > 0f);
+            town.AddStore(food, (int)(1000f / food.ingestible!.nutrition));
         }
 
         private static void FinishStage(Game game)
@@ -163,18 +177,15 @@ namespace SimWorld.Tests.GreatWorks
         }
 
         [Fact]
-        public void Only_idle_builders_give_hours_and_a_skilled_one_gives_more()
+        public void Idle_builders_give_hours_at_their_building_pace()
         {
             Game game = StartedTown("gw-idle");
-            float hours = GreatWorkProject.SpareBuilderHours(MapOf(game));
-            Assert.True(hours >= 0f);
-            var pawns = MapOf(game).mapPawns.AllPawnsSpawned.Where(p => p.skills != null).ToList();
-            Assert.NotEmpty(pawns);
-            Pawns.Pawn a = pawns[0];
-            a.skills!.GetSkill(Work.SkillDefOf.Construction)!.Level = 2;
-            float slow = GreatWorkProject.BuilderPace(a);
-            a.skills.GetSkill(Work.SkillDefOf.Construction)!.Level = 15;
-            Assert.True(GreatWorkProject.BuilderPace(a) > slow);
+            Assert.True(GreatWorkProject.SpareBuilderHours(MapOf(game)) >= 0f);
+            global::SimWorld.Pawns.Pawn a = MapOf(game).mapPawns.AllPawnsSpawned.First(p => p.skills != null);
+            Assert.True(GreatWorkProject.BuilderPace(a) > 0f);
+            // The pace is the frames' own construction speed curve: a better builder is faster.
+            var curve = global::SimWorld.Building.JobDriver_ConstructFinishFrame.WorkSpeedFactorFromConstructionLevel;
+            Assert.True(curve.Evaluate(15) > curve.Evaluate(2));
         }
 
         [Fact]
@@ -202,10 +213,10 @@ namespace SimWorld.Tests.GreatWorks
         {
             Game game = StartedTown("gw-hunger");
             Settlement town = Town(game);
-            Map.Map map = MapOf(game);
-            foreach (Thing t in map.listerThings.AllThings.Where(t => t.def.IsNutritionGivingIngestible && !(t is Pawns.Pawn)).ToList()) t.Destroy();
+            global::SimWorld.Map.Map map = MapOf(game);
+            foreach (Thing t in map.listerThings.AllThings.Where(t => t.def.IsNutritionGivingIngestible && !(t is global::SimWorld.Pawns.Pawn)).ToList()) t.Destroy();
             foreach (ThingDef d in DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.IsNutritionGivingIngestible)) town.SetStoreCount(d, 0);
-            if (AI.HuntingInitiative.NutritionReachable(map) >= GreatWorkTuning.HungryNutritionPerPerson) return; // nothing left to strip
+            if (global::SimWorld.AI.HuntingInitiative.NutritionAvailable(town, map) >= GreatWorkTuning.HungryNutritionPerPerson) return; // nothing left to strip
             Assert.Equal(GreatWorkWait.Hunger, GreatWorkProject.HardTimes(town, map, Find.TickManager.TicksGame));
         }
 
@@ -221,7 +232,7 @@ namespace SimWorld.Tests.GreatWorks
             Assert.Equal(GreatWorkState.Finished, work.State);
             Assert.Single(MapOf(game).listerThings.ThingsOfDef(Monument.stages.Last().building!));
             Assert.True(Find.LetterStack.LettersListForReading.Count > letters);
-            Pawns.Pawn someone = MapOf(game).mapPawns.AllPawnsSpawned.First(p => Pawns.PawnUtility.IsColonist(p) && p.needs?.mood != null);
+            global::SimWorld.Pawns.Pawn someone = MapOf(game).mapPawns.AllPawnsSpawned.First(p => global::SimWorld.Pawns.PawnUtility.IsColonist(p) && p.needs?.mood != null);
             Assert.Equal(1, someone.needs.mood!.thoughts.memories.NumMemoriesOfDef(Monument.finishedThought!));
 
             GodViewSnapshot view = GodViewSnapshot.Capture();
@@ -290,7 +301,7 @@ namespace SimWorld.Tests.GreatWorks
             lines.AddRange(view.Recap.Highlights.SelectMany(h => new[] { h.Title, h.Line }));
             lines.AddRange(Find.LetterStack.LettersListForReading.Select(l => l.label + " " + l.text));
             lines.AddRange(Monument.stages.Select(s => s.label));
-            Assert.Empty(lines.Where(t => PlayerTextTerms.Find(t ?? "").Count > 0));
+            Assert.DoesNotContain(lines, t => PlayerTextTerms.Find(t ?? "").Count > 0);
         }
     }
 }

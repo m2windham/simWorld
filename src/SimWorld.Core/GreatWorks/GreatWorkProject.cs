@@ -306,7 +306,7 @@ namespace SimWorld.GreatWorks
                     raiders = true;
                 }
             }
-            if (people > 0 && HuntingInitiative.NutritionReachable(map) < GreatWorkTuning.HungryNutritionPerPerson * people)
+            if (people > 0 && HuntingInitiative.NutritionAvailable(settlement, map) < GreatWorkTuning.HungryNutritionPerPerson * people)
             {
                 return GreatWorkWait.Hunger;
             }
