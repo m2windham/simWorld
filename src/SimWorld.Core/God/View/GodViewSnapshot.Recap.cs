@@ -140,6 +140,15 @@ namespace SimWorld.God.View
             if (ages.Count == 0) ages.Add(new AgeMark("", "The founding", founded));
 
             var picked = PickHighlights(moments, founded, endTick, ages);
+            string foundingLine = town + " is founded.";
+            for (int i = 0; i < moments.Count; i++)
+            {
+                ChronicleEntry m = moments[i];
+                if (m.deathCause != null || MomentCurator.CategoryForFreeform(m.incidentDefName) != FoundingCategory) continue;
+                string detail = ChronicleLine.Of(m).Detail;
+                if (detail.Length > 0) foundingLine = RecapCauseText.Cap(detail);
+                break;
+            }
 
             var chapters = new List<RecapChapter>(ages.Count);
             for (int a = 0; a < ages.Count; a++)
@@ -149,7 +158,7 @@ namespace SimWorld.God.View
                 var lines = new List<RecapHighlight>();
                 if (a == 0)
                 {
-                    lines.Add(new RecapHighlight(founded, RecapHighlightKind.Founding, "", "Founded", town + " is founded.", "",
+                    lines.Add(new RecapHighlight(founded, RecapHighlightKind.Founding, "", "Founded", foundingLine, "",
                         town == "The town" ? "" : town, null, Array.Empty<int>()));
                 }
                 lines.AddRange(picked[a]);
@@ -193,21 +202,42 @@ namespace SimWorld.God.View
                 if (m.tick < founded || m.tick > endTick) continue;
                 RecapHighlight? h = HighlightOf(m);
                 if (h == null) continue;
+                if (EchoedOnSameTick(moments, m)) continue;
                 if (!seen.Add(h.Title + "\n" + h.Line)) continue;
                 candidates.Add(new Candidate { Entry = m, Highlight = h, Score = ScoreOf(m, h.Kind), Age = AgeIndexAt(ages, m.tick) });
             }
 
-            // Best first; earlier first on a tie, so the same run always shows the same moments.
-            candidates.Sort((x, y) => x.Score != y.Score ? y.Score.CompareTo(x.Score) : x.Entry.tick.CompareTo(y.Entry.tick));
-
+            // Greedy, best first: each pick is the candidate scoring highest once every highlight of its kind already
+            // picked in its age has cost it RepeatPenalty, so an age of many deaths still shows its first raid and its
+            // first birth. Earlier first on a tie, so the same run always shows the same moments.
+            int perAgeCap = HighlightsPerAge(ages.Count);
             var perAge = new int[ages.Count];
+            var kindsInAge = new Dictionary<(int, RecapHighlightKind), int>();
             var kept = new List<Candidate>();
-            for (int i = 0; i < candidates.Count && kept.Count < MaxRecapHighlights; i++)
+            var left = new List<Candidate>(candidates);
+            while (kept.Count < MaxRecapHighlights && left.Count > 0)
             {
-                Candidate c = candidates[i];
-                if (perAge[c.Age] >= MaxRecapHighlightsPerAge) continue;
-                perAge[c.Age]++;
-                kept.Add(c);
+                int best = -1;
+                int bestScore = int.MinValue;
+                for (int i = 0; i < left.Count; i++)
+                {
+                    Candidate c = left[i];
+                    if (perAge[c.Age] >= perAgeCap) continue;
+                    kindsInAge.TryGetValue((c.Age, c.Highlight.Kind), out int repeats);
+                    int score = c.Score - repeats * RepeatPenalty;
+                    if (score > bestScore || (score == bestScore && best >= 0 && c.Entry.tick < left[best].Entry.tick))
+                    {
+                        best = i;
+                        bestScore = score;
+                    }
+                }
+                if (best < 0) break;
+                Candidate pick = left[best];
+                left.RemoveAt(best);
+                perAge[pick.Age]++;
+                kindsInAge.TryGetValue((pick.Age, pick.Highlight.Kind), out int had);
+                kindsInAge[(pick.Age, pick.Highlight.Kind)] = had + 1;
+                kept.Add(pick);
             }
 
             kept.Sort((x, y) => x.Entry.tick.CompareTo(y.Entry.tick));
@@ -216,6 +246,17 @@ namespace SimWorld.God.View
             for (int i = 0; i < kept.Count; i++) byAge[kept[i].Age].Add(kept[i].Highlight);
             return byAge;
         }
+
+        /// <summary>What a second highlight of the same kind in the same age gives up, and a third twice that: enough
+        /// that a death does not outrank a first raid only for being a death (600 against 500), not so much that the
+        /// worst day of the run gives way to a first birth.</summary>
+        private const int RepeatPenalty = 400;
+
+        /// <summary>The most highlights one age may hold: <see cref="MaxRecapHighlightsPerAge"/>, or an even share of
+        /// <see cref="MaxRecapHighlights"/> when the town lived through fewer ages than that allows, so a village
+        /// that died in its first age still has its whole story told.</summary>
+        internal static int HighlightsPerAge(int ages) =>
+            Math.Max(MaxRecapHighlightsPerAge, MaxRecapHighlights / Math.Max(1, ages));
 
         private static int AgeIndexAt(List<AgeMark> ages, int tick)
         {
@@ -227,10 +268,61 @@ namespace SimWorld.God.View
             return index;
         }
 
-        /// <summary>The kinds of moment a recap never shows as a highlight: an age turning is a chapter of its own.</summary>
+        /// <summary>The kinds of moment a recap never shows as a highlight: an age turning is a chapter of its own, and
+        /// the founding opens the first one.</summary>
         private static readonly HashSet<string> ChapterCategories = new HashSet<string>(StringComparer.Ordinal)
         {
-            "Era reached", "Age opened", "A new age",
+            "Era reached", "Age opened", "A new age", FoundingCategory,
+        };
+
+        private const string FoundingCategory = "Founding";
+
+        /// <summary>
+        /// An incident's moment that a line written in words on the same tick already tells: "WandererJoin" beside
+        /// "Wanderer: Lyra joins Elmshire." The words say who and where; the bare incident would show the same thing
+        /// twice. Matched on the first word of the incident's label against the line's category.
+        /// </summary>
+        private static bool EchoedOnSameTick(IReadOnlyList<ChronicleEntry> moments, ChronicleEntry m)
+        {
+            if (m.deathCause != null || string.IsNullOrEmpty(m.targetLabel)) return false;
+            IncidentDef? incident = DefDatabase<IncidentDef>.GetNamedSilentFail(m.incidentDefName);
+            string label = incident?.label ?? "";
+            if (label.Length == 0) return false;
+            string word = FirstWord(label);
+            for (int i = 0; i < moments.Count; i++)
+            {
+                ChronicleEntry o = moments[i];
+                if (o == m || o.tick != m.tick || o.deathCause != null || !string.IsNullOrEmpty(o.targetLabel)) continue;
+                if (string.Equals(FirstWord(MomentCurator.CategoryForFreeform(o.incidentDefName)), word, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        private static string FirstWord(string text)
+        {
+            string t = (text ?? "").Trim();
+            int space = t.IndexOf(' ');
+            return space > 0 ? t.Substring(0, space) : t;
+        }
+
+        /// <summary>Headlines for the chronicle's kinds that do not read as "First …": "First rivals" says nothing.</summary>
+        private static readonly Dictionary<string, string> TitleByCategory = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Rivals"] = "Rivals pull ahead",
+            ["Accession"] = "A new leader",
+            ["War declared"] = "War",
+            ["Treaty signed"] = "First treaty",
+            ["Raid ended"] = "First raid beaten off",
+            ["Renown"] = "Renown",
+            ["Stillborn"] = "First stillbirth",
+            ["Camp abandoned"] = "A camp abandoned",
+            ["Alliance broken"] = "An alliance broken",
+            ["Raiders settled"] = "Raiders settle nearby",
+            ["Food short"] = "Stores run low",
+            ["Hunger"] = "Hunger",
+            ["Stalled"] = "The age stalls",
+            ["Path chosen"] = "A path chosen",
+            ["Path confirmed"] = "A path chosen",
         };
 
         private const string LongevityCategory = "Longevity";
@@ -309,12 +401,12 @@ namespace SimWorld.God.View
                             string label = incident == null || string.IsNullOrEmpty(incident.label) ? "" : incident.label!.ToLowerInvariant();
                             if (label.Length == 0) return null;
                             title = "First " + label;
-                            text = title + ".";
+                            text = string.IsNullOrEmpty(incident!.description) ? title + "." : incident.description!;
                         }
                         else
                         {
                             if (category.Length == 0 || category.Split(' ').Length > 4) return null;
-                            title = "First " + category.ToLowerInvariant();
+                            title = TitleByCategory.TryGetValue(category, out string? named) ? named : "First " + category.ToLowerInvariant();
                         }
                         break;
                 }

@@ -120,7 +120,8 @@ namespace SimWorld.Sim
         /// <summary>Raids that came at the town (robberies on the roads are not raids on it).</summary>
         public int RaidsMet => Math.Max(0, raidsMet - robberies);
 
-        /// <summary>Raids the town lived through to their end, the band gone and the account written.</summary>
+        /// <summary>Raids the town beat off or lived through to their end: on the map, the band gone and the account
+        /// written; off it, driven off.</summary>
         public int RaidsWithstood => raidsBeatenOff;
 
         /// <summary>Buildings the town's people finished.</summary>
@@ -270,6 +271,8 @@ namespace SimWorld.Sim
                 if (e.tick >= now) break;
                 string head = e.incidentDefName ?? "";
                 if (head.StartsWith(RaidEndedPrefix, StringComparison.Ordinal)) raidsBeatenOff++;
+                // A raid on a town nobody was watching, settled off the map (SettlementRaidResolver).
+                else if (head.StartsWith(AbstractRaidPrefix, StringComparison.Ordinal) && head.Contains(" were driven off")) raidsBeatenOff++;
                 else if (head.StartsWith(OutlawRoads.ChroniclePrefix, StringComparison.Ordinal)) robberies++;
                 else if (Letters.SeasonDispatch.IsRaid(head)) raidsMet++;
             }
@@ -278,6 +281,9 @@ namespace SimWorld.Sim
 
         /// <summary>The headline <see cref="RaidAccounts"/> writes when a raid on the town is over.</summary>
         internal const string RaidEndedPrefix = "Raid ended: ";
+
+        /// <summary>The headline of a raid settled off the map (<see cref="SettlementRaidResolver"/>).</summary>
+        private const string AbstractRaidPrefix = "Raid: ";
 
         private bool HasEra(string defName)
         {
