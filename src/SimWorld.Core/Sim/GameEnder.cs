@@ -75,8 +75,8 @@ namespace SimWorld.Sim
 
         /// <summary>
         /// Counts <paramref name="playerSettlements"/>' living people at <paramref name="ticksGame"/> and moves
-        /// the countdown on. A game whose player never had anyone (a world with no town founded yet) is never
-        /// lost: there was no town to lose.
+        /// the countdown on. A world where the player has no town and never had anyone (none founded yet) is
+        /// never lost: there was no town to lose.
         /// </summary>
         public void Check(int ticksGame, IReadOnlyList<Settlement> playerSettlements)
         {
@@ -90,7 +90,8 @@ namespace SimWorld.Sim
                 countdownEndsTick = -1;
                 return;
             }
-            if (!sawPeople) return;
+            // No one alive, and never anyone and no town either: a world with no town founded has nothing to lose.
+            if (!sawPeople && playerSettlements.Count == 0) return;
 
             if (countdownEndsTick < 0)
             {

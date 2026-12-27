@@ -12,7 +12,9 @@ namespace SimWorld.Sim
     {
         [ThreadStatic] private static RandomStream? current;
 
-        /// <summary>The stream behind the facade on this thread. Swap it to route ported code to a system stream.</summary>
+        /// <summary>The stream behind the facade on this thread. Swap it to route ported code to a system stream.
+        /// The clock seed is only the fallback for code running with no game: <c>Game.NewGame</c> seeds this from the
+        /// world's seed, and loading a game puts back the stream it was saved with (<c>Game.RunState.cs</c>).</summary>
         public static RandomStream Current
         {
             get => current ??= new RandomStream(Environment.TickCount);
