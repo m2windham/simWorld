@@ -206,15 +206,30 @@ namespace SimWorld.Crafting
             return ReachableYields(map).Contains(def);
         }
 
-        // One walk of the map's buildings per pass rather than one per question: a planning pass asks about
-        // every stuff on every weapon recipe, recursively, and natural rock is most of a map's buildings. Keyed
-        // on the map, the tick and the building count, so a vein mined out or spawned between two questions in
-        // the same tick (a test, a player) is never answered from a stale walk. Holds no game state; thread-static
-        // like Find's own services, since test classes run on parallel threads.
+        // One flood per change to what the flood is made of, rather than one per tick (perf, lane perf-fix). A
+        // planning pass asks about every stuff on every weapon recipe, recursively, and the chop-wood scan and the
+        // armoury ask again on most ticks; keyed on the tick, a late town re-flooded its mountains up to once a tick,
+        // which at day 600 was a third of the tick (seed 99: 9.3 of 27 profiled s/day under ConstructChopWood alone).
+        // The flood reads exactly four things, so the answer is kept until one of them changes:
+        //  - the building list (mineable rock and the open-face list are buildings: a vein mined out, prospected or
+        //    spawned bumps ListerThings.GroupVersion, and so does every edifice that could move a region boundary);
+        //  - which cells can be stood on (PathGrid.WalkabilityVersion: the open faces and FaceReachable read it);
+        //  - the region graph (RegionAndRoomUpdater.Version: component ids are good only within one version);
+        //  - the connected component the band stands in (FaceReachable asks only whether a cell shares it).
+        // The grids are keyed by reference as well, since a load builds new ones whose counters start again.
+        // Holds no game state and draws nothing; thread-static like Find's own services, since test classes run on
+        // parallel threads.
         [ThreadStatic] private static Map.Map? reachableMap;
-        [ThreadStatic] private static int reachableTick;
-        [ThreadStatic] private static int reachableBuildings;
+        [ThreadStatic] private static ListerThings? reachableLister;
+        [ThreadStatic] private static PathGrid? reachablePathGrid;
+        [ThreadStatic] private static RegionAndRoomUpdater? reachableRegions;
+        [ThreadStatic] private static int reachableBuildingsVersion;
+        [ThreadStatic] private static int reachableWalkVersion;
+        [ThreadStatic] private static int reachableRegionVersion;
+        [ThreadStatic] private static int reachableBandComponent;
         [ThreadStatic] private static HashSet<ThingDef>? reachable;
+        [ThreadStatic] private static HashSet<IntVec3>? reachableSeen;
+        [ThreadStatic] private static Queue<IntVec3>? reachableOpen;
 
         /// <summary>
         /// The yields of every vein a miner can reach, by a flood through mineable rock from each open face the
@@ -226,15 +241,26 @@ namespace SimWorld.Crafting
         /// </summary>
         private static HashSet<ThingDef> ReachableYields(Map.Map map)
         {
-            IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.Building);
-            int tick = Find.TickManager.TicksGame;
-            if (reachable != null && ReferenceEquals(reachableMap, map) && reachableTick == tick && reachableBuildings == buildings.Count) return reachable;
+            IntVec3? band = SettlementReach.BandCell(map);
+            // ComponentAt brings the regions up to date first, which the flood's own reach test would do anyway.
+            int bandComponent = band == null ? -2 : map.reachability.ComponentAt(band.Value);
+            int buildingsVersion = map.listerThings.GroupVersion(ThingRequestGroup.Building);
+            int walkVersion = map.pathGrid.WalkabilityVersion;
+            int regionVersion = map.regionAndRoomUpdater.Version;
+            if (reachable != null && ReferenceEquals(reachableMap, map) && ReferenceEquals(reachableLister, map.listerThings)
+                && ReferenceEquals(reachablePathGrid, map.pathGrid) && ReferenceEquals(reachableRegions, map.regionAndRoomUpdater)
+                && reachableBuildingsVersion == buildingsVersion && reachableWalkVersion == walkVersion
+                && reachableRegionVersion == regionVersion && reachableBandComponent == bandComponent)
+            {
+                return reachable;
+            }
 
             reachable ??= new HashSet<ThingDef>();
             reachable.Clear();
-            var seen = new HashSet<IntVec3>();
-            var open = new Queue<IntVec3>();
-            IntVec3? band = SettlementReach.BandCell(map);
+            HashSet<IntVec3> seen = reachableSeen ??= new HashSet<IntVec3>();
+            seen.Clear();
+            Queue<IntVec3> open = reachableOpen ??= new Queue<IntVec3>();
+            open.Clear();
             // The open faces from the mining initiative's kept list: the same rock in the same order as a walk of
             // every building, without walking the buried rock (perf, tick-cost lane).
             IReadOnlyList<Thing> faces = MiningInitiative.FaceCandidates(map);
@@ -257,8 +283,13 @@ namespace SimWorld.Crafting
                 }
             }
             reachableMap = map;
-            reachableTick = tick;
-            reachableBuildings = buildings.Count;
+            reachableLister = map.listerThings;
+            reachablePathGrid = map.pathGrid;
+            reachableRegions = map.regionAndRoomUpdater;
+            reachableBuildingsVersion = buildingsVersion;
+            reachableWalkVersion = walkVersion;
+            reachableRegionVersion = map.regionAndRoomUpdater.Version;
+            reachableBandComponent = bandComponent;
             return reachable;
         }
 
