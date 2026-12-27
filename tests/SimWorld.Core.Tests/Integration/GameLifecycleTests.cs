@@ -147,7 +147,8 @@ namespace SimWorld.Tests.Integration
             // loaded game's off-map citizens — the tick lists are rebuilt from the maps alone, so nobody
             // standing on none of them comes back on one) made it 17, the map-to-ledger seam and the industry
             // it feeds made it 16, the works initiative made it 14 and the stonework initiative made it 13.
-            Assert.Equal(25, loaded.TickManager.PostTickers.Count);
+            // 26 since the run's story (Game.RunStory.cs) joined the GameEnder.
+            Assert.Equal(26, loaded.TickManager.PostTickers.Count);
 
             // And the loaded game must actually keep running: tick it as far past the load as it ran before
             // the save, and confirm nothing throws and time keeps moving forward.
