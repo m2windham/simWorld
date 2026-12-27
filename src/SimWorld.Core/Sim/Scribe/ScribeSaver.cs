@@ -45,6 +45,8 @@ namespace SimWorld.Sim
         private XmlWriter? writer;
         private XDocument? document;
         private Stream? ownedStream;
+        private string? pendingFile;
+        private string? pendingTemp;
         private readonly Stack<string> nodeStack = new Stack<string>();
         private bool nodeHasContent;
 
@@ -81,23 +83,50 @@ namespace SimWorld.Sim
             if (!leaveOpen) ownedStream = stream;
         }
 
-        /// <summary>Starts a streaming save into a file, creating or truncating it. The file handle is owned
-        /// here and closed by <see cref="FinalizeSavingStreamed"/> or <see cref="Abort"/>.</summary>
+        /// <summary>
+        /// Starts a streaming save into a file. The file handle is owned here and closed by
+        /// <see cref="FinalizeSavingStreamed"/> or <see cref="Abort"/>.
+        ///
+        /// <para/><b>The save never overwrites the file it replaces until it is whole.</b> Bytes go to
+        /// <see cref="TempPathFor"/>, a file beside the target in the same folder, and only once the document
+        /// is closed and flushed to disk is that file swapped into place (<see cref="File.Replace(string, string, string)"/>,
+        /// or a move when there is nothing to replace). A crash, a full disk or a throw partway through
+        /// <c>ExposeData</c> therefore leaves the previous save exactly as it was, with at worst a stray
+        /// temporary file beside it that the next save truncates. RimWorld's own <c>SafeSaver</c> keeps the
+        /// same promise with a new file and a backup rename; the shape here is the one every desktop program
+        /// uses (write aside, then swap), and it is the one a player expects: saving must not be the thing
+        /// that loses their town.
+        /// </summary>
         public void InitSavingToFile(string filePath, string documentElementName)
         {
             if (filePath == null) throw new ArgumentNullException(nameof(filePath));
             RequireInactive();
-            var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
+            string temp = TempPathFor(filePath);
+            var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
             try
             {
                 Begin(XmlWriter.Create(stream, StreamSettings()), documentElementName, declaration: true);
                 ownedStream = stream;
+                pendingFile = filePath;
+                pendingTemp = temp;
             }
             catch
             {
                 stream.Dispose();
+                TryDelete(temp);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Where a save to <paramref name="filePath"/> is written before it is swapped into place: the same
+        /// name with <c>.tmp</c> on the end, in the same folder, because a swap is only atomic within one
+        /// volume and a different folder may be on a different one.
+        /// </summary>
+        public static string TempPathFor(string filePath)
+        {
+            if (filePath == null) throw new ArgumentNullException(nameof(filePath));
+            return filePath + ".tmp";
         }
 
         /// <summary>
@@ -140,9 +169,14 @@ namespace SimWorld.Sim
             finally
             {
                 ownedStream?.Dispose();
+                // The file being replaced was never opened, so abandoning the save is deleting the half-written
+                // copy beside it and nothing more.
+                if (pendingTemp != null) TryDelete(pendingTemp);
                 writer = null;
                 document = null;
                 ownedStream = null;
+                pendingFile = null;
+                pendingTemp = null;
                 nodeStack.Clear();
                 nodeHasContent = false;
             }
@@ -206,6 +240,9 @@ namespace SimWorld.Sim
             {
                 if (declaration) w.WriteStartDocument();
                 w.WriteStartElement(documentElementName);
+                // The format version leads every save, ahead of anything the root writes (RimWorld writes its
+                // meta header first for the same reason: it can be read without reading the rest).
+                SaveVersion.WriteHeader(w);
                 nodeStack.Push(documentElementName);
                 Scribe.mode = LoadSaveMode.Saving;
             }
@@ -225,16 +262,65 @@ namespace SimWorld.Sim
                 throw new ScribeException("Save finished with " + stranded + " node(s) still entered.");
             }
             XmlWriter w = writer!;
-            w.WriteEndElement();
-            w.Flush();
-            w.Dispose();
-            ownedStream?.Dispose();
+            string? file = pendingFile;
+            string? temp = pendingTemp;
+            try
+            {
+                w.WriteEndElement();
+                w.Flush();
+                w.Dispose();
+                // Down to the disk, not just out of this process: a swap of a file the OS still holds in a
+                // write cache can survive a power cut as an empty file under the new name.
+                if (ownedStream is FileStream fs) fs.Flush(flushToDisk: true);
+                ownedStream?.Dispose();
+                ownedStream = null;
+                if (file != null && temp != null) SwapIntoPlace(temp, file);
+            }
+            catch
+            {
+                Abort();
+                throw;
+            }
             writer = null;
             document = null;
             ownedStream = null;
+            pendingFile = null;
+            pendingTemp = null;
             nodeStack.Clear();
             nodeHasContent = false;
             Scribe.mode = LoadSaveMode.Inactive;
+        }
+
+        /// <summary>Puts the finished <paramref name="temp"/> where <paramref name="file"/> is, replacing it.
+        /// <see cref="File.Replace(string, string, string)"/> swaps in one step where the target exists; a new
+        /// save has nothing to replace and is a plain move.</summary>
+        private static void SwapIntoPlace(string temp, string file)
+        {
+            if (File.Exists(file))
+            {
+                File.Replace(temp, file, destinationBackupFileName: null);
+            }
+            else
+            {
+                File.Move(temp, file);
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (IOException)
+            {
+                // A temporary file that cannot be removed is left for the next save to truncate; failing the
+                // abort over it would turn a lost save into a lost save and a second exception.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Same reason as above.
+            }
         }
 
         private XmlWriter RequireActive() => writer ?? throw new ScribeException("No save in progress.");

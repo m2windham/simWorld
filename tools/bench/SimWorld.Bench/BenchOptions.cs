@@ -119,7 +119,8 @@ namespace SimWorld.Bench
         public string? SavePath { get; set; }
 
         /// <summary>--suite resume: the game day (fractional) on which an earthquake is forced, if none came by
-        /// itself by then (a loaded game has a fresh random stream, so the storyteller's own may not recur).
+        /// itself by then (a loaded game does not replay the original run exactly — some of what people are mid-way
+        /// through is not saved — so the storyteller's own quake may not recur).
         /// Negative: none forced.</summary>
         public double QuakeAt { get; set; } = -1;
 

@@ -18,6 +18,13 @@ namespace SimWorld.Sim
 
         public TickerType TickType { get; }
 
+        /// <summary>
+        /// Where a ticker that throws is written down (<see cref="TickFaultLog"/>). The owning
+        /// <see cref="TickManager"/> hands it its own log; a list made on its own gets one of its own, so the
+        /// guard is never off.
+        /// </summary>
+        public TickFaultLog Faults { get; set; } = new TickFaultLog();
+
         private string ProfilePrefix => TickType == TickerType.Normal ? "list/normal/" : TickType == TickerType.Rare ? "list/rare/" : "list/long/";
         public int TickInterval { get; }
 
@@ -120,11 +127,21 @@ namespace SimWorld.Sim
                         continue;
                     }
                     long p = TickProfiler.Begin();
-                    switch (TickType)
+                    // RimWorld's TickList catches per thing and logs: one thing that throws loses its turn, and
+                    // every other thing in the bucket still ticks (TickFaultLog's own doc says why).
+                    try
                     {
-                        case TickerType.Normal: t.Tick(); break;
-                        case TickerType.Rare: t.TickRare(); break;
-                        case TickerType.Long: t.TickLong(); break;
+                        switch (TickType)
+                        {
+                            case TickerType.Normal: t.Tick(); break;
+                            case TickerType.Rare: t.TickRare(); break;
+                            case TickerType.Long: t.TickLong(); break;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Faults.Record(ticksGame, SourceOf(t), e);
+                        if (TickFaultLog.RethrowOnThisThread) throw;
                     }
                     if (p != 0L) TickProfiler.End(TickProfiler.TypeKey(ProfilePrefix, t.GetType()), p);
                 }
@@ -134,6 +151,13 @@ namespace SimWorld.Sim
                 ticking = false;
             }
             FlushQueues();
+        }
+
+        /// <summary>What a fault names: a thing's defName, or the tickable's type when it is not a thing.</summary>
+        internal static string SourceOf(ITickable t)
+        {
+            if (t is Things.Thing thing && thing.def != null && !string.IsNullOrEmpty(thing.def.defName)) return thing.def.defName;
+            return t.GetType().Name;
         }
 
         public void Reset()

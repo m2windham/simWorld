@@ -22,8 +22,10 @@ namespace SimWorld.Bench.Suites
     /// whole game at the end of day D; this loads P and plays <c>--days</c> more with the arc's
     /// <see cref="ExposureWatch"/> on, printing every three hours what the cold and the builders are doing: the air,
     /// how many houses stand open, how many of their parts are waiting to be rebuilt, the worst hypothermia among
-    /// children, babies and adults, and what the adults are busy with. A loaded game has a fresh random stream
-    /// (<see cref="Rand.Current"/> is not saved), so it does not replay the original run; <c>--quake-at</c> forces an
+    /// children, babies and adults, and what the adults are busy with. A loaded game brings its random stream back
+    /// (<c>Sim.Game</c>'s run state), so loading the same save twice plays out the same; it still does not replay the
+    /// original run exactly, because some of what people are mid-way through is not saved (a job's progress, a
+    /// path), and a save from before Dec 27 2026 has no saved stream at all. <c>--quake-at</c> forces an
     /// earthquake on that day if the storyteller has not sent one by then. Written for the exposure4 lane: the arc's
     /// day-520 quake in a hard frost, in minutes instead of ninety.
     /// </summary>

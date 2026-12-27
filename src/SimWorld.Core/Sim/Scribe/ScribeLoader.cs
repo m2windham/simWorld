@@ -32,18 +32,48 @@ namespace SimWorld.Sim
 
         public bool Active => document != null;
 
+        /// <summary>
+        /// The format version of the save being loaded (<see cref="SaveVersion"/>):
+        /// <see cref="SaveVersion.Unversioned"/> for a save written before saves carried one. Code that must
+        /// read an older format differently asks this during the load.
+        /// </summary>
+        public int LoadedSaveVersion { get; private set; } = SaveVersion.Current;
+
+        private readonly List<Action> finishedActions = new List<Action>();
+
+        /// <summary>
+        /// Runs <paramref name="action"/> once the whole load has finished: after every object's PostLoadInit,
+        /// so nothing loaded later can undo it (RimWorld: <c>LongEventHandler.ExecuteWhenFinished</c>, which
+        /// RimWorld's own loading uses for the same "after everything else" work). Actions run in the order
+        /// they were registered.
+        /// </summary>
+        public void ExecuteWhenFinished(Action action)
+        {
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            if (document == null) throw new ScribeException("No load in progress.");
+            finishedActions.Add(action);
+        }
+
         public void InitLoading(string xml, DefDatabase? defs = null)
         {
             if (xml == null) throw new ArgumentNullException(nameof(xml));
             if (document != null) throw new ScribeException("InitLoading called while a load is in progress.");
+            XDocument parsed;
             try
             {
-                document = XDocument.Parse(xml);
+                parsed = XDocument.Parse(xml);
             }
             catch (XmlException e)
             {
                 throw new ScribeException("Save is not valid XML: " + e.Message);
             }
+            // Refused before anything is built: a save from a newer build may use fields this one would
+            // misread, and nothing it half-loaded would be safe to keep (SaveVersion's own doc).
+            int version = SaveVersion.ReadFrom(parsed);
+            if (SaveVersion.IsNewer(version)) throw new ScribeException(SaveVersion.NewerSaveMessage);
+            LoadedSaveVersion = version;
+            document = parsed;
+            finishedActions.Clear();
             curParent = document.Root;
             parents.Clear();
             Errors.Clear();
@@ -69,6 +99,12 @@ namespace SimWorld.Sim
             document = null;
             curParent = null;
             CurExposable = null;
+            if (finishedActions.Count > 0)
+            {
+                var actions = new List<Action>(finishedActions);
+                finishedActions.Clear();
+                for (int i = 0; i < actions.Count; i++) actions[i]();
+            }
         }
 
         public bool EnterNode(string nodeName)

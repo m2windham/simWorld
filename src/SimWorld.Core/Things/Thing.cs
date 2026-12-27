@@ -52,6 +52,10 @@ namespace SimWorld.Things
         /// <summary>Tests and loaders that mint ids elsewhere reset the counter with this.</summary>
         public static void ResetThingIdCounter(int next = 0) => nextThingId = next;
 
+        /// <summary>The id the next thing made will get. Saved with the game (<c>Sim.Game</c>'s run state) so a
+        /// loaded game hands out the same ids the saved one would have.</summary>
+        public static int NextThingId => nextThingId;
+
         public string ThingID => def.defName + thingIDNumber.ToString(CultureInfo.InvariantCulture);
 
         public virtual string Label => def.label ?? def.defName;
