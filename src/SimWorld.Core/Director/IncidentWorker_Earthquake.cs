@@ -126,6 +126,7 @@ namespace SimWorld.Director
                     // tonight or dies of the infection on day three was killed by it.
                     using (WoundProvenance.During(source))
                     using (RoofCollapseCause.During("in the earthquake"))
+                    using (FallingCover.During(map, settlement.Citizens))
                     {
                         ShakeMap(map, settlement, severity, rand, location, toll);
                     }
@@ -330,12 +331,15 @@ namespace SimWorld.Director
                 }
                 if (weight <= 0f) continue;
                 if (!rand.Chance(MasonryStrikeChance(severity, Lying(p)))) continue;
-                BodyPartRecord? part = TrunkOrLimb(p, rand);
+                // A baby or downed child with a grown-up beside it is covered, and the wall strikes the grown-up
+                // (FallingCover, backlog 94).
+                Pawn struck = FallingCover.Takes(p);
+                BodyPartRecord? part = TrunkOrLimb(struck, rand);
                 if (part == null) continue;
                 float amount = rand.Range(MasonryDamageRange) * weight;
                 // Through the damage worker, as RoofCollapserImmediate hurts a pawn: Thing.TakeDamage is the
                 // generic hit-points path, and on a pawn it leaves no injury at all (backlog 90).
-                RoofCollapseDefOf.Crush.Worker.Apply(new DamageInfo(RoofCollapseDefOf.Crush, amount, hitPart: part), p);
+                RoofCollapseDefOf.Crush.Worker.Apply(new DamageInfo(RoofCollapseDefOf.Crush, amount, hitPart: part), struck);
             }
         }
 

@@ -250,7 +250,8 @@ namespace SimWorld.Building
             if (thing is Pawn pawn)
             {
                 if (pawn.Dead) return;
-                RoofCollapseDefOf.Crush.Worker.Apply(dinfo, pawn);
+                // In a quake a grown-up covering a small child takes the roof that falls on it (FallingCover).
+                RoofCollapseDefOf.Crush.Worker.Apply(dinfo, FallingCover.Takes(pawn));
                 return;
             }
             thing.TakeDamage(dinfo);
