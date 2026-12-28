@@ -179,6 +179,34 @@ namespace SimWorld.Tests.GreatWorks
             Assert.Equal(0, work.Delivered(0));
         }
 
+        /// <summary>Someone standing on the site when the walls go up, or the finished work, is moved off it to a
+        /// cell they can stand on, never walled in.</summary>
+        [Fact]
+        public void Nobody_is_walled_into_a_stage_that_cannot_be_walked()
+        {
+            Game game = StartedTown("gw-walledin");
+            StockEverything(Town(game));
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            var middle = new IntVec3(work.Site.x + Monument.width / 2, 0, work.Site.z + Monument.height / 2);
+            for (int i = 0; i < Monument.stages.Count; i++)
+            {
+                Pawn bystander = map.mapPawns.AllPawnsSpawned.First(PawnUtility.IsColonist);
+                bystander.Position = middle;
+                FinishStage(game);
+                Assert.True(GenGrid.Walkable(bystander.Position, map),
+                    "stage " + i + " left " + bystander.Label + " on an unwalkable cell " + bystander.Position);
+                ThingDef stage = Monument.stages[i].building!;
+                if (stage.passability == Traversability.Impassable)
+                {
+                    Assert.False(bystander.Position.x >= work.Site.x && bystander.Position.x < work.Site.x + Monument.width
+                        && bystander.Position.z >= work.Site.z && bystander.Position.z < work.Site.z + Monument.height,
+                        "still inside the " + stage.defName);
+                }
+            }
+            Assert.Equal(GreatWorkState.Finished, work.State);
+        }
+
         [Fact]
         public void Idle_builders_give_hours_at_their_building_pace()
         {

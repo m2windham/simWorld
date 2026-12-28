@@ -420,8 +420,7 @@ namespace SimWorld.GreatWorks
             foreach (Thing t in map.listerThings.AllThings)
             {
                 if (!t.Spawned || t is Pawn) continue;
-                IntVec3 p = t.Position;
-                if (p.x < siteX || p.x >= siteX + w || p.z < siteZ || p.z >= siteZ + h) continue;
+                if (!OnSite(t.Position, w, h)) continue;
                 if (t.def.category == ThingCategory.Building || t.def.category == ThingCategory.Plant
                     || t.def.category == ThingCategory.Item || t.def.category == ThingCategory.Blueprint
                     || t.def.category == ThingCategory.Frame || t.def.category == ThingCategory.Filth)
@@ -434,7 +433,28 @@ namespace SimWorld.GreatWorks
                 if (doomed[i].Spawned) doomed[i].Destroy();
             }
             GenSpawn.Spawn(ThingMaker.MakeThing(def), cell, map);
+            StepPeopleOffSite(map, w, h);
         }
+
+        /// <summary>
+        /// Moves anybody, person or beast, left standing inside a stage that cannot be walked (the walls, the finished
+        /// work) to the nearest cell outside it they can stand on. Nobody is walled into a monument: the masons clear
+        /// the site before the last stones go in, and a child asleep on the foundations is carried off them. The same
+        /// step a frame takes for the hauler it rises around (<see cref="GenConstruct.StepOffUnwalkableCell"/>).
+        /// </summary>
+        private void StepPeopleOffSite(Map.Map map, int w, int h)
+        {
+            var inside = new List<Pawn>();
+            IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                if (OnSite(pawns[i].Position, w, h)) inside.Add(pawns[i]);
+            }
+            for (int i = 0; i < inside.Count; i++) GenConstruct.StepOffUnwalkableCell(inside[i]);
+        }
+
+        private bool OnSite(IntVec3 c, int w, int h) =>
+            c.x >= siteX && c.x < siteX + w && c.z >= siteZ && c.z < siteZ + h;
 
         private static int Width(ThingDef def) => Math.Max(1, def.size.x);
 
