@@ -360,6 +360,7 @@ namespace SimWorld.AI
                 if (Best != null && !Closer(distSq, candidate, bestDistSq, Best)) return;
                 if (AttackTargetsUtility.ThreatDisabled(candidate)) return;
                 if (!AttackTargetsUtility.HostileTo(searcher, candidate)) return;
+                if (SparedChildren.Spares(searcher, candidate)) return;
                 if (validator != null && !validator(candidate)) return;
 
                 // Reachability last: it rebuilds regions on demand, so it is the one expensive test here and

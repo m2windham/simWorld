@@ -219,6 +219,7 @@ namespace SimWorld.Bench.Suites
                                 + (interior.roofGrid.Roofed(p.Position) ? " roofed" : " open")
                                 + (p.Downed ? " downed" : "")
                                 + " job " + (p.jobs?.curJob?.def.defName ?? "-")
+                                + (p.InMentalState ? " mind " + p.MentalStateDef?.defName : "")
                                 + (h.def == Health.TemperatureDefOf.Hypothermia && p.ageTracker.AgeBiologicalYears < 13 ? KeeperDetail(p, interior) : ""));
                         }
                     }

@@ -45,7 +45,13 @@ namespace SimWorld.AI
         {
             if (!pawn.Spawned || pawn.Downed || TemperatureDefOf.Heatstroke == null) return null;
             if (!TooHotToWork(pawn)) return null;
+            return ShadeJob(pawn);
+        }
 
+        /// <summary>The walk to the coolest place within reach, or a wait where the pawn stands when nowhere is worth
+        /// the walk. Also asked by <see cref="JobGiver_HeatBreak"/>, which breaks off outdoor work for it.</summary>
+        public static Job ShadeJob(Pawn pawn)
+        {
             Map.Map map = pawn.Map!;
             float here = Felt(map, pawn.Position, TemperatureInjuryUtility.AmbientTemperature(pawn));
             if (TryFindCoolerPlace(pawn, map, pawn.Position, here, out IntVec3 cell))

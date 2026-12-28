@@ -24,6 +24,11 @@
     the main trees put their BurningResponse tier first (ThinkNode_ConditionalBurning over
     JobGiver_ExtinguishSelf and JobGiver_RunRandom, AI/BurningResponse.cs), so the very next think a burning
     pawn has is about the fire.
+
+    ONE EXCEPTION, ADDED DEC 28: killing heat (JobGiver_HeatBreak, backlog 94/107). Heat out under the sky harms a
+    body as surely as a raider does, only slower, and the main tree's shade tier could not reach anybody already at
+    work. It gives nothing under a roof, nothing to a body not yet heating, and nothing to a job that rests the body
+    or outranks the heat, so a surgeon in a heat wave still finishes.
   -->
 
   <ThinkTreeDef>
@@ -42,6 +47,11 @@
         <li Class="SimWorld.AI.ThinkNode_ConditionalCanDoConstantThinkTreeJobNow">
           <subNodes>
             <li Class="SimWorld.AI.JobGiver_AIFightEnemies" />
+            <!-- Killing heat out under the sky: break off and get into the shade (SimWorld.AI.JobGiver_HeatBreak,
+                 backlog 94/107). The one non-threat in this tree, and it earns its place the same way: the shade
+                 tier in the main tree waited for a noon job to end while the worker took heatstroke. Below the
+                 fight tier, so a raid in a heat wave is still fought. -->
+            <li Class="SimWorld.AI.JobGiver_HeatBreak" />
           </subNodes>
         </li>
 
