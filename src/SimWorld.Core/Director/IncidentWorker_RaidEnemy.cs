@@ -357,6 +357,7 @@ namespace SimWorld.Director
                 int owedBefore = blood.Owed(faction);
                 blood.CreditOurDead(faction, held.TotalLivesLost, null, now);
                 blood.CreditTheirDead(faction, held.RaidersKilled);
+                blood.CreditRaid(faction, pawns.Count, beaten);
                 string? avenged = beaten && owedBefore > 0 && held.RaidersKilled > held.TotalLivesLost
                     ? blood.Avenge(faction, "beating off their raid on " + (LastRaidSettlement.name ?? "the town") + ", where " + held.RaidersKilled + " of them fell,", now)
                     : null;

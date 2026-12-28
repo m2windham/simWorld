@@ -375,6 +375,7 @@ namespace SimWorld.Director
             int owedBefore = blood.Owed(faction);
             blood.CreditOurDead(faction, a.deadCount, a.deadNames, a.deadCount > 0 ? Math.Max(a.lastDeathTick, a.openTick) : now);
             blood.CreditTheirDead(faction, a.raidersFell);
+            blood.CreditRaid(faction, a.came, a.beatenOff);
             string? avenged = null;
             // A raid beaten off at a higher cost to them than to us pays back what they owed from before.
             if (a.beatenOff && owedBefore > 0 && a.raidersFell > a.deadCount)
