@@ -409,11 +409,13 @@ namespace SimWorld.GreatWorks
         }
 
         /// <summary>Clears the site and stands <paramref name="def"/> on it: the stage now finished, or staked
-        /// ground at the start. The old stage's building goes; items and plants on the site are cleared first.</summary>
+        /// ground at the start. The old stage's building, plants, filth, and any blueprint or frame on the site go;
+        /// goods and bodies lying on it are set down beside it, not destroyed (<see cref="SetAsideOffSite"/>).</summary>
         private void PutUp(Map.Map map, ThingDef def)
         {
             var cell = new IntVec3(siteX + Width(def) / 2, 0, siteZ + Height(def) / 2);
             var doomed = new List<Thing>();
+            var goods = new List<Thing>();
             GreatWorkDef? gw = Def;
             int w = gw?.width ?? 1;
             int h = gw?.height ?? 1;
@@ -421,8 +423,12 @@ namespace SimWorld.GreatWorks
             {
                 if (!t.Spawned || t is Pawn) continue;
                 if (!OnSite(t.Position, w, h)) continue;
-                if (t.def.category == ThingCategory.Building || t.def.category == ThingCategory.Plant
-                    || t.def.category == ThingCategory.Item || t.def.category == ThingCategory.Blueprint
+                if (t.def.category == ThingCategory.Item)
+                {
+                    goods.Add(t);
+                }
+                else if (t.def.category == ThingCategory.Building || t.def.category == ThingCategory.Plant
+                    || t.def.category == ThingCategory.Blueprint
                     || t.def.category == ThingCategory.Frame || t.def.category == ThingCategory.Filth)
                 {
                     doomed.Add(t);
@@ -432,8 +438,32 @@ namespace SimWorld.GreatWorks
             {
                 if (doomed[i].Spawned) doomed[i].Destroy();
             }
+            for (int i = 0; i < goods.Count; i++)
+            {
+                if (goods[i].Spawned) SetAsideOffSite(map, goods[i], w, h);
+            }
             GenSpawn.Spawn(ThingMaker.MakeThing(def), cell, map);
             StepPeopleOffSite(map, w, h);
+        }
+
+        /// <summary>
+        /// Moves <paramref name="item"/> (goods, a haul dropped mid-carry, a body) off the site to the nearest cell
+        /// outside it that can be stood on and holds no other item, where a hauler can find it. A builder clearing a
+        /// site carries the timber and the tools off it; nobody buries a stack of the town's logs under a monument.
+        /// Only when the whole map has no such cell is it lost, which no real map comes near.
+        /// </summary>
+        private void SetAsideOffSite(Map.Map map, Thing item, int w, int h)
+        {
+            IReadOnlyList<IntVec3> pattern = GenRadial.RadialPattern;
+            for (int i = 1; i < pattern.Count; i++)
+            {
+                IntVec3 c = item.Position + pattern[i];
+                if (!GenGrid.InBounds(c, map) || OnSite(c, w, h) || !GenGrid.Standable(c, map)) continue;
+                if (AI.HaulAIUtility.ExistingStackAt(map, c) != null) continue;
+                item.Position = c;
+                return;
+            }
+            item.Destroy();
         }
 
         /// <summary>

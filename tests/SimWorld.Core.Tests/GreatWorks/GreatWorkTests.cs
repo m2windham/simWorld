@@ -207,6 +207,29 @@ namespace SimWorld.Tests.GreatWorks
             Assert.Equal(GreatWorkState.Finished, work.State);
         }
 
+        /// <summary>Goods lying on the site when a stage goes up are set down beside it, whole, not destroyed.</summary>
+        [Fact]
+        public void Goods_on_the_site_are_set_aside_not_destroyed()
+        {
+            Game game = StartedTown("gw-setaside");
+            StockEverything(Town(game));
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            ThingDef wood = DefDatabase<ThingDef>.GetNamed("WoodLog");
+            Thing logs = ThingMaker.MakeThing(wood);
+            logs.stackCount = 37;
+            GenSpawn.Spawn(logs, new IntVec3(work.Site.x + 1, 0, work.Site.z + 1), map);
+            int before = map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount);
+
+            FinishStage(game);
+            Assert.True(logs.Spawned, "the town's logs were destroyed with the site");
+            Assert.Equal(37, logs.stackCount);
+            IntVec3 at = logs.Position;
+            Assert.False(at.x >= work.Site.x && at.x < work.Site.x + Monument.width
+                && at.z >= work.Site.z && at.z < work.Site.z + Monument.height, "the logs were left under the stage");
+            Assert.Equal(before, map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount));
+        }
+
         [Fact]
         public void Idle_builders_give_hours_at_their_building_pace()
         {
