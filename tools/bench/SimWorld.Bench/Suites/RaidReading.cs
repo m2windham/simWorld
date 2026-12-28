@@ -65,19 +65,27 @@ namespace SimWorld.Bench.Suites
                     wanderersTotal++;
                 }
                 if (fi?.def == null || fi.def.defName != "RaidEnemy") return;
-                if (fi.def.Worker is not IncidentWorker_RaidEnemy worker || worker.LastRaidPawns == null) return;
+                if (fi.def.Worker is not IncidentWorker_RaidEnemy worker) return;
+                // A band that kept to the roads robbed the carts and put nobody on the map, so it hands back no squad
+                // (LastRaidPawns is null) and was never counted here: every playstyle and arc log read
+                // outlaw.robberies=0 while its chronicle told of robberies. The worker clears LastRoadRobbery at the
+                // start of every firing, so a value here is this firing's.
+                if (worker.LastOutlaws && worker.LastRoadRobbery is OutlawRoads.Robbery robbed)
+                {
+                    Robberies++;
+                    OutlawLargest = Math.Max(OutlawLargest, robbed.Band);
+                    return;
+                }
+                if (worker.LastRaidPawns == null) return;
                 // IncidentFired is raised for a refused firing too, and the worker's LastRaidPawns still names the
                 // previous raid's squad then (a sworn raider kept home, backlog 68). Each raid that happens hands
                 // back a squad list of its own, so a list already counted is a firing that raided nobody.
                 if (ReferenceEquals(worker.LastRaidPawns, lastSquad)) return;
                 lastSquad = worker.LastRaidPawns;
-                // Outlaws (OutlawRoads, OutlawBoldness): a band that kept to the roads robbed the carts; one that did not
-                // attacked the town. Both are counted as raids above, as before; these split them out.
+                // Outlaws that did not keep to the roads attacked the town: counted as raids, and split out here.
                 bool outlaw = worker.LastOutlaws;
-                bool robbery = outlaw && worker.LastRoadRobbery != null;
-                if (robbery) Robberies++;
-                else if (outlaw) OutlawRaids++;
-                if (outlaw) OutlawLargest = Math.Max(OutlawLargest, worker.LastRoadRobbery?.Band ?? worker.LastRaidPawns.Count);
+                if (outlaw) OutlawRaids++;
+                if (outlaw) OutlawLargest = Math.Max(OutlawLargest, worker.LastRaidPawns.Count);
                 var raid = new Raid
                 {
                     Tick = Find.TickManager.TicksGame,
@@ -87,7 +95,7 @@ namespace SimWorld.Bench.Suites
                     Adaptation = Find.Storyteller.adaptation.TotalThreatPointsFactor(Find.Storyteller.difficulty),
                     DeathsBefore = CitizenDeaths(),
                     Source = fi.source == null ? "queued" : fi.source.GetType().Name.Replace("StorytellerComp_", ""),
-                    OutlawRaid = outlaw && !robbery,
+                    OutlawRaid = outlaw,
                 };
                 pending.Add(raid);
                 all.Add(raid);
