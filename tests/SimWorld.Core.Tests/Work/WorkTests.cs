@@ -39,7 +39,8 @@ namespace SimWorld.Tests.Work
             Assert.Empty(Content.Result.Errors);
             Assert.Equal(12, DefDatabase<SkillDef>.DefCount);
             Assert.Equal(20, DefDatabase<WorkTypeDef>.DefCount);
-            // 55: the rites lane added FillGraves and LightPyres in their own WorkGivers_Burial.xml.
+            // 57: the kids-gear lane added DressBabies and CoolChild (BasicWorker) in their own WorkGivers_DressBaby.xml and WorkGivers_CoolChild.xml.
+            // Before that, 55: the rites lane added FillGraves and LightPyres in their own WorkGivers_Burial.xml.
             // Before that, 53: the child-keeping fix added KeepChildWarm (BasicWorker, emergency) in its own WorkGivers_KeepChildWarm.xml.
             // Before that, 52: lane Z added DoctorExciseInfection in its own WorkGivers_ExciseInfection.xml.
             // Before that, 51: lane T added DoctorDressPatients in its own WorkGivers_DressPatient.xml.
@@ -62,7 +63,7 @@ namespace SimWorld.Tests.Work
             // which had been a WorkGiver_Pending placeholder since there was no Corpse class for it to find.
             // Before that, 28 — the capture loop (system 12: Factions) adding WardenAttemptRecruit and wiring
             // WardenFeed. Work/** owns none of that content; only this literal count moves.
-            Assert.Equal(55, DefDatabase<WorkGiverDef>.DefCount);
+            Assert.Equal(57, DefDatabase<WorkGiverDef>.DefCount);
         }
 
         [Fact]

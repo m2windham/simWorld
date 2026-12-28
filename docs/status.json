@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-28",
-  "testsTotal": 5832,
+  "testsTotal": 5845,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1223,7 +1223,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/AI",
       "status": "verified",
-      "tests": 293,
+      "tests": 306,
       "items": [
         {
           "id": "ai.thinktree",
@@ -1452,12 +1452,21 @@
         },
         {
           "id": "ai.sparedchildren",
-          "label": "Raiders do not pick small children as targets (backlog 94, 2026-12-28): the attack finder skips babies and children below the teenager stage for any humanlike searcher, armed or not (the armoury arms everyone past the baby stage, so a five-year-old with a club near the gate had been the nearest enemy as often as anyone); teenagers who take up arms are still fought, and a beast in a manhunt has no such rule. A raider with only children in reach goes on to the band's own plan (loot, burn or leave). Children can still be hurt by fire, collapse or a blow meant for someone else. The Dec 18 round-5 playtests had 14 children aged 3 to 7 killed in raids. Real-world basis: raiders took, ransomed or left small children; the ones killed died in the burning and the crush. AI.SparedChildren; SparedChildrenTests.",
+          "label": "Raiders do not pick small children as targets (backlog 94, 2026-12-28): the attack finder skips babies and children below the teenager stage for any humanlike searcher, armed or not (the armoury then armed everyone past the baby stage, so a five-year-old with a club near the gate had been the nearest enemy as often as anyone); teenagers who take up arms are still fought, and a beast in a manhunt has no such rule. A raider with only children in reach goes on to the band's own plan (loot, burn or leave). Children can still be hurt by fire, collapse or a blow meant for someone else. The Dec 18 round-5 playtests had 14 children aged 3 to 7 killed in raids. Real-world basis: raiders took, ransomed or left small children; the ones killed died in the burning and the crush. AI.SparedChildren; SparedChildrenTests.",
           "done": true
         },
         {
           "id": "ai.heatbreak",
           "label": "Killing heat breaks off outdoor work (backlog 94/107, 2026-12-28): the constant think tree gains JobGiver_HeatBreak below the fight tier. A pawn under open sky whose body has begun to take the heat breaks off its job for the shade tier's job (coolest room or roof in reach) when the air would build heatstroke even in the shade (safe maximum plus the 4 shade degrees, about 40 C unclothed) or heatstroke has reached Minor; between the safe maximum and that line the job runs on and the main tree's shade tier sends the pawn in when it ends, the work-and-rest cycle of the merely hot hours. Eating, sleeping, resting, the walk to shade, fire, urgent tending, rescue, feeding the helpless, keeping a child warm, fighting, carrying someone, a roof overhead, a mental state and a band's duty are left alone. A dazed pawn's own tier now seeks shade before it wanders. Round 6 (Dec 18) logged 38 heatstroke lines in the open, 20 on a wander. Real-world basis: the siesta and the summer midday bans on outdoor work. JobGiver_HeatBreak; HeatBreakTests.",
+          "done": true},
+        {
+          "id": "ai.dressbaby",
+          "label": "Babies are dressed (backlog 94, 2026-12-28): a teenager or adult wraps a baby in a spare shirt, robe or parka from the stores where it has nothing on (WorkGiver_DressBaby, chores; reuses the dress-a-patient job). Before, every baby went naked until it could walk, though the outfitting count included it and the tailor made it a shirt nobody put on; babies were the first to die in every cold snap and heat wave. No armour on a baby. The port has no garment sizes, so the garment stands for a swaddle cut from the same cloth or hide; walking children already dress themselves in the town's clothes. Real-world basis: newborns everywhere were swaddled at once in linen, wool or hide. DressBabyTests.",
+          "done": true
+        },
+        {
+          "id": "ai.childcooling",
+          "label": "Wet cloths for a child in killing heat (backlog 94, 2026-12-28): when the air a baby or downed small child feels in its shade and rest is still past its safe maximum, or it has heatstroke it cannot shed, a teenager or adult (kin first, anyone once it shows Minor heatstroke; one to a child; not an exhausted one) sits with it awake, sponging and fanning it, an hour at a time (WorkGiver_CoolChild, emergency chores). The child feels 12 degrees less (ChildCooling.SpongedDegrees, read by HeatRelief): skin kept wet is pulled toward the wet-bulb temperature, near 25 C in 47 C dry air, much less of a gain in humid heat; 12 is this port's middle figure, unsourced, behaviour pinned. A VeryHot hands-off run on seed 99 lost a baby on day 8 lying in the shade at 47 C (shade and rest left it at 38 against its safe 36). Real-world basis: sponging infants in lukewarm water and fanning them, as heat advice still says. ChildCoolingTests.",
           "done": true
         }
       ],
@@ -1941,7 +1950,7 @@
         },
         {
           "id": "crafting.armsbearers",
-          "label": "No arms for babies (metal lane): ArmsBearers.OldEnough keeps the baby life stage out of every armoury count (ranged, blade, armour) and out of the weapon pickup. Seed 40/202's nine babies held a great bow bill at nine bows nobody could take up; each time the bench moved to muskets they were banked and made again, and the ledger reached 130 great bows, which prices the raids. Pinned by ArmsBearersTests.",
+          "label": "No arms for babies or children under 13 (metal lane; children added for backlog 94 on 2026-12-28): ArmsBearers.OldEnough keeps babies and the child life stage out of every armoury count (ranged, blade, armour) and out of the weapon pickup and salvage of arms and armour; teenagers are armed as before, and children still count for everyday clothes. Real villages did not hand a five-year-old a spear. Seed 40/202's nine babies held a great bow bill at nine bows nobody could take up; each time the bench moved to muskets they were banked and made again, and the ledger reached 130 great bows, which prices the raids. Pinned by ArmsBearersTests.",
           "done": true
         },
         {

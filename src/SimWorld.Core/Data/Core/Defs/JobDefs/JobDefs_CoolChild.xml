@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A teenager or adult cooling a small child with wet cloths and fanning in killing heat (SimWorld's own; see
+       SimWorld.AI.ChildCooling). Its own file, per CLAUDE.md; bound by SimWorld.AI.ChildCoolingDefOf and given by
+       SimWorld.AI.WorkGiver_CoolChild. Casually interruptible, like keeping a child warm. -->
+
+  <JobDef>
+    <defName>CoolChild</defName>
+    <label>cool a child</label>
+    <driverClass>SimWorld.AI.JobDriver_CoolChild</driverClass>
+    <reportString>cooling TargetA with wet cloths.</reportString>
+  </JobDef>
+
+</Defs>

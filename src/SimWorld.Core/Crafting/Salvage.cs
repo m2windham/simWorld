@@ -284,15 +284,17 @@ namespace SimWorld.Crafting
         {
             if (citizen == null) throw new ArgumentNullException(nameof(citizen));
             if (piece == null) throw new ArgumentNullException(nameof(piece));
-            if (!ArmsBearers.OldEnough(citizen)) return false;
+            // Arms and armour only for those old enough to bear them; everyday clothes for anyone who can wear them.
+            bool oldEnough = ArmsBearers.OldEnough(citizen);
             if (piece.def.IsWeapon)
             {
-                if (citizen.equipment == null || citizen.WorkTagIsDisabled(Work.WorkTags.Violent)) return false;
+                if (!oldEnough || citizen.equipment == null || citizen.WorkTagIsDisabled(Work.WorkTags.Violent)) return false;
                 Thing? held = citizen.equipment.Primary;
                 return held == null || (JobGiver_PickUpOpportunisticWeapon.MayTradeUp(citizen, held) && MaterialLadder.IsBetterWeapon(piece, held, citizen));
             }
             if (piece.def.IsApparel && piece is ThingWithComps apparel && citizen.apparel != null)
             {
+                if (!oldEnough && (Armoury.IsArmour(piece.def) || citizen.health.LifeStageForcesDowned)) return false;
                 return JobGiver_OptimizeApparel.ApparelScoreGain(citizen, apparel) >= JobGiver_OptimizeApparel.MinScoreGainToCare;
             }
             return false;

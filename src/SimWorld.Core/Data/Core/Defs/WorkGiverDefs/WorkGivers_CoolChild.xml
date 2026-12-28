@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Cooling a small child with wet cloths when the heat harms it (see SimWorld.AI.ChildCooling). Emergency work,
+       so a sleeping parent gets up for it; chores, as keeping a child warm is (WorkGivers_KeepChildWarm.xml). The
+       two never both apply to one child at once. priorityInType is this port's own. Its own file (CLAUDE.md). -->
+
+  <WorkGiverDef>
+    <defName>CoolChild</defName>
+    <label>cool children</label>
+    <verb>Cool</verb>
+    <gerund>cooling</gerund>
+    <workType>BasicWorker</workType>
+    <priorityInType>200</priorityInType>
+    <emergency>true</emergency>
+    <giverClass>SimWorld.AI.WorkGiver_CoolChild</giverClass>
+  </WorkGiverDef>
+
+</Defs>

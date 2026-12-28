@@ -19,15 +19,27 @@ namespace SimWorld.Crafting
     /// <b>Ported.</b> RimWorld's baby (Biotech, <c>DevelopmentalStage.Baby</c>) cannot equip a weapon; children and
     /// teenagers can. The stage is read off the race's own life stage, as <c>OfficeSelectionWorker</c> reads
     /// adulthood, so a race whose babies are a different stage needs no code here.
+    /// <para/>
+    /// <b>No arms for small children either (backlog 94, Dec 28).</b> This used to arm everyone past the baby stage,
+    /// so the smith made a bow or a club for every three year old and the child carried it to the gate. Real villages
+    /// did not arm small children: boys were trained to arms from their early teens, and a child of five with a spear
+    /// was a burden to the defence, not a defender. So the armoury arms and armours only from the teenager stage
+    /// (13), the same line <c>AI.SparedChildren</c> draws for whom a raider will pick as a target and
+    /// <c>AI.TurnOut</c> draws for who hides. A child under 13 picks up no weapon and is counted for no bow, blade or
+    /// armour. Everyday clothes are not armour, and children are still counted for those
+    /// (<see cref="OutfittingInitiative"/>).
     /// </summary>
     public static class ArmsBearers
     {
-        /// <summary>Whether <paramref name="pawn"/> is past the baby stage: one the armoury would arm or armour.</summary>
+        /// <summary>Whether <paramref name="pawn"/> is old enough to bear arms: a teenager or older, one the armoury
+        /// would arm or armour. Babies and children under the teenager stage are not.</summary>
         public static bool OldEnough(Pawn pawn)
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             LifeStageDef? stage = pawn.ageTracker?.CurLifeStage;
-            return stage == null || (stage.developmentalStage != DevelopmentalStage.Baby && !stage.alwaysDowned);
+            if (stage == null) return true;
+            if (stage.developmentalStage == DevelopmentalStage.Baby || stage.alwaysDowned) return false;
+            return !AI.SparedChildren.IsSmallChild(pawn);
         }
     }
 }

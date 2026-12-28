@@ -22,6 +22,8 @@ namespace SimWorld.Tests.Crafting
     /// The armoury makes no bow, blade or armour for a baby (<see cref="ArmsBearers"/>). Measured on the metal
     /// lane's seed 40/202: nine babies held the great bow bill at nine bows nobody could take up, and each time the
     /// bill was dropped the nine went to the town's stores, to be made again; the ledger reached 130 great bows.
+    /// Since Dec 28 (backlog 94) children under 13 are not armed either: real villages did not hand a five year old a
+    /// spear. Teenagers are.
     /// </summary>
     [Collection("GlobalDefs")]
     public class ArmsBearersTests : ContentTestBase
@@ -73,48 +75,59 @@ namespace SimWorld.Tests.Crafting
         }
 
         [Fact]
-        public void Only_a_baby_is_too_young_to_arm()
+        public void Babies_and_children_under_13_are_too_young_to_arm_and_teenagers_are_not()
         {
             (CoreMap map, CompBillGiver _, List<Pawn> babies) = Town();
             Assert.All(babies, b => Assert.False(ArmsBearers.OldEnough(b)));
-            Assert.All(map.mapPawns.AllPawnsSpawned.Where(p => !babies.Contains(p)), p => Assert.True(ArmsBearers.OldEnough(p), p.name));
+            Pawn child = map.mapPawns.AllPawnsSpawned.Single(p => p.name == "Child");
+            Assert.False(ArmsBearers.OldEnough(child));
+            child.ageTracker.DebugSetAge(12.9f);
+            Assert.False(ArmsBearers.OldEnough(child));
+            child.ageTracker.DebugSetAge(13.1f);
+            Assert.True(ArmsBearers.OldEnough(child));
+            Assert.All(map.mapPawns.AllPawnsSpawned.Where(p => p.name == "Archer" || p.name == "Hunter"), p => Assert.True(ArmsBearers.OldEnough(p), p.name));
         }
 
         [Fact]
-        public void The_bow_bill_counts_the_archers_and_the_child_and_no_baby()
+        public void The_bow_bill_counts_the_archers_and_no_child_or_baby()
         {
             (CoreMap map, CompBillGiver smithy, List<Pawn> babies) = Town();
             List<Pawn> citizens = map.mapPawns.AllPawnsSpawned.ToList();
 
-            Assert.Equal(3, Armoury.WouldTakeUpRanged(Def("Bow_Recurve"), citizens));
+            Assert.Equal(2, Armoury.WouldTakeUpRanged(Def("Bow_Recurve"), citizens));
             OutfittingInitiative.Run(map);
-            Assert.Equal(3, BillOn(smithy, "Make_Bow_Recurve")!.targetCount);
+            Assert.Equal(2, BillOn(smithy, "Make_Bow_Recurve")!.targetCount);
             Assert.Equal(0, Armoury.WouldTakeUpRanged(Def("Bow_Recurve"), babies));
             Assert.Equal(0, OutfittingInitiative.Lacking(DefDatabase<SimWorld.Crafting.RecipeDef>.GetNamed("Make_Bow_Short"), babies));
         }
 
         [Fact]
-        public void A_baby_is_counted_for_no_armour_and_picks_up_no_weapon()
+        public void A_baby_or_child_is_counted_for_no_armour_and_picks_up_no_weapon_and_a_teenager_does()
         {
             (CoreMap map, CompBillGiver _, List<Pawn> babies) = Town();
+            Pawn child = map.mapPawns.AllPawnsSpawned.Single(p => p.name == "Child");
             Assert.Equal(0, Armoury.WouldWear(Def("Apparel_HideArmor"), babies));
-            Assert.True(Armoury.WouldWear(Def("Apparel_HideArmor"), map.mapPawns.AllPawnsSpawned.ToList()) >= 3);
+            Assert.Equal(0, Armoury.WouldWear(Def("Apparel_HideArmor"), new List<Pawn> { child }));
+            Assert.Equal(2, Armoury.WouldWear(Def("Apparel_HideArmor"), map.mapPawns.AllPawnsSpawned.ToList()));
 
             Spawn(map, "Bow_Recurve", 5, 3);
             var giver = new JobGiver_PickUpOpportunisticWeapon { maxDistance = 30f };
             Assert.All(babies, b => Assert.Null(giver.TryIssueJobPackage(b).Job));
-            Pawn child = map.mapPawns.AllPawnsSpawned.Single(p => p.name == "Child");
+            Assert.Null(giver.TryIssueJobPackage(child).Job);
+            child.ageTracker.DebugSetAge(14f);
             Assert.NotNull(giver.TryIssueJobPackage(child).Job);
         }
 
         [Fact]
-        public void A_baby_who_grows_up_is_armed()
+        public void A_baby_who_grows_into_a_teenager_is_armed()
         {
             (CoreMap map, CompBillGiver smithy, List<Pawn> babies) = Town();
             babies[1].ageTracker.DebugSetAge(5f);
+            Assert.False(ArmsBearers.OldEnough(babies[1]));
+            babies[1].ageTracker.DebugSetAge(13.5f);
             Assert.True(ArmsBearers.OldEnough(babies[1]));
             OutfittingInitiative.Run(map);
-            Assert.Equal(4, BillOn(smithy, "Make_Bow_Recurve")!.targetCount);
+            Assert.Equal(3, BillOn(smithy, "Make_Bow_Recurve")!.targetCount);
         }
 
         [Fact]
@@ -127,8 +140,8 @@ namespace SimWorld.Tests.Crafting
             Assert.Empty(errors);
 
             List<Pawn> pawns = loaded.mapPawns.AllPawnsSpawned.ToList();
-            Assert.Equal(3, pawns.Count(p => !ArmsBearers.OldEnough(p)));
-            Assert.Equal(3, Armoury.WouldTakeUpRanged(Def("Bow_Recurve"), pawns));
+            Assert.Equal(4, pawns.Count(p => !ArmsBearers.OldEnough(p)));
+            Assert.Equal(2, Armoury.WouldTakeUpRanged(Def("Bow_Recurve"), pawns));
         }
     }
 }
