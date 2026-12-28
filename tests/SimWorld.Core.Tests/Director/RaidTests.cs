@@ -166,6 +166,8 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void RaidStrategy_pointsFactor_scales_the_squad_TryExecuteWorker_actually_generates()
         {
+            // Siege needs guns (minTechLevel Industrial): a world that has mastered the industrial age.
+            global::SimWorld.Tests.Factions.WorldAge.In("Information");
             Faction outlander = NewFaction(DefDatabase<FactionDef>.GetNamed("OutlanderCivilization"), "OutlanderScale");
             Rand.Current = new RandomStream(31);
             Pawn.ResetThingIdCounter();

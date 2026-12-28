@@ -147,6 +147,8 @@ namespace SimWorld.Tests.Factions
         [Fact]
         public void GeneratePawns_from_outlander_faction_can_field_gunners()
         {
+            // Gunners once the world has mastered the industrial age: every people lives in the world's age.
+            WorldAge.In("Information");
             Faction outlander = NewFaction(OutlanderDef, "Outlander");
             Rand.Current = new RandomStream(99);
             Pawn.ResetThingIdCounter();

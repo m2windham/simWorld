@@ -164,6 +164,9 @@
     <defName>Raider_Gunner</defName>
     <label>raider gunner</label>
     <race>Human</race>
+    <!-- A gun is an industrial-age weapon: a people fields gunners only once it has mastered that age
+         (FactionAdvancement.CurrentRoster), beside the era's riflemen. -->
+    <era>Industrial</era>
     <backstoryCategories>
       <li>Civil</li>
     </backstoryCategories>

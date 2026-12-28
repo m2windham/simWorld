@@ -115,10 +115,15 @@ namespace SimWorld.Tests.Factions
         }
 
         [Fact]
-        public void A_rivals_tech_never_falls_below_its_def()
+        public void A_rivals_def_level_is_no_floor_under_the_worlds_age()
         {
+            // The borderland people's def says Industrial; at the start it fights with the first age's arms, like
+            // everyone else, and rises with the world (BorderlandAgeTests has the rest).
             Faction outlanders = NewFaction("OutlanderCivilization");
-            Assert.Equal(TechLevel.Industrial, FactionAdvancement.TechLevelOf(outlanders));
+            Assert.Equal(TechLevel.Industrial, outlanders.def.techLevel);
+            Assert.Equal(Era("SticksAndStones").techLevel, FactionAdvancement.TechLevelOf(outlanders));
+            ArmedWith("Industrial");
+            Assert.Equal(Era("Industrial").techLevel, FactionAdvancement.TechLevelOf(outlanders));
         }
 
         // ---- the roster ----
@@ -139,7 +144,7 @@ namespace SimWorld.Tests.Factions
         public void A_rival_fields_only_the_kinds_of_the_era_the_world_has_reached(string era)
         {
             ArmedWith(era);
-            foreach (string def in new[] { "TribalCivilization", "RoughOutlanders" })
+            foreach (string def in new[] { "TribalCivilization", "RoughOutlanders", "OutlanderCivilization" })
             {
                 PawnGroupMaker maker = Def(def).GetGroupMaker(PawnGroupKindDefOf.Combat)!;
                 List<PawnGenOption> roster = FactionAdvancement.CurrentRoster(maker.options!, NewFaction(def));
@@ -152,8 +157,10 @@ namespace SimWorld.Tests.Factions
         public void A_roster_of_kinds_with_no_era_is_left_whole()
         {
             ArmedWith("Medieval");
-            PawnGroupMaker maker = Def("OutlanderCivilization").GetGroupMaker(PawnGroupKindDefOf.Combat)!;
-            Assert.Same(maker.options, FactionAdvancement.CurrentRoster(maker.options!, NewFaction("OutlanderCivilization")));
+            List<PawnGenOption> options = Def("TribalCivilization").GetGroupMaker(PawnGroupKindDefOf.Combat)!.options!
+                .Where(o => o.kind.era == null).ToList();
+            Assert.NotEmpty(options);
+            Assert.Same(options, FactionAdvancement.CurrentRoster(options, NewFaction("TribalCivilization")));
         }
 
         // ---- what a raid is ----

@@ -74,11 +74,28 @@ namespace SimWorld.Economy
         /// <paramref name="maxTech"/> drops nothing.
         /// </summary>
         public List<(ThingDef def, int count)> GenerateStock(RandomStream rand, TechLevel? maxTech)
+            => GenerateStock(rand, maxTech, null);
+
+        /// <summary>
+        /// <see cref="GenerateStock(RandomStream, TechLevel?)"/>, less also every line from an era later than
+        /// <paramref name="maxEra"/> (<see cref="Research.EraAvailability.EraOf"/>, read from what makes it). Most
+        /// goods carry no tech level (steel, iron and bronze ingots are all Undefined), so the tech ceiling alone let
+        /// a caravan sell steel in the bronze age; the era is what says which age a good belongs to. A good no era
+        /// gates (cloth, ore, silver) is every age's. Rolled before dropped, as above. Null drops nothing by era.
+        /// </summary>
+        public List<(ThingDef def, int count)> GenerateStock(RandomStream rand, TechLevel? maxTech, Research.EraDef? maxEra)
         {
             List<(ThingDef def, int count)> stock = GenerateStock(rand);
-            if (maxTech == null) return stock;
-            TechLevel ceiling = maxTech.Value;
-            stock.RemoveAll(line => line.def != null && line.def.techLevel > ceiling);
+            if (maxTech != null)
+            {
+                TechLevel ceiling = maxTech.Value;
+                stock.RemoveAll(line => line.def != null && line.def.techLevel > ceiling);
+            }
+            if (maxEra != null)
+            {
+                int latest = maxEra.order;
+                stock.RemoveAll(line => line.def != null && (Research.EraAvailability.EraOf(line.def)?.order ?? -1) > latest);
+            }
             return stock;
         }
 

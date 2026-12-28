@@ -116,21 +116,27 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void Reach_widens_with_the_age_over_water_and_overland()
         {
-            var stone = new Faction(Def("TribalCivilization"), "Stone", "F_Stone");
-            var middle = new Faction(Def("RoughOutlanders"), "Middle", "F_Middle");
-            var steam = new Faction(Def("OutlanderCivilization"), "Steam", "F_Steam");
-            Assert.Equal(TechLevel.Neolithic, stone.def.techLevel);
-            Assert.Equal(TechLevel.Medieval, middle.def.techLevel);
-            Assert.Equal(TechLevel.Industrial, steam.def.techLevel);
+            // Every people reckons its reach by the age it lives in (FactionAdvancement.TechLevelOf), not by its
+            // def: the borderland people's def says Industrial, and in the stone age it still walks and paddles.
+            var people = new Faction(Def("OutlanderCivilization"), "Steam", "F_Steam");
+            Assert.Equal(TechLevel.Industrial, people.def.techLevel);
 
             // Before industry, along the coast (canoes and longships both); from it, across open sea.
-            Assert.Equal(SeaReach.Coastal, RaidReach.SeaReachOf(stone));
-            Assert.Equal(SeaReach.Coastal, RaidReach.SeaReachOf(middle));
-            Assert.Equal(SeaReach.Open, RaidReach.SeaReachOf(steam));
+            Assert.Equal(TechLevel.Neolithic, FactionAdvancement.TechLevelOf(people));
+            Assert.Equal(SeaReach.Coastal, RaidReach.SeaReachOf(people));
+            float stone = RaidReach.MaxTravelDays(people);
+
+            global::SimWorld.Tests.Factions.WorldAge.In("Industrial"); // armed with the medieval age it has mastered
+            Assert.Equal(TechLevel.Medieval, FactionAdvancement.TechLevelOf(people));
+            Assert.Equal(SeaReach.Coastal, RaidReach.SeaReachOf(people));
+            float middle = RaidReach.MaxTravelDays(people);
+
+            global::SimWorld.Tests.Factions.WorldAge.In("Information"); // armed with the industrial age
+            Assert.Equal(SeaReach.Open, RaidReach.SeaReachOf(people));
 
             // A war party on foot is out for days, a host for weeks, and rail and steam have no limit.
-            Assert.True(RaidReach.MaxTravelDays(stone) < RaidReach.MaxTravelDays(middle));
-            Assert.True(float.IsPositiveInfinity(RaidReach.MaxTravelDays(steam)));
+            Assert.True(stone < middle);
+            Assert.True(float.IsPositiveInfinity(RaidReach.MaxTravelDays(people)));
         }
 
         // ---- over water ----
@@ -144,11 +150,16 @@ namespace SimWorld.Tests.Director
 
             Faction tribe = Raider(pose, Def("TribalCivilization"), "Tribe", strait);
             Assert.False(RaidReach.Reaches(tribe, pose.Home));
-            Assert.False(CanFire(pose.Civ), "the only enemy has no boat for the sea between, so no raid can fire");
-
             // An empire large enough to keep sending war parties after the first ones are bled (WarBandRestraint:
-            // a people of thirty, beaten back raid after raid, stops coming).
+            // a people of thirty, beaten back raid after raid, stops coming). In the stone age it has no ship for
+            // open sea either, whatever its def says.
             Faction empire = Raider(pose, Def("OutlanderCivilization"), "Empire", strait, people: 300);
+            Assert.False(RaidReach.Reaches(empire, pose.Home));
+            Assert.False(CanFire(pose.Civ), "no enemy has a boat for the sea between, so no raid can fire");
+
+            // Once the world (and the town with it) has mastered industry, steam crosses the strait.
+            tribe.defeated = true;
+            global::SimWorld.Tests.Factions.WorldAge.In("Information");
             Assert.True(RaidReach.Reaches(empire, pose.Home));
             Assert.True(CanFire(pose.Civ));
 
@@ -258,9 +269,14 @@ namespace SimWorld.Tests.Director
             Faction tribe = Raider(pose, Def("TribalCivilization"), "Tribe", strait, people: 500);
             Faction empire = Raider(pose, Def("OutlanderCivilization"), "Empire", strait, people: 500);
 
+            // In the stone age neither has a ship for open sea, whatever its def says.
             List<TributeDemanders.Candidate> candidates = TributeDemanders.Candidates();
             Assert.DoesNotContain(candidates, c => ReferenceEquals(c.Faction, tribe));
-            Assert.Contains(candidates, c => ReferenceEquals(c.Faction, empire));
+            Assert.DoesNotContain(candidates, c => ReferenceEquals(c.Faction, empire));
+
+            // Once the world has mastered industry the strait is crossed, and the demand can come.
+            global::SimWorld.Tests.Factions.WorldAge.In("Information");
+            Assert.Contains(TributeDemanders.Candidates(), c => ReferenceEquals(c.Faction, empire));
         }
 
         private static void SetDay(int day) => Find.TickManager.DebugSetTicksGame(day * GenDate.TicksPerDay);

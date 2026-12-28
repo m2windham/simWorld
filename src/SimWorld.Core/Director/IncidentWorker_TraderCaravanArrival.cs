@@ -70,9 +70,11 @@ namespace SimWorld.Director
             // Rolled once, whichever branch below takes it: the stock a caravan carries must not depend on
             // whether there happened to be somewhere for it to stand, or two identically-seeded games would
             // diverge on the first firing against a world that had not been built yet.
-            // Capped at what the faction's own raiders could carry (FactionAdvancement.TechLevelOf): no caravan sells
-            // arms or goods from an age its people have not reached.
-            List<(ThingDef def, int count)> stock = kind.GenerateStock(Rand.Current, FactionAdvancement.TechLevelOf(faction));
+            // Capped at what the faction's own raiders could carry (FactionAdvancement.TechLevelOf), and its goods at
+            // the age its people live in (FactionAdvancement.EraOf): no caravan sells arms or goods from an age its
+            // people have not reached.
+            List<(ThingDef def, int count)> stock = kind.GenerateStock(Rand.Current, FactionAdvancement.TechLevelOf(faction),
+                FactionAdvancement.EraOf(faction));
 
             parms.faction = faction;
             LastTraderFaction = faction;

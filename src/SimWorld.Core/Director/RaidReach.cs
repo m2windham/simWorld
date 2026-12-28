@@ -67,11 +67,24 @@ namespace SimWorld.Director
         [ThreadStatic] private static Dictionary<(int From, int To, SeaReach Reach), float>? routeDays;
 
         /// <summary>How far over water <paramref name="faction"/> can carry a raid: along the coast before the
-        /// industrial age, across open sea from it. A faction with no tech at all (animals) goes overland only.</summary>
+        /// industrial age, across open sea from it. A faction with no tech at all (animals) goes overland only.
+        /// A rival goes by its tech level in the world's age (<see cref="TechOf"/>).</summary>
         public static SeaReach SeaReachOf(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
-            return SeaReachOf(faction.def.techLevel);
+            return SeaReachOf(TechOf(faction));
+        }
+
+        /// <summary>
+        /// The tech level <paramref name="faction"/>'s reach is reckoned by. A rival's is its level in the world's
+        /// age (<see cref="FactionAdvancement.TechLevelOf"/>): a borderland people whose def says Industrial used to
+        /// cross open sea and raid from any distance in the Bronze age, with steamships nobody had built. The
+        /// player's civilization, and a faction with no tech (animals), keep their def's level here, as before.
+        /// </summary>
+        public static TechLevel TechOf(Faction faction)
+        {
+            if (faction == null) throw new ArgumentNullException(nameof(faction));
+            return FactionAdvancement.Advances(faction) ? FactionAdvancement.TechLevelOf(faction) : faction.def.techLevel;
         }
 
         /// <summary>The same rule by tech level alone, for a people who hold no faction yet: a newcomer band
@@ -90,7 +103,7 @@ namespace SimWorld.Director
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
             if (faction.def.maxRaidTravelDays > 0f) return faction.def.maxRaidTravelDays;
-            TechLevel tech = faction.def.techLevel;
+            TechLevel tech = TechOf(faction);
             if (tech >= TechLevel.Industrial) return float.PositiveInfinity;
             return tech >= TechLevel.Medieval ? MedievalMaxTravelDays : NeolithicMaxTravelDays;
         }
