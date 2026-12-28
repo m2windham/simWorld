@@ -2,8 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 
 using SimWorld.Defs;
+using SimWorld.Factions;
 using SimWorld.God.View;
 using SimWorld.GreatWorks;
+using SimWorld.Map;
+using SimWorld.Pawns;
 using SimWorld.Research;
 using SimWorld.Scenario;
 using SimWorld.Sim;
@@ -206,6 +209,28 @@ namespace SimWorld.Tests.GreatWorks
             MapOf(game).outdoorTemperature = 15f;
             work.Tick(Find.TickManager.TicksGame, Town(game), MapOf(game));
             Assert.NotEqual(GreatWorkWait.Frost, work.Wait);
+        }
+
+        /// <summary>A hostile band's man loose on the land stops the work; the same man held prisoner does not. A
+        /// captive keeps his own faction, so the work used to stand still with "War" for as long as he was held.</summary>
+        [Fact]
+        public void A_loose_enemy_stops_the_work_and_the_same_one_held_prisoner_does_not()
+        {
+            Game game = StartedTown("gw-prisoner");
+            global::SimWorld.Map.Map map = MapOf(game);
+            Faction player = Find.FactionManager.OfPlayer!;
+            var enemies = new Faction(DefDatabase<FactionDef>.GetNamed("TribalCivilization"), "Red Tribe", "F_RedTribe");
+            Find.FactionManager.Add(enemies);
+            player.SetRelationDirect(enemies, FactionRelationKind.Hostile, -100);
+            Pawn captive = NewHuman("Captive");
+            captive.faction = enemies;
+            IntVec3 cell = map.mapPawns.AllPawnsSpawned.First(PawnUtility.IsColonist).Position;
+            GenSpawn.Spawn(captive, cell, map);
+            Assert.Equal(GreatWorkWait.War, GreatWorkProject.HardTimes(Town(game), map, Find.TickManager.TicksGame));
+
+            player.prisoners.Add(new Pawn_GuestTracker(captive) { guestStatus = GuestStatus.Prisoner });
+            Assert.True(PawnUtility.IsPrisonerOfColony(captive));
+            Assert.NotEqual(GreatWorkWait.War, GreatWorkProject.HardTimes(Town(game), map, Find.TickManager.TicksGame));
         }
 
         [Fact]

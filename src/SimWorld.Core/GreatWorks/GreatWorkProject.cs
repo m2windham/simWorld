@@ -301,7 +301,7 @@ namespace SimWorld.GreatWorks
                 {
                     if (p.RaceProps.Humanlike) people++;
                 }
-                else if (!p.Downed && player != null && p.faction != null && p.faction.HostileTo(player))
+                else if (IsEnemyOnTheLand(p, player))
                 {
                     raiders = true;
                 }
@@ -314,6 +314,19 @@ namespace SimWorld.GreatWorks
             if (settlement != null && Alerts.Alert_WarPartyComing.Coming(settlement.tile, now).Count > 0) return GreatWorkWait.War;
             if (map.outdoorTemperature < GreatWorkTuning.FrostCelsius) return GreatWorkWait.Frost;
             return GreatWorkWait.None;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="p"/> is an enemy loose on the town's land, which stops the work: of a faction
+        /// hostile to the town, on its feet, nobody's prisoner, and not a band already on its way out. A captive in
+        /// the town's keeping keeps its own faction, so the faction alone is not the test: masons do not down tools
+        /// for the man locked in the cell, and a beaten band leaving the map is no longer a war on the site.
+        /// </summary>
+        internal static bool IsEnemyOnTheLand(Pawn p, Factions.Faction? player)
+        {
+            if (player == null || p.Dead || p.Downed || !p.Spawned || p.faction == null || !p.faction.HostileTo(player)) return false;
+            if (PawnUtility.IsPrisoner(p)) return false;
+            return !AI.Group.LordUtility.IsLeaving(p);
         }
 
         /// <summary>
