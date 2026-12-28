@@ -145,7 +145,14 @@ namespace SimWorld.Sim
             Scribe_Values.Look(ref countdownEndsTick, "countdownEndsTick", -1);
             Scribe_Values.Look(ref lostTick, "lostTick", -1);
             Scribe_Values.Look(ref lostTownName, "lostTownName", "");
-            if (Scribe.mode == LoadSaveMode.LoadingVars) lostTownName ??= "";
+            // The name the town last had while anyone lived: a save taken mid-countdown, after the settlement went
+            // with its people, still names the town it marks lost.
+            Scribe_Values.Look(ref knownTownName, "knownTownName", "");
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                lostTownName ??= "";
+                knownTownName ??= "";
+            }
         }
     }
 }

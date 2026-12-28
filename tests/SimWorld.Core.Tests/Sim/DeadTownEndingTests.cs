@@ -120,5 +120,34 @@ namespace SimWorld.Tests.Sim
             Assert.True(game.GameEnder.Lost);
             Assert.Equal(RecapOutcome.Lost, GodViewSnapshot.Capture().Recap!.Outcome);
         }
+    
+
+        [Fact]
+        public void A_save_taken_mid_countdown_still_names_the_town_it_marks_lost()
+        {
+            Game game = NewTown("dead-town-name-saved");
+            Settlement town = TownOf(game);
+            string name = town.name;
+            Assert.False(string.IsNullOrEmpty(name));
+            Run(game, 2 * GameEnder.CheckIntervalTicks);
+
+            KillAll(town);
+            // The settlement goes with its people: nothing left on the map says what the town was called.
+            town.name = "";
+            Run(game, 2 * GameEnder.CheckIntervalTicks);
+            Assert.True(game.GameEnder.CountingDown);
+
+            string xml = Scribe.SaveToString(game.GameEnder, "ender");
+            GameEnder copy = Scribe.Load<GameEnder>(xml, "ender");
+            Assert.Equal(xml, Scribe.SaveToString(copy, "ender"));
+            Assert.True(copy.CountingDown);
+
+            int now = game.TickManager.TicksGame;
+            copy.Check(now, new[] { town });
+            copy.Check(now + GameEnder.CountdownTicks + GameEnder.CheckIntervalTicks, new[] { town });
+            Assert.True(copy.Lost);
+            Assert.Equal(name, copy.LostTownName);
+            Assert.Equal("The last of " + name + "'s people is gone.", copy.LostLine);
+        }
     }
 }
