@@ -27,6 +27,9 @@ namespace SimWorld.Sim
         /// <summary>The command's name as the player reads it.</summary>
         public const string EndStoryLabel = "End this town's story";
 
+        /// <summary>Why the story cannot be ended while no one in the town is alive.</summary>
+        public const string NoOneLeftReason = "No one is left alive in the town.";
+
         /// <summary>
         /// The ending the player may take now and a short reason: <see cref="EndingKind.None"/> with the reason it
         /// is not offered, or the kind on offer with a line the host can show beside the button.
@@ -37,6 +40,10 @@ namespace SimWorld.Sim
             if (game == null) return (EndingKind.None, "No game running.");
             if (game.GameEnder.Lost) return (EndingKind.None, "The town is gone.");
             if (game.RunStory.Ended) return (EndingKind.None, "The story has already ended.");
+            // Everyone is gone and the town is about to be marked lost (GameEnder's countdown), or the last of them
+            // died since its last count. A dead town did not complete its story; it is lost, and says so.
+            if (game.GameEnder.CountingDown || (game.RunStory.Begun && game.LivingTownspeopleNow() == 0))
+                return (EndingKind.None, NoOneLeftReason);
 
             if (game.GreatWork.State == GreatWorks.GreatWorkState.Finished)
             {
