@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 using SimWorld.AI;
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Factions;
 using SimWorld.Health;
@@ -159,17 +160,22 @@ namespace SimWorld.Tests.AI
         {
             CoreMap map = ShadedMap(DayEightAir);
             Faction f = NewFaction();
-            Pawn mother = Adult(map, f, new IntVec3(2, 0, 2));
             Pawn neighbour = Adult(map, f, new IntVec3(10, 0, 2), "Neighbour");
-            Pawn baby = Baby(map, f, new IntVec3(4, 0, 4), mother);
+            Pawn away = NewHuman("Mother");
+            Pawn baby = Baby(map, f, new IntVec3(4, 0, 4), away);
 
-            Assert.True(Giver().HasJobOnThing(mother, baby));
-            Assert.False(Giver().HasJobOnThing(neighbour, baby));
-            Heatstruck(baby, 0.3f);
-            Assert.True(Giver().HasJobOnThing(neighbour, baby));
+            Assert.False(Giver().HasJobOnThing(neighbour, baby), "the family's chance first");
+            Heatstruck(baby, 0.4f);
+            Assert.True(Giver().HasJobOnThing(neighbour, baby), "anyone once it shows heatstroke");
 
-            StartCooling(mother, baby);
-            Assert.False(Giver().HasJobOnThing(neighbour, baby), "one grown-up to a child");
+            // The mother comes home: kin always may, but one grown-up to a child.
+            away.faction = f;
+            away.needs.food!.CurLevel = away.needs.food.MaxLevel;
+            away.needs.rest!.CurLevel = 1f;
+            GenSpawn.Spawn(away, new IntVec3(2, 0, 2), map);
+            Assert.True(Giver().HasJobOnThing(away, baby));
+            StartCooling(neighbour, baby);
+            Assert.False(Giver().HasJobOnThing(away, baby), "one grown-up to a child");
         }
 
         [Fact]
