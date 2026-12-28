@@ -266,6 +266,14 @@ namespace SimWorld.Bench
                             else throw new ArgumentException("--tribute takes pay or ignore, not " + v);
                         }
                         break;
+                    case "--peace":
+                        {
+                            string v = Next(args, ref i);
+                            if (v == "accept") opt.AcceptPeace = true;
+                            else if (v == "refuse") opt.AcceptPeace = false;
+                            else throw new ArgumentException("--peace takes accept or refuse, not " + v);
+                        }
+                        break;
                     case "--profile":
                         opt.Profile = ParseBool(Next(args, ref i), "--profile");
                         break;
@@ -433,6 +441,8 @@ OPTIONS
                           conditions name (checked every 5 days); none (default) leaves research to the town.
   --tribute <pay|ignore>  for --suite arc: pay lets a stand-in player accept every tribute demand; ignore
                           (default) answers none, so each lapses and brings its reprisal.
+  --peace <accept|refuse>  for --suite arc: accept lets a stand-in player make peace whenever a rival's envoys
+                          ask; refuse (default) answers none, so each offer lapses and the war goes on.
   --temperature <name>    for --suite arc and playstyle: the world's overall temperature (VeryCold, Cold,
                           LittleBitColder, Normal (default), LittleBitWarmer, Hot, VeryHot); Cold founds the
                           seat on land with a winter.

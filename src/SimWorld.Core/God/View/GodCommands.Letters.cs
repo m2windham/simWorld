@@ -119,6 +119,7 @@ namespace SimWorld.God.View
                 LetterChoiceKind.AcceptQuest when Quests.QuestAcceptRefusal.For(letter.quest) != null => Quests.QuestAcceptRefusal.For(letter.quest),
                 LetterChoiceKind.Dismiss => null,
                 LetterChoiceKind.AllyCall => Factions.AllianceObligation.LetterAnswerRefusal(letter.letterID, choiceIndex),
+                LetterChoiceKind.PeaceOffer => Factions.PeaceOffers.LetterAnswerRefusal(letter.letterID, choiceIndex),
                 _ when picked.action == null => "its consequence did not survive a save and load",
                 _ => null,
             };

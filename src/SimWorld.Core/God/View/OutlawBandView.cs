@@ -17,7 +17,7 @@ namespace SimWorld.God.View
     /// <see cref="CanPardon"/> are true exactly when the command does it; when false, <see cref="PayReason"/> and
     /// <see cref="PardonReason"/> are the command's own refusal, word for word, read from the one place both read it.
     /// </summary>
-    public sealed class OutlawBandView
+    public sealed partial class OutlawBandView
     {
         internal OutlawBandView(
             int townTile, string townName, int band, int firstBand, bool attacksTown, int quietDaysLeft, bool quietPaid,
@@ -95,7 +95,8 @@ namespace SimWorld.God.View
               + Band.ToString(System.Globalization.CultureInfo.InvariantCulture)
               + " would take it. Half settle here, and the town feeds them.";
 
-        /// <summary>The band's row, or null when no band has robbed the roads and none is being kept off them.</summary>
+        /// <summary>The band's row, or null when no band has robbed the roads, none is being kept off them and no watch is
+        /// out.</summary>
         internal static OutlawBandView? Now()
         {
             Faction? player = Find.FactionManager?.OfPlayer;
@@ -103,18 +104,21 @@ namespace SimWorld.God.View
             OutlawBoldness b = Find.Storyteller.raidAftermath.Outlaws;
             int now = Find.TickManager.TicksGame;
             bool quiet = now < b.QuietUntilTick;
-            if (!b.BandLoose && !quiet) return null;
+            RoadWatch watch = Find.Storyteller.raidAftermath.Watch;
+            if (!b.BandLoose && !quiet && !watch.Posted) return null;
 
-            CoreSettlement? town = Town(player, b.TownTile);
+            CoreSettlement? town = Town(player, watch.Posted ? watch.TownTile : b.TownTile);
             if (town == null) return null;
             string? payRefusal = OutlawDealings.PayRefusal(town);
             string? pardonRefusal = OutlawDealings.PardonRefusal(town);
             int quietDays = quiet ? (int)System.Math.Ceiling((b.QuietUntilTick - now) / (float)GenDate.TicksPerDay) : 0;
-            return new OutlawBandView(
+            var view = new OutlawBandView(
                 town.tile, town.name, b.BandNow, b.BandLoose ? b.FirstBand : 0,
                 b.BandLoose && !OutlawRoads.KeepToTheRoads(town, b.BandNow), quietDays, quiet && b.QuietPaid, b.TimesPaid,
                 OutlawDealings.Line(town), OutlawDealings.Toll(), payRefusal == null, payRefusal ?? "",
                 OutlawDealings.PardonTakers(town), pardonRefusal == null, pardonRefusal ?? "");
+            view.AttachWatch(town);
+            return view;
         }
 
         /// <summary>The town the band last robbed when it is still ours; otherwise our first town.</summary>

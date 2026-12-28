@@ -166,6 +166,10 @@ namespace SimWorld.Letters
         /// <summary>Answers the ally's call to arms this letter carries (<see cref="Factions.AllianceObligation"/>);
         /// which answer is the choice's own position on the letter, and the call keeps that list.</summary>
         AllyCall = 3,
+
+        /// <summary>Answers a rival's offer of peace (<see cref="Factions.PeaceOffers"/>): make peace or fight on, by the
+        /// choice's position on the letter.</summary>
+        PeaceOffer = 4,
     }
 
     public sealed class LetterChoice
@@ -273,6 +277,8 @@ namespace SimWorld.Letters
             {
                 case LetterChoiceKind.AllyCall:
                     return () => Factions.AllianceObligation.AnswerFromLetter(letterID, index);
+                case LetterChoiceKind.PeaceOffer:
+                    return () => Factions.PeaceOffers.AnswerFromLetter(letterID, index);
                 case LetterChoiceKind.AcceptQuest:
                     return () => quest?.Accept();
                 case LetterChoiceKind.RejectQuest:

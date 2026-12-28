@@ -73,6 +73,14 @@ namespace SimWorld.Director
         /// same reason as the rest: the raid director reads and saves it with the raid state.</summary>
         public OutlawBoldness Outlaws { get; private set; } = new OutlawBoldness();
 
+        /// <summary>The town's watch on the roads against the outlaws (<see cref="RoadWatch"/>), if one is posted. Held
+        /// here beside <see cref="Outlaws"/>: saved and ticked with the raid state.</summary>
+        public RoadWatch Watch { get; private set; } = new RoadWatch();
+
+        /// <summary>Rivals worn down by a long war with us, and the peace they offer (<see cref="Factions.PeaceOffers"/>).
+        /// Held here beside <see cref="Blood"/>, whose dead it reads: saved and ticked with the raid state.</summary>
+        public Factions.PeaceOffers Peace { get; private set; } = new Factions.PeaceOffers();
+
         private List<int> lossTicks = new List<int>();
         private int seenRaidDeaths = -1;
         private int respiteUntilTick = -1;
@@ -120,6 +128,8 @@ namespace SimWorld.Director
             Accounts.AccountsTick(now, deaths, Blood);
             Campaign.CampaignTick(now, Forewarning, this);
             Packs.PacksTick(now);
+            Watch.WatchTick(now);
+            Peace.PeaceTick(now, Blood);
             Forewarning.ForgetStale(now);
 
             int raidDeaths = deaths.AttributedTo(IncidentDefOf.RaidEnemy?.defName);
@@ -206,6 +216,12 @@ namespace SimWorld.Director
             OutlawBoldness? outlaws = Outlaws;
             Scribe_Deep.Look(ref outlaws, "outlaws");
             Outlaws = outlaws ?? new OutlawBoldness();
+            RoadWatch? watch = Watch;
+            Scribe_Deep.Look(ref watch, "roadWatch");
+            Watch = watch ?? new RoadWatch();
+            Factions.PeaceOffers? peace = Peace;
+            Scribe_Deep.Look(ref peace, "peaceOffers");
+            Peace = peace ?? new Factions.PeaceOffers();
         }
     }
 }

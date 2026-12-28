@@ -277,6 +277,7 @@ def compare(before: list[Run], after: list[Run], keys: list[str] | None = None) 
                        and any(r.values.get(k, 0) for r in before + after))
         keys += sorted(k for k in present if k.startswith("killedBy."))
         keys += sorted(k for k in present if k.startswith("outlaw."))
+        keys += sorted(k for k in present if k.startswith("peace."))
         fixed = ["pop", "popPeak", "births", "wanderers", "unhousedMean", "unhousedMax", "unhousedShare", "mood",
                  "moodMean", "moodMin", "foodStores", "foodStoresMin", "wealth", "raidLargest", "raidPointsMean",
                  "raidersMean", "raidTownMean", "raidersPerHead", "raidPointsPerHead", "raidLostPer100", "insults",
@@ -308,7 +309,7 @@ def compare(before: list[Run], after: list[Run], keys: list[str] | None = None) 
         else:
             row = Row(key, col(before, key), col(after, key))
             label = key
-            if key == "deaths" or key.startswith("deaths.") or key.startswith("killedBy.") or key.startswith("outlaw.") or key in ("raids", "raidDeaths", "insults", "fights", "births", "wanderers"):
+            if key == "deaths" or key.startswith("deaths.") or key.startswith("killedBy.") or key.startswith("outlaw.") or key.startswith("peace.") or key in ("raids", "raidDeaths", "insults", "fights", "births", "wanderers"):
                 label += f" (total {fmt(sum(row.before))} -> {fmt(sum(row.after))})"
         mb, ma, diff, half, verdict = row.stats()
         rel = f" ({diff / mb * 100:+.0f}%)" if mb and mb == mb and diff == diff else ""
