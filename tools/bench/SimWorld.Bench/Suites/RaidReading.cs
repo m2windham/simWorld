@@ -82,8 +82,10 @@ namespace SimWorld.Bench.Suites
                 // back a squad list of its own, so a list already counted is a firing that raided nobody.
                 if (ReferenceEquals(worker.LastRaidPawns, lastSquad)) return;
                 lastSquad = worker.LastRaidPawns;
-                // Outlaws that did not keep to the roads attacked the town: counted as raids, and split out here.
-                bool outlaw = worker.LastOutlaws;
+                // Outlaws that did not keep to the roads attacked the town: counted as raids, and split out here. A band
+                // the watch saw coming lands later as a queued raid that names its faction, so LastOutlaws (set only when
+                // the outlaw roll is made) is false then; the faction says who came.
+                bool outlaw = worker.LastOutlaws || OutlawBand.Is(worker.LastRaidFaction);
                 if (outlaw) OutlawRaids++;
                 if (outlaw) OutlawLargest = Math.Max(OutlawLargest, worker.LastRaidPawns.Count);
                 var raid = new Raid
