@@ -55,7 +55,9 @@ namespace SimWorld.Bench.Suites
             if (home == null) throw new InvalidOperationException("playstyle: the new game founded no settlement");
             GodCommands.OpenSettlement(home.tile);
 
-            var player = new Player(style, opt.Seed);
+            var outlawsStandIn = new OutlawStandIn(opt.Outlaws);
+            PeaceStandIn? peace = opt.PeaceGiven && opt.AcceptPeace ? new PeaceStandIn() : null;
+            var player = new Player(style, opt.Seed, outlawsStandIn, opt.PeaceGiven);
             var raids = new RaidReading(game);
             ResearchManager research = Find.ResearchManager;
             int day = 0;
@@ -159,6 +161,13 @@ namespace SimWorld.Bench.Suites
                 }
 
                 long acted = SimWorld.Sim.TickProfiler.Begin();
+                string? dealt = outlawsStandIn.DayTick(day, snap);
+                if (dealt != null)
+                {
+                    Console.WriteLine(dealt);
+                    eventsToday++;
+                }
+                peace?.DayTick();
                 eventsToday += player.Act(day, snap, current, raids.Count);
                 SimWorld.Sim.TickProfiler.End("bench/player.Act", acted);
 
@@ -274,7 +283,17 @@ namespace SimWorld.Bench.Suites
                 "quietLongest=" + quietLongest.ToString(CultureInfo.InvariantCulture),
                 "moments=" + game.Storyteller.Moments.Count.ToString(CultureInfo.InvariantCulture),
                 "era=" + lastEra,
+                "peace.offered=" + Find.Storyteller.raidAftermath.Peace.Offered.ToString(CultureInfo.InvariantCulture),
+                "peace.taken=" + Find.Storyteller.raidAftermath.Peace.Taken.ToString(CultureInfo.InvariantCulture),
+                "peace.refused=" + Find.Storyteller.raidAftermath.Peace.Refused.ToString(CultureInfo.InvariantCulture),
+                "peace.conflictsAtEnd=" + Find.Storyteller.raidAftermath.Peace.Wars.Count.ToString(CultureInfo.InvariantCulture),
+                "outlaw.watchTurnedBack=" + Find.Storyteller.raidAftermath.Watch.TimesTurnedBack.ToString(CultureInfo.InvariantCulture),
+                "outlaw.robberies=" + raids.Robberies.ToString(CultureInfo.InvariantCulture),
+                "outlaw.raids=" + raids.OutlawRaids.ToString(CultureInfo.InvariantCulture),
+                "outlaw.raidDeaths=" + raids.OutlawRaidDeaths.ToString(CultureInfo.InvariantCulture),
+                "outlaw.largest=" + raids.OutlawLargest.ToString(CultureInfo.InvariantCulture),
             };
+            if (opt.Outlaws != "none") parts.AddRange(outlawsStandIn.Tokens());
             foreach ((string era, int d) in eraDays) parts.Add("eraDay." + era + "=" + d.ToString(CultureInfo.InvariantCulture));
             Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
         }
@@ -484,10 +503,15 @@ namespace SimWorld.Bench.Suites
             public int Commands { get; private set; }
             public int Refusals { get; private set; }
 
-            public Player(string style, int seed)
+            private readonly OutlawStandIn outlaws;
+            private readonly bool peaceGiven;
+
+            public Player(string style, int seed, OutlawStandIn outlaws, bool peaceGiven)
             {
                 this.style = style;
                 rng = new RandomStream(seed * 7919 + 17);
+                this.outlaws = outlaws;
+                this.peaceGiven = peaceGiven;
             }
 
             /// <summary>Acts once for the day; returns how many things it did that a player would notice.</summary>
@@ -528,7 +552,14 @@ namespace SimWorld.Bench.Suites
                     int accept = letter.Choices.ToList().FindIndex(c => IsAccept(c.Label));
                     int decline = letter.Choices.ToList().FindIndex(c => !IsAccept(c.Label));
                     int pick;
-                    if (style != "chaotic" && letter.Label.StartsWith("Call to arms:", StringComparison.Ordinal))
+                    // --peace: the stand-in answers envoys (or lets them lapse); the style does not answer them too.
+                    if (peaceGiven && letter.Label.StartsWith("Envoys from", StringComparison.Ordinal)) continue;
+                    if (outlaws.InEffect && letter.Label.StartsWith("Outlaws on the roads", StringComparison.Ordinal))
+                    {
+                        // --outlaws: the band is paid quiet or the watch is out, so no posse rides after it as well.
+                        pick = decline;
+                    }
+                    else if (style != "chaotic" && letter.Label.StartsWith("Call to arms:", StringComparison.Ordinal))
                     {
                         // An ally's call (AllianceObligation): the militarist and the builder send fighters, the trader
                         // and the rusher pay in their place; anyone who can do neither refuses.

@@ -111,6 +111,15 @@ namespace SimWorld.Bench
         /// refuse (default) answers none, so each offer lapses and the war goes on.</summary>
         public bool AcceptPeace { get; set; }
 
+        /// <summary>For --suite arc and playstyle: a stand-in player deals with a loose outlaw band one way short of a posse
+        /// (<c>--outlaws pay|pardon|watch</c>, <see cref="Suites.OutlawStandIn"/>); none (default) leaves the band to the
+        /// suite's own habits.</summary>
+        public string Outlaws { get; set; } = "none";
+
+        /// <summary>Whether <c>--peace</c> was given, so --suite playstyle uses it in place of its style's own answer
+        /// (which leaves every peace offer to lapse).</summary>
+        public bool PeaceGiven { get; set; }
+
         /// <summary><c>--style</c>: the stand-in player of <c>--suite playstyle</c> (handsoff, builder, trader,
         /// militarist, rusher, chaotic).</summary>
         public string Style { get; set; } = "handsoff";

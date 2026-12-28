@@ -143,6 +143,17 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
+        public void A_band_the_town_has_paid_is_said_to_have_grown_on_its_silver()
+        {
+            Boldness.Notify_Robbed(4);
+            Assert.Contains("nobody has broken it", Boldness.GrownSentence(7));
+            Boldness.Notify_Paid(0);
+            string paid = Boldness.GrownSentence(7);
+            Assert.Contains("silver", paid);
+            Assert.DoesNotContain("nobody has broken it", paid);
+        }
+
+        [Fact]
         public void A_posse_that_breaks_the_band_starts_it_again_and_one_beaten_off_emboldens_it()
         {
             ChoicePose pose = Stocked();

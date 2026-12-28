@@ -260,14 +260,7 @@ namespace SimWorld.Factions
             int ourDead = war.OurDead(blood);
             int years = Math.Max(1, (now - war.sinceTick) / GenDate.TicksPerYear);
             bool atWar = rival.WarWith(player);
-            string text = rival.name + " has sent envoys to ask for peace. " + Num(theirDead) + " of their fighters have fallen"
-                + " against us in " + Num(years) + (years == 1 ? " year" : " years") + " of " + (atWar ? "war" : "raiding")
-                + (ourDead > 0 ? ", and " + Num(ourDead) + " of ours to them" : ", and none of ours to them") + ", and they cannot"
-                + " keep it up."
-                + " If we make peace, " + (atWar ? "the war ends, " : "") + "their raiders stay away for a season and their"
-                + " caravans can come to trade again, with whatever ore and goods they carry."
-                + " If we fight on, " + (atWar ? "the war goes on" : "the raiding goes on") + ", and they will not ask again for"
-                + " a long while. Silence counts as fighting on.";
+            string text = OfferText(rival.name, theirDead, ourDead, years, atWar);
             var letter = new ChoiceLetter
             {
                 def = PeaceOfferDefOf.PeaceOffer,
@@ -287,6 +280,21 @@ namespace SimWorld.Factions
             offered++;
             Find.Storyteller.RecordChronicle("Envoys: " + rival.name + " asks for peace after " + Num(years)
                 + (years == 1 ? " year" : " years") + " of " + (atWar ? "war" : "raiding") + ".");
+        }
+
+        /// <summary>The envoys' letter: what the fighting has cost each side, then what each answer does. Short sentences,
+        /// one fact each (round 7 read: the old single sentence chained three "and"s).</summary>
+        internal static string OfferText(string rival, int theirDead, int ourDead, int years, bool atWar)
+        {
+            string span = Num(years) + (years == 1 ? " year" : " years") + " of " + (atWar ? "war" : "raiding");
+            string ours = ourDead > 0 ? Num(ourDead) + " of ours to them" : "none of ours to them";
+            return rival + " has sent envoys to ask for peace. In " + span + ", " + Num(theirDead)
+                + (theirDead == 1 ? " of their fighters has" : " of their fighters have") + " fallen to us, and " + ours
+                + ". They cannot keep it up."
+                + " If we make peace, " + (atWar ? "the war ends, " : "") + "their raiders stay away for a season, and their"
+                + " caravans can come to trade again, with what ore and goods they carry."
+                + " If we fight on, " + (atWar ? "the war goes on" : "the raiding goes on") + " and they will not ask again for"
+                + " a long while. Silence counts as fighting on.";
         }
 
         /// <summary>The conflict whose open offer is the letter <paramref name="letterID"/>, or null.</summary>
