@@ -92,8 +92,10 @@ def parse(path: str) -> Run:
     for line in lines:
         if line.startswith("> TribalStart"):
             run.setup = SEED_RE.sub("seed *", line)
-        if line.startswith("arc-result: "):
-            for token in line[len("arc-result: "):].split():
+        # --suite playstyle prints the same key=value shape under its own name.
+        prefix = next((p for p in ("arc-result: ", "playstyle-result: ") if line.startswith(p)), None)
+        if prefix:
+            for token in line[len(prefix):].split():
                 key, _, value = token.partition("=")
                 if key == "era":
                     run.era = value

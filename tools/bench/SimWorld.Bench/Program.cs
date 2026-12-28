@@ -272,6 +272,15 @@ namespace SimWorld.Bench
                             if (v == "accept") opt.AcceptPeace = true;
                             else if (v == "refuse") opt.AcceptPeace = false;
                             else throw new ArgumentException("--peace takes accept or refuse, not " + v);
+                            opt.PeaceGiven = true;
+                        }
+                        break;
+                    case "--outlaws":
+                        {
+                            string v = Next(args, ref i);
+                            if (System.Array.IndexOf(Suites.OutlawStandIn.Modes, v) < 0)
+                                throw new ArgumentException("--outlaws takes " + string.Join(", ", Suites.OutlawStandIn.Modes) + ", not " + v);
+                            opt.Outlaws = v;
                         }
                         break;
                     case "--profile":
@@ -441,8 +450,11 @@ OPTIONS
                           conditions name (checked every 5 days); none (default) leaves research to the town.
   --tribute <pay|ignore>  for --suite arc: pay lets a stand-in player accept every tribute demand; ignore
                           (default) answers none, so each lapses and brings its reprisal.
-  --peace <accept|refuse>  for --suite arc: accept lets a stand-in player make peace whenever a rival's envoys
-                          ask; refuse (default) answers none, so each offer lapses and the war goes on.
+  --peace <accept|refuse>  for --suite arc and playstyle: accept lets a stand-in player make peace whenever a
+                          rival's envoys ask; refuse (default) answers none, so each offer lapses and the war goes on.
+  --outlaws <pay|pardon|watch|none>  for --suite arc and playstyle: a stand-in player pays a loose outlaw band off,
+                          offers it a pardon, or posts a road watch, whenever the god view says it can; a
+                          playstyle player then sends no posse while that answer holds. none (default): neither.
   --temperature <name>    for --suite arc and playstyle: the world's overall temperature (VeryCold, Cold,
                           LittleBitColder, Normal (default), LittleBitWarmer, Hot, VeryHot); Cold founds the
                           seat on land with a winter.

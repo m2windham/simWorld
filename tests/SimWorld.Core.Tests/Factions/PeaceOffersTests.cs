@@ -90,6 +90,19 @@ namespace SimWorld.Tests.Factions
         }
 
         [Fact]
+        public void The_envoys_letter_says_each_fact_once_in_short_sentences()
+        {
+            string text = PeaceOffers.OfferText("Red Tribe", 8, 0, 2, atWar: true);
+            Assert.Contains("In 2 years of war, 8 of their fighters have fallen to us, and none of ours to them.", text);
+            Assert.Contains("They cannot keep it up.", text);
+            Assert.Contains("the war ends", text);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "fallen"));
+            Assert.Contains("1 of their fighters has fallen", PeaceOffers.OfferText("Red Tribe", 1, 3, 1, atWar: false));
+            Assert.Contains("the raiding goes on", PeaceOffers.OfferText("Red Tribe", 1, 3, 1, atWar: false));
+            Assert.DoesNotContain("the war ends", PeaceOffers.OfferText("Red Tribe", 1, 3, 1, atWar: false));
+        }
+
+        [Fact]
         public void Dead_from_before_the_war_do_not_count()
         {
             ChoicePose pose = ChoicePose.New("7");

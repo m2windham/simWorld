@@ -163,10 +163,14 @@ namespace SimWorld.Director
         public string GrownSentence(int band)
         {
             if (firstBand <= 0 || band <= firstBand) return "";
+            // A band the town has paid was not merely left alone: the silver is what drew the newcomers, and the
+            // letter says so rather than blaming nobody breaking it.
             return " The band has grown since it first robbed the carts, from about "
                 + firstBand.ToString(System.Globalization.CultureInfo.InvariantCulture) + " to about "
                 + band.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + ": nobody has broken it, and outlaws who get away with it draw in the desperate.";
+                + (timesPaid > 0
+                    ? ": word of the town's silver has drawn others to it."
+                    : ": nobody has broken it, and outlaws who get away with it draw in the desperate.");
         }
 
         public void ExposeData()

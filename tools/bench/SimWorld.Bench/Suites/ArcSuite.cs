@@ -116,6 +116,7 @@ namespace SimWorld.Bench.Suites
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
             PeaceStandIn? peace = opt.AcceptPeace ? new PeaceStandIn() : null;
+            var outlawsStandIn = new OutlawStandIn(opt.Outlaws);
             ResearchStandIn? follow = opt.FollowResearch ? new ResearchStandIn() : null;
             SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
             SimWorld.Sim.TickProfiler.Reset();
@@ -149,6 +150,8 @@ namespace SimWorld.Bench.Suites
                 raids.DayTick();
                 tribute?.DayTick();
                 peace?.DayTick();
+                string? dealt = outlawsStandIn.DayTick(day);
+                if (dealt != null) Console.WriteLine(dealt);
                 follow?.DayTick(day);
                 if (edicts != null)
                 {
@@ -240,7 +243,9 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine();
             Console.WriteLine(DwellingReading.Line(game.CivilizationTarget.Seat ?? home));
             Console.WriteLine();
-            Console.WriteLine(ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths, game.CivilizationTarget.Seat ?? home));
+            string result = ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths, game.CivilizationTarget.Seat ?? home);
+            if (opt.Outlaws != "none") result += " " + string.Join(" ", outlawsStandIn.Tokens());
+            Console.WriteLine(result);
         }
 
         /// <summary>
