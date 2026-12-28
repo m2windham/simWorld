@@ -390,23 +390,24 @@ namespace SimWorld.Director
             string why, PendingWarParty? warned = null, string after = "")
         {
             string where = string.IsNullOrEmpty(settlement?.name) ? "a settlement" : settlement!.name;
-            string squad = raiders == 1 ? "A lone raider" : $"A band of {raiders} raiders";
+            string squad = OutlawWording.Squad(faction, raiders);
+            string from = OutlawWording.From(faction);
             string text;
             if (outcome == null && warned != null)
             {
                 // The band the watch reported is here: the true count now, against the scouts' estimate.
-                text = $"The war party seen coming from the {RaidForewarning.SideName(warned.side)} is here: {squad.ToLowerInvariant()} from {faction.name} has come for {where}"
+                text = $"The war party seen coming from the {RaidForewarning.SideName(warned.side)} is here: {squad.ToLowerInvariant()}{from} has come for {where}"
                     + (warned.toldSize != raiders ? $" (the scouts said about {warned.toldSize})." : ".");
                 if (strategy.Worker.ChosenByOdds) text += " " + strategy.description;
             }
             else if (outcome == null)
             {
-                text = $"{squad} from {faction.name} has come for {where}. {strategy.description}";
+                text = $"{squad}{from} has come for {where}. {strategy.description}";
             }
             else
             {
                 string ending = outcome.Value.Repelled ? "The settlement held." : "They broke in.";
-                text = Letters.Letter.LatePrefix + $"{squad.ToLowerInvariant()} from {faction.name} fell on {where}. "
+                text = Letters.Letter.LatePrefix + $"{squad.ToLowerInvariant()}{from} fell on {where}. "
                     + $"{ending} Dead: {outcome.Value.TotalLivesLost} of the settlement, {outcome.Value.RaidersKilled} of the raiders."
                     + after;
             }

@@ -591,5 +591,17 @@ namespace SimWorld.Tests.Offices
             }
             return -1;
         }
+            /// <summary>The founding letter calls the elder "the eldest", so the eldership goes to the oldest of the
+        /// founders, as a band's elder is its oldest in real life. It went to whoever was generated first, and a
+        /// letter named a younger founder "the eldest" beside an older one (Dec 28 audit, seed 99).</summary>
+        [Fact]
+        public void The_eldership_goes_to_the_oldest_founder()
+        {
+            Settlement town = SettledWorld("offices-eldest", 11, "Eldsworth", out CoreWorld _);
+            Pawn? elder = OfficeManager.HolderIn(OfficeDefOf.Elder, town);
+            Assert.NotNull(elder);
+            float oldest = town.Citizens.Where(p => !p.Dead).Max(p => p.ageTracker.AgeBiologicalYearsFloat);
+            Assert.Equal(oldest, elder!.ageTracker.AgeBiologicalYearsFloat);
+        }
     }
 }

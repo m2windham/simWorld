@@ -80,7 +80,7 @@ namespace SimWorld.Director
             if (IsRaid(source!, label))
             {
                 return band.Length > 0
-                    ? "the " + band + " raid of day " + Num(day)
+                    ? "the " + (band == "outlaws" ? "outlaws'" : band) + " raid of day " + Num(day)
                     : "the raid of day " + Num(day);
             }
             if (label.EndsWith("s", StringComparison.Ordinal) && !label.EndsWith("ss", StringComparison.Ordinal))

@@ -143,7 +143,7 @@ namespace SimWorld.Director
             if (faction == null || faction.def == null) return killer.Label;
             if (faction.def.isPlayer) return killer.Label + ", one of your own people";
             string side = string.IsNullOrEmpty(faction.name) ? (faction.def.label ?? "strangers") : faction.name;
-            return killer.Label + " of " + side;
+            return OutlawWording.Member(faction, killer.Label, side);
         }
 
         /// <summary>" in the raid", " in the maddened beasts" read badly; so the incident's own label is put
