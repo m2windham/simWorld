@@ -243,7 +243,7 @@ namespace SimWorld.God.View
                 new RecapStat("born", "Born", births),
                 new RecapStat("died", "Died", deaths),
                 new RecapStat("raids", "Raids beaten off", raidsWithstood),
-                new RecapStat("built", "Built", built),
+                new RecapStat("built", "Buildings raised", built),
                 new RecapStat("research", "Discoveries", researchCompleted),
                 new RecapStat("ages", "Ages", agesReached),
                 new RecapStat("days", "Days", daysLived),
@@ -266,7 +266,8 @@ namespace SimWorld.God.View
         /// <summary>Raids the town beat off; never more than <see cref="RaidsMet"/>.</summary>
         public int RaidsWithstood { get; }
 
-        /// <summary>Buildings the town's people finished.</summary>
+        /// <summary>Buildings the town's people raised: each one a townsperson would name, not each length of wall
+        /// or fence (<see cref="Building.NamedBuildings"/>).</summary>
         public int Built { get; }
 
         /// <summary>Research finished after the founding.</summary>
