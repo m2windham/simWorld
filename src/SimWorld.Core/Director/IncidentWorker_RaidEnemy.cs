@@ -348,6 +348,8 @@ namespace SimWorld.Director
                 // more of its own than it killed is not one raiders learn to leave alone (LordJob_AssaultColony.BeatenOff).
                 SettlementRaidOutcome held = LastRaidOutcome.Value;
                 bool beaten = held.Repelled && held.TotalLivesLost <= held.RaidersKilled;
+                // The run's recap counts it beaten off by the same measure (Sim.RunStory.RaidsWithstood).
+                if (beaten) Find.CurrentGame?.RunStory.NoteRaidBeatenOff();
                 // The renown goes into this raid's own letter, not a letter of its own (lane L3, boredom C5).
                 string? renown = beaten
                     ? Find.Storyteller.raidReputation.Notify_RaidRepulsed(now, faction.name, sendLetter: false)

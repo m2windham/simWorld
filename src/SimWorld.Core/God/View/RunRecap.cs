@@ -263,7 +263,7 @@ namespace SimWorld.God.View
         /// <summary>Raids that came at the town.</summary>
         public int RaidsMet { get; }
 
-        /// <summary>Raids the town lived through to their end.</summary>
+        /// <summary>Raids the town beat off; never more than <see cref="RaidsMet"/>.</summary>
         public int RaidsWithstood { get; }
 
         /// <summary>Buildings the town's people finished.</summary>

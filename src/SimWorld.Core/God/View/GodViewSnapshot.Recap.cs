@@ -337,7 +337,6 @@ namespace SimWorld.God.View
             ["Accession"] = "A new leader",
             ["War declared"] = "War",
             ["Treaty signed"] = "First treaty",
-            ["Raid ended"] = "First raid beaten off",
             ["Renown"] = "Renown",
             ["Stillborn"] = "First stillbirth",
             ["Camp abandoned"] = "A camp abandoned",
@@ -351,6 +350,29 @@ namespace SimWorld.God.View
         };
 
         private const string LongevityCategory = "Longevity";
+
+        /// <summary>
+        /// The headline of a raid's own line, or null for any other: the first raid's account is "First raid beaten
+        /// off" only when the town did beat it off (<see cref="RaidAccounts.BeatenOffReason"/>); a raid that killed
+        /// people and carried others off is not a victory, and reads "After the first raid" over its toll. A line of
+        /// a raid settled off the map, or of livestock driven off, is titled by what it says, so it does not read as
+        /// a second "First raid" beside the raid's own moment.
+        /// </summary>
+        private static string? RaidTitle(string category, ChronicleEntry m)
+        {
+            if (category == RaidEndedCategory)
+                return m.reason == RaidAccounts.BeatenOffReason ? "First raid beaten off" : "After the first raid";
+            if (category != RaidCategory) return null;
+            string text = m.incidentDefName ?? "";
+            if (text.Contains(" were driven off")) return "Raiders driven off";
+            if (text.Contains(" overran ")) return "Overrun";
+            if (text.Contains(" of livestock")) return "Livestock taken";
+            return "Raiders struck";
+        }
+
+        private const string RaidEndedCategory = "Raid ended";
+
+        private const string RaidCategory = "Raid";
 
         /// <summary>How strongly a moment is remembered at the end of a run: the winter count's order
         /// (<see cref="YearReckoning.Score"/>), with the turns of a run's shape, a comeback and a close call, placed
@@ -436,7 +458,8 @@ namespace SimWorld.God.View
                         else
                         {
                             if (category.Length == 0 || category.Split(' ').Length > 4) return null;
-                            title = TitleByCategory.TryGetValue(category, out string? named) ? named : "First " + category.ToLowerInvariant();
+                            title = RaidTitle(category, m)
+                                ?? (TitleByCategory.TryGetValue(category, out string? named) ? named : "First " + category.ToLowerInvariant());
                         }
                         break;
                 }
