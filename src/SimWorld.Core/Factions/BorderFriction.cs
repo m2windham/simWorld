@@ -121,8 +121,8 @@ namespace SimWorld.Factions
         /// every month or so; a town that trades with each one is never far from its last contact.</summary>
         public const float ContactFadeDays = 30f;
 
-        /// <summary>Goodwill at which relations count as hostile (<see cref="Faction.KindFromGoodwill"/>'s line).</summary>
-        public const int HostileGoodwill = -75;
+        /// <summary>Goodwill at which falling relations turn hostile (<see cref="Faction.KindFromGoodwill"/>'s line).</summary>
+        public const int HostileGoodwill = Faction.HostileGoodwill;
 
         /// <summary>The first warning, on a slide toward enmity.</summary>
         public const int WarnGoodwill = -35;
@@ -187,7 +187,7 @@ namespace SimWorld.Factions
                 if (reading == null || reading.Value.DailyFall <= 0f)
                 {
                     BorderFrictionRecord? quiet = player.RelationWith(them, allowNull: true)?.border;
-                    if (quiet != null) Recover(quiet, player.GoodwillWith(them));
+                    if (quiet != null) Recover(quiet, player.GoodwillWith(them), them.HostileTo(player));
                     continue;
                 }
                 quarrels.Add((them, reading.Value));
@@ -200,7 +200,7 @@ namespace SimWorld.Factions
                 (Faction them, BorderFrictionReading reading) = quarrels[i];
                 FactionRelation rel = player.GetOrAddRelation(them);
                 if (i < places) Apply(player, them, rel, reading);
-                else if (rel.border != null) Recover(rel.border, player.GoodwillWith(them));
+                else if (rel.border != null) Recover(rel.border, player.GoodwillWith(them), them.HostileTo(player));
             }
         }
 
@@ -378,7 +378,7 @@ namespace SimWorld.Factions
             }
 
             int goodwill = player.GoodwillWith(them);
-            Recover(rec, goodwill);
+            Recover(rec, goodwill, them.HostileTo(player));
             if (rec.warned < EnmityNoted && them.HostileTo(player))
             {
                 // Once per slide: a relation sitting on the line flickers across it as the day's friction and the
@@ -401,10 +401,12 @@ namespace SimWorld.Factions
         }
 
         /// <summary>Lets a warning be given again once relations have climbed back past it by
-        /// <see cref="RewarnMargin"/>.</summary>
-        private static void Recover(BorderFrictionRecord rec, int goodwill)
+        /// <see cref="RewarnMargin"/>. Open enmity is only behind us once they are no longer hostile: a hostile people
+        /// stays hostile until goodwill is back to 0 (<see cref="Faction.KindAfterGoodwillChange"/>), and a feud still
+        /// running must not be announced as newly begun each time goodwill wanders above the line.</summary>
+        private static void Recover(BorderFrictionRecord rec, int goodwill, bool hostile)
         {
-            if (rec.warned >= EnmityNoted && goodwill > HostileGoodwill + RewarnMargin) rec.warned = 2;
+            if (rec.warned >= EnmityNoted && !hostile && goodwill > HostileGoodwill + RewarnMargin) rec.warned = 2;
             if (rec.warned >= 2 && goodwill > LastWarnGoodwill + RewarnMargin) rec.warned = 1;
             if (rec.warned >= 1 && goodwill > WarnGoodwill + RewarnMargin) rec.warned = 0;
         }

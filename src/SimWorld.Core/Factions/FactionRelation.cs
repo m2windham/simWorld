@@ -3,7 +3,7 @@ using SimWorld.Sim;
 
 namespace SimWorld.Factions
 {
-    /// <summary>How two factions stand with each other (RimWorld: <c>RimWorld.FactionRelationKind</c>), derived from goodwill by <see cref="Faction.KindFromGoodwill"/>'s thresholds.</summary>
+    /// <summary>How two factions stand with each other (RimWorld: <c>RimWorld.FactionRelationKind</c>), moved by goodwill through <see cref="Faction.KindAfterGoodwillChange"/> (hostility holds until goodwill is back to 0).</summary>
     public enum FactionRelationKind
     {
         Hostile,
