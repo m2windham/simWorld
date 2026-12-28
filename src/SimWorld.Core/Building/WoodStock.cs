@@ -64,7 +64,8 @@ namespace SimWorld.Building
             if (wood == null) throw new ArgumentNullException(nameof(wood));
             int target = SitesLack(map, wood) + WorkGiver_ConstructChopWood.FuelWanted(map, wood);
             if (!AnyFireWantsStoking(map, wood)) target += (int)Math.Ceiling(DailyBurn(map, wood) * ReserveDays);
-            return target;
+            // A great work under way wants its timber on top of what the town keeps (GreatWorks.GreatWorkReserve).
+            return Math.Max(target, GreatWorks.GreatWorkReserve.StockWanted(map, wood));
         }
 
         /// <summary>

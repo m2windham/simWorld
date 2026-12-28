@@ -59,12 +59,13 @@ namespace SimWorld.Tests.GreatWorks
 
         private static GreatWorkDef Monument => GreatWorkDefOf.Monument;
 
-        /// <summary>Puts everything every stage needs into the town's stores.</summary>
+        /// <summary>Puts everything every stage needs into the town's stores, over what the town keeps back for its
+        /// fires and building (<see cref="GreatWorkReserve"/>).</summary>
         private static void StockEverything(Settlement town)
         {
             foreach (GreatWorkStage s in Monument.stages)
             {
-                foreach (GreatWorkMaterial m in s.materials) town.AddStore(m.things[0], m.count);
+                foreach (GreatWorkMaterial m in s.materials) town.AddStore(m.things[0], m.count + GreatWorkReserve.Keep(town.InteriorMap!, m.things[0]));
             }
         }
 
@@ -240,6 +241,92 @@ namespace SimWorld.Tests.GreatWorks
             // The pace is the frames' own construction speed curve: a better builder is faster.
             var curve = global::SimWorld.Building.JobDriver_ConstructFinishFrame.WorkSpeedFactorFromConstructionLevel;
             Assert.True(curve.Evaluate(15) > curve.Evaluate(2));
+        }
+
+        private static ThingDef Wood => DefDatabase<ThingDef>.GetNamed("WoodLog");
+
+        /// <summary>Strips the map's loose logs and sets the ledger's, so a test knows every log the town has.</summary>
+        private static void LogsHeld(Game game, int count)
+        {
+            foreach (Thing t in MapOf(game).listerThings.ThingsOfDef(Wood).ToList()) t.Destroy();
+            Town(game).SetStoreCount(Wood, count);
+        }
+
+        /// <summary>Raises a hearth on the map, so the town has winter firewood to keep.</summary>
+        private static void Hearth(Game game)
+        {
+            global::SimWorld.Map.Map map = MapOf(game);
+            ThingDef hearth = DefDatabase<ThingDef>.GetNamed("Campfire");
+            IntVec3 near = map.mapPawns.AllPawnsSpawned.First(PawnUtility.IsColonist).Position;
+            foreach (IntVec3 offset in GenRadial.RadialPattern)
+            {
+                IntVec3 c = near + offset;
+                if (!GenGrid.InBounds(c, map) || !GenGrid.Standable(c, map) || GenGrid.GetEdifice(c, map) != null) continue;
+                GenSpawn.Spawn(ThingMaker.MakeThing(hearth), c, map);
+                return;
+            }
+        }
+
+        /// <summary>The walls want wood. A town whose logs are only its winter firewood keeps them, and the work waits in
+        /// plain words; with logs to spare it takes the spare and leaves the firewood.</summary>
+        [Fact]
+        public void The_levy_leaves_the_winter_firewood_and_takes_only_the_spare()
+        {
+            Game game = StartedTown("gw-firewood");
+            StockEverything(Town(game));
+            FinishStage(game);
+            Hearth(game);
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            GreatWorkStage walls = Monument.stages[work.Stage];
+            int woodIndex = walls.materials.FindIndex(m => m.things.Contains(Wood));
+            int keep = GreatWorkReserve.Keep(map, Wood);
+            Assert.True(keep > 0, "a town with a hearth keeps firewood");
+            // A cold hearth in summer still counts: winter comes back.
+            Assert.True(GreatWorkReserve.ColdDaysBurn(map, Wood) > 0f);
+
+            LogsHeld(game, keep);
+            work.Tick(Find.TickManager.TicksGame, Town(game), map);
+            Assert.Equal(GreatWorkWait.Reserve, work.Wait);
+            Assert.Contains("wood", work.WaitingOn);
+            Assert.Equal(0, work.Delivered(woodIndex));
+            Assert.Equal(keep, Town(game).StoreCountOf(Wood));
+            string line = GodViewSnapshot.Capture().GreatWork!.WaitingOn;
+            Assert.StartsWith("Waiting for spare wood", line);
+            Assert.Empty(PlayerTextTerms.Find(line));
+            // The woodcutters fell for the work, on top of the firewood.
+            Assert.True(global::SimWorld.Building.WoodStock.Target(map, Wood) >= keep + walls.materials[woodIndex].count);
+
+            int spare = 50;
+            LogsHeld(game, keep + spare);
+            Assert.Contains("wood", work.Levy(walls, Town(game), map));
+            Assert.Equal(spare, work.Delivered(woodIndex));
+            Assert.Equal(keep, Town(game).StoreCountOf(Wood));
+        }
+
+        /// <summary>A stack lying out past the home area and outside any stockpile is not the town's to hand over yet.</summary>
+        [Fact]
+        public void The_levy_takes_nothing_from_outside_the_town()
+        {
+            Game game = StartedTown("gw-outside");
+            StockEverything(Town(game));
+            FinishStage(game);
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            LogsHeld(game, 0);
+            IntVec3 far = IntVec3.Invalid;
+            foreach (IntVec3 c in map.AllCells)
+            {
+                if (!map.areaManager.Home[c] && map.zoneManager.ZoneAt(c) == null && GenGrid.Standable(c, map)) { far = c; break; }
+            }
+            Assert.True(far.IsValid);
+            Thing logs = ThingMaker.MakeThing(Wood);
+            logs.stackCount = 60;
+            GenSpawn.Spawn(logs, far, map);
+
+            work.Levy(Monument.stages[work.Stage], Town(game), map);
+            Assert.True(logs.Spawned);
+            Assert.Equal(60, logs.stackCount);
         }
 
         [Fact]
