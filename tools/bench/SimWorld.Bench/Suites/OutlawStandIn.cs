@@ -14,7 +14,7 @@ namespace SimWorld.Bench.Suites
     /// (<see cref="GodViewSnapshot.Outlaws"/>) and uses its one answer through the god's own command, exactly as a player
     /// pressing the button would, whenever the view says it can:
     /// <list type="bullet">
-    /// <item><c>pay</c>: pays the toll whenever the town has the silver.</item>
+    /// <item><c>pay</c>: pays the toll whenever the town can, in silver or, where the silver runs short, in food.</item>
     /// <item><c>pardon</c>: offers a pardon whenever one may be offered and the view says at least one outlaw would take it
     /// (a player reads "nobody would take it" on the button and does not press it).</item>
     /// <item><c>watch</c>: posts the watch whenever a band is loose and none is out, and brings it home once no band is
@@ -37,6 +37,7 @@ namespace SimWorld.Bench.Suites
 
         public int Tolls { get; private set; }
         public int SilverPaid { get; private set; }
+        public int FoodDaysPaid { get; private set; }
         public int Pardons { get; private set; }
         public int PardonTakers { get; private set; }
         public int WatchesPosted { get; private set; }
@@ -67,12 +68,15 @@ namespace SimWorld.Bench.Suites
                 case "pay":
                     if (!band.CanPay) return null;
                     {
-                        int toll = band.Toll;
+                        int silver = band.TollSilver;
+                        int foodDays = band.TollFoodDays;
+                        string words = band.TollWords;
                         GodCommandResult r = GodCommands.PayOutlaws(band.TownTile);
                         if (r.Outcome != GodCommandOutcome.Done) return null;
                         Tolls++;
-                        SilverPaid += toll;
-                        return Line(day, "pay " + toll + " silver to a band of " + band.Band, r);
+                        SilverPaid += silver;
+                        FoodDaysPaid += foodDays;
+                        return Line(day, "pay " + words + " to a band of " + band.Band, r);
                     }
                 case "pardon":
                     if (!band.CanPardon || band.PardonTakers <= 0) return null;
@@ -110,6 +114,7 @@ namespace SimWorld.Bench.Suites
         {
             "outlaw.tolls=" + Tolls.ToString(CultureInfo.InvariantCulture),
             "outlaw.silverPaid=" + SilverPaid.ToString(CultureInfo.InvariantCulture),
+            "outlaw.foodDaysPaid=" + FoodDaysPaid.ToString(CultureInfo.InvariantCulture),
             "outlaw.pardons=" + Pardons.ToString(CultureInfo.InvariantCulture),
             "outlaw.pardonTakers=" + PardonTakers.ToString(CultureInfo.InvariantCulture),
             "outlaw.watchesPosted=" + WatchesPosted.ToString(CultureInfo.InvariantCulture),

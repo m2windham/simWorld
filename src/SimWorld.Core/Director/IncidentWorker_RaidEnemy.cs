@@ -164,7 +164,7 @@ namespace SimWorld.Director
             // still comes once its numbers have grown.
             if (unforced && faction != null && !OutlawBand.Is(faction)
                 && Find.Storyteller.raidAftermath.Restraint.Told(faction) && OutlawBand.CanCome(parms.target)
-                && !OutlawRoads.Cleared(Find.TickManager.TicksGame) && Rand.Chance(OutlawBand.Chance))
+                && !OutlawRoads.Cleared(Find.TickManager.TicksGame) && Rand.Value < OutlawBand.ChanceNow(parms.target))
             {
                 faction = OutlawBand.GetOrMake();
                 parms.points *= OutlawBand.PointsFactor * Find.Storyteller.raidAftermath.Outlaws.Factor;
@@ -178,7 +178,8 @@ namespace SimWorld.Director
                     LastKeptHome = faction;
                     return false;
                 }
-                if (!Rand.Chance(OutlawBand.Chance))
+                // Always one draw, so the stream moves as it did; quiet roads only change the odds (OutlawBand.ChanceNow).
+                if (!(Rand.Value < OutlawBand.ChanceNow(parms.target)))
                 {
                     LastKeptHome = faction;
                     return false;

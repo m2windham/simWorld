@@ -33,7 +33,7 @@ namespace SimWorld.Director
     /// diplomacy, tribute and alliance calls all leave hidden factions out already. It is made once, the first time
     /// it is needed, and saved with the world like any other.
     /// </summary>
-    public static class OutlawBand
+    public static partial class OutlawBand
     {
         /// <summary>The share of the storyteller's raid firings that bring outlaws to a town no people can raid.
         /// Under half: banditry was a constant nuisance in peaceful lands, not a war. SimWorld's own figure;
