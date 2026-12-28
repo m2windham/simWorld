@@ -41,10 +41,10 @@ namespace SimWorld.AI
         /// <summary>The limit for anyone the cold does not keep in: every air passes.</summary>
         public const float NoLimit = float.NegativeInfinity;
 
-        /// <summary>A child of the age that is kept in from the cold (<see cref="LifeStageDefOf.HumanlikeChild"/>).</summary>
-        public static bool IsSmallChild(Pawn pawn) =>
-            pawn.ageTracker != null && LifeStageDefOf.HumanlikeChild != null
-            && ReferenceEquals(pawn.ageTracker.CurLifeStage, LifeStageDefOf.HumanlikeChild);
+        /// <summary>A child of the age that is kept in from the cold: a baby or a small child, the one definition
+        /// (<see cref="SparedChildren.IsSmallChild"/>). A baby does no work, so for the work rule it is the child stage
+        /// that counts.</summary>
+        public static bool IsSmallChild(Pawn pawn) => SparedChildren.IsSmallChild(pawn);
 
         /// <summary>
         /// The coldest air <paramref name="pawn"/> is sent to work in: a small child's safe minimum, or

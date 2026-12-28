@@ -55,9 +55,10 @@ namespace SimWorld.Conditions
             return found;
         }
 
-        /// <summary>A baby or a child, read off the life stage: a small body loses its warmth, or its water, far faster.</summary>
-        public static bool IsSmallChild(Pawn p) =>
-            p.ageTracker?.CurLifeStage?.developmentalStage is DevelopmentalStage dev && dev != DevelopmentalStage.Adult;
+        /// <summary>A baby or a small child (under 13): a small body loses its warmth, or its water, far faster. The one
+        /// definition the raiders and the cold-work rule use too (<see cref="AI.SparedChildren.IsSmallChild"/>); a
+        /// teenager, whose life stage the content also files as a child's, is not called one in a letter.</summary>
+        public static bool IsSmallChild(Pawn p) => p != null && AI.SparedChildren.IsSmallChild(p);
 
         /// <summary>The living citizens of every town the spell reaches that has a map (<see cref="Research.EraConditionContext.MeasuredSettlements"/>).</summary>
         public static List<Pawn> OurPeople()
