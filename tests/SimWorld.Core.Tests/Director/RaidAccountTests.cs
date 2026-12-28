@@ -226,6 +226,119 @@ namespace SimWorld.Tests.Director
             Assert.Equal(1, Find.Storyteller.raidAftermath.Blood.Of(pose.Theirs)!.ourDeadEver);
         }
 
+        private static void Graze(Pawn victim, Pawn by)
+        {
+            DamageDef cut = DefDatabase<DamageDef>.GetNamed("Cut");
+            BodyPartRecord leg = victim.RaceProps.body!.GetPartByLabel("left leg")!;
+            cut.Worker.Apply(new DamageInfo(cut, 6f, 0f, by, leg), victim);
+        }
+
+        private Lord SecondBand(Pose pose, List<Pawn> second)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                Pawn r = NewHuman("Second" + i);
+                r.faction = pose.Theirs;
+                r.spawnedByIncident = RaidDef;
+                GenSpawn.Spawn(r, new IntVec3(20 + i, 0, 30), pose.Map);
+                second.Add(r);
+            }
+            return LordMaker.MakeNewLord(pose.Theirs, new LordJob_AssaultColony(pose.Theirs), pose.Map, second);
+        }
+
+        /// <summary>
+        /// Backlog 97: two raids on the town over the same hours both watch every citizen, so both letters counted the
+        /// same hurt people ("one is wounded" twice for one wounded man). The first account written tells the wounded;
+        /// the second does not count them again.
+        /// </summary>
+        [Fact]
+        public void Two_raids_at_once_count_each_of_our_wounded_once()
+        {
+            Pose pose = Raided(citizens: 4, raiders: 2);
+            var second = new List<Pawn>();
+            Lord secondLord = SecondBand(pose, second);
+            Accounts.OpenFor(pose.Theirs, pose.Lord, pose.Town, pose.Squad.Count, forewarned: false);
+            Accounts.OpenFor(pose.Theirs, secondLord, pose.Town, second.Count, forewarned: false);
+
+            Pawn hurt = pose.Town.Citizens[1];
+            Graze(hurt, second[0]);
+            Assert.False(hurt.Dead);
+            Assert.True(RaidAccounts.CarriesRaidWound(hurt));
+            foreach (Pawn r in pose.Squad.Concat(second)) r.health.ForceDowned = true;
+            pose.Map.lordManager.LordManagerTick();
+            int now = Find.TickManager.TicksGame;
+            Tick(now + RaidAccounts.QuietTicks + 1000);
+
+            List<Letter> accounts = AccountLetters();
+            Assert.Equal(2, accounts.Count);
+            Assert.Single(accounts, l => l.text.Contains("one is wounded", StringComparison.Ordinal));
+            Assert.Single(accounts, l => !l.text.Contains("wounded", StringComparison.Ordinal));
+        }
+
+        /// <summary>A citizen told wounded by the first raid's account who takes a fresh wound from the second band is
+        /// counted again in the second account: a new wound is new news.</summary>
+        [Fact]
+        public void A_fresh_wound_from_the_second_band_is_counted_in_its_own_account()
+        {
+            Pose pose = Raided(citizens: 4, raiders: 2);
+            var second = new List<Pawn>();
+            Lord secondLord = SecondBand(pose, second);
+            Accounts.OpenFor(pose.Theirs, pose.Lord, pose.Town, pose.Squad.Count, forewarned: false);
+            Accounts.OpenFor(pose.Theirs, secondLord, pose.Town, second.Count, forewarned: false);
+
+            Pawn hurt = pose.Town.Citizens[1];
+            Graze(hurt, pose.Squad[0]);
+            foreach (Pawn r in pose.Squad) r.health.ForceDowned = true;
+            pose.Map.lordManager.LordManagerTick();
+            int now = Find.TickManager.TicksGame;
+            Tick(now + RaidAccounts.QuietTicks + 1000);
+            Letter first = Assert.Single(AccountLetters());
+            Assert.Contains("one is wounded", first.text, StringComparison.Ordinal);
+
+            // The second band wounds a new citizen and strikes the one already told again: both are its news.
+            Pawn other = pose.Town.Citizens[2];
+            Graze(other, second[0]);
+            Graze(hurt, second[1]);
+            foreach (Pawn r in second) r.health.ForceDowned = true;
+            pose.Map.lordManager.LordManagerTick();
+            now = Find.TickManager.TicksGame;
+            Tick(now + RaidAccounts.QuietTicks + 2000);
+
+            List<Letter> accounts = AccountLetters();
+            Assert.Equal(2, accounts.Count);
+            Assert.Contains("2 are wounded", accounts[1].text, StringComparison.Ordinal);
+        }
+
+        /// <summary>The wounded already told survive a save, so a raid still open when the game is loaded does not
+        /// count them again.</summary>
+        [Fact]
+        public void The_wounded_already_told_survive_a_save()
+        {
+            Pose pose = Raided(citizens: 4, raiders: 2);
+            var second = new List<Pawn>();
+            Lord secondLord = SecondBand(pose, second);
+            Accounts.OpenFor(pose.Theirs, pose.Lord, pose.Town, pose.Squad.Count, forewarned: false);
+            Accounts.OpenFor(pose.Theirs, secondLord, pose.Town, second.Count, forewarned: false);
+            Graze(pose.Town.Citizens[1], pose.Squad[0]);
+            foreach (Pawn r in pose.Squad) r.health.ForceDowned = true;
+            pose.Map.lordManager.LordManagerTick();
+            Tick(Find.TickManager.TicksGame + RaidAccounts.QuietTicks + 1000);
+            Assert.Equal(1, Accounts.WoundsToldCount);
+
+            string xml = Scribe.SaveToString(new SaveRoot
+            {
+                map = pose.Map,
+                factions = new List<Faction> { pose.Ours, pose.Theirs },
+                accounts = Accounts,
+            }, "root");
+            Pawn.ResetThingIdCounter();
+            SaveRoot loaded = Scribe.Load<SaveRoot>(xml, "root", out IReadOnlyList<string> errors);
+
+            Assert.Empty(errors);
+            Assert.Equal(1, loaded.accounts!.WoundsToldCount);
+            Assert.Single(loaded.accounts.Open);
+        }
+
         [Fact]
         public void A_band_that_never_leaves_is_still_accounted_for()
         {
