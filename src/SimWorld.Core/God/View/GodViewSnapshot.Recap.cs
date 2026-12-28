@@ -146,7 +146,7 @@ namespace SimWorld.God.View
             string last = chapters[chapters.Count - 1].Label;
             return chapters.Count == 1
                 ? town + " lived out its story in the " + YearReckoning.AgeName(first) + "."
-                : town + " rose through " + chapters.Count + " ages, from " + YearReckoning.AgeName(first) + " to "
+                : town + " rose through " + chapters.Count + " ages, from the " + YearReckoning.AgeName(first) + " to the "
                   + YearReckoning.AgeName(last) + ".";
         }
 
@@ -347,6 +347,29 @@ namespace SimWorld.God.View
             ["Stalled"] = "The age stalls",
             ["Path chosen"] = "A path chosen",
             ["Path confirmed"] = "A path chosen",
+            ["War out of reach"] = "A war that could not reach us",
+            ["Too few to come"] = "An enemy too weak to raid",
+            ["Lull"] = "The raiders move on",
+            ["Hand to mouth"] = "Living hand to mouth",
+            ["Beasts gone"] = "Beasts at the town",
+            ["Lay down arms"] = "A call to lay down arms",
+            ["Reason gone"] = "A measure outlives its need",
+            ["Great work begun"] = "Great work begun",
+            ["Great work stage"] = "The great work rises",
+            ["Captive died"] = "A captive died",
+            ["Recovery"] = "The stores recover",
+            ["Strike"] = "A war party",
+            ["Order lapsed"] = "An order lapsed",
+        };
+
+        /// <summary>Headlines for the incidents whose label does not read after "First": "First maddened beasts",
+        /// "First one of ours taken captive". Keyed by the incident's defName, a handle, never shown.</summary>
+        private static readonly Dictionary<string, string> TitleByIncident = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["CaptiveTaken"] = "First of ours taken captive",
+            ["ManhunterPack"] = "Maddened beasts",
+            ["Disease_Smallpox"] = "First smallpox outbreak",
+            ["WandererJoin"] = "First wanderer",
         };
 
         private const string LongevityCategory = "Longevity";
@@ -452,7 +475,7 @@ namespace SimWorld.God.View
                             IncidentDef? incident = DefDatabase<IncidentDef>.GetNamedSilentFail(category);
                             string label = incident == null || string.IsNullOrEmpty(incident.label) ? "" : incident.label!.ToLowerInvariant();
                             if (label.Length == 0) return null;
-                            title = "First " + label;
+                            title = TitleByIncident.TryGetValue(category, out string? byIncident) ? byIncident : "First " + label;
                             text = string.IsNullOrEmpty(incident!.description) ? title + "." : incident.description!;
                         }
                         else
@@ -549,7 +572,7 @@ namespace SimWorld.God.View
             }
             if (best != null)
             {
-                people.Add(new RecapPerson(RecapRole.MostRemembered, best, "Remembered in " + bestSeen.Count + " moments.", bestSeen.Tick));
+                people.Add(new RecapPerson(RecapRole.MostRemembered, best, "Named " + bestSeen.Count + " times in the town's chronicle.", bestSeen.Tick));
             }
             return people;
         }

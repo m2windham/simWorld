@@ -18,7 +18,7 @@
   <IncidentDef>
     <defName>WandererJoin</defName>
     <label>wanderer joins</label>
-    <description>A wanderer asks to join the civilization.</description>
+    <description>A wanderer asks to join the town.</description>
     <category>Misc</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_WandererJoin</workerClass>
