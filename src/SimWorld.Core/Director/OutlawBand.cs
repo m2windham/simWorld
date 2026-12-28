@@ -127,6 +127,40 @@ namespace SimWorld.Director
             return dropped;
         }
 
+        /// <summary>
+        /// Brings a band the raid points left under <see cref="MinBand"/> up to it, adding outlaws of the kinds already
+        /// in it. Returns how many were added; draws only when it adds anyone.
+        /// <para/><b>Why top up rather than call the band off.</b> The points that size a raid follow what the town
+        /// has worth taking, so a young, poor town drew bands of one or two, and two outlaws robbed the carts while the
+        /// pardon letter said a band under three is too few to rob the roads (Dec 28 playtest, militarist seed 99,
+        /// "a band of 2 robbed the carts"). Two men on a road are a pair of thieves, not a band; the robber bands of
+        /// the record ran from a handful up, because a man alone could not hold a road or carry off a cart's load.
+        /// Calling the incident off would take the one threat a young peaceful town meets out of its first seasons,
+        /// which is the flat start the engagement studies name as the failure mode; frontier settlements met thieves
+        /// and horse-stealers from their first year. So the storyteller's turn still comes, as the smallest band that
+        /// is a band. A town this small still outnumbers three four to one once it has a dozen fighters, so they keep
+        /// to the roads and rob the carts (<see cref="OutlawRoads"/>), a loss of days of food, not lives.
+        /// </para>
+        /// </summary>
+        public static int TopUp(List<Pawn> squad, Faction faction)
+        {
+            if (squad == null) throw new ArgumentNullException(nameof(squad));
+            if (faction == null) throw new ArgumentNullException(nameof(faction));
+            int have = squad.Count;
+            if (have == 0 || have >= MinBand) return 0;
+            int added = 0;
+            while (squad.Count < MinBand)
+            {
+                // The kinds already in the band, in turn: no draw to pick one, so a band of two adds its first man's kind.
+                PawnKindDef? kind = squad[added % have].kindDef;
+                if (kind == null) break;
+                squad.Add(Pawns.Generation.PawnGenerator.GeneratePawn(new Pawns.Generation.PawnGenerationRequest(
+                    kind, mustBeCapableOfViolence: true, faction: faction)));
+                added++;
+            }
+            return added;
+        }
+
         /// <summary>Why they came, for the raid letter in place of <see cref="RaidCause.WhyHostile"/>.</summary>
         public const string Why = "Outlaws answer to no chief and keep no treaty: deserters, exiles and the hungry, after what the town has stored.";
     }

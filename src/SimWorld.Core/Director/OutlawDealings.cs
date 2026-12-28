@@ -24,7 +24,8 @@ namespace SimWorld.Director
     /// <para/><b>Pay them off</b> (<see cref="Pay"/>). Towns and kingdoms bought off raiders and brigands again and
     /// again: Danegeld, the "black rent" border towns paid reivers, the protection money Calabrian villages paid the
     /// brigand bands. It worked for a while, and it taught the band that the town pays. So the toll is silver out of
-    /// the town's stores, a share for every outlaw (<see cref="TollSilverPerOutlaw"/>), and buys a stretch of quiet
+    /// the town's stores, a share for every outlaw (<see cref="TollSilverPerOutlaw"/>), paid in food where the silver runs
+    /// out (<see cref="OutlawTollInKind"/>), and buys a stretch of quiet
     /// (<see cref="QuietDays"/>). The catch: each toll paid raises the next one (<see cref="TollRisePerPayment"/>), and
     /// a band fed on the town's silver draws more to it, so when the quiet ends it comes back bigger
     /// (<see cref="OutlawBoldness.Notify_Paid"/>). A growing band asks more, so a small purse does not buy it.
@@ -112,14 +113,13 @@ namespace SimWorld.Director
         {
             string? common = CommonRefusal(town);
             if (common != null) return common;
-            int toll = Toll();
-            int held = SilverHeld(town);
-            if (held < toll)
-            {
-                return town.name + " has " + Num(held) + " silver. The band wants " + Num(toll) + ".";
-            }
-            return null;
+            // Short of silver, the rest is paid in food the town can spare (OutlawTollInKind).
+            return OutlawTollInKind.Refusal(town, TollSplit(town));
         }
+
+        /// <summary>How the toll would be paid from <paramref name="town"/> now: its silver, and food for what it is
+        /// short (<see cref="OutlawTollInKind"/>).</summary>
+        public static OutlawTollInKind.Split TollSplit(CoreSettlement town) => OutlawTollInKind.SplitFor(town, Toll());
 
         /// <summary>Why a pardon cannot be offered from <paramref name="town"/> now; null when it can.</summary>
         public static string? PardonRefusal(CoreSettlement town)
@@ -144,26 +144,31 @@ namespace SimWorld.Director
             return null;
         }
 
-        /// <summary>Pays the band its toll out of <paramref name="town"/>'s silver. Returns the silver paid; throws
-        /// when <see cref="PayRefusal"/> would refuse.</summary>
-        public static int Pay(CoreSettlement town)
+        /// <summary>Pays the band its toll out of <paramref name="town"/>'s silver, and food for whatever silver it is
+        /// short (<see cref="OutlawTollInKind"/>). Returns what was paid; throws when <see cref="PayRefusal"/> would
+        /// refuse.</summary>
+        public static OutlawTollInKind.Split Pay(CoreSettlement town)
         {
             string? refusal = PayRefusal(town);
             if (refusal != null) throw new InvalidOperationException(refusal);
-            int toll = Toll();
+            OutlawTollInKind.Split split = TollSplit(town);
             int band = Boldness.BandNow;
-            town.AddStore(EconomyThingDefOf.Silver!, -toll);
+            OutlawTollInKind.Take(town, split);
             int now = Find.TickManager.TicksGame;
             Boldness.Notify_Paid(now + QuietDays * GenDate.TicksPerDay);
 
             string place = RefugeeTerms.PlaceLabel(town);
-            Find.Storyteller.RecordChronicle(OutlawRoads.ChroniclePrefix + place + " paid " + Num(toll)
-                + " silver to a band of " + Num(band) + " to keep off the roads.");
+            string paid = OutlawTollInKind.Words(split);
+            Find.Storyteller.RecordChronicle(OutlawRoads.ChroniclePrefix + place + " paid " + paid
+                + " to a band of " + Num(band) + " to keep off the roads.");
+            string share = split.FoodDays > 0
+                ? OutlawRoads.TownShare(new OutlawRoads.Robbery(band, split.FoodNutrition, 0), town.TotalPopulation)
+                : "";
             Find.LetterStack.ReceiveLetter("Outlaws paid off",
-                place + " paid the band " + Num(toll) + " silver. They will keep off the roads for about "
+                place + " paid the band " + paid + share + ". They will keep off the roads for about "
                 + Num(QuietDays) + " days. Paid outlaws come back, more of them, and ask more next time.",
                 LetterDefOf.NeutralEvent);
-            return toll;
+            return split;
         }
 
         /// <summary>What a pardon came to: how many took it, how many of those settled, and whether the band broke.</summary>
@@ -262,12 +267,6 @@ namespace SimWorld.Director
             }
             if (!b.BandLoose) return "No outlaw band is robbing the roads.";
             return null;
-        }
-
-        private static int SilverHeld(CoreSettlement town)
-        {
-            ThingDef? silver = EconomyThingDefOf.Silver;
-            return silver == null ? 0 : town.StoreCountOf(silver);
         }
 
         /// <summary>The settlers, made the way a wanderer who stays is made (<see cref="IncidentWorker_WandererJoin"/>)

@@ -263,6 +263,8 @@ namespace SimWorld.Director
             RaidForewarning.HoldToSighted(pawns, arriving);
             // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).
             if (outlaws) OutlawBand.HoldToBand(pawns, parms.target, Find.Storyteller.raidAftermath.Outlaws.Factor);
+            // ...and never fewer than three: two men on a road are thieves, not a band (OutlawBand.TopUp).
+            if (outlaws) OutlawBand.TopUp(pawns, faction);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's

@@ -76,8 +76,7 @@ namespace SimWorld.God.View
         public string PayReason { get; }
 
         /// <summary>A short label for the pay choice, with its cost and its catch.</summary>
-        public string PayLabel => "Pay them off: " + Toll.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + " silver. They stay away " + OutlawDealings.QuietDays.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        public string PayLabel => "Pay them off: " + TollWords + ". They stay away " + OutlawDealings.QuietDays.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + " days, then come back bigger and ask more.";
 
         /// <summary>How many of the band would take a pardon now.</summary>
@@ -118,6 +117,7 @@ namespace SimWorld.God.View
                 OutlawDealings.Line(town), OutlawDealings.Toll(), payRefusal == null, payRefusal ?? "",
                 OutlawDealings.PardonTakers(town), pardonRefusal == null, pardonRefusal ?? "");
             view.AttachWatch(town);
+            view.AttachToll(town);
             return view;
         }
 
