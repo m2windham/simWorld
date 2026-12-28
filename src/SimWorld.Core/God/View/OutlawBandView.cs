@@ -82,6 +82,10 @@ namespace SimWorld.God.View
         /// <summary>How many of the band would take a pardon now.</summary>
         public int PardonTakers { get; }
 
+        /// <summary>True when a pardon has some chance of a taker though <see cref="PardonTakers"/> rounds to none:
+        /// who comes in is drawn (<see cref="OutlawDealings.DrawTakers"/>), so "none would take it" would be untrue.</summary>
+        public bool PardonMightTake { get; private set; }
+
         public bool CanPardon { get; }
 
         /// <summary>Why a pardon cannot be offered now, in the simulation's words; empty when it can.</summary>
@@ -89,7 +93,9 @@ namespace SimWorld.God.View
 
         /// <summary>A short label for the pardon choice, with what it would come to and its catch.</summary>
         public string PardonLabel => PardonTakers <= 0
-            ? "Offer a pardon: none would take it now. More take it when food is plentiful."
+            ? (PardonMightTake
+                ? "Offer a pardon: perhaps one would take it. More take it when food is plentiful."
+                : "Offer a pardon: none would take it now. More take it when food is plentiful.")
             : "Offer a pardon: about " + PardonTakers.ToString(System.Globalization.CultureInfo.InvariantCulture) + " of "
               + Band.ToString(System.Globalization.CultureInfo.InvariantCulture)
               + " would take it. Half settle here, and the town feeds them.";
@@ -116,6 +122,7 @@ namespace SimWorld.God.View
                 b.BandLoose && !OutlawRoads.KeepToTheRoads(town, b.BandNow), quietDays, quiet && b.QuietPaid, b.TimesPaid,
                 OutlawDealings.Line(town), OutlawDealings.Toll(), payRefusal == null, payRefusal ?? "",
                 OutlawDealings.PardonTakers(town), pardonRefusal == null, pardonRefusal ?? "");
+            view.PardonMightTake = OutlawDealings.ExpectedTakers(town) > 0f;
             view.AttachWatch(town);
             view.AttachToll(town);
             return view;

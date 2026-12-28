@@ -128,14 +128,17 @@ namespace SimWorld.Tests.Director
             ChoicePose pose = Pose(20000, 0);
             Boldness.Notify_Robbed(10, pose.Home.tile);
             Boldness.Notify_Robbed(12, pose.Home.tile);
-            int band = Boldness.BandNow;
-            int expected = OutlawDealings.PardonTakers(pose.Home);
-            Assert.True(expected > 0);
+            int band = OutlawDealings.Band();
+            float expected = OutlawDealings.ExpectedTakers(pose.Home);
+            Assert.True(expected >= 1f, "a well-fed town tempted fewer than one: " + expected);
             int people = pose.Home.TotalPopulation;
 
             GodCommandResult r = GodCommands.PardonOutlaws(pose.Home.tile);
             Assert.Equal(GodCommandOutcome.Done, r.Outcome);
-            Assert.Equal(people + (expected + 1) / 2, pose.Home.TotalPopulation);
+            // Who comes in is drawn around the guess: the whole men of it, or one more.
+            int least = (int)System.Math.Floor(expected);
+            int most = (int)System.Math.Ceiling(expected);
+            Assert.InRange(pose.Home.TotalPopulation - people, (least + 1) / 2, (most + 1) / 2);
             Assert.True(Boldness.BandNow < band || !Boldness.BandLoose, "the band did not shrink: " + band + " -> " + Boldness.BandNow);
             Assert.Contains(Find.LetterStack.LettersListForReading, l => l.label == "Pardon for the outlaws");
 
