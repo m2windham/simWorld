@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    A rival worn down by a long war asks for peace (Factions.PeaceOffers). Its own file and its own def (CLAUDE.md, "add a
+    file rather than edit a shared one"): a choice letter with two answers (make peace, fight on), so a host can draw it
+    apart from a quest offer, and so a fold never holds it back.
+  -->
+
+  <LetterDef>
+    <defName>PeaceOffer</defName>
+    <label>envoys of peace</label>
+    <description>A rival worn down by a long war sends envoys to ask for peace: make peace, or fight on.</description>
+    <letterClass>SimWorld.Letters.ChoiceLetter</letterClass>
+    <standsAlone>true</standsAlone>
+  </LetterDef>
+
+</Defs>

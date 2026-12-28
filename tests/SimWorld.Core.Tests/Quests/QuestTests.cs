@@ -33,8 +33,9 @@ namespace SimWorld.Tests.Quests
             // 9 since research.endless added EndlessAgeOpened (LetterDefs/Letters_Endless.xml); 10 with
             // ResearchFinished (LetterDefs/Letters_Research.xml); 13 with SeasonDispatch, YearReckoning
             // and CaravanArrival (LetterDefs/Letters_Calendar.xml); 16 with the era-goal letters
-            // (LetterDefs/Letters_EraGoals.xml); 17 with AllyCall (LetterDefs/Letters_Alliance.xml).
-            Assert.Equal(17, DefDatabase<LetterDef>.DefCount);
+            // (LetterDefs/Letters_EraGoals.xml); 17 with AllyCall (LetterDefs/Letters_Alliance.xml); 18 with
+            // PeaceOffer (LetterDefs/Letters_PeaceOffer.xml).
+            Assert.Equal(18, DefDatabase<LetterDef>.DefCount);
             Assert.Equal(9, DefDatabase<QuestScriptDef>.DefCount); // 4 with Quest_Refugees (Quests_Refugees.xml); +2 Quest_SearchParty, Quest_Ransom (Quests_Choices.xml); +1 Quest_BorderCompensation (Quests_BorderFriction.xml); +1 Quest_GrainPlea (Quests_GrainPlea.xml); +1 Quest_OutlawPosse (Quests_OutlawPosse.xml)
 
             Assert.NotNull(LetterDefOf.NeutralEvent);

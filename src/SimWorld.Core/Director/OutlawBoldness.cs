@@ -139,6 +139,13 @@ namespace SimWorld.Director
             else if (beatenOff) looseTurns++;
         }
 
+        /// <summary>The road watch turned the band back before it could rob (<see cref="RoadWatch"/>): it got away with
+        /// nothing, and outlaws who come home empty-handed draw fewer to them, so one turn of growth is undone.</summary>
+        public void Notify_TurnedBack()
+        {
+            if (looseTurns > 0) looseTurns--;
+        }
+
         /// <summary>The band came at the town itself: it spends itself on the walls, win or lose, and what comes next is
         /// a new band.</summary>
         public void Notify_CameAtTown() => Reset();

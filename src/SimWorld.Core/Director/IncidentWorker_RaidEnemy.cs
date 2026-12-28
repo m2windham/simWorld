@@ -292,7 +292,10 @@ namespace SimWorld.Director
                 // Nobody arrived: no squad for a reader to count as raiders, and none left over from the last raid.
                 LastRaidPawns = null;
                 LastRaidFaction = faction;
-                LastRoadRobbery = OutlawRoads.Rob(LastRaidSettlement, pawns.Count);
+                // A watch on the roads may turn the band back before it robs anything (RoadWatch).
+                LastRoadRobbery = Find.Storyteller.raidAftermath.Watch.TryTurnBack(LastRaidSettlement, pawns.Count)
+                    ? null
+                    : OutlawRoads.Rob(LastRaidSettlement, pawns.Count);
                 return true;
             }
             // A band that comes at the town spends itself on the walls, win or lose (OutlawBoldness).

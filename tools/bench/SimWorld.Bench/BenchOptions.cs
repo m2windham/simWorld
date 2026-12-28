@@ -107,6 +107,10 @@ namespace SimWorld.Bench
         /// <summary>For --suite arc: a stand-in player accepts every tribute demand (<c>--tribute pay</c>, backlog 68).</summary>
         public bool PayTribute { get; set; }
 
+        /// <summary>For --suite arc: a stand-in player makes peace whenever a rival's envoys ask (<c>--peace accept</c>);
+        /// refuse (default) answers none, so each offer lapses and the war goes on.</summary>
+        public bool AcceptPeace { get; set; }
+
         /// <summary><c>--style</c>: the stand-in player of <c>--suite playstyle</c> (handsoff, builder, trader,
         /// militarist, rusher, chaotic).</summary>
         public string Style { get; set; } = "handsoff";

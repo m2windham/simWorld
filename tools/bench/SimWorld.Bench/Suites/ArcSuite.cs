@@ -115,6 +115,7 @@ namespace SimWorld.Bench.Suites
             var infection = new InfectionReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
+            PeaceStandIn? peace = opt.AcceptPeace ? new PeaceStandIn() : null;
             ResearchStandIn? follow = opt.FollowResearch ? new ResearchStandIn() : null;
             SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
             SimWorld.Sim.TickProfiler.Reset();
@@ -147,6 +148,7 @@ namespace SimWorld.Bench.Suites
 
                 raids.DayTick();
                 tribute?.DayTick();
+                peace?.DayTick();
                 follow?.DayTick(day);
                 if (edicts != null)
                 {
@@ -270,6 +272,11 @@ namespace SimWorld.Bench.Suites
                 "raids=" + raids.Count.ToString(CultureInfo.InvariantCulture),
                 "raidDeaths=" + raids.DeathsAfterRaids.ToString(CultureInfo.InvariantCulture),
                 "raidLargest=" + raids.LargestPoints.ToString("0", CultureInfo.InvariantCulture),
+                "peace.offered=" + Find.Storyteller.raidAftermath.Peace.Offered.ToString(CultureInfo.InvariantCulture),
+                "peace.taken=" + Find.Storyteller.raidAftermath.Peace.Taken.ToString(CultureInfo.InvariantCulture),
+                "peace.refused=" + Find.Storyteller.raidAftermath.Peace.Refused.ToString(CultureInfo.InvariantCulture),
+                "peace.conflictsAtEnd=" + Find.Storyteller.raidAftermath.Peace.Wars.Count.ToString(CultureInfo.InvariantCulture),
+                "outlaw.watchTurnedBack=" + Find.Storyteller.raidAftermath.Watch.TimesTurnedBack.ToString(CultureInfo.InvariantCulture),
                 "outlaw.robberies=" + raids.Robberies.ToString(CultureInfo.InvariantCulture),
                 "outlaw.raids=" + raids.OutlawRaids.ToString(CultureInfo.InvariantCulture),
                 "outlaw.raidDeaths=" + raids.OutlawRaidDeaths.ToString(CultureInfo.InvariantCulture),

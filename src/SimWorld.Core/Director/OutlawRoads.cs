@@ -64,7 +64,9 @@ namespace SimWorld.Director
         {
             if (town == null) throw new ArgumentNullException(nameof(town));
             if (band <= 0) return true;
-            return PunitiveStrike.AbleFighters(town).Count >= OutnumberedBy * band;
+            // The watch on the roads (RoadWatch) is out where the band would meet it: it counts with the fighters at home.
+            int watch = Find.Storyteller?.raidAftermath.Watch.WatchmenFor(town) ?? 0;
+            return PunitiveStrike.AbleFighters(town).Count + watch >= OutnumberedBy * band;
         }
 
         /// <summary>The tick until which a posse has cleared the roads; -1 when none has.</summary>
@@ -168,7 +170,7 @@ namespace SimWorld.Director
                 + " fighters, and kept to the roads instead. They robbed the carts and travellers coming in"
                 + (Lost(robbery).Length > 0 ? " and made off with " + Lost(robbery) + TownShare(robbery, town.TotalPopulation) : ", but found little worth taking")
                 + "." + grown + " They will be back while they are loose, and more of them."
-                + " You can send a posse after them, pay them to stay away, or offer them a pardon.";
+                + " You can send a posse after them, post a watch on the roads, pay them to stay away, or offer them a pardon.";
             Find.LetterStack.ReceiveLetter("Outlaws on the road", text, LetterDefOf.NegativeEvent);
 
             OfferPosse(town, band);
