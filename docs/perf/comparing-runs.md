@@ -51,6 +51,12 @@ Each arc log ends in an `arc-result:` line of `key=value` pairs that the tool re
 A log from before that line existed is read from the prose instead, and gives the
 same numbers.
 
+`report` also reads `--suite playstyle` logs: their closing `playstyle-result:` line carries the same `key=value`
+shape. That is the bench to use for the outlaw and peace choices, since the arc's world keeps a hostile people in
+reach and outlaws rarely come. `--outlaws pay|pardon|watch` has a stand-in deal with a loose band one way whenever the
+god view allows it (a playstyle player then sends no posse while that answer holds), and `--peace accept|refuse`
+answers rivals' envoys; both work on `arc` and `playstyle`.
+
 ## Reading the report
 
 Each row is one reading pooled over the runs: the mean, each run's value in
