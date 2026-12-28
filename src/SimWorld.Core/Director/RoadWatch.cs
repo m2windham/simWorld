@@ -29,7 +29,9 @@ namespace SimWorld.Director
     /// people on the roads for a year. While the watch is posted, a band that would have robbed the carts is turned back
     /// with <see cref="TurnBackChance"/> (<see cref="TryTurnBack"/>): nothing is taken, and the band does not grow
     /// (<see cref="OutlawBoldness.Notify_TurnedBack"/> undoes a turn). A band that slips past robs as before. Ending the
-    /// watch (<see cref="End"/>) brings everyone home.
+    /// watch (<see cref="End"/>) brings everyone home, and the watch stands down by itself once the band it was guarding
+    /// against is gone (<see cref="StandDownWhy"/>): broken by a posse or a pardon, spent on the town's walls, or paid
+    /// to keep off the roads. A town did not keep its men on the roads for a band that was no longer there.
     ///
     /// <para/>RimWorld has nothing like it (its colonies have no roads to keep). The numbers are judgement (UNSOURCED),
     /// pinned by tests on behaviour. The turn-back roll is seeded from the town and the tick, never the ambient stream.
@@ -59,6 +61,7 @@ namespace SimWorld.Director
         private int size;
         private int timesTurnedBack;
         private int timesSlipped;
+        private bool facedBand;
         private List<int> memberIds = new List<int>();
         private List<string> memberNames = new List<string>();
 
@@ -141,6 +144,7 @@ namespace SimWorld.Director
             postedTick = now;
             size = wanted;
             shifts = 0;
+            facedBand = BandOnTheRoads(now);
             SendShift(town, now);
             Find.Storyteller.RecordChronicle("Road watch: " + AwayFromHome.Names(memberNames) + " went out to guard the roads into "
                 + town.name + ".");
@@ -161,16 +165,47 @@ namespace SimWorld.Director
             postedTick = -1;
             shiftTick = -1;
             size = 0;
+            facedBand = false;
             Find.Storyteller.RecordChronicle("Road watch: the watch on the roads into " + place + " came home" + why + ".");
             Find.LetterStack.ReceiveLetter("Road watch ended",
                 "The watch on the roads into " + place + " came home" + why + ", and is back at work.", LetterDefOf.NeutralEvent);
             return true;
         }
 
-        /// <summary>Changes shifts when one is due. Call once per storyteller interval.</summary>
+        /// <summary>Whether the watch has had a band on the roads to guard against since it was posted. A watch posted
+        /// before any band showed, or while the roads were quiet, is the town's own precaution and is kept until a band
+        /// comes and goes.</summary>
+        public bool FacedBand => Posted && facedBand;
+
+        /// <summary>Whether a band is loose and free to rob the roads at <paramref name="now"/>: not broken, not spent,
+        /// not paid or pardoned into quiet (<see cref="OutlawRoads.Cleared"/>).</summary>
+        public static bool BandOnTheRoads(int now) =>
+            Find.Storyteller.raidAftermath.Outlaws.BandLoose && !OutlawRoads.Cleared(now);
+
+        /// <summary>Why the watch should come home at <paramref name="now"/> though nobody ended it: the band it faced is
+        /// gone or paid off. Null while there is still a band to guard against, or the watch never faced one.</summary>
+        public string? StandDownWhy(int now)
+        {
+            if (!Posted || !facedBand || BandOnTheRoads(now)) return null;
+            OutlawBoldness b = Find.Storyteller.raidAftermath.Outlaws;
+            if (b.BandLoose && now < b.QuietUntilTick && b.QuietPaid) return ", since the band is paid to keep off the roads";
+            if (!b.BandLoose) return ", now that no outlaw band is loose on the roads";
+            return ", now that the roads are clear";
+        }
+
+        /// <summary>Stands the watch down once the band it faced is gone (<see cref="StandDownWhy"/>), else changes shifts
+        /// when one is due. Call once per storyteller interval.</summary>
         public void WatchTick(int now)
         {
-            if (!Posted || now - shiftTick < ShiftDays * GenDate.TicksPerDay) return;
+            if (!Posted) return;
+            string? standDown = StandDownWhy(now);
+            if (standDown != null)
+            {
+                End(standDown);
+                return;
+            }
+            if (BandOnTheRoads(now)) facedBand = true;
+            if (now - shiftTick < ShiftDays * GenDate.TicksPerDay) return;
             CoreSettlement? town = AwayFromHome.HomeOrRefuge(townTile);
             BringHome(town);
             if (town == null || Fit(town).Count < size)
@@ -277,6 +312,7 @@ namespace SimWorld.Director
             Scribe_Values.Look(ref size, "size");
             Scribe_Values.Look(ref timesTurnedBack, "timesTurnedBack");
             Scribe_Values.Look(ref timesSlipped, "timesSlipped");
+            Scribe_Values.Look(ref facedBand, "facedBand");
             List<int>? ids = memberIds;
             Scribe_Collections.Look(ref ids, "memberIds", LookMode.Value);
             memberIds = ids ?? new List<int>();

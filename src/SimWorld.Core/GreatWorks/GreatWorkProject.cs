@@ -52,6 +52,10 @@ namespace SimWorld.GreatWorks
 
         /// <summary>The town has no ground to build on (no map).</summary>
         NoTown,
+
+        /// <summary>The materials are there, but the town keeps them for its fires and its building
+        /// (<see cref="GreatWorkReserve"/>): the work takes only what is spare.</summary>
+        Reserve,
     }
 
     /// <summary>
@@ -109,6 +113,26 @@ namespace SimWorld.GreatWorks
 
         /// <summary>Units of material <paramref name="index"/> of the stage under way already handed over.</summary>
         public int Delivered(int index) => index >= 0 && index < delivered.Count ? delivered[index] : 0;
+
+        /// <summary>Items of <paramref name="def"/> the stage under way still lacks, counting only the materials it
+        /// can stand in for (a rough stone as <see cref="GreatWorkTuning.BlocksPerChunk"/> blocks, rounded up). Zero when
+        /// nothing is under way.</summary>
+        public int StillNeeded(ThingDef def)
+        {
+            GreatWorkDef? gw = Def;
+            if (state != GreatWorkState.Building || gw == null || stage >= gw.stages.Count) return 0;
+            List<GreatWorkMaterial> materials = gw.stages[stage].materials;
+            int items = 0;
+            for (int i = 0; i < materials.Count; i++)
+            {
+                GreatWorkMaterial m = materials[i];
+                int lack = m.count - Delivered(i);
+                if (lack <= 0) continue;
+                if (m.things.Contains(def)) items += lack;
+                else if (m.rough.Contains(def)) items += (lack + GreatWorkTuning.BlocksPerChunk - 1) / GreatWorkTuning.BlocksPerChunk;
+            }
+            return items;
+        }
 
         /// <summary>Builder-hours the stage under way needs in all.</summary>
         public float HoursNeeded
@@ -193,10 +217,10 @@ namespace SimWorld.GreatWorks
             }
 
             GreatWorkStage s = def.stages[stage];
-            string shortOf = Levy(s, settlement, map);
+            string shortOf = Levy(s, settlement, map, out bool keptBack);
             if (shortOf.Length > 0)
             {
-                SetWait(GreatWorkWait.Materials, shortOf);
+                SetWait(keptBack ? GreatWorkWait.Reserve : GreatWorkWait.Materials, shortOf);
                 return;
             }
 
@@ -301,7 +325,7 @@ namespace SimWorld.GreatWorks
                 {
                     if (p.RaceProps.Humanlike) people++;
                 }
-                else if (!p.Downed && player != null && p.faction != null && p.faction.HostileTo(player))
+                else if (IsEnemyOnTheLand(p, player))
                 {
                     raiders = true;
                 }
@@ -317,53 +341,91 @@ namespace SimWorld.GreatWorks
         }
 
         /// <summary>
-        /// Takes what the stage still needs from the town's stores, then from stacks on the map nobody has claimed.
+        /// Whether <paramref name="p"/> is an enemy loose on the town's land, which stops the work: of a faction
+        /// hostile to the town, on its feet, nobody's prisoner, and not a band already on its way out. A captive in
+        /// the town's keeping keeps its own faction, so the faction alone is not the test: masons do not down tools
+        /// for the man locked in the cell, and a beaten band leaving the map is no longer a war on the site.
+        /// </summary>
+        internal static bool IsEnemyOnTheLand(Pawn p, Factions.Faction? player)
+        {
+            if (player == null || p.Dead || p.Downed || !p.Spawned || p.faction == null || !p.faction.HostileTo(player)) return false;
+            if (PawnUtility.IsPrisoner(p)) return false;
+            return !AI.Group.LordUtility.IsLeaving(p);
+        }
+
+        /// <summary>
+        /// Takes what the stage still needs from what the town can spare (<see cref="GreatWorkReserve"/>): its stores,
+        /// then unclaimed stacks in its stockpiles or home area, never below what it keeps for its fires and building.
         /// Returns the materials still short, by name ("stone, wood"), or empty when all of it is in hand.
         /// </summary>
-        internal string Levy(GreatWorkStage s, Settlement? settlement, Map.Map map)
+        internal string Levy(GreatWorkStage s, Settlement? settlement, Map.Map map) => Levy(s, settlement, map, out _);
+
+        /// <summary>As <see cref="Levy(GreatWorkStage, Settlement, Map.Map)"/>; <paramref name="keptBack"/> is true when
+        /// every material still short is short with some of it there, held back by what the town keeps.</summary>
+        internal string Levy(GreatWorkStage s, Settlement? settlement, Map.Map map, out bool keptBack)
         {
             while (delivered.Count < s.materials.Count) delivered.Add(0);
             var shortOf = new List<string>();
+            bool allKept = true;
             for (int i = 0; i < s.materials.Count; i++)
             {
                 GreatWorkMaterial m = s.materials[i];
                 int need = m.count - delivered[i];
+                int heldBack = 0;
                 if (need > 0)
                 {
-                    for (int t = 0; t < m.things.Count && need > 0; t++) need -= Take(m.things[t], need, 1, settlement, map);
-                    for (int t = 0; t < m.rough.Count && need > 0; t++) need -= Take(m.rough[t], need, GreatWorkTuning.BlocksPerChunk, settlement, map);
+                    for (int t = 0; t < m.things.Count && need > 0; t++) need -= Take(m.things[t], need, 1, settlement, map, ref heldBack);
+                    for (int t = 0; t < m.rough.Count && need > 0; t++) need -= Take(m.rough[t], need, GreatWorkTuning.BlocksPerChunk, settlement, map, ref heldBack);
                     delivered[i] = m.count - Math.Max(0, need);
                 }
-                if (delivered[i] < m.count) shortOf.Add(m.label.Length > 0 ? m.label : m.things[0].label ?? m.things[0].defName);
+                if (delivered[i] < m.count)
+                {
+                    shortOf.Add(m.label.Length > 0 ? m.label : m.things[0].label ?? m.things[0].defName);
+                    if (heldBack <= 0) allKept = false;
+                }
             }
+            keptBack = shortOf.Count > 0 && allKept;
             return string.Join(", ", shortOf);
         }
 
         /// <summary>Takes up to <paramref name="need"/> units' worth of <paramref name="def"/>, each item worth
-        /// <paramref name="worth"/> units; returns the units' worth taken (a rough stone is taken whole).</summary>
-        private static int Take(ThingDef def, int need, int worth, Settlement? settlement, Map.Map map)
+        /// <paramref name="worth"/> units, from what the town can spare of it: what it holds in its stores and its
+        /// keeping, less <see cref="GreatWorkReserve.Keep"/>. Returns the units' worth taken (a rough stone is taken
+        /// whole); adds to <paramref name="heldBack"/> the units' worth the reserve kept back of what was wanted.</summary>
+        private static int Take(ThingDef def, int need, int worth, Settlement? settlement, Map.Map map, ref int heldBack)
         {
-            int taken = 0;
-            if (settlement != null)
+            var stacks = new List<Thing>();
+            IReadOnlyList<Thing> things = map.listerThings.ThingsOfDef(def);
+            int held = settlement?.StoreCountOf(def) ?? 0;
+            for (int i = 0; i < things.Count; i++)
             {
-                int have = settlement.StoreCountOf(def);
-                int items = Math.Min(have, (need + worth - 1) / worth);
+                if (!GreatWorkReserve.MayTake(things[i], map)) continue;
+                stacks.Add(things[i]);
+                held += things[i].stackCount;
+            }
+            if (held <= 0) return 0;
+            int wanted = (need + worth - 1) / worth;
+            int spare = Math.Max(0, held - GreatWorkReserve.Keep(map, def));
+            int left = Math.Min(wanted, spare);
+            heldBack += (Math.Min(wanted, held) - left) * worth;
+            int taken = 0;
+            if (settlement != null && left > 0)
+            {
+                int items = Math.Min(settlement.StoreCountOf(def), left);
                 if (items > 0)
                 {
                     settlement.AddStore(def, -items);
+                    left -= items;
                     taken += items * worth;
                 }
             }
-            if (taken >= need) return taken;
-            IReadOnlyList<Thing> things = map.listerThings.ThingsOfDef(def);
-            var stacks = new List<Thing>(things);
-            for (int i = 0; i < stacks.Count && taken < need; i++)
+            for (int i = 0; i < stacks.Count && left > 0; i++)
             {
                 Thing stack = stacks[i];
-                if (!stack.Spawned || stack.stackCount <= 0 || map.reservationManager.IsReserved(stack)) continue;
-                int items = Math.Min(stack.stackCount, (need - taken + worth - 1) / worth);
+                int items = Math.Min(stack.stackCount, left);
                 stack.stackCount -= items;
                 if (stack.stackCount <= 0) stack.Destroy();
+                left -= items;
                 taken += items * worth;
             }
             return taken;
@@ -396,21 +458,26 @@ namespace SimWorld.GreatWorks
         }
 
         /// <summary>Clears the site and stands <paramref name="def"/> on it: the stage now finished, or staked
-        /// ground at the start. The old stage's building goes; items and plants on the site are cleared first.</summary>
+        /// ground at the start. The old stage's building, plants, filth, and any blueprint or frame on the site go;
+        /// goods and bodies lying on it are set down beside it, not destroyed (<see cref="SetAsideOffSite"/>).</summary>
         private void PutUp(Map.Map map, ThingDef def)
         {
             var cell = new IntVec3(siteX + Width(def) / 2, 0, siteZ + Height(def) / 2);
             var doomed = new List<Thing>();
+            var goods = new List<Thing>();
             GreatWorkDef? gw = Def;
             int w = gw?.width ?? 1;
             int h = gw?.height ?? 1;
             foreach (Thing t in map.listerThings.AllThings)
             {
                 if (!t.Spawned || t is Pawn) continue;
-                IntVec3 p = t.Position;
-                if (p.x < siteX || p.x >= siteX + w || p.z < siteZ || p.z >= siteZ + h) continue;
-                if (t.def.category == ThingCategory.Building || t.def.category == ThingCategory.Plant
-                    || t.def.category == ThingCategory.Item || t.def.category == ThingCategory.Blueprint
+                if (!OnSite(t.Position, w, h)) continue;
+                if (t.def.category == ThingCategory.Item)
+                {
+                    goods.Add(t);
+                }
+                else if (t.def.category == ThingCategory.Building || t.def.category == ThingCategory.Plant
+                    || t.def.category == ThingCategory.Blueprint
                     || t.def.category == ThingCategory.Frame || t.def.category == ThingCategory.Filth)
                 {
                     doomed.Add(t);
@@ -420,8 +487,53 @@ namespace SimWorld.GreatWorks
             {
                 if (doomed[i].Spawned) doomed[i].Destroy();
             }
+            for (int i = 0; i < goods.Count; i++)
+            {
+                if (goods[i].Spawned) SetAsideOffSite(map, goods[i], w, h);
+            }
             GenSpawn.Spawn(ThingMaker.MakeThing(def), cell, map);
+            StepPeopleOffSite(map, w, h);
         }
+
+        /// <summary>
+        /// Moves <paramref name="item"/> (goods, a haul dropped mid-carry, a body) off the site to the nearest cell
+        /// outside it that can be stood on and holds no other item, where a hauler can find it. A builder clearing a
+        /// site carries the timber and the tools off it; nobody buries a stack of the town's logs under a monument.
+        /// Only when the whole map has no such cell is it lost, which no real map comes near.
+        /// </summary>
+        private void SetAsideOffSite(Map.Map map, Thing item, int w, int h)
+        {
+            IReadOnlyList<IntVec3> pattern = GenRadial.RadialPattern;
+            for (int i = 1; i < pattern.Count; i++)
+            {
+                IntVec3 c = item.Position + pattern[i];
+                if (!GenGrid.InBounds(c, map) || OnSite(c, w, h) || !GenGrid.Standable(c, map)) continue;
+                if (AI.HaulAIUtility.ExistingStackAt(map, c) != null) continue;
+                item.Position = c;
+                return;
+            }
+            item.Destroy();
+        }
+
+        /// <summary>
+        /// Moves anybody, person or beast, left standing inside a stage that cannot be walked (the walls, the finished
+        /// work) to the nearest cell outside it they can stand on. Nobody is walled into a monument: the masons clear
+        /// the site before the last stones go in, and a child asleep on the foundations is carried off them. The same
+        /// step a frame takes for the hauler it rises around (<see cref="GenConstruct.StepOffUnwalkableCell"/>).
+        /// </summary>
+        private void StepPeopleOffSite(Map.Map map, int w, int h)
+        {
+            var inside = new List<Pawn>();
+            IReadOnlyList<Pawn> pawns = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                if (OnSite(pawns[i].Position, w, h)) inside.Add(pawns[i]);
+            }
+            for (int i = 0; i < inside.Count; i++) GenConstruct.StepOffUnwalkableCell(inside[i]);
+        }
+
+        private bool OnSite(IntVec3 c, int w, int h) =>
+            c.x >= siteX && c.x < siteX + w && c.z >= siteZ && c.z < siteZ + h;
 
         private static int Width(ThingDef def) => Math.Max(1, def.size.x);
 

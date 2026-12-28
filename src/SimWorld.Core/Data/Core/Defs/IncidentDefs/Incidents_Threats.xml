@@ -20,7 +20,7 @@
   <IncidentDef>
     <defName>RaidEnemy</defName>
     <label>raid</label>
-    <description>Hostiles attack the civilization.</description>
+    <description>Raiders come at the town.</description>
     <category>ThreatBig</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_RaidEnemy</workerClass>
@@ -32,7 +32,7 @@
   <IncidentDef>
     <defName>ManhunterPack</defName>
     <label>maddened beasts</label>
-    <description>A pack of animals is driven mad and attacks the civilization.</description>
+    <description>A pack of animals, driven mad, comes at the town.</description>
     <category>ThreatBig</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_ManhunterPack</workerClass>

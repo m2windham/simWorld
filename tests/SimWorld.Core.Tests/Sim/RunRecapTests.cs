@@ -135,7 +135,8 @@ namespace SimWorld.Tests.Sim
             RunRecap recap = GodViewSnapshot.Capture().Recap!;
             Assert.Equal(RecapCause.Raid, recap.Cause);
             Assert.EndsWith("Raiders took the last of them.", recap.ClosingLine);
-            Assert.True(recap.Totals.RaidsWithstood >= 1);
+            // Twelve dead to the raid: it was met, not beaten off.
+            Assert.Equal(0, recap.Totals.RaidsWithstood);
         }
 
         [Fact]

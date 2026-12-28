@@ -30,7 +30,8 @@ namespace SimWorld.AI
     /// <para/>
     /// <b>What it leaves alone.</b> Eating, sleeping and already resting (those rest the body,
     /// <see cref="HeatRelief.IsResting"/>); the walk to shade itself; fire, urgent tending, rescue, feeding the
-    /// helpless and keeping a child warm, which outrank the heat in the main tree too; carrying anybody; anyone
+    /// helpless and keeping a child warm or cooling one (<see cref="JobDriver_CoolChild"/> carries the child into the
+    /// shade first, so the two are there together), which outrank the heat in the main tree too; carrying anybody; anyone
     /// under a roof (the shade tier handles them when their job ends); anyone in a mental state (their own tier
     /// sends them to shade); and a pawn on a band's duty, a raider or a visitor, which the main tree never sends to
     /// shade either. The constant tree's own gate already keeps jobs that may not be thrown away.
@@ -77,6 +78,7 @@ namespace SimWorld.AI
                 && job != JobDefOf.FeedPatient
                 && job != JobDefOf.Rescue
                 && job != KeptCloseDefOf.KeepChildWarm
+                && job != ChildCoolingDefOf.CoolChild
                 && job != CombatAIDefOf.AttackMelee
                 && job != CombatAIDefOf.AttackStatic;
         }

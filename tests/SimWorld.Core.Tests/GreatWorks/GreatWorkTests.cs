@@ -2,8 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 
 using SimWorld.Defs;
+using SimWorld.Factions;
 using SimWorld.God.View;
 using SimWorld.GreatWorks;
+using SimWorld.Map;
+using SimWorld.Pawns;
 using SimWorld.Research;
 using SimWorld.Scenario;
 using SimWorld.Sim;
@@ -56,12 +59,13 @@ namespace SimWorld.Tests.GreatWorks
 
         private static GreatWorkDef Monument => GreatWorkDefOf.Monument;
 
-        /// <summary>Puts everything every stage needs into the town's stores.</summary>
+        /// <summary>Puts everything every stage needs into the town's stores, over what the town keeps back for its
+        /// fires and building (<see cref="GreatWorkReserve"/>).</summary>
         private static void StockEverything(Settlement town)
         {
             foreach (GreatWorkStage s in Monument.stages)
             {
-                foreach (GreatWorkMaterial m in s.materials) town.AddStore(m.things[0], m.count);
+                foreach (GreatWorkMaterial m in s.materials) town.AddStore(m.things[0], m.count + GreatWorkReserve.Keep(town.InteriorMap!, m.things[0]));
             }
         }
 
@@ -176,6 +180,57 @@ namespace SimWorld.Tests.GreatWorks
             Assert.Equal(0, work.Delivered(0));
         }
 
+        /// <summary>Someone standing on the site when the walls go up, or the finished work, is moved off it to a
+        /// cell they can stand on, never walled in.</summary>
+        [Fact]
+        public void Nobody_is_walled_into_a_stage_that_cannot_be_walked()
+        {
+            Game game = StartedTown("gw-walledin");
+            StockEverything(Town(game));
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            var middle = new IntVec3(work.Site.x + Monument.width / 2, 0, work.Site.z + Monument.height / 2);
+            for (int i = 0; i < Monument.stages.Count; i++)
+            {
+                Pawn bystander = map.mapPawns.AllPawnsSpawned.First(PawnUtility.IsColonist);
+                bystander.Position = middle;
+                FinishStage(game);
+                Assert.True(GenGrid.Walkable(bystander.Position, map),
+                    "stage " + i + " left " + bystander.Label + " on an unwalkable cell " + bystander.Position);
+                ThingDef stage = Monument.stages[i].building!;
+                if (stage.passability == Traversability.Impassable)
+                {
+                    Assert.False(bystander.Position.x >= work.Site.x && bystander.Position.x < work.Site.x + Monument.width
+                        && bystander.Position.z >= work.Site.z && bystander.Position.z < work.Site.z + Monument.height,
+                        "still inside the " + stage.defName);
+                }
+            }
+            Assert.Equal(GreatWorkState.Finished, work.State);
+        }
+
+        /// <summary>Goods lying on the site when a stage goes up are set down beside it, whole, not destroyed.</summary>
+        [Fact]
+        public void Goods_on_the_site_are_set_aside_not_destroyed()
+        {
+            Game game = StartedTown("gw-setaside");
+            StockEverything(Town(game));
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            ThingDef wood = DefDatabase<ThingDef>.GetNamed("WoodLog");
+            Thing logs = ThingMaker.MakeThing(wood);
+            logs.stackCount = 37;
+            GenSpawn.Spawn(logs, new IntVec3(work.Site.x + 1, 0, work.Site.z + 1), map);
+            int before = map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount);
+
+            FinishStage(game);
+            Assert.True(logs.Spawned, "the town's logs were destroyed with the site");
+            Assert.Equal(37, logs.stackCount);
+            IntVec3 at = logs.Position;
+            Assert.False(at.x >= work.Site.x && at.x < work.Site.x + Monument.width
+                && at.z >= work.Site.z && at.z < work.Site.z + Monument.height, "the logs were left under the stage");
+            Assert.Equal(before, map.listerThings.ThingsOfDef(wood).Where(t => t.Spawned).Sum(t => t.stackCount));
+        }
+
         [Fact]
         public void Idle_builders_give_hours_at_their_building_pace()
         {
@@ -186,6 +241,92 @@ namespace SimWorld.Tests.GreatWorks
             // The pace is the frames' own construction speed curve: a better builder is faster.
             var curve = global::SimWorld.Building.JobDriver_ConstructFinishFrame.WorkSpeedFactorFromConstructionLevel;
             Assert.True(curve.Evaluate(15) > curve.Evaluate(2));
+        }
+
+        private static ThingDef Wood => DefDatabase<ThingDef>.GetNamed("WoodLog");
+
+        /// <summary>Strips the map's loose logs and sets the ledger's, so a test knows every log the town has.</summary>
+        private static void LogsHeld(Game game, int count)
+        {
+            foreach (Thing t in MapOf(game).listerThings.ThingsOfDef(Wood).ToList()) t.Destroy();
+            Town(game).SetStoreCount(Wood, count);
+        }
+
+        /// <summary>Raises a hearth on the map, so the town has winter firewood to keep.</summary>
+        private static void Hearth(Game game)
+        {
+            global::SimWorld.Map.Map map = MapOf(game);
+            ThingDef hearth = DefDatabase<ThingDef>.GetNamed("Campfire");
+            IntVec3 near = map.mapPawns.AllPawnsSpawned.First(PawnUtility.IsColonist).Position;
+            foreach (IntVec3 offset in GenRadial.RadialPattern)
+            {
+                IntVec3 c = near + offset;
+                if (!GenGrid.InBounds(c, map) || !GenGrid.Standable(c, map) || GenGrid.GetEdifice(c, map) != null) continue;
+                GenSpawn.Spawn(ThingMaker.MakeThing(hearth), c, map);
+                return;
+            }
+        }
+
+        /// <summary>The walls want wood. A town whose logs are only its winter firewood keeps them, and the work waits in
+        /// plain words; with logs to spare it takes the spare and leaves the firewood.</summary>
+        [Fact]
+        public void The_levy_leaves_the_winter_firewood_and_takes_only_the_spare()
+        {
+            Game game = StartedTown("gw-firewood");
+            StockEverything(Town(game));
+            FinishStage(game);
+            Hearth(game);
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            GreatWorkStage walls = Monument.stages[work.Stage];
+            int woodIndex = walls.materials.FindIndex(m => m.things.Contains(Wood));
+            int keep = GreatWorkReserve.Keep(map, Wood);
+            Assert.True(keep > 0, "a town with a hearth keeps firewood");
+            // A cold hearth in summer still counts: winter comes back.
+            Assert.True(GreatWorkReserve.ColdDaysBurn(map, Wood) > 0f);
+
+            LogsHeld(game, keep);
+            work.Tick(Find.TickManager.TicksGame, Town(game), map);
+            Assert.Equal(GreatWorkWait.Reserve, work.Wait);
+            Assert.Contains("wood", work.WaitingOn);
+            Assert.Equal(0, work.Delivered(woodIndex));
+            Assert.Equal(keep, Town(game).StoreCountOf(Wood));
+            string line = GodViewSnapshot.Capture().GreatWork!.WaitingOn;
+            Assert.StartsWith("Waiting for spare wood", line);
+            Assert.Empty(PlayerTextTerms.Find(line));
+            // The woodcutters fell for the work, on top of the firewood.
+            Assert.True(global::SimWorld.Building.WoodStock.Target(map, Wood) >= keep + walls.materials[woodIndex].count);
+
+            int spare = 50;
+            LogsHeld(game, keep + spare);
+            Assert.Contains("wood", work.Levy(walls, Town(game), map));
+            Assert.Equal(spare, work.Delivered(woodIndex));
+            Assert.Equal(keep, Town(game).StoreCountOf(Wood));
+        }
+
+        /// <summary>A stack lying out past the home area and outside any stockpile is not the town's to hand over yet.</summary>
+        [Fact]
+        public void The_levy_takes_nothing_from_outside_the_town()
+        {
+            Game game = StartedTown("gw-outside");
+            StockEverything(Town(game));
+            FinishStage(game);
+            global::SimWorld.Map.Map map = MapOf(game);
+            GreatWorkProject work = game.GreatWork;
+            LogsHeld(game, 0);
+            IntVec3 far = IntVec3.Invalid;
+            foreach (IntVec3 c in map.AllCells)
+            {
+                if (!map.areaManager.Home[c] && map.zoneManager.ZoneAt(c) == null && GenGrid.Standable(c, map)) { far = c; break; }
+            }
+            Assert.True(far.IsValid);
+            Thing logs = ThingMaker.MakeThing(Wood);
+            logs.stackCount = 60;
+            GenSpawn.Spawn(logs, far, map);
+
+            work.Levy(Monument.stages[work.Stage], Town(game), map);
+            Assert.True(logs.Spawned);
+            Assert.Equal(60, logs.stackCount);
         }
 
         [Fact]
@@ -206,6 +347,28 @@ namespace SimWorld.Tests.GreatWorks
             MapOf(game).outdoorTemperature = 15f;
             work.Tick(Find.TickManager.TicksGame, Town(game), MapOf(game));
             Assert.NotEqual(GreatWorkWait.Frost, work.Wait);
+        }
+
+        /// <summary>A hostile band's man loose on the land stops the work; the same man held prisoner does not. A
+        /// captive keeps his own faction, so the work used to stand still with "War" for as long as he was held.</summary>
+        [Fact]
+        public void A_loose_enemy_stops_the_work_and_the_same_one_held_prisoner_does_not()
+        {
+            Game game = StartedTown("gw-prisoner");
+            global::SimWorld.Map.Map map = MapOf(game);
+            Faction player = Find.FactionManager.OfPlayer!;
+            var enemies = new Faction(DefDatabase<FactionDef>.GetNamed("TribalCivilization"), "Red Tribe", "F_RedTribe");
+            Find.FactionManager.Add(enemies);
+            player.SetRelationDirect(enemies, FactionRelationKind.Hostile, -100);
+            Pawn captive = NewHuman("Captive");
+            captive.faction = enemies;
+            IntVec3 cell = map.mapPawns.AllPawnsSpawned.First(PawnUtility.IsColonist).Position;
+            GenSpawn.Spawn(captive, cell, map);
+            Assert.Equal(GreatWorkWait.War, GreatWorkProject.HardTimes(Town(game), map, Find.TickManager.TicksGame));
+
+            player.prisoners.Add(new Pawn_GuestTracker(captive) { guestStatus = GuestStatus.Prisoner });
+            Assert.True(PawnUtility.IsPrisonerOfColony(captive));
+            Assert.NotEqual(GreatWorkWait.War, GreatWorkProject.HardTimes(Town(game), map, Find.TickManager.TicksGame));
         }
 
         [Fact]

@@ -151,8 +151,10 @@ namespace SimWorld.Building
             // AutoHomeAreaMaker's own doc for the full reasoning, including why a ruin's or a raider's building
             // (neither of which ever reaches this method) is never marked.
             AutoHomeAreaMaker.Notify_BuildingSpawned(building);
-            // Counted for the run's recap (Sim.RunStory) when the builder is one of the player's people.
-            if (worker.Faction != null && worker.Faction.def.isPlayer) Find.CurrentGame?.RunStory.NoteBuilt();
+            // Counted for the run's recap (Sim.RunStory) when the builder is one of the player's people, and the
+            // building is one a townsperson would name: not a length of wall or fence, nor a rebuild (NamedBuildings).
+            if (worker.Faction != null && worker.Faction.def.isPlayer && NamedBuildings.Counts(built, replaced != null))
+                Find.CurrentGame?.RunStory.NoteBuilt();
             return building;
         }
 

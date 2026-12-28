@@ -54,9 +54,11 @@ namespace SimWorld.Tests.Director
         public void The_toll_grows_with_the_band_and_with_every_toll_already_paid()
         {
             ChoicePose pose = Pose(2000, 100000);
+            // A town big enough that a fifth of it does not hold the band at six (OutlawDealings.Band).
+            for (int i = 0; i < 40; i++) pose.Home.AddCitizen(NewHuman("Townsman" + i));
             Boldness.Notify_Robbed(6, pose.Home.tile);
             int small = OutlawDealings.Toll();
-            Assert.Equal(Boldness.BandNow * OutlawDealings.TollSilverPerOutlaw, small);
+            Assert.Equal(OutlawDealings.Band() * OutlawDealings.TollSilverPerOutlaw, small);
             Boldness.Notify_Robbed(6, pose.Home.tile);
             Boldness.Notify_Robbed(6, pose.Home.tile);
             int grown = OutlawDealings.Toll();
@@ -128,15 +130,18 @@ namespace SimWorld.Tests.Director
             ChoicePose pose = Pose(20000, 0);
             Boldness.Notify_Robbed(10, pose.Home.tile);
             Boldness.Notify_Robbed(12, pose.Home.tile);
-            int band = Boldness.BandNow;
-            int expected = OutlawDealings.PardonTakers(pose.Home);
-            Assert.True(expected > 0);
+            int band = OutlawDealings.Band();
+            float expected = OutlawDealings.ExpectedTakers(pose.Home);
+            Assert.True(expected >= 1f, "a well-fed town tempted fewer than one: " + expected);
             int people = pose.Home.TotalPopulation;
 
             GodCommandResult r = GodCommands.PardonOutlaws(pose.Home.tile);
             Assert.Equal(GodCommandOutcome.Done, r.Outcome);
-            Assert.Equal(people + (expected + 1) / 2, pose.Home.TotalPopulation);
-            Assert.True(Boldness.BandNow < band || !Boldness.BandLoose, "the band did not shrink: " + band + " -> " + Boldness.BandNow);
+            // Who comes in is drawn around the guess: the whole men of it, or one more.
+            int least = (int)System.Math.Floor(expected);
+            int most = (int)System.Math.Ceiling(expected);
+            Assert.InRange(pose.Home.TotalPopulation - people, (least + 1) / 2, (most + 1) / 2);
+            Assert.True(OutlawDealings.Band() < band || !Boldness.BandLoose, "the band did not shrink: " + band + " -> " + OutlawDealings.Band());
             Assert.Contains(Find.LetterStack.LettersListForReading, l => l.label == "Pardon for the outlaws");
 
             if (Boldness.BandLoose)
@@ -179,12 +184,14 @@ namespace SimWorld.Tests.Director
         public void The_view_offers_exactly_what_the_commands_would_do_in_their_words()
         {
             ChoicePose pose = Pose(20000, 10);
+            // A town big enough that a fifth of it does not hold the band (OutlawDealings.Band).
+            for (int i = 0; i < 40; i++) pose.Home.AddCitizen(NewHuman("Townsman" + i));
             Boldness.Notify_Robbed(6, pose.Home.tile);
             Boldness.Notify_Robbed(9, pose.Home.tile);
             OutlawBandView v = GodViewSnapshot.Capture().Outlaws!;
             Assert.NotNull(v);
             Assert.Equal(pose.Home.tile, v.TownTile);
-            Assert.Equal(Boldness.BandNow, v.Band);
+            Assert.Equal(OutlawDealings.Band(), v.Band);
             Assert.Equal(6, v.FirstBand);
             Assert.Contains("It has grown from about 6", v.Line);
             // 10 silver, and food to spare for the rest (OutlawTollInKind): the view offers it, and says how it is paid.
@@ -243,6 +250,7 @@ namespace SimWorld.Tests.Director
             Assert.Equal(100, back.LastPardonTick);
             Assert.Equal(b.LooseTurns, back.LooseTurns);
             Assert.Equal(b.BandNow, back.BandNow);
+            Assert.Equal(b.Factor, back.Factor);
         }
     }
 }

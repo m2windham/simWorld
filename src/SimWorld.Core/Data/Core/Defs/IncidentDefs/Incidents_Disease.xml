@@ -6,7 +6,7 @@
   <IncidentDef>
     <defName>Disease_Flu</defName>
     <label>flu outbreak</label>
-    <description>A pawn catches the flu.</description>
+    <description>The flu comes to the town.</description>
     <category>DiseaseHuman</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_Disease</workerClass>
@@ -17,7 +17,7 @@
   <IncidentDef>
     <defName>Disease_Plague</defName>
     <label>plague outbreak</label>
-    <description>A pawn catches the plague.</description>
+    <description>The plague comes to the town.</description>
     <category>DiseaseHuman</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Director.IncidentWorker_Disease</workerClass>

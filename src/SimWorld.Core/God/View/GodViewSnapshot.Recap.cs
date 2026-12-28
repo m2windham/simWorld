@@ -146,7 +146,7 @@ namespace SimWorld.God.View
             string last = chapters[chapters.Count - 1].Label;
             return chapters.Count == 1
                 ? town + " lived out its story in the " + YearReckoning.AgeName(first) + "."
-                : town + " rose through " + chapters.Count + " ages, from " + YearReckoning.AgeName(first) + " to "
+                : town + " rose through " + chapters.Count + " ages, from the " + YearReckoning.AgeName(first) + " to the "
                   + YearReckoning.AgeName(last) + ".";
         }
 
@@ -337,7 +337,6 @@ namespace SimWorld.God.View
             ["Accession"] = "A new leader",
             ["War declared"] = "War",
             ["Treaty signed"] = "First treaty",
-            ["Raid ended"] = "First raid beaten off",
             ["Renown"] = "Renown",
             ["Stillborn"] = "First stillbirth",
             ["Camp abandoned"] = "A camp abandoned",
@@ -348,9 +347,55 @@ namespace SimWorld.God.View
             ["Stalled"] = "The age stalls",
             ["Path chosen"] = "A path chosen",
             ["Path confirmed"] = "A path chosen",
+            ["War out of reach"] = "A war that could not reach us",
+            ["Too few to come"] = "An enemy too weak to raid",
+            ["Lull"] = "The raiders move on",
+            ["Hand to mouth"] = "Living hand to mouth",
+            ["Beasts gone"] = "Beasts at the town",
+            ["Lay down arms"] = "A call to lay down arms",
+            ["Reason gone"] = "A measure outlives its need",
+            ["Great work begun"] = "Great work begun",
+            ["Great work stage"] = "The great work rises",
+            ["Captive died"] = "A captive died",
+            ["Recovery"] = "The stores recover",
+            ["Strike"] = "A war party",
+            ["Order lapsed"] = "An order lapsed",
+        };
+
+        /// <summary>Headlines for the incidents whose label does not read after "First": "First maddened beasts",
+        /// "First one of ours taken captive". Keyed by the incident's defName, a handle, never shown.</summary>
+        private static readonly Dictionary<string, string> TitleByIncident = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["CaptiveTaken"] = "First of ours taken captive",
+            ["ManhunterPack"] = "Maddened beasts",
+            ["Disease_Smallpox"] = "First smallpox outbreak",
+            ["WandererJoin"] = "First wanderer",
         };
 
         private const string LongevityCategory = "Longevity";
+
+        /// <summary>
+        /// The headline of a raid's own line, or null for any other: the first raid's account is "First raid beaten
+        /// off" only when the town did beat it off (<see cref="RaidAccounts.BeatenOffReason"/>); a raid that killed
+        /// people and carried others off is not a victory, and reads "After the first raid" over its toll. A line of
+        /// a raid settled off the map, or of livestock driven off, is titled by what it says, so it does not read as
+        /// a second "First raid" beside the raid's own moment.
+        /// </summary>
+        private static string? RaidTitle(string category, ChronicleEntry m)
+        {
+            if (category == RaidEndedCategory)
+                return m.reason == RaidAccounts.BeatenOffReason ? "First raid beaten off" : "After the first raid";
+            if (category != RaidCategory) return null;
+            string text = m.incidentDefName ?? "";
+            if (text.Contains(" were driven off")) return "Raiders driven off";
+            if (text.Contains(" overran ")) return "Overrun";
+            if (text.Contains(" of livestock")) return "Livestock taken";
+            return "Raiders struck";
+        }
+
+        private const string RaidEndedCategory = "Raid ended";
+
+        private const string RaidCategory = "Raid";
 
         /// <summary>How strongly a moment is remembered at the end of a run: the winter count's order
         /// (<see cref="YearReckoning.Score"/>), with the turns of a run's shape, a comeback and a close call, placed
@@ -430,13 +475,14 @@ namespace SimWorld.God.View
                             IncidentDef? incident = DefDatabase<IncidentDef>.GetNamedSilentFail(category);
                             string label = incident == null || string.IsNullOrEmpty(incident.label) ? "" : incident.label!.ToLowerInvariant();
                             if (label.Length == 0) return null;
-                            title = "First " + label;
+                            title = TitleByIncident.TryGetValue(category, out string? byIncident) ? byIncident : "First " + label;
                             text = string.IsNullOrEmpty(incident!.description) ? title + "." : incident.description!;
                         }
                         else
                         {
                             if (category.Length == 0 || category.Split(' ').Length > 4) return null;
-                            title = TitleByCategory.TryGetValue(category, out string? named) ? named : "First " + category.ToLowerInvariant();
+                            title = RaidTitle(category, m)
+                                ?? (TitleByCategory.TryGetValue(category, out string? named) ? named : "First " + category.ToLowerInvariant());
                         }
                         break;
                 }
@@ -526,7 +572,7 @@ namespace SimWorld.God.View
             }
             if (best != null)
             {
-                people.Add(new RecapPerson(RecapRole.MostRemembered, best, "Remembered in " + bestSeen.Count + " moments.", bestSeen.Tick));
+                people.Add(new RecapPerson(RecapRole.MostRemembered, best, "Named " + bestSeen.Count + " times in the town's chronicle.", bestSeen.Tick));
             }
             return people;
         }
@@ -557,6 +603,19 @@ namespace SimWorld.God.View
                 story.Built, story.ResearchCompleted, ages, comebacks, days);
         }
 
+        /// <summary>Whether a death entry came of <paramref name="harm"/>: the condition named in the entry's label
+        /// ("Ash (heatstroke (extreme))", <see cref="Storyteller.RecordDeath"/>) or its reason ("Ash died of
+        /// heatstroke.", <see cref="DeathReason"/>).</summary>
+        private static bool DiedOf(ChronicleEntry e, Health.HediffDef? harm)
+        {
+            string label = harm?.label ?? "";
+            if (label.Length == 0) return false;
+            return (e.targetLabel ?? "").IndexOf("(" + label, StringComparison.OrdinalIgnoreCase) >= 0
+                || (harm == Health.TemperatureDefOf.Hypothermia
+                    ? (e.reason ?? "").IndexOf(" froze to death", StringComparison.Ordinal) >= 0
+                    : (e.reason ?? "").IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
         /// <summary>
         /// What took the last of a lost town's people: the commonest cause among its deaths in the
         /// <see cref="LossCauseWindowDays"/> before the fall, the latest death settling a tie. Wounds while raiders
@@ -569,6 +628,8 @@ namespace SimWorld.God.View
             var counts = new int[Enum.GetValues(typeof(DeathCause)).Length];
             DeathCause? last = null;
             bool raided = false;
+            int heat = 0;
+            int cold = 0;
             for (int i = 0; i < chronicle.Count; i++)
             {
                 ChronicleEntry e = chronicle[i];
@@ -577,6 +638,11 @@ namespace SimWorld.God.View
                 {
                     counts[(int)e.deathCause.Value]++;
                     last = e.deathCause.Value;
+                    if (e.deathCause.Value == DeathCause.Exposure)
+                    {
+                        if (DiedOf(e, Health.TemperatureDefOf.Heatstroke)) heat++;
+                        else if (DiedOf(e, Health.TemperatureDefOf.Hypothermia)) cold++;
+                    }
                     continue;
                 }
                 string head = e.incidentDefName ?? "";
@@ -597,7 +663,12 @@ namespace SimWorld.God.View
                 case DeathCause.Childbirth: return RecapCause.Childbirth;
                 case DeathCause.Injury: return raided ? RecapCause.Raid : RecapCause.Wounds;
                 case DeathCause.Exposure:
-                    return teller.deaths.DiedOf("Heatstroke") > teller.deaths.DiedOf("Hypothermia") ? RecapCause.Heat : RecapCause.Cold;
+                    // The heat or the cold by which killed more in the same month, not over the whole run: a town that
+                    // lost a few to one hard winter years ago and its last people to a summer's heat died of the heat.
+                    // Only when no death of the month says which does the whole run's ledger decide.
+                    if (heat != cold) return heat > cold ? RecapCause.Heat : RecapCause.Cold;
+                    return teller.deaths.DiedOf(Health.TemperatureDefOf.Heatstroke?.defName)
+                        > teller.deaths.DiedOf(Health.TemperatureDefOf.Hypothermia?.defName) ? RecapCause.Heat : RecapCause.Cold;
                 default: return RecapCause.Unknown;
             }
         }

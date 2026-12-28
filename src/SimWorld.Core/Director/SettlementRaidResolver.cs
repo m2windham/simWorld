@@ -273,6 +273,9 @@ namespace SimWorld.Director
                 // A suspended citizen is away from the town (a war party on the march, PunitiveStrike): not
                 // there to stand on the wall, and not there to be killed when the wall falls.
                 if (citizen == null || citizen.Dead || citizen.Suspended || !citizen.RaceProps.Humanlike) continue;
+                // A baby or a small child stands on no wall (SparedChildren): no head in the muster, no strength in
+                // the fight, and so no share of the deaths a lost fight costs.
+                if (AI.SparedChildren.IsSmallChild(citizen)) continue;
                 liveHeads++;
                 strength += FighterStrengthOf(citizen);
             }
@@ -388,11 +391,18 @@ namespace SimWorld.Director
             if (count <= 0) return 0;
 
             var candidates = new List<Pawn>();
+            var household = new List<Pawn>();
             IReadOnlyList<Pawn> citizens = settlement.Citizens;
             for (int i = 0; i < citizens.Count; i++)
             {
                 Pawn citizen = citizens[i];
-                if (citizen != null && !citizen.Dead && !citizen.Suspended && citizen.RaceProps.Humanlike) candidates.Add(citizen);
+                if (citizen == null || citizen.Dead || citizen.Suspended || !citizen.RaceProps.Humanlike) continue;
+                household.Add(citizen);
+                // Raiders spare small children off the map as on it (SparedChildren, backlog 94): the dead of a raid
+                // settled unwatched are drawn from the grown defenders only. The count is already capped at them
+                // (Muster), so a child dies here only if nobody grown was there to fall first, which the cap rules out.
+                if (AI.SparedChildren.IsSmallChild(citizen)) continue;
+                candidates.Add(citizen);
             }
             if (candidates.Count == 0) return 0;
 
@@ -401,7 +411,8 @@ namespace SimWorld.Director
             // household you live among, and this module has no business assembling a planet-wide index to
             // widen that.
             var byId = new Dictionary<int, Pawn>();
-            for (int i = 0; i < candidates.Count; i++) byId[candidates[i].thingIDNumber] = candidates[i];
+            // The children are in it: a child spared still mourns a parent killed.
+            for (int i = 0; i < household.Count; i++) byId[household[i].thingIDNumber] = household[i];
 
             int killed = 0;
             int wanted = Math.Min(count, candidates.Count);
