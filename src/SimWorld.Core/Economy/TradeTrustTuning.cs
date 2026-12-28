@@ -13,7 +13,7 @@ namespace SimWorld.Economy
     /// </summary>
     public enum TradeTrustTier
     {
-        /// <summary>At war, or goodwill in RimWorld's Hostile band (≤ -75). No trade, and no caravans.</summary>
+        /// <summary>At war, or hostile (goodwill fell to -75 and has not climbed back to 0, RimWorld's Hostile). No trade, and no caravans.</summary>
         Hostile,
 
         /// <summary>Not hostile, but goodwill below zero. Trades at a worse price.</summary>

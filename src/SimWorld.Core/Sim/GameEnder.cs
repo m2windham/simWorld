@@ -107,7 +107,10 @@ namespace SimWorld.Sim
             lostTownName = name.Length > 0 ? name : knownTownName;
         }
 
-        /// <summary>The living people of <paramref name="settlements"/>, home and away, counted and by number.</summary>
+        /// <summary>The living people of <paramref name="settlements"/>, home and away, counted and by number. A raider
+        /// held on the roll (an enemy captive, <see cref="Director.StorytellerDeathEvents.IsEnemyHeld"/>) is not one of
+        /// them: a town whose only living soul is a prisoner it took is a lost town, as RimWorld counts free colonists
+        /// and never prisoners, and as its dead are not counted among the town's.</summary>
         public static int LivingTownspeople(IReadOnlyList<Settlement> settlements)
         {
             if (settlements == null) throw new ArgumentNullException(nameof(settlements));
@@ -120,7 +123,7 @@ namespace SimWorld.Sim
                 for (int i = 0; i < roll.Count; i++)
                 {
                     Pawn p = roll[i];
-                    if (!p.Dead && p.RaceProps.Humanlike) n++;
+                    if (!p.Dead && p.RaceProps.Humanlike && !Director.StorytellerDeathEvents.IsEnemyHeld(p)) n++;
                 }
             }
             return n;
@@ -142,7 +145,14 @@ namespace SimWorld.Sim
             Scribe_Values.Look(ref countdownEndsTick, "countdownEndsTick", -1);
             Scribe_Values.Look(ref lostTick, "lostTick", -1);
             Scribe_Values.Look(ref lostTownName, "lostTownName", "");
-            if (Scribe.mode == LoadSaveMode.LoadingVars) lostTownName ??= "";
+            // The name the town last had while anyone lived: a save taken mid-countdown, after the settlement went
+            // with its people, still names the town it marks lost.
+            Scribe_Values.Look(ref knownTownName, "knownTownName", "");
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                lostTownName ??= "";
+                knownTownName ??= "";
+            }
         }
     }
 }

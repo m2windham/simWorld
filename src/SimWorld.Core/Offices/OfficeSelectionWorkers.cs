@@ -75,10 +75,12 @@ namespace SimWorld.Offices
             return pawn.ageTracker.ageBiologicalTicks >= sinceFounding;
         }
 
-        /// <summary>Earliest-established first. Negated so that "higher is a stronger claim" holds for every
-        /// worker, and so the winner is the same citizen the <see cref="Things.Thing.thingIDNumber"/>
-        /// tie-break would have picked anyway — the eldership is seniority all the way down, with nothing left
-        /// for <see cref="Score"/> to decide.</summary>
-        public override float CandidacyStrength(Pawn pawn, OfficeContext context) => -pawn.thingIDNumber;
+        /// <summary>The oldest first. The office is the eldership, and the founding letter names its holder "the
+        /// eldest": every founder was there at the founding, so among them seniority is age, as a band's elder is its
+        /// oldest member in real life. Ranking by thing id alone gave the seat to whoever was generated first, so a
+        /// founding letter called a 30-year-old "the eldest" beside a 38-year-old the eulogy later named "the eldest
+        /// of your people" (Dec 28 audit, seed 99). Ties fall to the <see cref="Things.Thing.thingIDNumber"/>
+        /// tie-break.</summary>
+        public override float CandidacyStrength(Pawn pawn, OfficeContext context) => pawn.ageTracker.AgeBiologicalYearsFloat;
     }
 }

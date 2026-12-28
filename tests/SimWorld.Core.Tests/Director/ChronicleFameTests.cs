@@ -123,7 +123,7 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void The_oldest_citizen_is_named_when_nobody_has_ever_lived_longer()
         {
-            List<Pawn> people = Aged(20f, 45f, 31f);
+            List<Pawn> people = Aged(50f, 75f, 61f);
             Pawn eldest = people[1];
 
             Assert.Same(eldest, ChronicleFame.ConsiderDoyen(people));
@@ -142,11 +142,11 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void Nobody_is_named_for_an_ordinary_life_below_the_record()
         {
-            List<Pawn> people = Aged(20f, 45f, 31f);
-            ChronicleFame.ConsiderDoyen(people); // the 45-year-old takes it
+            List<Pawn> people = Aged(50f, 75f, 61f);
+            ChronicleFame.ConsiderDoyen(people); // the 75-year-old takes it
 
             // A whole cohort of perfectly respectable lives, none of them a record.
-            List<Pawn> ordinary = Aged(30f, 38f, 44f, 12f, 5f);
+            List<Pawn> ordinary = Aged(60f, 68f, 74f, 42f, 35f);
             Assert.Null(ChronicleFame.ConsiderDoyen(ordinary));
             Assert.Equal(0, NamedCount(ordinary));
             Assert.Equal(1, LongevityLines());
@@ -155,7 +155,7 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void The_holder_is_not_announced_again_every_year_they_go_on_living()
         {
-            List<Pawn> people = Aged(20f, 45f);
+            List<Pawn> people = Aged(50f, 75f);
             Pawn eldest = people[1];
             Assert.Same(eldest, ChronicleFame.ConsiderDoyen(people));
 
@@ -163,7 +163,7 @@ namespace SimWorld.Tests.Director
             // — and the civilization remarks on it exactly once.
             for (int year = 0; year < 20; year++)
             {
-                eldest.ageTracker.DebugSetAge(45f + year + 1);
+                eldest.ageTracker.DebugSetAge(75f + year + 1);
                 Assert.Null(ChronicleFame.ConsiderDoyen(people));
             }
 
@@ -174,22 +174,22 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void A_successor_is_only_possible_once_the_holder_is_gone_and_then_must_still_beat_them()
         {
-            List<Pawn> people = Aged(50f);
+            List<Pawn> people = Aged(80f);
             Pawn first = people[0];
             Assert.Same(first, ChronicleFame.ConsiderDoyen(people));
 
             // While the holder lives, nobody younger can take it — which is the whole of why at most one
             // living citizen is ever named by this rule.
             Pawn rival = NewHuman("Rival");
-            rival.ageTracker.DebugSetAge(49f);
+            rival.ageTracker.DebugSetAge(79f);
             people.Add(rival);
             Assert.Null(ChronicleFame.ConsiderDoyen(people));
 
             first.health.Kill(null, null);
-            Assert.Null(ChronicleFame.ConsiderDoyen(people)); // 49 still does not beat 50
+            Assert.Null(ChronicleFame.ConsiderDoyen(people)); // 79 still does not beat 80
             Assert.False(rival.tier.ChronicleNamed);
 
-            rival.ageTracker.DebugSetAge(51f);
+            rival.ageTracker.DebugSetAge(81f);
             Assert.Same(rival, ChronicleFame.ConsiderDoyen(people));
             Assert.Equal(2, LongevityLines());
         }
@@ -215,7 +215,7 @@ namespace SimWorld.Tests.Director
         [Fact]
         public void The_dead_are_never_named_by_this_rule()
         {
-            List<Pawn> people = Aged(30f, 90f);
+            List<Pawn> people = Aged(60f, 120f);
             people[1].health.Kill(null, null);
 
             Assert.Same(people[0], ChronicleFame.ConsiderDoyen(people));
@@ -386,6 +386,22 @@ namespace SimWorld.Tests.Director
             storyteller.moments = loaded;
             Find.Storyteller = storyteller;
             Assert.Null(ChronicleFame.ConsiderDoyen(Aged(50f)));
+        }
+    
+        /// <summary>A young camp's eldest is not hailed: the founding band's oldest at 38 is no long life, and the
+        /// chronicle once said "outlived every life the civilization has known, at 38 years" in the first year
+        /// (Dec 28 audit). The record still advances, so the first to pass it at a great age is the one named.</summary>
+        [Fact]
+        public void A_young_camps_eldest_is_not_hailed_and_the_first_long_life_is()
+        {
+            List<Pawn> people = Aged(20f, 38f, 31f);
+            Assert.Null(ChronicleFame.ConsiderDoyen(people));
+            Assert.Equal(0, LongevityLines());
+            Assert.True(Find.Storyteller.moments.LongestLifeYearsKnown >= 38f);
+
+            people[1].ageTracker.DebugSetAge(ChronicleFame.RemarkableAgeYears + 1f);
+            Assert.Same(people[1], ChronicleFame.ConsiderDoyen(people));
+            Assert.Equal(1, LongevityLines());
         }
     }
 }

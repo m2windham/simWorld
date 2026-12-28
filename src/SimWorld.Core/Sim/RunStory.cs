@@ -118,14 +118,20 @@ namespace SimWorld.Sim
         /// <summary>Children born in the town over the run.</summary>
         public int Births => births;
 
-        /// <summary>Raids that came at the town (robberies on the roads are not raids on it).</summary>
-        public int RaidsMet => Math.Max(0, raidsMet - robberies);
+        /// <summary>Raids that came at the town (robberies on the roads are not raids on it). Never fewer than the
+        /// raids beaten off: a raid the town beat off is a raid it met, however it was counted coming in.</summary>
+        public int RaidsMet => Math.Max(Math.Max(0, raidsMet - robberies), raidsBeatenOff);
 
-        /// <summary>Raids the town beat off or lived through to their end: on the map, the band gone and the account
-        /// written; off it, driven off.</summary>
-        public int RaidsWithstood => raidsBeatenOff;
+        /// <summary>Raids the town beat off: on the map, the band broke and ran or fell to the last man
+        /// (<see cref="RaidAccount.beatenOff"/>); off it, driven off at no greater cost to the town than to the band (the
+        /// same measure, in <see cref="IncidentWorker_RaidEnemy"/>). A
+        /// raid that took what it came for and left in good order was lived through, not beaten off, and is not
+        /// counted here. Never more than <see cref="RaidsMet"/>.</summary>
+        public int RaidsWithstood => Math.Min(raidsBeatenOff, RaidsMet);
 
-        /// <summary>Buildings the town's people finished.</summary>
+        /// <summary>Buildings the town's people raised, as a townsperson would count them: a granary, a smithy, a
+        /// well, never each length of wall or fence, nor a building rebuilt in place (<see cref="Building.NamedBuildings"/>).
+        /// A save from before that rule keeps the count it had, every frame in it.</summary>
         public int Built => built;
 
         /// <summary>Research finished since the founding, or until the story ended.</summary>
@@ -150,8 +156,19 @@ namespace SimWorld.Sim
         /// <summary>Deaths by <see cref="DeathCause"/> (indexed by the enum) when the story ended; empty while it goes on.</summary>
         public IReadOnlyList<int> DeathsAtEnd => deathsAtEnd;
 
-        /// <summary>One finished building. Called by <see cref="Building.Frame.CompleteConstruction"/>, which only a
-        /// townsperson ever reaches.</summary>
+        /// <summary>
+        /// One raid on the town beaten off, told by whoever settled it: <see cref="RaidAccounts"/> when the band on the
+        /// map broke or fell, the raid worker when a raid settled off the map was driven off. Told directly rather
+        /// than read back out of the chronicle's prose: the "Raid ended" line is written for every raid, won or lost,
+        /// and a wild pack driven off a town writes the same "were driven off" line a raid does.
+        /// </summary>
+        public void NoteRaidBeatenOff()
+        {
+            if (!Ended) raidsBeatenOff++;
+        }
+
+        /// <summary>One building raised. Called by <see cref="Building.Frame.CompleteConstruction"/>, which only a
+        /// townsperson ever reaches, for a building <see cref="Building.NamedBuildings.Counts"/> lets count.</summary>
         public void NoteBuilt()
         {
             if (!Ended) built++;
@@ -259,8 +276,9 @@ namespace SimWorld.Sim
             }
         }
 
-        /// <summary>Counts raids met and beaten off in chronicle lines written since the last read, up to, not
-        /// including, <paramref name="now"/> (a line written later this tick is counted next time).</summary>
+        /// <summary>Counts raids met and robberies in chronicle lines written since the last read, up to, not
+        /// including, <paramref name="now"/> (a line written later this tick is counted next time). Raids beaten off
+        /// are told directly (<see cref="NoteRaidBeatenOff"/>), not read here.</summary>
         private void Scan(int now)
         {
             IReadOnlyList<ChronicleEntry> chronicle = Find.Storyteller.Chronicle;
@@ -271,10 +289,7 @@ namespace SimWorld.Sim
                 ChronicleEntry e = chronicle[i];
                 if (e.tick >= now) break;
                 string head = e.incidentDefName ?? "";
-                if (head.StartsWith(RaidEndedPrefix, StringComparison.Ordinal)) raidsBeatenOff++;
-                // A raid on a town nobody was watching, settled off the map (SettlementRaidResolver).
-                else if (head.StartsWith(AbstractRaidPrefix, StringComparison.Ordinal) && head.Contains(" were driven off")) raidsBeatenOff++;
-                else if (head.StartsWith(OutlawRoads.ChroniclePrefix, StringComparison.Ordinal)) robberies++;
+                if (head.StartsWith(OutlawRoads.ChroniclePrefix, StringComparison.Ordinal)) robberies++;
                 else if (Letters.SeasonDispatch.IsRaid(head)) raidsMet++;
             }
             scannedToTick = now;
@@ -282,9 +297,6 @@ namespace SimWorld.Sim
 
         /// <summary>The headline <see cref="RaidAccounts"/> writes when a raid on the town is over.</summary>
         internal const string RaidEndedPrefix = "Raid ended: ";
-
-        /// <summary>The headline of a raid settled off the map (<see cref="SettlementRaidResolver"/>).</summary>
-        private const string AbstractRaidPrefix = "Raid: ";
 
         private bool HasEra(string defName)
         {
@@ -361,6 +373,7 @@ namespace SimWorld.Sim
             Scribe_Values.Look(ref births, "births");
             Scribe_Values.Look(ref raidsMet, "raidsMet");
             Scribe_Values.Look(ref robberies, "robberies");
+            // Saves from before raids were told directly counted every raid's end here; the count loads as it was.
             Scribe_Values.Look(ref raidsBeatenOff, "raidsWithstood");
             Scribe_Values.Look(ref built, "built");
             Scribe_Values.Look(ref researchAtStart, "researchAtStart", -1);

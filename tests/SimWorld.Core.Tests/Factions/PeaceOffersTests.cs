@@ -59,12 +59,15 @@ namespace SimWorld.Tests.Factions
         public void Weariness_rises_with_their_dead_and_the_years_and_falls_with_ours()
         {
             int year = GenDate.TicksPerYear;
-            float baseline = PeaceOffers.Weariness(5, 40, 0, 40, year);
-            Assert.True(PeaceOffers.Weariness(15, 40, 0, 40, year) > baseline, "more of their dead did not weary them more");
-            Assert.True(PeaceOffers.Weariness(5, 40, 0, 40, 3 * year) > baseline, "a longer war did not weary them more");
-            Assert.True(PeaceOffers.Weariness(5, 40, 10, 40, year) < baseline, "our losses did not hearten them");
-            Assert.True(PeaceOffers.Weariness(5, 40, 0, 80, year) > baseline, "a much stronger town did not weigh on them");
-            Assert.Equal(PeaceOffers.Weariness(0, 40, 0, 40, 50 * year), PeaceOffers.Weariness(0, 40, 0, 40, 500 * year));
+            // their dead, their war party, our dead, our people, raids, raids beaten off, time at war
+            float baseline = PeaceOffers.Weariness(5, 10, 0, 40, 2, 1, year);
+            Assert.True(PeaceOffers.Weariness(15, 10, 0, 40, 2, 1, year) > baseline, "more of their dead did not weary them more");
+            Assert.True(PeaceOffers.Weariness(5, 10, 0, 40, 2, 1, 3 * year) > baseline, "a longer war did not weary them more");
+            Assert.True(PeaceOffers.Weariness(5, 10, 10, 40, 2, 1, year) < baseline, "our losses did not hearten them");
+            Assert.True(PeaceOffers.Weariness(5, 10, 0, 40, 2, 2, year) > baseline, "raids beaten off did not weary them more");
+            Assert.True(PeaceOffers.Weariness(5, 30, 0, 40, 2, 1, year) < baseline, "the same dead weighed as much from bigger bands");
+            Assert.True(PeaceOffers.Weariness(5, 10, 0, 80, 2, 1, year) > baseline, "a town that outnumbers their bands did not weigh on them");
+            Assert.Equal(PeaceOffers.Weariness(0, 10, 0, 40, 0, 0, 50 * year), PeaceOffers.Weariness(0, 10, 0, 40, 0, 0, 500 * year));
         }
 
         [Fact]

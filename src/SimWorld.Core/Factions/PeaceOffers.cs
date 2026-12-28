@@ -28,12 +28,20 @@ namespace SimWorld.Factions
     /// stopped in truces when both treasuries ran dry; the Thirty Years' War ended when every party was spent. So a rival's
     /// war-weariness (<see cref="Exhaustion"/>) grows with:
     /// <list type="bullet">
-    /// <item>its fighters fallen against us since the fighting began, as a share of its fighting men (the fieldable
-    /// share of its people, as <see cref="Director.WarBand"/> reckons a war party; raids beaten off, camps burned:
-    /// <see cref="BloodLedger"/>'s own count of their dead), offset by ours fallen to them;</item>
+    /// <item>its fighters fallen against us since the fighting began, against what it sends to this war: the war parties
+    /// that raid us (<see cref="BloodLedger"/> counts each raid and its raiders, and their dead), not its whole people. A
+    /// people of a thousand does not feel a war with one town in its census; it feels it in the bands that do not come
+    /// home. Losing about <see cref="BandsToTire"/> whole war parties' worth of men is half of what an offer needs.
+    /// Offset by ours fallen to them, against our own fighting men: a war they are winning does not tire them;</item>
+    /// <item>failure: the share of their raids we beat off (<see cref="FailureWeight"/>). A war party that comes home
+    /// beaten, again and again, is what turns a council against a war;</item>
     /// <item>the years the war has run;</item>
-    /// <item>and our town being much stronger than theirs.</item>
+    /// <item>and our fighting men well outnumbering the war parties they send (<see cref="OutmatchedRatio"/>).</item>
     /// </list>
+    /// Before this the dead were weighed against the fieldable share of their whole people (300 of a people of 1,000) and
+    /// "outmatched" needed our town half again their size, which a town of 25 to 130 never was: envoys came after five or
+    /// six years of war, or never, though tests with rivals of 40 passed. Now a long war in which we beat off most of
+    /// their raids brings envoys in about one to two years, and a war they are winning brings none.
     /// A war that has run at least <see cref="MinConflictDays"/>, where at least <see cref="MinTheirDead"/> of theirs have
     /// fallen and the weariness reaches <see cref="ExhaustionToOffer"/>, may bring envoys on any day, about once in
     /// <see cref="OfferMTBDays"/> days, so it is earned and then arrives in its own time rather than on a timer.
@@ -73,10 +81,29 @@ namespace SimWorld.Factions
         /// <summary>Days after a refusal before the same rival asks again.</summary>
         public const int RefusedGapDays = 120;
 
-        /// <summary>Weight of their fallen, as a share of their people, in the weariness.</summary>
-        public const float TheirLossWeight = 1.5f;
+        /// <summary>Weight of their fallen, against <see cref="BandsToTire"/> war parties' worth of men, in the weariness.</summary>
+        public const float TheirLossWeight = 1.0f;
 
-        /// <summary>Weight of our fallen, as a share of ours: a war they are winning does not tire them.</summary>
+        /// <summary>How many whole war parties' worth of dead weigh as much as the rest of the war: their share of loss is
+        /// their dead against their dead plus this many bands, so losing that many is half an offer's weariness.</summary>
+        public const float BandsToTire = 2f;
+
+        /// <summary>The war party a rival is reckoned to send while none has reached us yet: ten, a raiding crew (the
+        /// same ten below which <see cref="Director.WarBand.MinViableBand"/> says a camp cannot hold its ground), never
+        /// more than it can field.</summary>
+        public const int ReckonedBand = 10;
+
+        /// <summary>The smallest war party the weariness reckons with, so a string of two-man raids does not make a few
+        /// dead weigh like an army lost.</summary>
+        public const int MinBand = 4;
+
+        /// <summary>Weariness from having every raid beaten off, over at least <see cref="FailuresForFull"/> raids.</summary>
+        public const float FailureWeight = 0.25f;
+
+        /// <summary>Raids beaten off before failure weighs in full: one beaten band is bad luck, three is a lesson.</summary>
+        public const int FailuresForFull = 3;
+
+        /// <summary>Weight of our fallen, as a share of our fighting men: a war they are winning does not tire them.</summary>
         public const float OurLossWeight = 1.0f;
 
         /// <summary>Weariness each year of war adds.</summary>
@@ -85,11 +112,11 @@ namespace SimWorld.Factions
         /// <summary>Years past which the length of a war adds nothing more.</summary>
         public const float MaxYears = 6f;
 
-        /// <summary>How much more numerous we must be for our strength alone to weigh on them.</summary>
+        /// <summary>How many times their war party our fighting men must be for our strength alone to weigh on them.</summary>
         public const float OutmatchedRatio = 1.5f;
 
-        /// <summary>Weariness from facing a town <see cref="OutmatchedRatio"/> times their size or more.</summary>
-        public const float OutmatchedWeight = 0.2f;
+        /// <summary>Weariness from sending bands that a town's fighting men outnumber <see cref="OutmatchedRatio"/> times.</summary>
+        public const float OutmatchedWeight = 0.1f;
 
         /// <summary>Answer index: make peace.</summary>
         public const int AcceptIndex = 0;
@@ -98,6 +125,10 @@ namespace SimWorld.Factions
         public const int RefuseIndex = 1;
 
         private List<RivalWar> wars = new List<RivalWar>();
+
+        // Conflicts that ended without their offer being taken, kept for what they remember: refusals and the gap after
+        // the last. A rival that sinks back into enmity asks again on the terms it was refused on, not on fresh ones.
+        private List<RivalWar> remembered = new List<RivalWar>();
         private int lastDay = -1;
         private int offered;
         private int taken;
@@ -139,9 +170,9 @@ namespace SimWorld.Factions
         }
 
         /// <summary>
-        /// How weary <paramref name="rival"/> is of its conflict with <paramref name="player"/>: their fallen as a share
-        /// of their people, weighted, less ours as a share of ours, plus the years it has run and our strength against
-        /// theirs. 0 when no conflict is being kept. See the class doc.
+        /// How weary <paramref name="rival"/> is of its conflict with <paramref name="player"/>: their fallen against the
+        /// war parties they send, their raids beaten off, less ours fallen against our fighting men, plus the years it has
+        /// run and our fighting men against their bands. 0 when no conflict is being kept. See the class doc.
         /// </summary>
         public float Exhaustion(Faction rival, Faction player, BloodLedger blood, int now)
         {
@@ -153,19 +184,38 @@ namespace SimWorld.Factions
             CoreWorld? world = Find.World;
             int theirPeople = world == null ? 0 : DiplomacyAI.StrengthOf(rival, world);
             int ourPeople = world == null ? 0 : DiplomacyAI.StrengthOf(player, world);
-            return Weariness(war.TheirDead(blood), theirPeople, war.OurDead(blood), ourPeople, now - war.sinceTick);
+            int raids = war.Raids(blood);
+            int band = BandOf(raids, war.RaidersSent(blood), theirPeople);
+            return Weariness(war.TheirDead(blood), band, war.OurDead(blood), ourPeople, raids, war.RaidsBeatenOff(blood),
+                now - war.sinceTick);
         }
 
-        /// <summary>The weariness formula itself, on plain numbers (see the class doc).</summary>
-        public static float Weariness(int theirDead, int theirPeople, int ourDead, int ourPeople, int ticksAtWar)
+        /// <summary>The war party <paramref name="theirPeople"/> are reckoned to send against us: the mean of the
+        /// <paramref name="raids"/> that have come this war, or <see cref="ReckonedBand"/> while none has, never fewer
+        /// than <see cref="MinBand"/> nor more than they can field (<see cref="Director.WarBand.FieldableShare"/>).</summary>
+        public static int BandOf(int raids, int raidersSent, int theirPeople)
         {
-            // A war is fought by a people's fighting men, not its whole census (Director.WarBand: a war party is the
-            // fieldable share of its heads), so the fallen are weighed against those.
-            float theirShare = theirDead <= 0 ? 0f : theirDead / (float)Math.Max(1, Fighters(theirPeople) + theirDead);
-            float ourShare = ourDead <= 0 ? 0f : ourDead / (float)Math.Max(1, Fighters(ourPeople) + ourDead);
+            int band = raids > 0 && raidersSent > 0
+                ? (int)Math.Round(raidersSent / (float)raids, MidpointRounding.AwayFromZero)
+                : ReckonedBand;
+            if (theirPeople > 0) band = Math.Min(band, Fighters(theirPeople));
+            return Math.Max(MinBand, band);
+        }
+
+        /// <summary>The weariness formula itself, on plain numbers (see the class doc). <paramref name="theirBand"/> is the
+        /// war party they send (<see cref="BandOf"/>); <paramref name="ourPeople"/> is our whole people.</summary>
+        public static float Weariness(int theirDead, int theirBand, int ourDead, int ourPeople, int raids, int raidsBeatenOff,
+            int ticksAtWar)
+        {
+            int band = Math.Max(MinBand, theirBand);
+            float theirShare = theirDead <= 0 ? 0f : theirDead / (theirDead + BandsToTire * band);
+            int ourFighters = Fighters(ourPeople);
+            float ourShare = ourDead <= 0 ? 0f : ourDead / (float)Math.Max(1, ourFighters + ourDead);
+            int beaten = Math.Max(0, Math.Min(raidsBeatenOff, raids));
+            float failure = beaten <= 0 ? 0f : FailureWeight * beaten / Math.Max(raids, FailuresForFull);
             float years = Math.Min(MaxYears, Math.Max(0, ticksAtWar) / (float)GenDate.TicksPerYear);
-            float outmatched = theirPeople > 0 && ourPeople >= theirPeople * OutmatchedRatio ? OutmatchedWeight : 0f;
-            return TheirLossWeight * theirShare - OurLossWeight * ourShare + PerYear * years + outmatched;
+            float outmatched = ourPeople > 0 && ourFighters >= band * OutmatchedRatio ? OutmatchedWeight : 0f;
+            return TheirLossWeight * theirShare + failure - OurLossWeight * ourShare + PerYear * years + outmatched;
         }
 
         private static int Fighters(int people) =>
@@ -231,8 +281,10 @@ namespace SimWorld.Factions
                 Faction? rival = wars[i].faction;
                 if (rival == null || !InConflict(rival, player))
                 {
-                    if (wars[i].letterID.Length > 0) WithdrawLetter(wars[i].letterID);
+                    RivalWar ended = wars[i];
+                    if (ended.letterID.Length > 0) WithdrawLetter(ended.letterID);
                     wars.RemoveAt(i);
+                    Remember(ended);
                 }
             }
             IReadOnlyList<Faction> all = Find.FactionManager.AllFactionsListForReading;
@@ -248,9 +300,58 @@ namespace SimWorld.Factions
                     sinceTick = warStart != null && warStart.Value <= now ? warStart.Value : now,
                     theirDeadAtStart = debt?.theirDeadEver ?? 0,
                     ourDeadAtStart = debt?.ourDeadEver ?? 0,
+                    raidsAtStart = debt?.raidsEver ?? 0,
+                    raidersSentAtStart = debt?.raidersSentEver ?? 0,
+                    beatenOffAtStart = debt?.raidsBeatenOffEver ?? 0,
                 };
+                RivalWar? before = Recall(war.FactionId);
+                if (before != null)
+                {
+                    war.refusals = before.refusals;
+                    war.nextOfferTick = before.nextOfferTick;
+                }
                 wars.Add(war);
             }
+        }
+
+        /// <summary>Keeps what an ended conflict remembers of refused offers, when it remembers any.</summary>
+        private void Remember(RivalWar ended)
+        {
+            if (ended.faction == null) return;
+            remembered.RemoveAll(r => r.FactionId == ended.FactionId);
+            if (ended.refusals <= 0 && ended.nextOfferTick < 0) return;
+            remembered.Add(new RivalWar
+            {
+                faction = ended.faction,
+                refusals = ended.refusals,
+                nextOfferTick = ended.nextOfferTick,
+            });
+        }
+
+        /// <summary>Takes what an earlier conflict with the rival <paramref name="factionId"/> remembers, or null.</summary>
+        private RivalWar? Recall(string factionId)
+        {
+            for (int i = 0; i < remembered.Count; i++)
+            {
+                if (remembered[i].FactionId != factionId) continue;
+                RivalWar r = remembered[i];
+                remembered.RemoveAt(i);
+                return r;
+            }
+            return null;
+        }
+
+        /// <summary>Refused offers <paramref name="rival"/> remembers from a conflict that has ended, 0 when none (for the
+        /// view and tests: a conflict still running carries its own on <see cref="RivalWar.refusals"/>).</summary>
+        public int RememberedRefusals(Faction? rival)
+        {
+            if (rival == null) return 0;
+            string id = rival.GetUniqueLoadID();
+            for (int i = 0; i < remembered.Count; i++)
+            {
+                if (remembered[i].FactionId == id) return remembered[i].refusals;
+            }
+            return 0;
         }
 
         /// <summary>The envoys arrive: a letter with the two answers, waiting <see cref="AnswerDays"/> days.</summary>
@@ -348,6 +449,8 @@ namespace SimWorld.Factions
             }
             taken++;
             wars.Remove(war);
+            // Their offer was taken: what they asked for they got, and a later war starts with nothing refused.
+            remembered.RemoveAll(r => r.FactionId == war.FactionId);
             Find.LetterStack.ReceiveLetter("Peace with " + rival.name,
                 "We have made peace with " + rival.name + ". Their raiders stay away for a season, and their caravans can"
                 + " come to trade again.", LetterDefOf.PositiveEvent);
@@ -385,6 +488,9 @@ namespace SimWorld.Factions
             List<RivalWar>? w = wars;
             Scribe_Collections.Look(ref w, "wars", LookMode.Deep);
             wars = w ?? new List<RivalWar>();
+            List<RivalWar>? m = remembered;
+            Scribe_Collections.Look(ref m, "remembered", LookMode.Deep);
+            remembered = m ?? new List<RivalWar>();
             Scribe_Values.Look(ref lastDay, "lastDay", -1);
             Scribe_Values.Look(ref offered, "offered");
             Scribe_Values.Look(ref taken, "taken");
@@ -403,6 +509,9 @@ namespace SimWorld.Factions
         public int sinceTick;
         public int theirDeadAtStart;
         public int ourDeadAtStart;
+        public int raidsAtStart;
+        public int raidersSentAtStart;
+        public int beatenOffAtStart;
         public int refusals;
         public int offers;
         public int nextOfferTick = -1;
@@ -446,6 +555,15 @@ namespace SimWorld.Factions
         /// <summary>Our people fallen to them since this conflict began.</summary>
         public int OurDead(BloodLedger blood) => Math.Max(0, (blood.Of(faction)?.ourDeadEver ?? 0) - ourDeadAtStart);
 
+        /// <summary>Their raids that reached us since this conflict began.</summary>
+        public int Raids(BloodLedger blood) => Math.Max(0, (blood.Of(faction)?.raidsEver ?? 0) - raidsAtStart);
+
+        /// <summary>The raiders those raids brought.</summary>
+        public int RaidersSent(BloodLedger blood) => Math.Max(0, (blood.Of(faction)?.raidersSentEver ?? 0) - raidersSentAtStart);
+
+        /// <summary>Their raids we beat off since this conflict began.</summary>
+        public int RaidsBeatenOff(BloodLedger blood) => Math.Max(0, (blood.Of(faction)?.raidsBeatenOffEver ?? 0) - beatenOffAtStart);
+
         /// <summary>Whether an offer is waiting on our answer.</summary>
         public bool OfferOpen => letterID.Length > 0;
 
@@ -455,6 +573,9 @@ namespace SimWorld.Factions
             Scribe_Values.Look(ref sinceTick, "sinceTick");
             Scribe_Values.Look(ref theirDeadAtStart, "theirDeadAtStart");
             Scribe_Values.Look(ref ourDeadAtStart, "ourDeadAtStart");
+            Scribe_Values.Look(ref raidsAtStart, "raidsAtStart");
+            Scribe_Values.Look(ref raidersSentAtStart, "raidersSentAtStart");
+            Scribe_Values.Look(ref beatenOffAtStart, "beatenOffAtStart");
             Scribe_Values.Look(ref refusals, "refusals");
             Scribe_Values.Look(ref offers, "offers");
             Scribe_Values.Look(ref nextOfferTick, "nextOfferTick", -1);

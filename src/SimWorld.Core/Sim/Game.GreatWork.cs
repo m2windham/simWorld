@@ -14,6 +14,10 @@ namespace SimWorld.Sim
         /// <summary>The town's great work, begun or not (<see cref="GreatWorkProject"/>).</summary>
         public GreatWorkProject GreatWork => greatWork ??= new GreatWorkProject();
 
+        /// <summary>The great work if one has ever been begun or loaded, else null; unlike <see cref="GreatWork"/> it
+        /// never creates one, so a hot reader (the woodcutters' target) costs nothing in a game without one.</summary>
+        internal GreatWorkProject? GreatWorkIfBegun => greatWork;
+
         private void GreatWorkTick()
         {
             if (world == null || greatWork == null || greatWork.State != GreatWorkState.Building) return;

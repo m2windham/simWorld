@@ -348,6 +348,8 @@ namespace SimWorld.Director
                 // more of its own than it killed is not one raiders learn to leave alone (LordJob_AssaultColony.BeatenOff).
                 SettlementRaidOutcome held = LastRaidOutcome.Value;
                 bool beaten = held.Repelled && held.TotalLivesLost <= held.RaidersKilled;
+                // The run's recap counts it beaten off by the same measure (Sim.RunStory.RaidsWithstood).
+                if (beaten) Find.CurrentGame?.RunStory.NoteRaidBeatenOff();
                 // The renown goes into this raid's own letter, not a letter of its own (lane L3, boredom C5).
                 string? renown = beaten
                     ? Find.Storyteller.raidReputation.Notify_RaidRepulsed(now, faction.name, sendLetter: false)
@@ -357,6 +359,7 @@ namespace SimWorld.Director
                 int owedBefore = blood.Owed(faction);
                 blood.CreditOurDead(faction, held.TotalLivesLost, null, now);
                 blood.CreditTheirDead(faction, held.RaidersKilled);
+                blood.CreditRaid(faction, pawns.Count, beaten);
                 string? avenged = beaten && owedBefore > 0 && held.RaidersKilled > held.TotalLivesLost
                     ? blood.Avenge(faction, "beating off their raid on " + (LastRaidSettlement.name ?? "the town") + ", where " + held.RaidersKilled + " of them fell,", now)
                     : null;
@@ -387,23 +390,24 @@ namespace SimWorld.Director
             string why, PendingWarParty? warned = null, string after = "")
         {
             string where = string.IsNullOrEmpty(settlement?.name) ? "a settlement" : settlement!.name;
-            string squad = raiders == 1 ? "A lone raider" : $"A band of {raiders} raiders";
+            string squad = OutlawWording.Squad(faction, raiders);
+            string from = OutlawWording.From(faction);
             string text;
             if (outcome == null && warned != null)
             {
                 // The band the watch reported is here: the true count now, against the scouts' estimate.
-                text = $"The war party seen coming from the {RaidForewarning.SideName(warned.side)} is here: {squad.ToLowerInvariant()} from {faction.name} has come for {where}"
+                text = $"The war party seen coming from the {RaidForewarning.SideName(warned.side)} is here: {squad.ToLowerInvariant()}{from} has come for {where}"
                     + (warned.toldSize != raiders ? $" (the scouts said about {warned.toldSize})." : ".");
                 if (strategy.Worker.ChosenByOdds) text += " " + strategy.description;
             }
             else if (outcome == null)
             {
-                text = $"{squad} from {faction.name} has come for {where}. {strategy.description}";
+                text = $"{squad}{from} has come for {where}. {strategy.description}";
             }
             else
             {
                 string ending = outcome.Value.Repelled ? "The settlement held." : "They broke in.";
-                text = Letters.Letter.LatePrefix + $"{squad.ToLowerInvariant()} from {faction.name} fell on {where}. "
+                text = Letters.Letter.LatePrefix + $"{squad.ToLowerInvariant()}{from} fell on {where}. "
                     + $"{ending} Dead: {outcome.Value.TotalLivesLost} of the settlement, {outcome.Value.RaidersKilled} of the raiders."
                     + after;
             }

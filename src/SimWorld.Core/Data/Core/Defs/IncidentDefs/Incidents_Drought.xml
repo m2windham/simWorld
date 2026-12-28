@@ -13,7 +13,7 @@
   <IncidentDef>
     <defName>Drought</defName>
     <label>drought</label>
-    <description>A drought settles over the civilization, cutting crop growth on every watched map and every unwatched settlement's own harvest alike.</description>
+    <description>A drought settles over the land, and the crops grow slowly in every field.</description>
     <category>Misc</category>
     <targetTags><li>Map_PlayerHome</li></targetTags>
     <workerClass>SimWorld.Conditions.IncidentWorker_Drought</workerClass>

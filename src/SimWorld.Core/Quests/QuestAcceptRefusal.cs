@@ -26,6 +26,8 @@ namespace SimWorld.Quests
         public static string? For(Quest? quest)
         {
             if (quest == null || quest.State != QuestState.NotYetAccepted) return null;
+            string? posse = OutlawPosseRefusal.For(quest);
+            if (posse != null) return posse;
             int asked = PaidOnAcceptance(quest);
             if (asked <= 0) return null;
             Settlement? treasury = QuestCivilization.TreasuryOf(QuestCivilization.Current);

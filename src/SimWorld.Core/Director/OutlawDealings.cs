@@ -66,8 +66,13 @@ namespace SimWorld.Director
         /// <summary>What a town with <see cref="PlentyDays"/> of food per head put by adds to that share.</summary>
         public const float PardonFoodShare = 0.5f;
 
-        /// <summary>Days of food per head that count as plenty to a hungry outlaw.</summary>
-        public const float PlentyDays = 120f;
+        /// <summary>Days of food per head, newcomers counted, that count as plenty to a hungry outlaw: a season's
+        /// eating (<see cref="GenDate.DaysPerQuadrum"/>). Measured against the town's own marks rather than a granary
+        /// nobody keeps: a town calls itself well stocked at <see cref="SimWorld.AI.HuntingTuning.DaysOfFoodWanted"/> days and
+        /// typically holds ten to forty, so a hungry man on the road who sees a season's bread in the town's stores
+        /// sees enough. (It was 120 days, which no town in a run ever held, so the food term never counted and a band
+        /// of three to nine never yielded a taker: Dec 28 code review.)</summary>
+        public const float PlentyDays = GenDate.DaysPerQuadrum;
 
         /// <summary>What each turn the band has got away with takes off the share.</summary>
         public const float PardonLoosePenalty = 0.08f;
@@ -79,12 +84,33 @@ namespace SimWorld.Director
 
         private static OutlawBoldness Boldness => Find.Storyteller.raidAftermath.Outlaws;
 
+        /// <summary>The band as the town reckons it now: the band grown by being left loose
+        /// (<see cref="OutlawBoldness.BandNow"/>), held to the most that would really come against the civilization it
+        /// robs (<see cref="OutlawBand.BandCap(int, float)"/>, a fifth of its living people), exactly as the raid itself
+        /// holds the band it sends. 0 when none is loose.
+        /// <para/>Unheld, the growth alone set the toll, the watch, the pardon and the "big enough to attack the town"
+        /// line, so a town of twenty was quoted a band of twelve while the letters said four robbed it (Dec 28 review).</para></summary>
+        public static int Band()
+        {
+            OutlawBoldness b = Boldness;
+            int grown = b.BandNow;
+            if (grown <= 0) return 0;
+            CivilizationTarget? civ = QuestCivilization.Current;
+            if (civ == null) return grown;
+            int people = 0;
+            foreach (Pawn p in civ.PlayerPawnsForStoryteller)
+            {
+                if (p != null && !p.Dead) people++;
+            }
+            return Math.Min(grown, OutlawBand.BandCap(people, b.Factor));
+        }
+
         /// <summary>The silver the band asks of the town now: <see cref="TollSilverPerOutlaw"/> for each outlaw of
-        /// <see cref="OutlawBoldness.BandNow"/>, raised by every toll already paid. 0 when no band is loose.</summary>
+        /// <see cref="Band"/>, raised by every toll already paid. 0 when no band is loose.</summary>
         public static int Toll()
         {
             OutlawBoldness b = Boldness;
-            return (int)Math.Round(b.BandNow * TollSilverPerOutlaw * (1f + TollRisePerPayment * b.TimesPaid));
+            return (int)Math.Round(Band() * TollSilverPerOutlaw * (1f + TollRisePerPayment * b.TimesPaid));
         }
 
         /// <summary>The share of a band of <paramref name="looseTurns"/> turns got away with that takes a pardon from a
@@ -96,23 +122,83 @@ namespace SimWorld.Director
             return Math.Max(0f, Math.Min(PardonMaxShare, share));
         }
 
-        /// <summary>How many of the band would take a pardon from <paramref name="town"/> now.</summary>
+        /// <summary>How many of the band would take a pardon from <paramref name="town"/> now, as the town would guess
+        /// it: <see cref="ExpectedTakers"/> rounded, so half a man or more is one man. What a pardon actually draws is
+        /// drawn around this (<see cref="DrawTakers"/>).</summary>
         public static int PardonTakers(CoreSettlement town)
         {
-            if (town == null) throw new ArgumentNullException(nameof(town));
-            OutlawBoldness b = Boldness;
-            int band = b.BandNow;
-            if (band <= 0) return 0;
-            // Reckoned with the whole band at the table: the ones who come in eat from the same stores.
-            float share = TakersShare(TownIntake.DaysPutBy(town, band), b.LooseTurns);
-            return Math.Min(band, (int)Math.Floor(share * band + 1e-4f));
+            int band = Band();
+            float expected = ExpectedTakers(town);
+            if (band <= 0 || expected <= 0f) return 0;
+            return Math.Min(band, (int)Math.Round(expected, MidpointRounding.AwayFromZero));
         }
 
-        /// <summary>Why the outlaws cannot be paid from <paramref name="town"/> now; null when they can.</summary>
+        /// <summary>How many of the band, on average, would take a pardon from <paramref name="town"/> now: the share
+        /// who take it (<see cref="TakersShare"/>) of the band as the town reckons it (<see cref="Band"/>).</summary>
+        public static float ExpectedTakers(CoreSettlement town)
+        {
+            if (town == null) throw new ArgumentNullException(nameof(town));
+            int band = Band();
+            if (band <= 0) return 0f;
+            // Reckoned with the whole band at the table: the ones who come in eat from the same stores.
+            return TakersShare(TownIntake.DaysPutBy(town, band), Boldness.LooseTurns) * band;
+        }
+
+        /// <summary>How many of a band of <paramref name="band"/> actually come in when <paramref name="expected"/> would
+        /// on average: the whole men of it for certain, and one more on the fraction's chance.
+        /// <para/><b>Why a draw.</b> Floored, a band of three needed a share of a third before anyone came in, so a share
+        /// the pardon's own sum calls meaningful (a fifth, a quarter) read "none would take it" on every small band
+        /// (Dec 28 review: no pardon was ever taken in a run). Rounded and certain, a pardon to a fresh band of three from
+        /// any fed town always broke it, and the answer stopped being a decision. Real amnesties drew men in ones and twos,
+        /// and nobody knew beforehand who would come: a band of three offered a pardon with an even chance of one coming
+        /// in might lose a man or might laugh at the town. The draw keeps the average honest and the outcome a gamble.
+        /// </para></summary>
+        public static int DrawTakers(float expected, int band, RandomStream rand)
+        {
+            if (rand == null) throw new ArgumentNullException(nameof(rand));
+            if (band <= 0 || expected <= 0f) return 0;
+            float capped = Math.Min(band, expected);
+            int whole = (int)Math.Floor(capped + 1e-4f);
+            float fraction = capped - whole;
+            if (whole < band && fraction > 1e-4f && rand.Chance(fraction)) whole++;
+            return Math.Min(band, whole);
+        }
+
+        /// <summary>The refusal to pay while a posse rides: the town cannot be hunting the band and paying it at once.</summary>
+        public const string PayWhilePosseRides =
+            "A posse is out hunting the band. You can't pay off men you're hunting. Wait for it to come home.";
+
+        /// <summary>The refusal to offer a pardon while a posse rides: hunted men do not come in to hear one.</summary>
+        public const string PardonWhilePosseRides =
+            "A posse is out hunting the band. Hunted men won't come in for a pardon. Wait for it to come home.";
+
+        /// <summary>Whether a posse is out on the roads after the band now (accepted and not yet home).</summary>
+        public static bool PosseRiding()
+        {
+            System.Collections.Generic.IReadOnlyList<Quest> quests = Find.QuestManager.QuestsListForReading;
+            for (int i = 0; i < quests.Count; i++)
+            {
+                if (quests[i].State != QuestState.Ongoing) continue;
+                System.Collections.Generic.IReadOnlyList<QuestPart> parts = quests[i].PartsListForReading;
+                for (int j = 0; j < parts.Count; j++)
+                {
+                    if (parts[j] is QuestPart_OutlawPosse posse && posse.Away) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Why the outlaws cannot be paid from <paramref name="town"/> now; null when they can.
+        /// <para/><b>Between the answers.</b> Paying while a posse rides is refused: a band being ridden down is not
+        /// sitting at a table being paid, and the toll and the hunt cannot both be the town's answer. Paying while the
+        /// watch is out is not refused; the watch stands down once the band is paid (<see cref="RoadWatch.StandDownWhy"/>).
+        /// A posse offer still waiting is not refused either: hunting a band the town has paid is treachery, and the
+        /// player's call.</para></summary>
         public static string? PayRefusal(CoreSettlement town)
         {
             string? common = CommonRefusal(town);
             if (common != null) return common;
+            if (PosseRiding()) return PayWhilePosseRides;
             // Short of silver, the rest is paid in food the town can spare (OutlawTollInKind).
             return OutlawTollInKind.Refusal(town, TollSplit(town));
         }
@@ -121,11 +207,15 @@ namespace SimWorld.Director
         /// short (<see cref="OutlawTollInKind"/>).</summary>
         public static OutlawTollInKind.Split TollSplit(CoreSettlement town) => OutlawTollInKind.SplitFor(town, Toll());
 
-        /// <summary>Why a pardon cannot be offered from <paramref name="town"/> now; null when it can.</summary>
+        /// <summary>Why a pardon cannot be offered from <paramref name="town"/> now; null when it can. Refused while a posse
+        /// rides (<see cref="PardonWhilePosseRides"/>): men with riders on their trail do not come in to talk terms, and
+        /// the offer would reach a band the posse is still counting. Not refused while the watch is out: guarding the
+        /// carts and offering terms go together.</summary>
         public static string? PardonRefusal(CoreSettlement town)
         {
             string? common = CommonRefusal(town);
             if (common != null) return common;
+            if (PosseRiding()) return PardonWhilePosseRides;
             int now = Find.TickManager.TicksGame;
             int last = Boldness.LastPardonTick;
             if (last >= 0)
@@ -152,7 +242,7 @@ namespace SimWorld.Director
             string? refusal = PayRefusal(town);
             if (refusal != null) throw new InvalidOperationException(refusal);
             OutlawTollInKind.Split split = TollSplit(town);
-            int band = Boldness.BandNow;
+            int band = Band();
             OutlawTollInKind.Take(town, split);
             int now = Find.TickManager.TicksGame;
             Boldness.Notify_Paid(now + QuietDays * GenDate.TicksPerDay);
@@ -202,10 +292,12 @@ namespace SimWorld.Director
             string? refusal = PardonRefusal(town);
             if (refusal != null) throw new InvalidOperationException(refusal);
             OutlawBoldness b = Boldness;
-            int band = b.BandNow;
-            int takers = PardonTakers(town);
-            int settled = (takers + 1) / 2;
+            int band = Band();
             int now = Find.TickManager.TicksGame;
+            // Under its own named stream, so the ambient stream does not move.
+            int takers = DrawTakers(ExpectedTakers(town), band,
+                NamedRand.For(StreamName + "|takers|" + now.ToString(CultureInfo.InvariantCulture)));
+            int settled = (takers + 1) / 2;
             bool broken = b.Notify_Pardon(now, band, takers, now + QuestPart_OutlawPosse.ClearDays * GenDate.TicksPerDay);
 
             if (settled > 0) Settle(town, settled, now);
@@ -224,7 +316,7 @@ namespace SimWorld.Director
                     + (takers - settled > 0 ? ", the rest went home" : "") + ".";
                 text += broken
                     ? " Too few are left to rob the roads. They should be clear for about " + Num(QuestPart_OutlawPosse.ClearDays) + " days."
-                    : " About " + Num(b.BandNow) + " are still loose.";
+                    : " About " + Num(Band()) + " are still loose.";
             }
             Find.Storyteller.RecordChronicle(OutlawRoads.ChroniclePrefix + place + " offered a pardon; "
                 + Num(takers) + " of " + Num(band) + " took it" + (broken ? " and the band broke." : "."));
@@ -247,7 +339,7 @@ namespace SimWorld.Director
                     : "No outlaws on the roads for " + left + " more.";
             }
             if (!b.BandLoose) return "";
-            int band = b.BandNow;
+            int band = Band();
             string where = town != null ? " into " + town.name : "";
             string line = "A band of about " + Num(band) + " outlaws is robbing the roads" + where + ".";
             if (b.FirstBand > 0 && band > b.FirstBand) line += " It has grown from about " + Num(b.FirstBand) + ".";
@@ -270,7 +362,11 @@ namespace SimWorld.Director
         }
 
         /// <summary>The settlers, made the way a wanderer who stays is made (<see cref="IncidentWorker_WandererJoin"/>)
-        /// and under one pushed state, so the ambient stream does not move.</summary>
+        /// and under one pushed state, so the ambient stream does not move.
+        /// <para/>Of the same kind as every other way a stranger joins a town (founders, wanderers, refugees, the search
+        /// party's recruits): no newcomer path picks a kind by age, because the one kind's gear is held to the town's
+        /// own tech level by the faction in the request, so a pardoned man settling in a late-age town carries that
+        /// town's things, not the band's. A test pins that the settlers match the town's own people.</para></summary>
         private static void Settle(CoreSettlement town, int count, int now)
         {
             RandomStream rand = NamedRand.For(StreamName + "|" + now.ToString(CultureInfo.InvariantCulture));

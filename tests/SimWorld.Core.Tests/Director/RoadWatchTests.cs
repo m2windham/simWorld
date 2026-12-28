@@ -54,7 +54,7 @@ namespace SimWorld.Tests.Director
         {
             ChoicePose pose = Pose();
             Boldness.Notify_Robbed(6, pose.Home.tile);
-            int needed = RoadWatch.SizeFor(Boldness.BandNow);
+            int needed = RoadWatch.SizeFor(OutlawDealings.Band());
             int meals = pose.Home.StoreCountOf(Meal);
             int fitBefore = RoadWatch.Fit(pose.Home).Count;
 
@@ -157,14 +157,14 @@ namespace SimWorld.Tests.Director
             Assert.False(v.WatchPosted);
             Assert.True(v.CanPostWatch);
             Assert.Equal("", v.PostWatchReason);
-            Assert.Equal(RoadWatch.SizeFor(Boldness.BandNow), v.WatchNeeded);
+            Assert.Equal(RoadWatch.SizeFor(OutlawDealings.Band()), v.WatchNeeded);
             Assert.False(v.CanEndWatch);
             Assert.Contains("Watch the roads", v.PostWatchLabel);
 
             GodCommands.PostRoadWatch(pose.Home.tile);
             v = GodViewSnapshot.Capture().Outlaws!;
             Assert.True(v.WatchPosted);
-            Assert.Equal(RoadWatch.SizeFor(Boldness.BandNow), v.Watchmen);
+            Assert.Equal(RoadWatch.SizeFor(OutlawDealings.Band()), v.Watchmen);
             Assert.False(v.CanPostWatch);
             Assert.Equal(GodCommands.PostRoadWatch(pose.Home.tile).Reason, v.PostWatchReason);
             Assert.True(v.CanEndWatch);

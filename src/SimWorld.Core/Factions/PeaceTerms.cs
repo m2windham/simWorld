@@ -33,7 +33,8 @@ namespace SimWorld.Factions
         /// <summary>The goodwill a peace leaves relations at, at least.</summary>
         public const int MinGoodwillAfterPeace = BorderFriction.HostileGoodwill + MarginAboveHostile;
 
-        /// <summary>Grants the truce and lifts goodwill to <see cref="MinGoodwillAfterPeace"/> where it is lower.</summary>
+        /// <summary>Grants the truce, lifts goodwill to <see cref="MinGoodwillAfterPeace"/> where it is lower, and ends
+        /// open enmity.</summary>
         public static void Apply(Faction a, Faction b)
         {
             if (a == null) throw new ArgumentNullException(nameof(a));
@@ -44,6 +45,9 @@ namespace SimWorld.Factions
             {
                 a.TryAffectGoodwillWith(b, lift, canSendMessage: false, canSendHostilityLetter: false, reason: "PeaceTerms");
             }
+            // A Hostile relation stays Hostile until goodwill is back to 0 (Faction.KindAfterGoodwillChange); a peace
+            // ends the enmity by its own meaning, so it says so rather than leaving relations cold but still at feud.
+            a.EndHostilityWith(b, "PeaceTerms");
         }
     }
 }

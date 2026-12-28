@@ -80,6 +80,10 @@ namespace SimWorld.Director
     /// </summary>
     public static class ChronicleFame
     {
+        /// <summary>The age from which the eldest is named in the chronicle: three score years, a long life before
+        /// modern medicine. SimWorld's own figure, pinned by a test as "a young camp's eldest is not hailed".</summary>
+        public const float RemarkableAgeYears = 60f;
+
         /// <summary>
         /// Considers <paramref name="citizens"/> for the one distinction this class grants, and returns the
         /// citizen newly named, or null — which is the answer almost every time it is called. Wired into
@@ -114,6 +118,15 @@ namespace SimWorld.Director
             // The reigning holder simply going on living. Every year of theirs is a new longest life and the
             // ratchet has to follow it — otherwise the year after they were named they would pass their own
             // record again and be announced annually — but a civilization does not remark on it twice.
+            // A long life is remarkable only when it is long. The founding band is mostly young, so the record began
+            // at 38 or 40 and the chronicle hailed "outlived every life the civilization has known, at 38 years" in
+            // the first year, then again for the next 38-year-old (Dec 28 audit, seeds 12 and 99). A people notes an
+            // elder of great age, not the oldest of a young camp: below that age the record advances silently.
+            if (ageYears < RemarkableAgeYears)
+            {
+                curator.AdvanceLifeRecord(ageYears);
+                return null;
+            }
             if (doyen.tier.ChronicleNamed)
             {
                 curator.AdvanceLifeRecord(ageYears);

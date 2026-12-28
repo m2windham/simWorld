@@ -58,6 +58,7 @@ namespace SimWorld.Bench.Suites
             var outlawsStandIn = new OutlawStandIn(opt.Outlaws);
             PeaceStandIn? peace = opt.PeaceGiven && opt.AcceptPeace ? new PeaceStandIn() : null;
             var player = new Player(style, opt.Seed, outlawsStandIn, opt.PeaceGiven);
+            StoryReading? story = StoryReading.Enabled ? new StoryReading() : null;
             var raids = new RaidReading(game);
             ResearchManager research = Find.ResearchManager;
             int day = 0;
@@ -93,6 +94,7 @@ namespace SimWorld.Bench.Suites
                     if (now % ExposureWatch.Every == 0) watch.Sample(watched, now);
                     if (now % 2500 == 0) watch.SampleBabies(watched);
                 }
+                story?.Daily();
                 benchDay = SimWorld.Sim.TickProfiler.Begin();
                 raids.DayTick();
 
@@ -297,6 +299,7 @@ namespace SimWorld.Bench.Suites
             if (opt.Outlaws != "none") parts.AddRange(outlawsStandIn.Tokens());
             foreach ((string era, int d) in eraDays) parts.Add("eraDay." + era + "=" + d.ToString(CultureInfo.InvariantCulture));
             Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
+            if (story != null) StoryReading.Recap();
         }
 
         /// <summary>What the "under their own roof" share rests on, for a status line: households, the houses standing

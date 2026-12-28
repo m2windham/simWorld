@@ -118,6 +118,7 @@ namespace SimWorld.Bench.Suites
             PeaceStandIn? peace = opt.AcceptPeace ? new PeaceStandIn() : null;
             var outlawsStandIn = new OutlawStandIn(opt.Outlaws);
             ResearchStandIn? follow = opt.FollowResearch ? new ResearchStandIn() : null;
+            StoryReading? story = StoryReading.Enabled ? new StoryReading() : null;
             SimWorld.Sim.TickProfiler.Enabled = opt.Profile;
             SimWorld.Sim.TickProfiler.Reset();
             var interval = Stopwatch.StartNew();
@@ -160,6 +161,7 @@ namespace SimWorld.Bench.Suites
                 }
 
                 wear.Daily(game.CivilizationTarget.Seat ?? home);
+                story?.Daily();
                 births += BirthsSince(ref chronicleSeen, out int stillbornToday);
                 stillbirths += stillbornToday;
 
@@ -246,6 +248,7 @@ namespace SimWorld.Bench.Suites
             string result = ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths, game.CivilizationTarget.Seat ?? home);
             if (opt.Outlaws != "none") result += " " + string.Join(" ", outlawsStandIn.Tokens());
             Console.WriteLine(result);
+            if (story != null) StoryReading.Recap();
         }
 
         /// <summary>

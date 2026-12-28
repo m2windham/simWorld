@@ -126,12 +126,63 @@ namespace SimWorld.Factions
 
         public bool HostileTo(Faction other) => !ReferenceEquals(other, this) && RelationKindWith(other) == FactionRelationKind.Hostile;
 
-        /// <summary>RimWorld's thresholds: ≤ -75 is Hostile, ≥ 75 is Ally, otherwise Neutral.</summary>
+        /// <summary>Goodwill at or below which a falling relation turns Hostile (RimWorld: -75).</summary>
+        public const int HostileGoodwill = -75;
+
+        /// <summary>Goodwill a Hostile relation must climb back to before it is Neutral again (RimWorld since 1.3: 0).</summary>
+        public const int HostilityEndsGoodwill = 0;
+
+        /// <summary>Goodwill at or above which a relation is an Ally (RimWorld: 75).</summary>
+        public const int AllyGoodwill = 75;
+
+        /// <summary>
+        /// The kind a relation <i>entering</i> <paramref name="goodwill"/> from nowhere would take — RimWorld's thresholds:
+        /// ≤ -75 is Hostile, ≥ 75 is Ally, otherwise Neutral. Right for a new relation and for asking "would this fall
+        /// make them hostile"; an existing relation moves by <see cref="KindAfterGoodwillChange"/>, which keeps a
+        /// hostile people hostile until goodwill is back to <see cref="HostilityEndsGoodwill"/>.
+        /// </summary>
         public static FactionRelationKind KindFromGoodwill(int goodwill)
         {
-            if (goodwill <= -75) return FactionRelationKind.Hostile;
-            if (goodwill >= 75) return FactionRelationKind.Ally;
+            if (goodwill <= HostileGoodwill) return FactionRelationKind.Hostile;
+            if (goodwill >= AllyGoodwill) return FactionRelationKind.Ally;
             return FactionRelationKind.Neutral;
+        }
+
+        /// <summary>
+        /// The kind an existing relation of kind <paramref name="current"/> takes after goodwill moves by
+        /// <paramref name="change"/> to <paramref name="goodwill"/>. Hostility has a gap between its way in and its way
+        /// out (RimWorld since 1.3: <c>FactionRelation.CheckKindThresholds</c>): a falling relation turns Hostile at
+        /// -75, and a Hostile one stays Hostile until goodwill is back to 0. Real enmity works so: a people that has
+        /// gone to open feud does not make friends again because a day's tempers cooled by a point; it takes a peace,
+        /// amends, or years. Without the gap a feud that reached -75 drifted to -74 within a day, and a war party sent
+        /// the evening before turned for home because "they are no longer our enemies" (Red Kin, days 77-78). A
+        /// relation rising through the hostile band (one a peace or a pact left Neutral below -75) is not driven back
+        /// into enmity by the rise. The Ally line is unchanged: ≥ 75 is an Ally, below it Neutral.
+        /// </summary>
+        public static FactionRelationKind KindAfterGoodwillChange(FactionRelationKind current, int goodwill, int change)
+        {
+            if (current == FactionRelationKind.Hostile && goodwill < HostilityEndsGoodwill) return FactionRelationKind.Hostile;
+            FactionRelationKind entering = KindFromGoodwill(goodwill);
+            if (entering == FactionRelationKind.Hostile && change > 0) return current;
+            return entering;
+        }
+
+        /// <summary>
+        /// Ends open enmity with <paramref name="other"/> without waiting for goodwill to climb back to
+        /// <see cref="HostilityEndsGoodwill"/>: for the acts that end hostility by their own meaning — a peace
+        /// (<see cref="PeaceTerms"/>), a pact not to attack each other. Hostile becomes Neutral on both sides and
+        /// <see cref="RelationKindChanged"/> is raised; anything else is left alone. True when it changed something.
+        /// </summary>
+        public bool EndHostilityWith(Faction other, string? reason = null)
+        {
+            if (other == null) throw new ArgumentNullException(nameof(other));
+            if (ReferenceEquals(other, this)) return false;
+            if (IsPermanentEnemy || other.IsPermanentEnemy) return false;
+            if (RelationKindWith(other) != FactionRelationKind.Hostile) return false;
+            GetOrAddRelation(other).kind = FactionRelationKind.Neutral;
+            other.GetOrAddRelation(this).kind = FactionRelationKind.Neutral;
+            RelationKindChanged?.Invoke(this, other, (int)FactionRelationKind.Neutral, reason);
+            return true;
         }
 
         /// <summary>
@@ -209,7 +260,7 @@ namespace SimWorld.Factions
             GetOrAddRelation(other).baseGoodwill = updated;
             other.GetOrAddRelation(this).baseGoodwill = updated;
 
-            FactionRelationKind newKind = KindFromGoodwill(updated);
+            FactionRelationKind newKind = KindAfterGoodwillChange(oldKind, updated, actualChange);
             if (newKind != oldKind)
             {
                 GetOrAddRelation(other).kind = newKind;
@@ -387,6 +438,11 @@ namespace SimWorld.Factions
             {
                 TryAffectGoodwillWith(other, def.signingGoodwill, reason: reason ?? ("Treaty: " + def.LabelCap));
             }
+
+            // A pact not to attack each other is the end of open enmity by its own meaning, wherever goodwill stands:
+            // two peoples sworn not to raid are not enemies. Hostility no longer lifts by a few points of goodwill
+            // (KindAfterGoodwillChange), so the pact says so itself.
+            if (def.nonAggression) EndHostilityWith(other, reason ?? ("Treaty: " + def.LabelCap));
             return true;
         }
 

@@ -81,6 +81,7 @@ namespace SimWorld.God.View
                 case GreatWorkWait.Frost: return "Paused: frost, mortar won't set";
                 case GreatWorkWait.War: return "Paused: raiders near";
                 case GreatWorkWait.NoTown: return "No town to build in";
+                case GreatWorkWait.Reserve: return "Waiting for spare " + work.WaitingOn + ": the rest is kept for fires and building";
                 default: return "Builders at work";
             }
         }

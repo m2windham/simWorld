@@ -65,6 +65,23 @@ namespace SimWorld.Economy
             return result;
         }
 
+        /// <summary>
+        /// <see cref="GenerateStock(RandomStream)"/>, less every line of stock whose <see cref="ThingDef.techLevel"/> is
+        /// above <paramref name="maxTech"/>: a caravan carries what its own people make or can get, the same ceiling its
+        /// raiders' arms keep (<see cref="Factions.FactionAdvancement.TechLevelOf"/>, read by
+        /// <c>PawnWeaponGenerator</c>). A trader selling guns its own war parties could not carry is a trader from
+        /// another age. The lines are rolled before they are dropped, so the stream draws the same either way. Null
+        /// <paramref name="maxTech"/> drops nothing.
+        /// </summary>
+        public List<(ThingDef def, int count)> GenerateStock(RandomStream rand, TechLevel? maxTech)
+        {
+            List<(ThingDef def, int count)> stock = GenerateStock(rand);
+            if (maxTech == null) return stock;
+            TechLevel ceiling = maxTech.Value;
+            stock.RemoveAll(line => line.def != null && line.def.techLevel > ceiling);
+            return stock;
+        }
+
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;

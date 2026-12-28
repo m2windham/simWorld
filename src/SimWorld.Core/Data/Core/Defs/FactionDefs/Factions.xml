@@ -107,7 +107,8 @@
     <caravanTraderKinds>
       <li>Caravan_Outlander_BulkGoods</li>
       <li>Caravan_Outlander_OreGoods</li>
-      <li>Orbital_BulkGoods</li>
+      <!-- No orbital trader here: an orbital trader is reached by sending up to it, never walks up as a caravan, and
+           means nothing in a world before spaceflight. Orbital_BulkGoods stays defined for when that path exists. -->
     </caravanTraderKinds>
   </FactionDef>
 

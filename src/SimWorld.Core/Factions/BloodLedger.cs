@@ -55,6 +55,16 @@ namespace SimWorld.Factions
         /// <summary>Our dead not yet avenged.</summary>
         public int owed;
 
+        /// <summary>Raids of theirs that reached one of our towns, ever.</summary>
+        public int raidsEver;
+
+        /// <summary>Raiders those raids brought, ever: with <see cref="raidsEver"/>, the size of the war parties they
+        /// send against us (<see cref="PeaceOffers"/> weighs their losses against it).</summary>
+        public int raidersSentEver;
+
+        /// <summary>Raids of theirs we beat off, ever.</summary>
+        public int raidsBeatenOffEver;
+
         /// <summary>The first of the unavenged dead, by name.</summary>
         public List<string> owedNames = new List<string>();
 
@@ -122,6 +132,9 @@ namespace SimWorld.Factions
             Scribe_Values.Look(ref ourDeadEver, "ourDeadEver");
             Scribe_Values.Look(ref theirDeadEver, "theirDeadEver");
             Scribe_Values.Look(ref owed, "owed");
+            Scribe_Values.Look(ref raidsEver, "raidsEver");
+            Scribe_Values.Look(ref raidersSentEver, "raidersSentEver");
+            Scribe_Values.Look(ref raidsBeatenOffEver, "raidsBeatenOffEver");
             List<string>? names = owedNames;
             Scribe_Collections.Look(ref names, "owedNames", LookMode.Value);
             owedNames = names ?? new List<string>();
@@ -196,6 +209,17 @@ namespace SimWorld.Factions
         {
             if (faction == null || count <= 0) return;
             Get(faction).theirDeadEver += count;
+        }
+
+        /// <summary>A raid of <paramref name="faction"/>'s, <paramref name="came"/> strong, reached one of our towns and
+        /// is over; <paramref name="beatenOff"/> when we beat it off.</summary>
+        public void CreditRaid(Faction? faction, int came, bool beatenOff)
+        {
+            if (faction == null) return;
+            BloodDebt d = Get(faction);
+            d.raidsEver++;
+            d.raidersSentEver += Math.Max(0, came);
+            if (beatenOff) d.raidsBeatenOffEver++;
         }
 
         /// <summary>The unavenged dead owed by <paramref name="faction"/>.</summary>

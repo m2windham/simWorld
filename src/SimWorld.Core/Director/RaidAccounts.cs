@@ -375,6 +375,7 @@ namespace SimWorld.Director
             int owedBefore = blood.Owed(faction);
             blood.CreditOurDead(faction, a.deadCount, a.deadNames, a.deadCount > 0 ? Math.Max(a.lastDeathTick, a.openTick) : now);
             blood.CreditTheirDead(faction, a.raidersFell);
+            blood.CreditRaid(faction, a.came, a.beatenOff);
             string? avenged = null;
             // A raid beaten off at a higher cost to them than to us pays back what they owed from before.
             if (a.beatenOff && owedBefore > 0 && a.raidersFell > a.deadCount)
@@ -393,13 +394,24 @@ namespace SimWorld.Director
             LetterDef def = a.deadCount > 0 || a.livestock > 0 || a.taken.Length > 0
                 ? LetterDefOf.NegativeEvent
                 : a.beatenOff ? LetterDefOf.PositiveEvent : LetterDefOf.NeutralEvent;
-            Find.Storyteller?.RecordChronicle("Raid ended: " + Name(faction) + " at " + Where(a) + ", " + a.came + " came, "
+            ChronicleEntry? line = Find.Storyteller?.RecordChronicle("Raid ended: " + Name(faction) + " at " + Where(a) + ", " + a.came + " came, "
                 + a.raidersFell + " fell; we lost " + a.deadCount + ".");
+            // The line is written for every raid, however it went; whether the town beat it off goes beside it, in
+            // the entry's own field, for whoever reads the line later (the run's recap titles its first raid by it).
+            if (a.beatenOff)
+            {
+                if (line != null) line.reason = BeatenOffReason;
+                Find.CurrentGame?.RunStory.NoteRaidBeatenOff();
+            }
             Letter? letter = Find.LetterStack?.ReceiveLetter("After the raid: " + Where(a), text, def);
             if (letter != null && a.tile >= 0) letter.location = new EventLocation(a.tile);
             // A raid's account is the story of a threat: read on its own, never grouped with other news.
             if (letter != null) letter.alone = true;
         }
+
+        /// <summary>The reason a "Raid ended" chronicle line carries when the town beat the raid off: the band broke
+        /// and ran or fell to the last man. A raid that took what it came for and went carries none.</summary>
+        public const string BeatenOffReason = "They were beaten off.";
 
         private static string Name(Faction? f) => f == null || string.IsNullOrEmpty(f.name) ? "the raiders" : f.name;
 
@@ -410,7 +422,7 @@ namespace SimWorld.Director
         {
             string who = Name(a.faction);
             var sb = new System.Text.StringBuilder();
-            sb.Append("The ").Append(who).Append(" raid on ").Append(Where(a)).Append(": ").Append(a.came).Append(" came");
+            sb.Append("The ").Append(OutlawWording.RaidOwner(a.faction, who)).Append(" raid on ").Append(Where(a)).Append(": ").Append(a.came).Append(" came");
             if (a.forewarned) sb.Append(", and we saw them coming");
             sb.Append(". ").Append(EndingSentence(a)).Append(' ');
 
