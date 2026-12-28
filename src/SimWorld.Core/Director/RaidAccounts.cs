@@ -134,7 +134,14 @@ namespace SimWorld.Director
         // The living citizens of the last raid written, kept so a late death of its wounds is charged by name.
         private List<Pawn> lateWatched = new List<Pawn>();
 
+        // Citizens whose raid wounds a written account has already counted (backlog 97), so a second raid open over
+        // the same hours does not count the same people wounded again.
+        private List<WoundsTold> woundsTold = new List<WoundsTold>();
+
         public IReadOnlyList<RaidAccount> Open => open;
+
+        /// <summary>Citizens whose raid wounds are held as already told (for tests).</summary>
+        internal int WoundsToldCount => woundsTold.Count;
 
         /// <summary>Accounts written this game.</summary>
         public int Written { get; private set; }
@@ -309,26 +316,57 @@ namespace SimWorld.Director
             return false;
         }
 
-        private static int Wounded(RaidAccount a)
+        /// <summary>The raid wounds <paramref name="pawn"/> carries now.</summary>
+        private static int RaidWounds(Pawn pawn)
         {
             int n = 0;
             string? raid = RaidDefName;
+            List<Hediff>? hediffs = pawn.health?.hediffSet?.hediffs;
+            if (raid == null || hediffs == null) return 0;
+            for (int j = 0; j < hediffs.Count; j++)
+            {
+                if (hediffs[j] is Hediff_Injury && hediffs[j].sourceIncident == raid) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Our wounded for account <paramref name="a"/>, counted once across raids open at the same time (backlog 97),
+        /// and noted as told. Every open account watches every citizen, so when two bands were on the town over the
+        /// same hours both letters used to count the same hurt people: "3 are wounded" twice for three people. As with
+        /// the dead (<see cref="TakeTheDead"/>), which band struck a wound is not known, so the first account written
+        /// tells it; a later account skips a citizen already told while it was open, unless they have taken a fresh
+        /// raid wound since. A garrison's second report does not list again the wounded the first one sent home.
+        /// </summary>
+        private int Wounded(RaidAccount a, int now)
+        {
+            int n = 0;
             for (int i = 0; i < a.watched.Count; i++)
             {
                 Pawn p = a.watched[i];
                 if (p == null || p.Dead) continue;
-                List<Hediff>? hediffs = p.health?.hediffSet?.hediffs;
-                if (hediffs == null) continue;
-                for (int j = 0; j < hediffs.Count; j++)
+                int wounds = RaidWounds(p);
+                if (wounds <= 0) continue;
+                WoundsTold? told = woundsTold.Find(w => ReferenceEquals(w.pawn, p));
+                if (told != null && told.tick >= a.openTick && wounds <= told.wounds) continue;
+                n++;
+                if (told == null)
                 {
-                    if (hediffs[j] is Hediff_Injury && hediffs[j].sourceIncident == raid)
-                    {
-                        n++;
-                        break;
-                    }
+                    told = new WoundsTold { pawn = p };
+                    woundsTold.Add(told);
                 }
+                told.tick = now;
+                told.wounds = wounds;
             }
             return n;
+        }
+
+        /// <summary>Forgets wounds told before any account still open had landed: no open account can be asked about them.</summary>
+        private void ForgetOldWounds(int now)
+        {
+            int oldest = now;
+            for (int i = 0; i < open.Count; i++) oldest = Math.Min(oldest, open[i].openTick);
+            woundsTold.RemoveAll(w => w.pawn == null || w.pawn.Dead || w.tick < oldest);
         }
 
         private void Close(RaidAccount a, int now, BloodLedger blood)
@@ -342,7 +380,8 @@ namespace SimWorld.Director
             if (a.beatenOff && owedBefore > 0 && a.raidersFell > a.deadCount)
                 avenged = blood.Avenge(faction, "beating off their raid on " + Where(a) + ", where " + a.raidersFell + " of them fell,", now);
 
-            int wounded = Wounded(a);
+            int wounded = Wounded(a, now);
+            ForgetOldWounds(now);
             string text = Compose(a, wounded, blood, avenged);
             // A raid held at a cost of one life or none is a close call worth remembering (CloseCalls decides
             // whether it beats every one before it). Citizens alive when it landed stood against it.
@@ -436,6 +475,26 @@ namespace SimWorld.Director
             int written = Written;
             Scribe_Values.Look(ref written, "written");
             Written = written;
+            if (Scribe.mode == LoadSaveMode.Saving) woundsTold.RemoveAll(w => w.pawn == null || w.pawn.Dead);
+            List<WoundsTold>? told = woundsTold;
+            Scribe_Collections.Look(ref told, "woundsTold", LookMode.Deep);
+            woundsTold = told ?? new List<WoundsTold>();
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) woundsTold.RemoveAll(w => w == null || w.pawn == null);
+        }
+    }
+
+    /// <summary>A citizen whose raid wounds an account counted, when, and how many they carried then (backlog 97).</summary>
+    internal sealed class WoundsTold : IExposable
+    {
+        public Pawn? pawn;
+        public int tick;
+        public int wounds;
+
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref pawn, "pawn");
+            Scribe_Values.Look(ref tick, "tick");
+            Scribe_Values.Look(ref wounds, "wounds");
         }
     }
 }
