@@ -225,7 +225,12 @@ namespace SimWorld.Director
         /// back: nothing is taken, the band does not grow, and the town is told. False when no watch guards this town's
         /// roads or the band slips past it (and then robs as before).
         /// </summary>
-        public bool TryTurnBack(CoreSettlement town, int band)
+        public bool TryTurnBack(CoreSettlement town, int band) => TryTurnBack(town, band, atNight: false);
+
+        /// <summary>The same, for thieves coming for the town itself by night (<see cref="OutlawNightTheft"/>) when
+        /// <paramref name="atNight"/>: the watch on the roads in meets them first, and the line is counted as a theft
+        /// that came to nothing, not a raid.</summary>
+        public bool TryTurnBack(CoreSettlement town, int band, bool atNight)
         {
             if (town == null) throw new ArgumentNullException(nameof(town));
             if (!Posted || town.tile != townTile || memberIds.Count == 0) return false;
@@ -238,6 +243,16 @@ namespace SimWorld.Director
             }
             timesTurnedBack++;
             Find.Storyteller.raidAftermath.Outlaws.Notify_TurnedBack();
+            if (atNight)
+            {
+                Find.Storyteller.RecordChronicle(OutlawNightTheft.ChroniclePrefix + "a band of about " + Num(band)
+                    + " outlaws came for " + town.name + " by night, met the watch on the roads and turned back.");
+                Find.LetterStack.ReceiveLetter("The watch turned the thieves back",
+                    "A band of about " + Num(band) + " outlaws came for " + town.name + " in the night, met the watch on the"
+                    + " roads in and turned back empty-handed. Nothing was taken. Outlaws who come home with nothing draw fewer to them.",
+                    LetterDefOf.PositiveEvent);
+                return true;
+            }
             Find.Storyteller.RecordChronicle("Road watch: a band of about " + Num(band) + " outlaws found the carts into "
                 + town.name + " guarded and turned back.");
             Find.LetterStack.ReceiveLetter("The watch turned the outlaws back",
