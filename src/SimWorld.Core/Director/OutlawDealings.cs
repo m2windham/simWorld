@@ -84,15 +84,33 @@ namespace SimWorld.Director
 
         private static OutlawBoldness Boldness => Find.Storyteller.raidAftermath.Outlaws;
 
-        /// <summary>The band as the town reckons it now (<see cref="OutlawBoldness.BandNow"/>). 0 when none is loose.</summary>
-        public static int Band() => Boldness.BandNow;
+        /// <summary>The band as the town reckons it now: the band grown by being left loose
+        /// (<see cref="OutlawBoldness.BandNow"/>), held to the most that would really come against the civilization it
+        /// robs (<see cref="OutlawBand.BandCap(int, float)"/>, a fifth of its living people), exactly as the raid itself
+        /// holds the band it sends. 0 when none is loose.
+        /// <para/>Unheld, the growth alone set the toll, the watch, the pardon and the "big enough to attack the town"
+        /// line, so a town of twenty was quoted a band of twelve while the letters said four robbed it (Dec 28 review).</para></summary>
+        public static int Band()
+        {
+            OutlawBoldness b = Boldness;
+            int grown = b.BandNow;
+            if (grown <= 0) return 0;
+            CivilizationTarget? civ = QuestCivilization.Current;
+            if (civ == null) return grown;
+            int people = 0;
+            foreach (Pawn p in civ.PlayerPawnsForStoryteller)
+            {
+                if (p != null && !p.Dead) people++;
+            }
+            return Math.Min(grown, OutlawBand.BandCap(people, b.Factor));
+        }
 
         /// <summary>The silver the band asks of the town now: <see cref="TollSilverPerOutlaw"/> for each outlaw of
-        /// <see cref="OutlawBoldness.BandNow"/>, raised by every toll already paid. 0 when no band is loose.</summary>
+        /// <see cref="Band"/>, raised by every toll already paid. 0 when no band is loose.</summary>
         public static int Toll()
         {
             OutlawBoldness b = Boldness;
-            return (int)Math.Round(b.BandNow * TollSilverPerOutlaw * (1f + TollRisePerPayment * b.TimesPaid));
+            return (int)Math.Round(Band() * TollSilverPerOutlaw * (1f + TollRisePerPayment * b.TimesPaid));
         }
 
         /// <summary>The share of a band of <paramref name="looseTurns"/> turns got away with that takes a pardon from a
@@ -190,7 +208,7 @@ namespace SimWorld.Director
             string? refusal = PayRefusal(town);
             if (refusal != null) throw new InvalidOperationException(refusal);
             OutlawTollInKind.Split split = TollSplit(town);
-            int band = Boldness.BandNow;
+            int band = Band();
             OutlawTollInKind.Take(town, split);
             int now = Find.TickManager.TicksGame;
             Boldness.Notify_Paid(now + QuietDays * GenDate.TicksPerDay);
@@ -264,7 +282,7 @@ namespace SimWorld.Director
                     + (takers - settled > 0 ? ", the rest went home" : "") + ".";
                 text += broken
                     ? " Too few are left to rob the roads. They should be clear for about " + Num(QuestPart_OutlawPosse.ClearDays) + " days."
-                    : " About " + Num(b.BandNow) + " are still loose.";
+                    : " About " + Num(Band()) + " are still loose.";
             }
             Find.Storyteller.RecordChronicle(OutlawRoads.ChroniclePrefix + place + " offered a pardon; "
                 + Num(takers) + " of " + Num(band) + " took it" + (broken ? " and the band broke." : "."));
@@ -287,7 +305,7 @@ namespace SimWorld.Director
                     : "No outlaws on the roads for " + left + " more.";
             }
             if (!b.BandLoose) return "";
-            int band = b.BandNow;
+            int band = Band();
             string where = town != null ? " into " + town.name : "";
             string line = "A band of about " + Num(band) + " outlaws is robbing the roads" + where + ".";
             if (b.FirstBand > 0 && band > b.FirstBand) line += " It has grown from about " + Num(b.FirstBand) + ".";

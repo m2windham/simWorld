@@ -45,12 +45,12 @@ namespace SimWorld.God.View
         public string EndWatchLabel => "End the watch: " + Watchmen.ToString(CultureInfo.InvariantCulture) + " come home to work.";
 
         /// <summary>How many a watch from <paramref name="town"/> needs against the band as it stands.</summary>
-        internal static int WatchNeededFor(CoreSettlement town) => RoadWatch.SizeFor(Find.Storyteller.raidAftermath.Outlaws.BandNow);
+        internal static int WatchNeededFor(CoreSettlement town) => RoadWatch.SizeFor(OutlawDealings.Band());
 
         internal void AttachWatch(CoreSettlement town)
         {
             RoadWatch w = Find.Storyteller.raidAftermath.Watch;
-            int band = Find.Storyteller.raidAftermath.Outlaws.BandNow;
+            int band = OutlawDealings.Band();
             WatchPosted = w.Posted;
             Watchmen = w.WatchmenFor(town);
             WatchNeeded = WatchNeededFor(town);

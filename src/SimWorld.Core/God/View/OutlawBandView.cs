@@ -118,8 +118,8 @@ namespace SimWorld.God.View
             string? pardonRefusal = OutlawDealings.PardonRefusal(town);
             int quietDays = quiet ? (int)System.Math.Ceiling((b.QuietUntilTick - now) / (float)GenDate.TicksPerDay) : 0;
             var view = new OutlawBandView(
-                town.tile, town.name, b.BandNow, b.BandLoose ? b.FirstBand : 0,
-                b.BandLoose && !OutlawRoads.KeepToTheRoads(town, b.BandNow), quietDays, quiet && b.QuietPaid, b.TimesPaid,
+                town.tile, town.name, OutlawDealings.Band(), b.BandLoose ? b.FirstBand : 0,
+                b.BandLoose && !OutlawRoads.KeepToTheRoads(town, OutlawDealings.Band()), quietDays, quiet && b.QuietPaid, b.TimesPaid,
                 OutlawDealings.Line(town), OutlawDealings.Toll(), payRefusal == null, payRefusal ?? "",
                 OutlawDealings.PardonTakers(town), pardonRefusal == null, pardonRefusal ?? "");
             view.PardonMightTake = OutlawDealings.ExpectedTakers(town) > 0f;
