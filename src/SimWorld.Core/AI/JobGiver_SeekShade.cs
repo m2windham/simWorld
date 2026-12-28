@@ -96,6 +96,21 @@ namespace SimWorld.AI
             return TryFindCoolerPlace(pawn, map, from, here, out cell);
         }
 
+        /// <summary>
+        /// The coolest shade within reach of <paramref name="from"/> for someone lying there, that
+        /// <paramref name="traveler"/> can walk to: a cooler closed room, else the nearest roof, as <see cref="ShadeJob"/>
+        /// finds for itself. False when <paramref name="from"/> is already as cool as anywhere worth the walk. Asked by
+        /// <see cref="JobDriver_CoolChild"/>, which carries a child out of the sun before it sits down with it.
+        /// </summary>
+        public static bool TryFindShadeFor(Pawn traveler, IntVec3 from, out IntVec3 cell)
+        {
+            cell = IntVec3.Invalid;
+            if (!traveler.Spawned || traveler.Map == null) return false;
+            Map.Map map = traveler.Map;
+            float here = Felt(map, from, Things.RotUtility.AmbientTemperatureAt(map, from));
+            return TryFindCoolerPlace(traveler, map, from, here, out cell);
+        }
+
         private static bool TryFindCoolerPlace(Pawn pawn, Map.Map map, IntVec3 from, float here, out IntVec3 cell)
         {
             cell = IntVec3.Invalid;

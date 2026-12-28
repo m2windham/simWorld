@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 
 using SimWorld.Health;
+using SimWorld.Map;
 using SimWorld.Needs;
 using SimWorld.Pawns;
 using SimWorld.Things;
@@ -60,9 +61,17 @@ namespace SimWorld.AI
     }
 
     /// <summary>
-    /// Goes to the child (target A) and keeps it wet and fanned for up to <see cref="HoldTicks"/>, awake, then lets the
-    /// think tree decide again. Ends early when the child is moved, dies or is out of harmful heat. Reserves nothing,
-    /// so a rescuer can still carry the child to a cooler bed.
+    /// Goes to the child (target A), carries it into the shade when it lies out under the sky and shade is within
+    /// reach (target B, <see cref="JobGiver_SeekShade.TryFindShadeFor"/>), and keeps it wet and fanned for up to
+    /// <see cref="HoldTicks"/>, awake, then lets the think tree decide again. Ends early when the child is moved, dies
+    /// or is out of harmful heat. Reserves nothing, so a rescuer can still carry the child to a cooler bed.
+    /// <para/>
+    /// <b>Why the carry.</b> A grown-up sitting with a baby in the open sun was pulled off it by the heat break and sent
+    /// to the shade alone, then the work giver sent them straight back, and nobody took the baby out of the sun. Anybody
+    /// cooling a child in a heat wave first gets it out of the sun: the shade is the first thing the heat advice says.
+    /// A child in a bed is left in it, for the rescuers' bed rules to judge (<see cref="WorkGiver_RescueDowned"/>); the
+    /// carry is abstract, as a rescue's is (<see cref="JobDriver_TakeToBed"/>): the child is set down where the grown-up
+    /// arrives.
     /// </summary>
     public sealed class JobDriver_CoolChild : JobDriver
     {
@@ -80,6 +89,37 @@ namespace SimWorld.AI
             Toil go = Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch);
             go.FailOn(NoLongerNeeded);
             yield return go;
+
+            // Out of the sun first, when there is shade within reach.
+            var findShade = new Toil { defaultCompleteMode = ToilCompleteMode.Instant };
+            findShade.initAction = () =>
+            {
+                job.SetTarget(TargetIndex.B, LocalTargetInfo.Invalid);
+                if (!(job.GetTarget(TargetIndex.A).Thing is Pawn ward) || !ward.Spawned || ward.InBed()) return;
+                if (ward.Map!.roofGrid.Roofed(ward.Position)) return;
+                if (JobGiver_SeekShade.TryFindShadeFor(pawn, ward.Position, out IntVec3 shade)) job.SetTarget(TargetIndex.B, shade);
+            };
+            yield return findShade;
+
+            var carry = new Toil { defaultCompleteMode = ToilCompleteMode.PatherArrival };
+            carry.initAction = () =>
+            {
+                if (job.GetTarget(TargetIndex.B).IsValid) pawn.pather.StartPath(job.GetTarget(TargetIndex.B), PathEndMode.OnCell);
+            };
+            carry.FailOnDespawnedOrNull(TargetIndex.A);
+            carry.FailOn(() => job.GetTarget(TargetIndex.B).IsValid && pawn.pather.Failed);
+            carry.FailOn(NoLongerNeeded);
+            yield return carry;
+
+            var setDown = new Toil { defaultCompleteMode = ToilCompleteMode.Instant };
+            setDown.initAction = () =>
+            {
+                LocalTargetInfo shade = job.GetTarget(TargetIndex.B);
+                if (!shade.IsValid || pawn.Position != shade.Cell) return;
+                if (!(job.GetTarget(TargetIndex.A).Thing is Pawn ward) || !ward.Spawned || ward.Dead || ward.InBed()) return;
+                ward.Position = shade.Cell;
+            };
+            yield return setDown;
 
             var cool = new Toil { defaultCompleteMode = ToilCompleteMode.Delay, defaultDuration = HoldTicks };
             cool.initAction = () =>
