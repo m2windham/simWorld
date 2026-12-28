@@ -10,7 +10,8 @@ namespace SimWorld.AI
     /// <para/>
     /// <b>Why.</b> The round-5 playtests (Dec 18, 22 runs of 600 days) had fourteen children aged three to seven shot,
     /// beaten or cut in raids. Nothing aimed at them on purpose: <see cref="AttackTargetFinder"/> took the nearest
-    /// reachable enemy, and the armoury arms everyone past the baby stage (<c>Crafting.ArmsBearers</c>), so a five
+    /// reachable enemy, and the armoury then armed everyone past the baby stage (<c>Crafting.ArmsBearers</c>, since
+    /// Dec 28 teenagers and up only), so a five
     /// year old with a club near the gate was the nearest enemy as often as anyone. Real raiders did not work that
     /// way. Small children were taken, ransomed or left; the ones killed died in the burning and the crush, not
     /// because a raider chose them over the grown men with spears. A raid that spends its blows on children while
@@ -18,8 +19,8 @@ namespace SimWorld.AI
     /// <para/>
     /// <b>Who counts.</b> The two life stages below <c>HumanlikeTeenager</c>: babies and children (ages 0 to 12, the
     /// same line <see cref="TurnOut.IsChild"/> and <see cref="JobGiver_ChildTakeCover"/> already draw for who hides
-    /// and fights only when cornered). Whether the child carries a weapon does not change it: the armoury hands a
-    /// club to a three year old, and that does not make a three year old a fighter. A teenager is old enough to fight,
+    /// and fights only when cornered). Whether the child carries a weapon does not change it: a club picked up does
+    /// not make a three year old a fighter. A teenager is old enough to fight,
     /// and one who takes up arms is a fair target, as before.
     /// <para/>
     /// <b>What the raider does instead.</b> Whatever it does when nobody grown is in reach: the next enemy if there
