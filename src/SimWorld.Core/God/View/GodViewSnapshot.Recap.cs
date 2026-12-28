@@ -580,6 +580,19 @@ namespace SimWorld.God.View
                 story.Built, story.ResearchCompleted, ages, comebacks, days);
         }
 
+        /// <summary>Whether a death entry came of <paramref name="harm"/>: the condition named in the entry's label
+        /// ("Ash (heatstroke (extreme))", <see cref="Storyteller.RecordDeath"/>) or its reason ("Ash died of
+        /// heatstroke.", <see cref="DeathReason"/>).</summary>
+        private static bool DiedOf(ChronicleEntry e, Health.HediffDef? harm)
+        {
+            string label = harm?.label ?? "";
+            if (label.Length == 0) return false;
+            return (e.targetLabel ?? "").IndexOf("(" + label, StringComparison.OrdinalIgnoreCase) >= 0
+                || (harm == Health.TemperatureDefOf.Hypothermia
+                    ? (e.reason ?? "").IndexOf(" froze to death", StringComparison.Ordinal) >= 0
+                    : (e.reason ?? "").IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
         /// <summary>
         /// What took the last of a lost town's people: the commonest cause among its deaths in the
         /// <see cref="LossCauseWindowDays"/> before the fall, the latest death settling a tie. Wounds while raiders
@@ -592,6 +605,8 @@ namespace SimWorld.God.View
             var counts = new int[Enum.GetValues(typeof(DeathCause)).Length];
             DeathCause? last = null;
             bool raided = false;
+            int heat = 0;
+            int cold = 0;
             for (int i = 0; i < chronicle.Count; i++)
             {
                 ChronicleEntry e = chronicle[i];
@@ -600,6 +615,11 @@ namespace SimWorld.God.View
                 {
                     counts[(int)e.deathCause.Value]++;
                     last = e.deathCause.Value;
+                    if (e.deathCause.Value == DeathCause.Exposure)
+                    {
+                        if (DiedOf(e, Health.TemperatureDefOf.Heatstroke)) heat++;
+                        else if (DiedOf(e, Health.TemperatureDefOf.Hypothermia)) cold++;
+                    }
                     continue;
                 }
                 string head = e.incidentDefName ?? "";
@@ -620,7 +640,12 @@ namespace SimWorld.God.View
                 case DeathCause.Childbirth: return RecapCause.Childbirth;
                 case DeathCause.Injury: return raided ? RecapCause.Raid : RecapCause.Wounds;
                 case DeathCause.Exposure:
-                    return teller.deaths.DiedOf("Heatstroke") > teller.deaths.DiedOf("Hypothermia") ? RecapCause.Heat : RecapCause.Cold;
+                    // The heat or the cold by which killed more in the same month, not over the whole run: a town that
+                    // lost a few to one hard winter years ago and its last people to a summer's heat died of the heat.
+                    // Only when no death of the month says which does the whole run's ledger decide.
+                    if (heat != cold) return heat > cold ? RecapCause.Heat : RecapCause.Cold;
+                    return teller.deaths.DiedOf(Health.TemperatureDefOf.Heatstroke?.defName)
+                        > teller.deaths.DiedOf(Health.TemperatureDefOf.Hypothermia?.defName) ? RecapCause.Heat : RecapCause.Cold;
                 default: return RecapCause.Unknown;
             }
         }
