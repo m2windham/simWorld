@@ -164,7 +164,7 @@ namespace SimWorld.Director
             // still comes once its numbers have grown.
             if (unforced && faction != null && !OutlawBand.Is(faction)
                 && Find.Storyteller.raidAftermath.Restraint.Told(faction) && OutlawBand.CanCome(parms.target)
-                && !OutlawRoads.Cleared(Find.TickManager.TicksGame) && Rand.Chance(OutlawBand.Chance))
+                && !OutlawRoads.Cleared(Find.TickManager.TicksGame) && Rand.Value < OutlawBand.ChanceNow(parms.target))
             {
                 faction = OutlawBand.GetOrMake();
                 parms.points *= OutlawBand.PointsFactor * Find.Storyteller.raidAftermath.Outlaws.Factor;
@@ -178,7 +178,8 @@ namespace SimWorld.Director
                     LastKeptHome = faction;
                     return false;
                 }
-                if (!Rand.Chance(OutlawBand.Chance))
+                // Always one draw, so the stream moves as it did; quiet roads only change the odds (OutlawBand.ChanceNow).
+                if (!(Rand.Value < OutlawBand.ChanceNow(parms.target)))
                 {
                     LastKeptHome = faction;
                     return false;
@@ -263,6 +264,8 @@ namespace SimWorld.Director
             RaidForewarning.HoldToSighted(pawns, arriving);
             // Outlaws are a robber band, not a people's fighting men: a handful to a dozen (OutlawBand.BandCap).
             if (outlaws) OutlawBand.HoldToBand(pawns, parms.target, Find.Storyteller.raidAftermath.Outlaws.Factor);
+            // ...and never fewer than three: two men on a road are thieves, not a band (OutlawBand.TopUp).
+            if (outlaws) OutlawBand.TopUp(pawns, faction);
             if (pawns.Count == 0) return false;
 
             // Every raider remembers that this incident put it here, exactly as IncidentWorker_ManhunterPack's

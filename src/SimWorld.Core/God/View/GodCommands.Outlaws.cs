@@ -29,9 +29,9 @@ namespace SimWorld.God.View
             if (town == null) return failure!;
             string? refusal = OutlawDealings.PayRefusal(town);
             if (refusal != null) return GodCommandResult.Refused(refusal);
-            int paid = OutlawDealings.Pay(town);
-            return GodCommandResult.Done(town.name + " paid the outlaws " + paid.ToString(CultureInfo.InvariantCulture)
-                + " silver. They keep off the roads for " + OutlawDealings.QuietDays.ToString(CultureInfo.InvariantCulture)
+            OutlawTollInKind.Split paid = OutlawDealings.Pay(town);
+            return GodCommandResult.Done(town.name + " paid the outlaws " + OutlawTollInKind.Words(paid)
+                + ". They keep off the roads for " + OutlawDealings.QuietDays.ToString(CultureInfo.InvariantCulture)
                 + " days.");
         }
 

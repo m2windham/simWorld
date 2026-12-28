@@ -70,12 +70,14 @@ namespace SimWorld.Tests.Director
         }
 
         [Fact]
-        public void A_town_short_of_silver_is_told_how_short()
+        public void A_town_short_of_silver_and_food_is_told_how_short()
         {
-            ChoicePose pose = Pose(2000, 10);
+            // No food to pay the rest in (OutlawTollInKind): refused, with both shortfalls named.
+            ChoicePose pose = Pose(0, 10);
             Boldness.Notify_Robbed(6, pose.Home.tile);
             string? why = OutlawDealings.PayRefusal(pose.Home);
-            Assert.Equal(pose.Home.name + " has 10 silver. The band wants " + OutlawDealings.Toll() + ".", why);
+            Assert.NotNull(why);
+            Assert.StartsWith(pose.Home.name + " has 10 silver and no food to spare. The band wants " + OutlawDealings.Toll() + " silver", why);
             GodCommandResult r = GodCommands.PayOutlaws(pose.Home.tile);
             Assert.Equal(GodCommandOutcome.Refused, r.Outcome);
             Assert.Equal(why, r.Reason);
@@ -185,13 +187,17 @@ namespace SimWorld.Tests.Director
             Assert.Equal(Boldness.BandNow, v.Band);
             Assert.Equal(6, v.FirstBand);
             Assert.Contains("It has grown from about 6", v.Line);
-            Assert.False(v.CanPay);
-            Assert.Equal(OutlawDealings.PayRefusal(pose.Home), v.PayReason);
-            Assert.Equal(v.PayReason, GodCommands.PayOutlaws(v.TownTile).Reason);
+            // 10 silver, and food to spare for the rest (OutlawTollInKind): the view offers it, and says how it is paid.
+            Assert.True(v.CanPay);
+            Assert.Null(OutlawDealings.PayRefusal(pose.Home));
+            Assert.Equal("", v.PayReason);
+            Assert.Equal(10, v.TollSilver);
+            Assert.True(v.TollFoodDays > 0);
             Assert.True(v.CanPardon);
             Assert.Equal("", v.PardonReason);
             Assert.Equal(OutlawDealings.PardonTakers(pose.Home), v.PardonTakers);
-            Assert.Contains(v.Toll.ToString(System.Globalization.CultureInfo.InvariantCulture), v.PayLabel);
+            Assert.Contains(v.TollWords, v.PayLabel);
+            Assert.Contains("10 silver and about " + v.TollFoodDays.ToString(System.Globalization.CultureInfo.InvariantCulture), v.PayLabel);
             Assert.Equal(GodCommandOutcome.Done, GodCommands.PardonOutlaws(v.TownTile).Outcome);
         }
 
