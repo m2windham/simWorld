@@ -153,7 +153,8 @@ namespace SimWorld.AI
         }
 
         private bool PatientNoLongerNeedsIt() =>
-            !(job.GetTarget(TargetIndex.A).Thing is Pawn patient) || !WorkGiver_DressPatient.NeedsDressing(pawn, patient);
+            !(job.GetTarget(TargetIndex.A).Thing is Pawn patient)
+            || (!WorkGiver_DressPatient.NeedsDressing(pawn, patient) && !WorkGiver_DressBaby.NeedsWrapping(pawn, patient));
     }
 
     /// <summary>The dress-a-patient job. Its own class (CLAUDE.md); bound from <c>JobDefs_DressPatient.xml</c>.</summary>

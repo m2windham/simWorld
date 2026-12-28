@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Wrapping a baby in a spare garment from the stores (backlog 94, Dec 28; see SimWorld.AI.WorkGiver_DressBaby).
+       Chores rather than Doctor: anyone grown swaddles a baby, as anyone keeps a cold one warm (WorkGivers_KeepChildWarm.xml).
+       Not emergency work: the keep-warm and bring-to-safety givers answer a baby in danger now; this keeps it from
+       being in danger next time. priorityInType is this port's own and puts it below keeping warm (200). Its own
+       file (CLAUDE.md). -->
+
+  <WorkGiverDef>
+    <defName>DressBabies</defName>
+    <label>dress babies</label>
+    <verb>dress</verb>
+    <gerund>dressing</gerund>
+    <workType>BasicWorker</workType>
+    <priorityInType>150</priorityInType>
+    <giverClass>SimWorld.AI.WorkGiver_DressBaby</giverClass>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>

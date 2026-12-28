@@ -39,8 +39,17 @@ namespace SimWorld.Health
         /// <summary>Share of the relief the frail get.</summary>
         public const float FrailShare = 0.5f;
 
-        /// <summary>Degrees to take off the air this pawn stands in, for heatstroke only.</summary>
+        /// <summary>Degrees to take off the air this pawn stands in, for heatstroke only: shade and rest, and a small
+        /// child kept wet and fanned by a grown-up (<see cref="ChildCooling"/>).</summary>
         public static float Degrees(Pawn pawn)
+        {
+            float relief = ShadeAndRestDegrees(pawn);
+            if (pawn.Spawned && ChildCooling.IsBeingCooled(pawn)) relief += ChildCooling.SpongedDegrees;
+            return relief;
+        }
+
+        /// <summary>The shade and rest part of <see cref="Degrees"/>, without anybody's help.</summary>
+        public static float ShadeAndRestDegrees(Pawn pawn)
         {
             if (!pawn.Spawned || pawn.Map == null) return 0f;
             float relief = 0f;
@@ -56,7 +65,9 @@ namespace SimWorld.Health
             if (pawn.Downed || pawn.Asleep) return true;
             JobDef? job = pawn.jobs?.curJob?.def;
             return job != null
-                && (job == JobDefOf.LayDown || job == JobDefOf.Ingest || job == SafeTemperatureJobDefOf.Wait_SafeTemperature);
+                && (job == JobDefOf.LayDown || job == JobDefOf.Ingest || job == SafeTemperatureJobDefOf.Wait_SafeTemperature
+                    // Sitting by a child with a wet cloth is no heavy work (ChildCooling).
+                    || job == ChildCoolingDefOf.CoolChild);
         }
 
         /// <summary>Old enough that the body sheds heat badly.</summary>
