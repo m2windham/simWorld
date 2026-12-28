@@ -310,6 +310,16 @@ namespace SimWorld.God.View
         private static bool EchoedOnSameTick(IReadOnlyList<ChronicleEntry> moments, ChronicleEntry m)
         {
             if (m.deathCause != null || string.IsNullOrEmpty(m.targetLabel)) return false;
+            // The raid incident fired beside a road robbery or a night theft is no raid: the line in words tells it,
+            // and "First raid" over outlaws who never came at the town would be false.
+            if (global::SimWorld.Letters.SeasonDispatch.IsRaid(m.incidentDefName))
+            {
+                for (int i = 0; i < moments.Count; i++)
+                {
+                    ChronicleEntry o = moments[i];
+                    if (o != m && o.tick == m.tick && Director.OutlawNightTheft.CountsAsRobbery(o.incidentDefName)) return true;
+                }
+            }
             IncidentDef? incident = DefDatabase<IncidentDef>.GetNamedSilentFail(m.incidentDefName);
             string label = incident?.label ?? "";
             if (label.Length == 0) return false;
@@ -360,6 +370,7 @@ namespace SimWorld.God.View
             ["Recovery"] = "The stores recover",
             ["Strike"] = "A war party",
             ["Order lapsed"] = "An order lapsed",
+            ["Thieves in the night"] = "Thieves in the night",
         };
 
         /// <summary>Headlines for the incidents whose label does not read after "First": "First maddened beasts",

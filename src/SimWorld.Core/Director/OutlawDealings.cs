@@ -343,7 +343,8 @@ namespace SimWorld.Director
             string where = town != null ? " into " + town.name : "";
             string line = "A band of about " + Num(band) + " outlaws is robbing the roads" + where + ".";
             if (b.FirstBand > 0 && band > b.FirstBand) line += " It has grown from about " + Num(b.FirstBand) + ".";
-            if (town != null && !OutlawRoads.KeepToTheRoads(town, band)) line += " It is big enough to attack the town.";
+            if (town != null && OutlawNightTheft.AttacksTown(town, band)) line += " It is big enough to attack the town.";
+            else if (town != null && !OutlawRoads.KeepToTheRoads(town, band)) line += " It steals into the town by night. Left alone, it grows.";
             else line += " Left alone, it grows.";
             return line;
         }
