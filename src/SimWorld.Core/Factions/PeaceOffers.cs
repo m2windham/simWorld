@@ -28,8 +28,9 @@ namespace SimWorld.Factions
     /// stopped in truces when both treasuries ran dry; the Thirty Years' War ended when every party was spent. So a rival's
     /// war-weariness (<see cref="Exhaustion"/>) grows with:
     /// <list type="bullet">
-    /// <item>its fighters fallen against us since the fighting began, as a share of its people (raids beaten off, camps
-    /// burned: <see cref="BloodLedger"/>'s own count of their dead), offset by ours fallen to them;</item>
+    /// <item>its fighters fallen against us since the fighting began, as a share of its fighting men (the fieldable
+    /// share of its people, as <see cref="Director.WarBand"/> reckons a war party; raids beaten off, camps burned:
+    /// <see cref="BloodLedger"/>'s own count of their dead), offset by ours fallen to them;</item>
     /// <item>the years the war has run;</item>
     /// <item>and our town being much stronger than theirs.</item>
     /// </list>
@@ -158,12 +159,17 @@ namespace SimWorld.Factions
         /// <summary>The weariness formula itself, on plain numbers (see the class doc).</summary>
         public static float Weariness(int theirDead, int theirPeople, int ourDead, int ourPeople, int ticksAtWar)
         {
-            float theirShare = theirDead <= 0 ? 0f : theirDead / (float)Math.Max(1, theirPeople + theirDead);
-            float ourShare = ourDead <= 0 ? 0f : ourDead / (float)Math.Max(1, ourPeople + ourDead);
+            // A war is fought by a people's fighting men, not its whole census (Director.WarBand: a war party is the
+            // fieldable share of its heads), so the fallen are weighed against those.
+            float theirShare = theirDead <= 0 ? 0f : theirDead / (float)Math.Max(1, Fighters(theirPeople) + theirDead);
+            float ourShare = ourDead <= 0 ? 0f : ourDead / (float)Math.Max(1, Fighters(ourPeople) + ourDead);
             float years = Math.Min(MaxYears, Math.Max(0, ticksAtWar) / (float)GenDate.TicksPerYear);
             float outmatched = theirPeople > 0 && ourPeople >= theirPeople * OutmatchedRatio ? OutmatchedWeight : 0f;
             return TheirLossWeight * theirShare - OurLossWeight * ourShare + PerYear * years + outmatched;
         }
+
+        private static int Fighters(int people) =>
+            Math.Max(1, (int)Math.Round(people * Director.WarBand.FieldableShare, MidpointRounding.AwayFromZero));
 
         /// <summary>The weariness <paramref name="war"/> must reach before its rival asks (again).</summary>
         public static float Threshold(RivalWar war) => ExhaustionToOffer + RefusalRaise * (war?.refusals ?? 0);
