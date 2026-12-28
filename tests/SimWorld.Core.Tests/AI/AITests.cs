@@ -125,7 +125,9 @@ namespace SimWorld.Tests.AI
             Assert.IsType<JobGiver_Grudge>(inMentalState.subNodes[2]);
             Assert.IsType<JobGiver_FireStartingSpree>(inMentalState.subNodes[3]);
             Assert.IsType<ThinkNode_ConditionalStarving>(inMentalState.subNodes[4]);
-            Assert.IsType<JobGiver_WanderAnywhere>(inMentalState.subNodes[5]);
+            // Nor does a dazed pawn wander about in killing heat (Tests.AI.HeatBreakTests).
+            Assert.IsType<JobGiver_SeekShade>(inMentalState.subNodes[5]);
+            Assert.IsType<JobGiver_WanderAnywhere>(inMentalState.subNodes[6]);
         }
 
         [Fact]

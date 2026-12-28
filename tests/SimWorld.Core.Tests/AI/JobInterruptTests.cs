@@ -137,10 +137,13 @@ namespace SimWorld.Tests.AI
                 Assert.Contains(nodes, n => n is ThinkNode_ConditionalCanDoConstantThinkTreeJobNow);
 
                 // And the answer to "a pawn should not abandon surgery because someone walked past" is that
-                // nothing which could offer that pawn a different job is in here at all.
+                // nothing which could offer that pawn a different job is in here at all — save killing heat out
+                // under the sky (JobGiver_HeatBreak, humanlike only; HeatBreakTests pins what it leaves alone).
                 Assert.All(
                     nodes.OfType<ThinkNode_JobGiver>(),
-                    giver => Assert.IsAssignableFrom<JobGiver_AIFightEnemies>(giver));
+                    giver => Assert.True(giver is JobGiver_AIFightEnemies
+                        || (giver is JobGiver_HeatBreak && ReferenceEquals(tree, ConstantThinkTreeDefOf.HumanlikeConstant)),
+                        giver.GetType().Name));
             }
         }
 

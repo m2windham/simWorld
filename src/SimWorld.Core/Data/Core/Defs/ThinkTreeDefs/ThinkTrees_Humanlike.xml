@@ -60,6 +60,9 @@
                 <li Class="SimWorld.AI.JobGiver_GetFood" />
               </subNodes>
             </li>
+            <!-- Nor does a person in a daze wander about in killing heat: they sit it out in the shade (backlog 94/107).
+                 Round 6 (Dec 18) logged 20 people with heatstroke on a wander in the open at 46-54 C. -->
+            <li Class="SimWorld.AI.JobGiver_SeekShade" />
             <li Class="SimWorld.AI.JobGiver_WanderAnywhere" />
           </subNodes>
         </li>

@@ -33,7 +33,9 @@ namespace SimWorld.AI
         {
             if (attacker == null || job == null || job.playerForced) return false;
             if (!(job.GetTarget(TargetIndex.A).Thing is Pawn target)) return false;
-            return !AttackTargetsUtility.HostileTo(attacker, target);
+            // A small child is never a target the finder would pick (SparedChildren, backlog 94), so a fight that
+            // somehow has one ends too.
+            return !AttackTargetsUtility.HostileTo(attacker, target) || SparedChildren.Spares(attacker, target);
         }
     }
 }
