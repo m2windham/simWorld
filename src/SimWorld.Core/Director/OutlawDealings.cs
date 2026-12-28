@@ -164,11 +164,41 @@ namespace SimWorld.Director
             return Math.Min(band, whole);
         }
 
-        /// <summary>Why the outlaws cannot be paid from <paramref name="town"/> now; null when they can.</summary>
+        /// <summary>The refusal to pay while a posse rides: the town cannot be hunting the band and paying it at once.</summary>
+        public const string PayWhilePosseRides =
+            "A posse is out hunting the band. You can't pay off men you're hunting. Wait for it to come home.";
+
+        /// <summary>The refusal to offer a pardon while a posse rides: hunted men do not come in to hear one.</summary>
+        public const string PardonWhilePosseRides =
+            "A posse is out hunting the band. Hunted men won't come in for a pardon. Wait for it to come home.";
+
+        /// <summary>Whether a posse is out on the roads after the band now (accepted and not yet home).</summary>
+        public static bool PosseRiding()
+        {
+            System.Collections.Generic.IReadOnlyList<Quest> quests = Find.QuestManager.QuestsListForReading;
+            for (int i = 0; i < quests.Count; i++)
+            {
+                if (quests[i].State != QuestState.Ongoing) continue;
+                System.Collections.Generic.IReadOnlyList<QuestPart> parts = quests[i].PartsListForReading;
+                for (int j = 0; j < parts.Count; j++)
+                {
+                    if (parts[j] is QuestPart_OutlawPosse posse && posse.Away) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Why the outlaws cannot be paid from <paramref name="town"/> now; null when they can.
+        /// <para/><b>Between the answers.</b> Paying while a posse rides is refused: a band being ridden down is not
+        /// sitting at a table being paid, and the toll and the hunt cannot both be the town's answer. Paying while the
+        /// watch is out is not refused; the watch stands down once the band is paid (<see cref="RoadWatch.StandDownWhy"/>).
+        /// A posse offer still waiting is not refused either: hunting a band the town has paid is treachery, and the
+        /// player's call.</para></summary>
         public static string? PayRefusal(CoreSettlement town)
         {
             string? common = CommonRefusal(town);
             if (common != null) return common;
+            if (PosseRiding()) return PayWhilePosseRides;
             // Short of silver, the rest is paid in food the town can spare (OutlawTollInKind).
             return OutlawTollInKind.Refusal(town, TollSplit(town));
         }
@@ -177,11 +207,15 @@ namespace SimWorld.Director
         /// short (<see cref="OutlawTollInKind"/>).</summary>
         public static OutlawTollInKind.Split TollSplit(CoreSettlement town) => OutlawTollInKind.SplitFor(town, Toll());
 
-        /// <summary>Why a pardon cannot be offered from <paramref name="town"/> now; null when it can.</summary>
+        /// <summary>Why a pardon cannot be offered from <paramref name="town"/> now; null when it can. Refused while a posse
+        /// rides (<see cref="PardonWhilePosseRides"/>): men with riders on their trail do not come in to talk terms, and
+        /// the offer would reach a band the posse is still counting. Not refused while the watch is out: guarding the
+        /// carts and offering terms go together.</summary>
         public static string? PardonRefusal(CoreSettlement town)
         {
             string? common = CommonRefusal(town);
             if (common != null) return common;
+            if (PosseRiding()) return PardonWhilePosseRides;
             int now = Find.TickManager.TicksGame;
             int last = Boldness.LastPardonTick;
             if (last >= 0)
