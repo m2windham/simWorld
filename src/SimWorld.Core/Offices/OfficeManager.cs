@@ -327,6 +327,24 @@ namespace SimWorld.Offices
 
         private static Dictionary<string, Pawn> Holders() => holders.GetValue(Find.Storyteller, _ => new Dictionary<string, Pawn>());
 
+        /// <summary>
+        /// Whether the one who held the seat is a captive another people still hold or sold on (<see cref="Quests.CaptiveHold"/>):
+        /// a steward carried off by raiders did not "leave", and a parish register would say the living was void because
+        /// the vicar was taken, not that he walked away. Matched by thing id, or by name after a load (id -1).
+        /// </summary>
+        private static bool TakenCaptive(int thingId, string name)
+        {
+            World.World? world = Find.World;
+            if (world == null) return false;
+            foreach (World.WorldObject obj in world.worldObjects)
+            {
+                if (!(obj is Quests.CaptiveHold hold)) continue;
+                if (hold.Fate == Quests.CaptiveFate.Home || hold.Fate == Quests.CaptiveFate.Lost) continue;
+                if (thingId >= 0 ? hold.CaptiveId == thingId : hold.CaptiveName == name) return true;
+            }
+            return false;
+        }
+
         internal static string AfterPredecessor(string key, OfficeDef office, OfficeContext context, IReadOnlyList<Pawn> roster, Pawn successor)
         {
             if (Holders().TryGetValue(key, out Pawn? before) && before != null)
@@ -335,7 +353,8 @@ namespace SimWorld.Offices
                 if (before.Dead) return " after " + before.Label + "'s death";
                 bool onRoll = false;
                 for (int i = 0; i < roster.Count; i++) if (ReferenceEquals(roster[i], before)) { onRoll = true; break; }
-                return onRoll ? " after " + before.Label + " stepped down" : " after " + before.Label + " left";
+                if (onRoll) return " after " + before.Label + " stepped down";
+                return TakenCaptive(before.thingIDNumber, before.Label) ? " after " + before.Label + " was taken captive" : " after " + before.Label + " left";
             }
 
             // After a load: the chronicle's last accession to this seat names the predecessor.
@@ -356,7 +375,7 @@ namespace SimWorld.Offices
                     if (e.deathCause != null && (e.targetLabel == name || e.targetLabel.StartsWith(name + " (", StringComparison.Ordinal)))
                         return " after " + name + "'s death";
                 }
-                return " after " + name;
+                return TakenCaptive(-1, name) ? " after " + name + " was taken captive" : " after " + name;
             }
             return "";
         }

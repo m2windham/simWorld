@@ -68,7 +68,7 @@ namespace SimWorld.Director
 
         /// <summary>How far over water <paramref name="faction"/> can carry a raid: along the coast before the
         /// industrial age, across open sea from it. A faction with no tech at all (animals) goes overland only.
-        /// A rival goes by its tech level in the world's age (<see cref="TechOf"/>).</summary>
+        /// Every civilization, the player's too, goes by its tech level in its own age (<see cref="TechOf"/>).</summary>
         public static SeaReach SeaReachOf(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
@@ -76,15 +76,19 @@ namespace SimWorld.Director
         }
 
         /// <summary>
-        /// The tech level <paramref name="faction"/>'s reach is reckoned by. A rival's is its level in the world's
-        /// age (<see cref="FactionAdvancement.TechLevelOf"/>): a borderland people whose def says Industrial used to
-        /// cross open sea and raid from any distance in the Bronze age, with steamships nobody had built. The
-        /// player's civilization, and a faction with no tech (animals), keep their def's level here, as before.
+        /// The tech level <paramref name="faction"/>'s reach is reckoned by: its level in its own age
+        /// (<see cref="FactionAdvancement.TechLevelOf"/>). A rival's is the world's: a borderland people whose def says
+        /// Industrial used to cross open sea and raid from any distance in the Bronze age, with steamships nobody had
+        /// built. The player's is the era its civilization is in, its research (<see cref="FactionAdvancement.PlayerEra"/>):
+        /// its def keeps RimWorld's colony value, Industrial, and reckoned by that a stone-age band could march a
+        /// strike or answer an ally's call any distance and over open sea. Its war parties now walk as far as its
+        /// neighbours' of the same age, and its reach grows as its age does. A faction with no tech (animals) keeps
+        /// its def's level.
         /// </summary>
         public static TechLevel TechOf(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
-            return FactionAdvancement.Advances(faction) ? FactionAdvancement.TechLevelOf(faction) : faction.def.techLevel;
+            return FactionAdvancement.TechLevelOf(faction);
         }
 
         /// <summary>The same rule by tech level alone, for a people who hold no faction yet: a newcomer band

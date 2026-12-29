@@ -23,6 +23,7 @@
   <ThingDef>
     <defName>BlocksGranite</defName>
     <label>granite blocks</label>
+    <labelSingular>granite block</labelSingular>
     <description>Granite cut into blocks, ready for construction. Hard, heavy, and slow to weather.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>
@@ -47,6 +48,7 @@
   <ThingDef>
     <defName>BlocksLimestone</defName>
     <label>limestone blocks</label>
+    <labelSingular>limestone block</labelSingular>
     <description>Limestone cut into blocks, ready for construction. Easier to dress than granite and a good deal more forgiving than sandstone.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>

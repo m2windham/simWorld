@@ -188,7 +188,8 @@ namespace SimWorld.AI
         /// <summary>Every material the blueprints and frames on the map still need delivered, plus the fixed
         /// ingredients of every bill a bench would start now (RepeatCount: its remaining count; TargetCount: up to
         /// its target; Forever: <see cref="MiningTuning.ForeverBillIterations"/>), plus the coal the boilers burning
-        /// it want in their yard (<see cref="Economy.SettlementFuelStock.MinedFuelWanted"/>).</summary>
+        /// it want in their yard (<see cref="Economy.SettlementFuelStock.MinedFuelWanted"/>), plus the rough stone a
+        /// great work under way still lacks (<see cref="GreatWorks.GreatWorkReserve.RoughStoneWanted"/>).</summary>
         public static Dictionary<ThingDef, int> MaterialsNeeded(Map.Map map)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -205,6 +206,8 @@ namespace SimWorld.AI
             foreach (KeyValuePair<ThingDef, int> raw in MaterialLadder.RawWanted(map)) Add(needs, raw.Key, raw.Value);
             // A boiler that burns coal wants its coal yard kept (backlog 32): dug as the fires want it, as wood is felled.
             foreach (KeyValuePair<ThingDef, int> fuel in Economy.SettlementFuelStock.MinedFuelWanted(map)) Add(needs, fuel.Key, fuel.Value);
+            // A great work under way wants its stone quarried, as the woodcutters fell for its timber (GreatWorkReserve).
+            foreach (KeyValuePair<ThingDef, int> stone in GreatWorks.GreatWorkReserve.RoughStoneWanted(map)) Add(needs, stone.Key, stone.Value);
             return needs;
         }
 

@@ -18,7 +18,12 @@ namespace SimWorld.Factions
         {
             [TechLevel.Neolithic] = new[] { "Ash", "Stone", "Red", "Wolf", "Bone", "River", "Thorn", "Storm" },
             [TechLevel.Medieval] = new[] { "Iron", "Black", "Grey", "Silver", "Crimson", "Raven", "Steel", "Wolf" },
-            [TechLevel.Industrial] = new[] { "New", "North", "East", "West", "South", "Fort", "Port", "Grand" },
+            // Only the borderland people's def says Industrial, and that level is flavour: every people lives in
+            // the world's age (FactionAdvancement.TechLevelOf), so this bank names a trading, frontier people met in
+            // the stone age and kept for eight eras. Its words read old: the salt and amber roads were trade routes
+            // long before iron, and a "league", "haven" or "marches" is as at home among Bronze-age traders as
+            // later. "Port Combine" and "Grand Federation" named a stone-age neighbour after the age of steam.
+            [TechLevel.Industrial] = new[] { "North", "East", "West", "South", "Far", "Old", "Salt", "Amber" },
         };
 
         private static readonly string[] DefaultPrefixes = { "New", "Fort", "North", "South", "East", "West" };
@@ -27,7 +32,7 @@ namespace SimWorld.Factions
         {
             [TechLevel.Neolithic] = new[] { "clan", "tribe", "kin", "band", "folk", "horde" },
             [TechLevel.Medieval] = new[] { "hold", "reach", "march", "watch", "vale", "keep" },
-            [TechLevel.Industrial] = new[] { "haven", "union", "league", "combine", "federation", "state" },
+            [TechLevel.Industrial] = new[] { "league", "haven", "marches", "holdings", "landing", "crossing" },
         };
 
         private static readonly string[] DefaultSuffixes = { "nation", "people", "settlement", "domain" };

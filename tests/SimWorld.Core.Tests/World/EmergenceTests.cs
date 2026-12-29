@@ -108,17 +108,20 @@ namespace SimWorld.Tests.World
             Assert.DoesNotContain(Find.Storyteller.Chronicle, e => e.incidentDefName.Contains("Expansion"));
         }
 
-        // ----- Era gates which civilizations can emerge (worldgen.civscale's "era seeding") -----
+        // ----- Which civilizations can emerge -----
 
         [Fact]
-        public void A_fresh_civilization_only_makes_neolithic_rivals_eligible_to_emerge()
+        public void A_fresh_civilization_can_meet_every_kind_of_people_its_world_opens_with()
         {
+            // Every people lives in the world's age (FactionAdvancement.TechLevelOf), so a def's level no longer gates
+            // when it can arrive: a populated world opens its stone age with borderland traders and reaver bands, and
+            // a lone town's frontier can fill with the same kinds of people.
             global::SimWorld.World.World world = SoloWorld("era-gate-neolithic");
             IReadOnlyList<FactionDef> eligible = EmergenceManager.EligibleFactionDefs(world);
 
             Assert.Contains(eligible, d => d.defName == "TribalCivilization");
-            Assert.DoesNotContain(eligible, d => d.defName == "OutlanderCivilization"); // Industrial
-            Assert.DoesNotContain(eligible, d => d.defName == "RoughOutlanders"); // Medieval
+            Assert.Contains(eligible, d => d.defName == "OutlanderCivilization"); // def says Industrial: flavour
+            Assert.Contains(eligible, d => d.defName == "RoughOutlanders"); // def says Medieval
         }
 
         [Fact]
@@ -349,7 +352,7 @@ namespace SimWorld.Tests.World
                 met++;
                 Dictionary<int, float> reach = MigrationReach.TravelDaysWithin(
                     world.grid, new[] { home.tile },
-                    SimWorld.Director.RaidReach.SeaReachOf(newcomer!.faction!.def.techLevel), EmergenceTuning.MigrationReachDays);
+                    SimWorld.Director.RaidReach.SeaReachOf(newcomer!.faction!), EmergenceTuning.MigrationReachDays);
                 if (reach.ContainsKey(newcomer.tile)) near++;
             }
             Assert.True(met >= 7, "met " + met);

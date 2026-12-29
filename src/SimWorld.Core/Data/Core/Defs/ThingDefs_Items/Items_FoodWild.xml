@@ -26,6 +26,7 @@
   <ThingDef>
     <defName>RawBerries</defName>
     <label>berries</label>
+    <labelSingular>berry</labelSingular>
     <description>Wild berries, picked by hand. Sweet, and gone almost as fast as they are gathered.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>

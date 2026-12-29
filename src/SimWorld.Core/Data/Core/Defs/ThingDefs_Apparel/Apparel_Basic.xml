@@ -71,6 +71,8 @@
   <ThingDef ParentName="BaseApparel">
     <defName>Apparel_Pants</defName>
     <label>pants</label>
+    <labelSingular>pair of pants</labelSingular>
+    <labelPlural>pairs of pants</labelPlural>
     <description>Simple trousers.</description>
     <techLevel>Neolithic</techLevel>
     <stuffCategories>

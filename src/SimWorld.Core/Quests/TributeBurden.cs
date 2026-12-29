@@ -332,7 +332,7 @@ namespace SimWorld.Quests
             int shown = byValue.Count <= MaxNamed ? byValue.Count : MaxNamed - 1;
             for (int i = 0; i < shown; i++)
             {
-                parts.Add(byValue[i].Value.ToString(CultureInfo.InvariantCulture) + " " + (byValue[i].Key.label ?? byValue[i].Key.defName));
+                parts.Add(byValue[i].Key.CountedLabel(byValue[i].Value));
             }
             int more = byValue.Count - shown;
             if (more > 0) parts.Add(more.ToString(CultureInfo.InvariantCulture) + (more == 1 ? " other good" : " other goods"));
