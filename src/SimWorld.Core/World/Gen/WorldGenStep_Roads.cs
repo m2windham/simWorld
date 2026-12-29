@@ -125,7 +125,24 @@ namespace SimWorld.World.Gen
             return byPriorityDesc[byPriorityDesc.Count - 1];
         }
 
-        private static TechLevel TechLevelOf(Faction? faction) => faction?.def?.techLevel ?? TechLevel.Neolithic;
+        /// <summary>
+        /// The tech level a road between <paramref name="faction"/>'s towns is laid by: the people's level in the
+        /// world's age when the world is made, which is its first era (<see cref="FactionAdvancement.FirstEra"/>).
+        /// Every people lives in the world's age (<see cref="FactionAdvancement.TechLevelOf"/>), and its def's level is
+        /// flavour: read straight off the def, the borderland people (Industrial) opened a stone-age world with paved
+        /// stone roads between its towns, centuries before anyone dressed a stone. Tracks and dirt paths are what
+        /// the first farmers walked. Read from the ladder rather than the game clock, so a world made twice from one
+        /// seed lays the same roads whatever clock happens to be running. The player's civilization is in the era its
+        /// scenario starts it in (<see cref="FactionAdvancement.PlayerEra"/>); a people with no tech at all (animals)
+        /// keeps its def's level.
+        /// </summary>
+        private static TechLevel TechLevelOf(Faction? faction)
+        {
+            if (faction?.def == null) return TechLevel.Neolithic;
+            if (faction.def.isPlayer) return FactionAdvancement.TechLevelOf(faction);
+            if (faction.def.techLevel <= TechLevel.Animal) return faction.def.techLevel;
+            return FactionAdvancement.FirstEra()?.techLevel ?? faction.def.techLevel;
+        }
 
         private static TechLevel Max(TechLevel a, TechLevel b) => a >= b ? a : b;
     }

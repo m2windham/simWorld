@@ -183,9 +183,9 @@ namespace SimWorld.Economy
             List<(ThingDef def, int count)> paid, TradeRouteAccess? route, Map.Map? map)
         {
             ThingDef wood = StuffDefOf.WoodLog;
-            var parts = paid.ConvertAll(p => p.count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (p.def.label ?? p.def.defName));
+            var parts = paid.ConvertAll(p => p.def.CountedLabel(p.count));
             string text = "Ore bought: " + buyer.name + " sent to " + supplier.name + " for "
-                + units.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (ore.label ?? ore.defName)
+                + ore.CountedLabel(units)
                 + (parts.Count > 0 ? ", paying " + Words(parts) : "") + ".";
             bool woodPaid = paid.Exists(p => ReferenceEquals(p.def, wood));
             float share = PaymentInKind.NetShare(wood, route);

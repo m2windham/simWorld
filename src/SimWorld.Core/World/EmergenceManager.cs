@@ -25,8 +25,9 @@ namespace SimWorld.World
     /// <item><b>A new civilization emerges</b> (<see cref="TryEmergeNewCivilization"/>): a fresh
     /// <see cref="Faction"/> is created and given one settlement via <see cref="SettlementFounder.Found"/> —
     /// a real, live, Full-tier founding band, chronicled, exactly the founding moment the player's own start
-    /// gets (spec §5b.3). Gated by the world's current era (<see cref="EligibleFactionDefs"/>): nothing
-    /// emerges more advanced than the most advanced civilization already known to exist.</item>
+    /// gets (spec §5b.3). Nothing emerges ahead of the world's age: every people lives in it
+    /// (<see cref="FactionAdvancement.TechLevelOf(FactionDef)"/>), so any kind can arrive in any age
+    /// (<see cref="EligibleFactionDefs"/>).</item>
     /// <item><b>An existing civilization grows into a second settlement</b>
     /// (<see cref="TryExpandExistingCivilizations"/>): once a settlement is large enough to spare people
     /// (<see cref="EmergenceTuning.ExpansionPopulationThreshold"/>), it may found a colony via
@@ -125,7 +126,9 @@ namespace SimWorld.World
         /// <summary>
         /// Where a newcomer of <paramref name="def"/> settles: the best site within
         /// <see cref="EmergenceTuning.MigrationReachDays"/> of a settlement already in the world, travelling water
-        /// as its own age allows (<see cref="Director.RaidReach.SeaReachOf(TechLevel)"/>), so the people it settles
+        /// as a people of its kind in the world's age can (<see cref="Director.RaidReach.SeaReachOf(TechLevel)"/> of
+        /// <see cref="FactionAdvancement.TechLevelOf(FactionDef)"/>: a borderland newcomer in the stone age paddles the
+        /// coast like everyone else, rather than crossing open sea on its def's Industrial level), so the people it settles
         /// beside can actually meet it (backlog 13). When the world holds no settlement yet, or nothing that close
         /// scores above zero, the best site anywhere, as before. A raiding band (a <see cref="FactionDef.permanentEnemy"/>
         /// def) camps at <see cref="EmergenceTuning.RaiderCampMinDays"/> or more where it can, else in the farther half
@@ -140,7 +143,7 @@ namespace SimWorld.World
             if (homes.Count > 0)
             {
                 Dictionary<int, float> near = MigrationReach.TravelDaysWithin(
-                    world.grid, homes, Director.RaidReach.SeaReachOf(def.techLevel), EmergenceTuning.MigrationReachDays);
+                    world.grid, homes, Director.RaidReach.SeaReachOf(FactionAdvancement.TechLevelOf(def)), EmergenceTuning.MigrationReachDays);
                 // A raiding band camps out of easy reach of the people it means to raid: close enough to strike, far
                 // enough not to be struck back before it can move (EmergenceTuning.RaiderCampMinDays). Where nothing
                 // that far makes a camp (a small world, where the whole land in reach is about a day across, or no
@@ -178,11 +181,8 @@ namespace SimWorld.World
         }
 
         /// <summary>
-        /// Every non-hidden, non-player <see cref="FactionDef"/> that could emerge right now: era-appropriate
-        /// (<see cref="FactionDef.techLevel"/> no higher than the world's current era —
-        /// <see cref="ResearchManager.CurrentEra"/>, the only civilization-wide era this simulation tracks, so
-        /// it stands in for "the most advanced technology known to exist in the world" — the "era seeding"
-        /// half of <c>worldgen.civscale</c>) and under its own <see cref="FactionDef.maxCountAtGameStart"/>
+        /// Every non-hidden, non-player <see cref="FactionDef"/> that could emerge right now: under its own
+        /// <see cref="FactionDef.maxCountAtGameStart"/>
         /// (reused as a total-instance ceiling, not only a game-start one: the same authored cap that would
         /// have bounded this def's count at world generation bounds how many of it can ever exist). Public and
         /// pure so era-gating is directly testable without depending on a probabilistic MTB roll.
@@ -198,16 +198,23 @@ namespace SimWorld.World
         /// def declaring <c>canMakeRandomly false</c> is the player's own, which the <c>isPlayer</c> test
         /// above already removes — so the flag is load-bearing for content rather than for today's behaviour:
         /// a scenario-only or placeholder def would otherwise have emerged on its own.
+        ///
+        /// <para/><b>Any age, not the def's.</b> This used to admit a def only once the player's civilization had
+        /// mastered its <see cref="FactionDef.techLevel"/>, the "era seeding" half of <c>worldgen.civscale</c>, so
+        /// nothing emerged more advanced than the most advanced people known. Every people now lives in the world's
+        /// age (<see cref="FactionAdvancement.TechLevelOf(FactionDef)"/>), so nothing that emerges can be ahead of it,
+        /// and the gate only kept kinds of people out of ages they belong in: a borderland, trading people could not
+        /// turn up until the age of steam, and a reaver band not before bronze, though a populated world opens its
+        /// stone age with both, and traders (the obsidian and amber roads) and raiding bands (Talheim) are as old as
+        /// farming. So every kind can arrive in any age, armed and travelling as that age allows.
         /// </summary>
         public static IReadOnlyList<FactionDef> EligibleFactionDefs(World world)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
-            TechLevel ceiling = (Find.ResearchManager.MasteredEra ?? Find.ResearchManager.CurrentEra)?.techLevel ?? TechLevel.Neolithic;
             var result = new List<FactionDef>();
             foreach (FactionDef def in DefDatabase<FactionDef>.AllDefsListForReading)
             {
                 if (def.hidden || def.isPlayer || !def.canMakeRandomly) continue;
-                if (def.techLevel > ceiling) continue;
                 int existingCount = world.factions.Count(f => f.def == def);
                 if (existingCount >= def.maxCountAtGameStart) continue;
                 result.Add(def);
@@ -303,9 +310,8 @@ namespace SimWorld.World
             return best >= 0;
         }
 
-        /// <summary>The <see cref="SiteWeightDef"/> for the world's current era (see
-        /// <see cref="EligibleFactionDefs"/> for why <see cref="ResearchManager.CurrentEra"/> stands in for
-        /// "the world's era" at all).</summary>
+        /// <summary>The <see cref="SiteWeightDef"/> for the player's civilization's current era
+        /// (<see cref="ResearchManager.CurrentEra"/>): newcomers settle by what the people they come to value.</summary>
         private static SiteWeightDef? CurrentSiteWeights() => SiteWeightDef.ForEra(Find.ResearchManager.CurrentEra);
 
         public void ExposeData()

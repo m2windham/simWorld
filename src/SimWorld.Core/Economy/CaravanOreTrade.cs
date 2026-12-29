@@ -128,11 +128,11 @@ namespace SimWorld.Economy
                     ? "a passing caravan" : caravan.Faction.name + "'s caravan";
                 var paid = new List<string>();
                 if (SilverPaid > 0) paid.Add(SilverPaid + " silver");
-                foreach ((ThingDef food, int count) in Food) paid.Add(count + " " + (food.label ?? food.defName));
-                if (Logs > 0) paid.Add(Logs + " " + (StuffDefOf.WoodLog.label ?? StuffDefOf.WoodLog.defName));
+                foreach ((ThingDef food, int count) in Food) paid.Add(food.CountedLabel(count));
+                if (Logs > 0) paid.Add(StuffDefOf.WoodLog.CountedLabel(Logs));
                 string payment = paid.Count == 0 ? "" : ", paying " + JoinList(paid);
                 string change = SilverPaid < 0 ? " and taking " + (-SilverPaid) + " silver back" : "";
-                return "Trade at the gate: " + settlement.name + " bought " + Count + " " + (Ore.label ?? Ore.defName)
+                return "Trade at the gate: " + settlement.name + " bought " + Ore.CountedLabel(Count)
                     + " from " + who + payment + change + ".";
             }
 

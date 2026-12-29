@@ -178,9 +178,19 @@ namespace SimWorld.Director
             new LordJob_Ambush(faction, settlement?.faction, map);
     }
 
-    /// <summary>Torch the standing crops and run (<see cref="LordJob_BurnFields"/>).</summary>
+    /// <summary>
+    /// Torch the standing crops and run (<see cref="LordJob_BurnFields"/>).
+    /// <para/>
+    /// Never outlaws (<see cref="OutlawBand"/>). Burning a harvest is war: the chevauchées and the border reprisals
+    /// burned crops to hurt an enemy people and its lord, and a raiding people with a quarrel does the same here.
+    /// Brigands live off what they can carry away, and a burnt field gives them nothing to take, so an outlaw band
+    /// outnumbered at the town goes for the herd or for anyone working out alone (<see cref="RaidStrategyWorker_CattleRaid"/>,
+    /// <see cref="RaidStrategyWorker_Ambush"/>), or comes at the town when it offers neither.
+    /// </summary>
     public sealed class RaidStrategyWorker_BurnFields : RaidStrategyWorker_Shape
     {
+        public override bool CanUseWith(Faction faction) => base.CanUseWith(faction) && !OutlawBand.Is(faction);
+
         public override bool HasTarget(Faction raiders, CoreSettlement settlement, Map.Map map) =>
             RaidShapes.StandingCropCount(map, unburntOnly: true) >= RaidShapes.MinCropsToBurn;
 

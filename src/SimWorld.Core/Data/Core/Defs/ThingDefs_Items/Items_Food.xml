@@ -19,6 +19,7 @@
   <ThingDef ParentName="BaseFoodItem">
     <defName>RawPotatoes</defName>
     <label>potatoes</label>
+    <labelSingular>potato</labelSingular>
     <description>Raw potatoes. Won't fill you up much unless cooked into a proper meal.</description>
     <category>Item</category>
     <thingCategories><li>PlantFoodRaw</li></thingCategories>
@@ -64,6 +65,7 @@
   <ThingDef ParentName="BaseFoodItem">
     <defName>MealSimple</defName>
     <label>plain meal</label>
+    <labelPlural>plain meals</labelPlural>
     <description>A meal cooked from raw ingredients. Not fancy, but nutritious and won't upset anyone.</description>
     <category>Item</category>
     <thingCategories><li>FoodMeals</li></thingCategories>
@@ -79,6 +81,7 @@
   <ThingDef ParentName="BaseFoodItem">
     <defName>MealFine</defName>
     <label>hearty meal</label>
+    <labelPlural>hearty meals</labelPlural>
     <description>A meal cooked with a bit more care, from separate portions of meat and vegetables.</description>
     <category>Item</category>
     <thingCategories><li>FoodMeals</li></thingCategories>
@@ -94,6 +97,7 @@
   <ThingDef ParentName="BaseFoodItem">
     <defName>MealLavish</defName>
     <label>feast platter</label>
+    <labelPlural>feast platters</labelPlural>
     <description>An elaborate, generous meal. A treat for anyone who eats it.</description>
     <category>Item</category>
     <thingCategories><li>FoodMeals</li></thingCategories>
@@ -109,6 +113,7 @@
   <ThingDef ParentName="BaseFoodItem">
     <defName>Pemmican</defName>
     <label>trail cake</label>
+    <labelPlural>trail cakes</labelPlural>
     <description>A dense, long-lasting ration of pounded meat and fat mixed with dried plant food. Bland, but keeps almost forever.</description>
     <category>Item</category>
     <thingCategories><li>Foods</li></thingCategories>

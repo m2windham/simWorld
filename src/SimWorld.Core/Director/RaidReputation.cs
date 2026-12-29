@@ -25,7 +25,9 @@ namespace SimWorld.Director
     /// (<see cref="MemoryTicks"/>). After each one no ordinary raid comes for <see cref="DeterredDaysPerRepulse"/>
     /// days for every repulse still remembered, up to <see cref="MaxDeterredDays"/>: the first victory buys a few
     /// days, a town that has beaten off five in a season buys most of one. A raid that simply gave up and went home
-    /// is not a repulse; it held the field for half a day. Forced raids still come. SimWorld's own rule, not
+    /// is not a repulse; it held the field for half a day. Forced raids still come: a war party already seen on the
+    /// road, a reprisal for refused tribute and a war campaign, and the word of the defence says so
+    /// (<see cref="StillComes"/>). SimWorld's own rule, not
     /// RimWorld's; the day counts are judgement, pinned by tests on behaviour.
     /// </summary>
     public sealed class RaidReputation : IExposable
@@ -117,14 +119,29 @@ namespace SimWorld.Director
             // us" for nine days, and a people at war with us came on the third.
             string? atWar = AnyWarFoe();
             string text = band + " went home beaten, the " + Ordinal(remembered) + " in the past year, and they will tell everyone "
-                + "why. Raiders look for easier taking: for about " + days + " days no band out for plunder will try us"
-                + (atWar == null ? "." : ", though " + atWar + ", at war with us, may still send an army.");
+                + "why. Raiders look for easier taking: for about " + days + " days no band out for plunder will try us. "
+                + StillComes + (atWar == null ? "." : ", and " + atWar + ", at war with us, may still send an army.");
             // Recorded as this raid ends, so it says it is the outcome of this raid and not news of a quiet that
-            // the same day's raid contradicts (round 4 review, builder seed 101).
-            Find.Storyteller?.RecordChronicle("Renown: with this raid, " + remembered + " beaten off in the past year; raiders out for plunder will keep away for a while.");
+            // the same day's raid contradicts (round 4 review, builder seed 101). It names the days and who still
+            // comes: "keep away for a while" was followed by a raid two days later in the Dec 28 audit runs, a people
+            // paying back a refused tribute (seed 2025) and a war party at war with us (seed 102), both of which
+            // this quiet never held back.
+            Find.Storyteller?.RecordChronicle("Renown: with this raid, " + remembered + " beaten off in the past year; for about "
+                + days + " days no band out for plunder will try us, but " + StillComesShort + " still come.");
             if (sendLetter) Find.LetterStack?.ReceiveLetter("Word of the defence spreads", text, LetterDefOf.PositiveEvent);
             return text;
         }
+
+        /// <summary>
+        /// What the quiet does not hold back, for the letter: the raids that are not a band choosing where to go for
+        /// plunder (<see cref="IncidentWorker_RaidEnemy.InLull"/> holds back only those). A war party already seen on
+        /// the road (<see cref="RaidForewarning"/>) set out before the word did; a people we refused tribute
+        /// (<c>Quests.QuestPart_Tribute</c>) comes to punish the refusal, not to plunder.
+        /// </summary>
+        public const string StillComes = "A war party already on the road still comes, and so does a people paying us back for refused tribute";
+
+        /// <summary>The same, short, for the chronicle line, which has room for a clause only.</summary>
+        public const string StillComesShort = "a war party already on the road, a people paying us back for refused tribute, and an army at war with us";
 
         /// <summary>The name of a people at war with the player and hostile to them, which a war campaign could come
         /// from; null when there is none.</summary>

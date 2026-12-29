@@ -96,7 +96,7 @@
     <pawnsPlural>borderers</pawnsPlural>
     <earliestRaidDays>5</earliestRaidDays>
     <!-- A borderland people lives in the world's age like everyone else (FactionAdvancement.TechLevelOf): its
-         Industrial techLevel above is flavour (names, when it emerges), not what it carries. Its war parties are
+         Industrial techLevel above is flavour (its old trading names), not what it carries or when it can arrive. Its war parties are
          the age's, leaning to missile troops as a people of towns and trade roads would: bows before bronze,
          gunmen only once the world has mastered gunpowder. Era kinds: PawnKinds_EraRaiders.xml. -->
     <pawnGroupMakers>
@@ -134,8 +134,9 @@
     <minSettlements>1</minSettlements>
     <settlementGenerationWeight>0.6</settlementGenerationWeight>
     <!-- Who turns up on an open frontier (backlog 68): mostly farmers and herders after land, now and then a
-         raiding band. A quarter of a tribe's weight makes a reaver band about one newcomer in six before the
-         industrial age and one in ten after it. SimWorld's own figure; EmergenceTests pins the share as a band. -->
+         raiding band. A quarter of a tribe's weight makes a reaver band about one newcomer in ten, in every age:
+         every kind of people can arrive in any age (EmergenceManager.EligibleFactionDefs). SimWorld's own figure;
+         NewcomerMixTests pins the share as a band. -->
     <newcomerWeight>0.25</newcomerWeight>
     <!-- Read only once a band has taken tribute long enough to settle on its land (Faction.settledDown): a wary
          neighbour from then on, drifting slowly like any other. -->

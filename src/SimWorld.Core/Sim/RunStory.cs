@@ -129,8 +129,9 @@ namespace SimWorld.Sim
         /// counted here. Never more than <see cref="RaidsMet"/>.</summary>
         public int RaidsWithstood => Math.Min(raidsBeatenOff, RaidsMet);
 
-        /// <summary>Buildings the town's people raised, as a townsperson would count them: a granary, a smithy, a
-        /// well, never each length of wall or fence, nor a building rebuilt in place (<see cref="Building.NamedBuildings"/>).
+        /// <summary>Buildings the town's people raised, as a townsperson would count them: a house, a granary, a
+        /// smithy, a well, never each length of wall or fence, nor a bed, table or hearth, nor a building rebuilt in
+        /// place (<see cref="Building.NamedBuildings"/>).
         /// A save from before that rule keeps the count it had, every frame in it.</summary>
         public int Built => built;
 
@@ -168,7 +169,8 @@ namespace SimWorld.Sim
         }
 
         /// <summary>One building raised. Called by <see cref="Building.Frame.CompleteConstruction"/>, which only a
-        /// townsperson ever reaches, for a building <see cref="Building.NamedBuildings.Counts"/> lets count.</summary>
+        /// townsperson ever reaches, for a building <see cref="Building.NamedBuildings.Counts"/> lets count, and by the
+        /// house planner when one of the town's houses first stands whole.</summary>
         public void NoteBuilt()
         {
             if (!Ended) built++;

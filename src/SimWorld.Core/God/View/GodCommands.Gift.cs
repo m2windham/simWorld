@@ -50,12 +50,12 @@ namespace SimWorld.God.View
             int held = settlement.StoreCountOf(def);
             if (held <= 0)
             {
-                return GodCommandResult.Refused(settlement.name + " holds no " + def.LabelCap + " to give.");
+                return GodCommandResult.Refused(settlement.name + " holds no " + def.LabelFor(0) + " to give.");
             }
             if (count > held)
             {
                 return GodCommandResult.Refused(
-                    settlement.name + " holds only " + TradeQuantity(held) + " " + def.LabelCap + ", not "
+                    settlement.name + " holds only " + TradeQuantity(held) + " " + def.LabelFor(held) + ", not "
                     + TradeQuantity(count) + ".");
             }
 
@@ -65,7 +65,7 @@ namespace SimWorld.God.View
             int gained = TradeTrust.RecordGift(settlement.faction, theirs, value);
 
             return GodCommandResult.Done(
-                settlement.name + " gave " + TradeQuantity(count) + " " + def.LabelCap + " (worth "
+                settlement.name + " gave " + TradeQuantity(count) + " " + def.LabelFor(count) + " (worth "
                 + value.ToString("F0", CultureInfo.InvariantCulture) + " silver) to " + theirs.name + "."
                 + (gained > 0 ? TrustGainNote(caravan, gained) : " Their goodwill did not change."));
         }

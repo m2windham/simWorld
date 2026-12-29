@@ -83,6 +83,18 @@ namespace SimWorld.Director
         /// <c>RaidLullWordingTests</c>.</summary>
         public const float WarmSeasonC = 18f;
 
+        /// <summary>
+        /// Inside the tropical latitude, at or above this seasonal mean (°C) on every day of the lull, the closed
+        /// season is the wet season, though it is milder than <see cref="WarmSeasonC"/>. What closes the roads is the
+        /// weather, not the latitude: the tropical highlands are cool and still have their rains (Addis Ababa and
+        /// Bogota, about 14 to 16 °C, both have wet seasons that stopped armies; the Ethiopian kiremt set the
+        /// calendar of every war there), while a tropical seat cold enough to freeze is closed by snow like any other,
+        /// and one that is cold but never freezes by the hard months. Unsourced as a threshold: about where a
+        /// highland's mild wet season gives way to the cold, dry high plateau. Pinned by behaviour in
+        /// <c>RaidLullWordingTests</c>.
+        /// </summary>
+        public const float TropicalRainsC = 10f;
+
         /// <summary>Every label the closing letter can carry, one per <see cref="LullKind"/>.</summary>
         public static readonly string[] LullLetterLabels =
         {
@@ -91,8 +103,10 @@ namespace SimWorld.Director
 
         /// <summary>What closes the roads at a seat with this <paramref name="climate"/>, over the lull from
         /// <paramref name="lullStartAbs"/> lasting <paramref name="lullTicks"/>: the polar night past the polar
-        /// latitude, the rains where the season never cools (tropics included), snow where any day of it freezes,
-        /// the hard months otherwise.</summary>
+        /// latitude, snow where any day of it freezes (the tropics included: a cold enough seat there is snowbound
+        /// too), the rains where the season never cools (<see cref="WarmSeasonC"/>) or, in the tropics, stays mild
+        /// (<see cref="TropicalRainsC"/>), the hard months otherwise. The latitude used to settle it alone: a tropical
+        /// seat in a cold world was told the rains closed the roads every year while its lull froze.</summary>
         public static LullKind KindAt(MapClimate climate, long lullStartAbs, int lullTicks)
         {
             if (climate == null) throw new ArgumentNullException(nameof(climate));
@@ -103,8 +117,10 @@ namespace SimWorld.Director
             {
                 coldest = Math.Min(coldest, GenTemperature.SeasonalTemperatureAt(climate, lullStartAbs + t));
             }
-            if (Math.Abs(climate.latitude) < SeasonUtility.TropicalLatitude || coldest >= WarmSeasonC) return LullKind.Rains;
-            return coldest < FreezingC ? LullKind.Snow : LullKind.HardMonths;
+            if (coldest < FreezingC) return LullKind.Snow;
+            if (coldest >= WarmSeasonC) return LullKind.Rains;
+            if (Math.Abs(climate.latitude) < SeasonUtility.TropicalLatitude && coldest >= TropicalRainsC) return LullKind.Rains;
+            return LullKind.HardMonths;
         }
 
         /// <summary>The ticks from now until the lull lifts for <paramref name="target"/>, stepping a quarter-day, or

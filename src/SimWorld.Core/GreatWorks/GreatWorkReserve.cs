@@ -99,6 +99,71 @@ namespace SimWorld.GreatWorks
             return Keep(map, def) + lack;
         }
 
+        /// <summary>
+        /// The rough stone the miners should dig for the great work under way on <paramref name="map"/>: for each stone
+        /// material of the stage under way, what it still lacks, less the cut blocks and other rough stone the town
+        /// already has to spare toward it (over <see cref="Keep"/>), in chunks of the one rock the town can quarry here
+        /// (the first of the material's rough stones whose rock stands on the map). Read by
+        /// <see cref="AI.MiningInitiative.MaterialsNeeded"/>, on top of what the town's sites and benches want, as
+        /// <see cref="StockWanted"/> is read by the woodcutters. Real-life cathedral towns opened or leased a quarry
+        /// for the fabric and kept it worked for decades; without this the levy waits on stone for ever, because the
+        /// miners dig only for blueprints, frames and bills, and the work is none of them. Empty when no work is under
+        /// way there, its stage wants no stone, or no rock it can use stands on the map.
+        /// </summary>
+        public static List<KeyValuePair<ThingDef, int>> RoughStoneWanted(Map.Map map)
+        {
+            if (map == null) throw new ArgumentNullException(nameof(map));
+            var wanted = new List<KeyValuePair<ThingDef, int>>();
+            Sim.Game? game = Sim.Find.CurrentGame;
+            GreatWorkProject? work = game?.GreatWorkIfBegun;
+            if (work == null || work.State != GreatWorkState.Building) return wanted;
+            World.Settlement? home = game!.HomeSettlement();
+            if (!ReferenceEquals(home?.InteriorMap, map)) return wanted;
+            GreatWorkDef? gw = work.Def;
+            if (gw == null || work.Stage >= gw.stages.Count) return wanted;
+            List<GreatWorkMaterial> materials = gw.stages[work.Stage].materials;
+            for (int i = 0; i < materials.Count; i++)
+            {
+                GreatWorkMaterial m = materials[i];
+                int lack = m.count - work.Delivered(i);
+                if (lack <= 0 || m.rough.Count == 0) continue;
+                ThingDef? quarried = QuarriedHere(map, m.rough);
+                if (quarried == null) continue;
+                for (int t = 0; t < m.things.Count; t++) lack -= Spare(map, home, m.things[t]);
+                for (int t = 0; t < m.rough.Count; t++)
+                {
+                    if (!ReferenceEquals(m.rough[t], quarried)) lack -= Spare(map, home, m.rough[t]) * GreatWorkTuning.BlocksPerChunk;
+                }
+                if (lack <= 0) continue;
+                wanted.Add(new KeyValuePair<ThingDef, int>(quarried, (lack + GreatWorkTuning.BlocksPerChunk - 1) / GreatWorkTuning.BlocksPerChunk));
+            }
+            return wanted;
+        }
+
+        /// <summary>The first of <paramref name="rough"/> that some rock on <paramref name="map"/> yields when mined, or null.</summary>
+        private static ThingDef? QuarriedHere(Map.Map map, List<ThingDef> rough)
+        {
+            var yields = new HashSet<ThingDef>();
+            IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.Building);
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                ThingDef d = buildings[i].def;
+                if (d.mineable && d.mineableThing != null) yields.Add(d.mineableThing);
+            }
+            for (int i = 0; i < rough.Count; i++) if (yields.Contains(rough[i])) return rough[i];
+            return null;
+        }
+
+        /// <summary>Units of <paramref name="def"/> the levy could take now: the ledger and the stacks in the town's
+        /// keeping (<see cref="MayTake"/>), less what the town keeps back.</summary>
+        private static int Spare(Map.Map map, World.Settlement? home, ThingDef def)
+        {
+            int held = home?.StoreCountOf(def) ?? 0;
+            IReadOnlyList<Thing> things = map.listerThings.ThingsOfDef(def);
+            for (int i = 0; i < things.Count; i++) if (MayTake(things[i], map)) held += things[i].stackCount;
+            return Math.Max(0, held - Keep(map, def));
+        }
+
         /// <summary>Whether the levy may take from <paramref name="stack"/>: spawned, not claimed by anybody, and in the
         /// town's keeping (a stockpile that holds it, or the home area).</summary>
         public static bool MayTake(Thing stack, Map.Map map)
