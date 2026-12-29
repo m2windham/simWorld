@@ -31,28 +31,27 @@ namespace SimWorld.Tests.World
 
         private static readonly string[] Seeds = { "lone-a", "lone-b", "lone-c", "lone-d", "lone-e", "lone-f", "lone-g", "lone-h" };
 
-        private static IEnumerable<FactionDef> Newcomers(TechLevel ceiling) =>
-            DefDatabase<FactionDef>.AllDefsListForReading
-                .Where(d => !d.isPlayer && !d.hidden && d.canMakeRandomly && d.techLevel <= ceiling);
-
         /// <summary>
-        /// In every age a raiding band can arrive in, it is the exception among newcomers: more than none, at most
-        /// one in five. The band, not the literal weight, is the contract.
+        /// In every age, a raiding band is the exception among newcomers: more than none, at most one in five. The
+        /// band, not the literal weight, is the contract. Every kind of people can arrive in any age (every people
+        /// lives in the world's age), so the newcomers a lone town's frontier draws from are read off the real
+        /// eligibility in the first age and the last.
         /// </summary>
         [Fact]
-        public void Raiding_bands_are_a_minority_of_the_newcomers_in_every_age_they_can_arrive_in()
+        public void Raiding_bands_are_a_minority_of_the_newcomers_in_every_age()
         {
-            int ages = 0;
-            foreach (TechLevel ceiling in new[] { TechLevel.Medieval, TechLevel.Industrial, TechLevel.Spacer, TechLevel.Ultra })
+            global::SimWorld.World.World world = WorldGenerator.GenerateWorld(
+                "newcomer-mix", 0.3f, OverallRainfall.Normal, OverallTemperature.Normal, OverallPopulation.Normal, "Test", 3,
+                soloStart: true);
+            for (int age = 0; age < 2; age++)
             {
-                var eligible = Newcomers(ceiling).ToList();
+                if (age == 1) Find.ResearchManager.DebugSetAllProjectsFinished();
+                var eligible = EmergenceManager.EligibleFactionDefs(world).ToList();
                 float raiders = eligible.Where(d => d.permanentEnemy).Sum(d => d.NewcomerWeight);
-                if (raiders <= 0f) continue;
-                ages++;
+                Assert.True(raiders > 0f, "no raiding band can arrive in age " + age);
                 float share = raiders / eligible.Sum(d => d.NewcomerWeight);
                 Assert.InRange(share, 0.01f, 0.2f);
             }
-            Assert.True(ages > 0, "no age admits a raiding band at all");
         }
 
         [Fact]

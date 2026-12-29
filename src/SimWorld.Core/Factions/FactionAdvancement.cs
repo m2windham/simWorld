@@ -151,10 +151,21 @@ namespace SimWorld.Factions
         public static TechLevel TechLevelOf(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
-            TechLevel own = faction.def.techLevel;
-            if (faction.def.isPlayer) return PlayerEra()?.techLevel ?? own;
+            return TechLevelOf(faction.def);
+        }
+
+        /// <summary>
+        /// <see cref="TechLevelOf(Faction)"/> for a people of <paramref name="def"/> that holds no faction yet: a
+        /// newcomer on its way to settle (<see cref="World.EmergenceManager"/>) travels as a people of its kind in
+        /// the world's age would, not as its def's level says.
+        /// </summary>
+        public static TechLevel TechLevelOf(FactionDef def)
+        {
+            if (def == null) throw new ArgumentNullException(nameof(def));
+            TechLevel own = def.techLevel;
+            if (def.isPlayer) return PlayerEra()?.techLevel ?? own;
             if (own <= TechLevel.Animal) return own; // beasts carry no age's gear
-            EraDef? era = EraOf(faction);
+            EraDef? era = RivalEra();
             if (era == null) return own;
             return (ArmsEra(era) ?? FirstEra())?.techLevel ?? own;
         }
