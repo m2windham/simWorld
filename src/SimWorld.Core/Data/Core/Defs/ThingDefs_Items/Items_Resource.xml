@@ -99,6 +99,7 @@
   <ThingDef>
     <defName>BlocksSandstone</defName>
     <label>sandstone blocks</label>
+    <labelSingular>sandstone block</labelSingular>
     <description>Sandstone cut into blocks, ready for construction.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>
@@ -130,6 +131,7 @@
   <ThingDef>
     <defName>ChunkSandstone</defName>
     <label>chunk of sandstone</label>
+    <labelPlural>chunks of sandstone</labelPlural>
     <description>A chunk of sandstone, ready to be cut into blocks at a masons' bench.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>
@@ -144,6 +146,7 @@
   <ThingDef>
     <defName>ChunkGranite</defName>
     <label>chunk of granite</label>
+    <labelPlural>chunks of granite</labelPlural>
     <description>A chunk of granite, ready to be cut into blocks at a masons' bench.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>
@@ -158,6 +161,7 @@
   <ThingDef>
     <defName>ChunkLimestone</defName>
     <label>chunk of limestone</label>
+    <labelPlural>chunks of limestone</labelPlural>
     <description>A chunk of limestone, ready to be cut into blocks at a masons' bench.</description>
     <category>Item</category>
     <thingClass>SimWorld.Things.Thing</thingClass>

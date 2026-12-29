@@ -116,7 +116,7 @@ namespace SimWorld.Director
         public static string Describe(IReadOnlyList<(ThingDef Def, int Count)> spoil)
         {
             var parts = spoil.Where(s => s.Count > 0)
-                .Select(s => s.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (s.Def.label ?? s.Def.defName))
+                .Select(s => s.Def.CountedLabel(s.Count))
                 .ToList();
             if (parts.Count == 0) return "";
             if (parts.Count == 1) return parts[0];

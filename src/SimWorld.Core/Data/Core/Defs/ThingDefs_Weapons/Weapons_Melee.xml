@@ -16,6 +16,7 @@
       <li>StoneTools</li>
     </researchPrerequisites>
     <label>knife</label>
+    <labelPlural>knives</labelPlural>
     <category>Item</category>
     <thingClass>SimWorld.Things.ThingWithComps</thingClass>
     <techLevel>Neolithic</techLevel>

@@ -79,13 +79,13 @@ namespace SimWorld.God.View
             if (available <= 0)
             {
                 return GodCommandResult.Refused(
-                    "The caravan at " + settlement.name + " carries no " + def.LabelCap + ".");
+                    "The caravan at " + settlement.name + " carries no " + def.LabelFor(0) + ".");
             }
             if (count > available)
             {
                 return GodCommandResult.Refused(
                     "The caravan at " + settlement.name + " carries only " + TradeQuantity(available) + " "
-                    + def.LabelCap + ", not " + TradeQuantity(count) + ".");
+                    + def.LabelFor(available) + ", not " + TradeQuantity(count) + ".");
             }
 
             TradeSession session = VisitingTraderTrade.OpenSessionWith(settlement, caravan);
@@ -98,7 +98,7 @@ namespace SimWorld.God.View
             {
                 int affordable = LargestCount(count, k => { line.countToTransfer = k; return session.deal.NetPlayerSilverCost() <= silver + 0.001f; });
                 return GodCommandResult.Refused(
-                    settlement.name + " cannot afford that: " + TradeQuantity(count) + " " + def.LabelCap + " costs "
+                    settlement.name + " cannot afford that: " + TradeQuantity(count) + " " + def.LabelFor(count) + " costs "
                     + TradeSilverAmount(cost) + " silver and it holds " + TradeQuantity(silver) + "."
                     + CanManageNote(affordable, def, "It can pay for "));
             }
@@ -115,7 +115,7 @@ namespace SimWorld.God.View
             VisitingTraderTrade.WriteStockBack(caravan, session);
             int trust = TradeTrust.RecordTrade(settlement.faction, caravan.Faction, (float)Math.Round(cost));
             return GodCommandResult.Done(
-                settlement.name + " bought " + TradeQuantity(count) + " " + def.LabelCap + " for "
+                settlement.name + " bought " + TradeQuantity(count) + " " + def.LabelFor(count) + " for "
                 + TradeSilverAmount(cost) + " silver." + TrustGainNote(caravan, trust));
         }
 
@@ -147,12 +147,12 @@ namespace SimWorld.God.View
             int held = settlement.StoreCountOf(def);
             if (held <= 0)
             {
-                return GodCommandResult.Refused(settlement.name + " holds no " + def.LabelCap + " to sell.");
+                return GodCommandResult.Refused(settlement.name + " holds no " + def.LabelFor(0) + " to sell.");
             }
             if (count > held)
             {
                 return GodCommandResult.Refused(
-                    settlement.name + " holds only " + TradeQuantity(held) + " " + def.LabelCap + ", not "
+                    settlement.name + " holds only " + TradeQuantity(held) + " " + def.LabelFor(held) + ", not "
                     + TradeQuantity(count) + ".");
             }
 
@@ -174,7 +174,7 @@ namespace SimWorld.God.View
                 int takeable = LargestCount(count, k => { line.countToTransfer = -k; return -(int)Math.Round(session.deal.NetPlayerSilverCost()) <= purse; });
                 return GodCommandResult.Refused(
                     "The caravan at " + settlement.name + " carries only " + TradeQuantity(purse)
-                    + " silver; " + TradeQuantity(count) + " " + def.LabelCap + " is worth " + TradeQuantity(owed) + "."
+                    + " silver; " + TradeQuantity(count) + " " + def.LabelFor(count) + " is worth " + TradeQuantity(owed) + "."
                     + CanManageNote(takeable, def, "It can pay for "));
             }
 
@@ -191,7 +191,7 @@ namespace SimWorld.God.View
             VisitingTraderTrade.WriteStockBack(caravan, session);
             int trust = TradeTrust.RecordTrade(settlement.faction, caravan.Faction, owed);
             return GodCommandResult.Done(
-                settlement.name + " sold " + TradeQuantity(count) + " " + def.LabelCap + " for "
+                settlement.name + " sold " + TradeQuantity(count) + " " + def.LabelFor(count) + " for "
                 + TradeQuantity(owed) + " silver." + TrustGainNote(caravan, trust));
         }
 
@@ -215,7 +215,7 @@ namespace SimWorld.God.View
 
         private static string CanManageNote(int count, ThingDef def, string lead)
             => count > 0
-                ? " " + lead + TradeQuantity(count) + " " + def.LabelCap + "."
+                ? " " + lead + TradeQuantity(count) + " " + def.LabelFor(count) + "."
                 : " It cannot pay for even one.";
 
         /// <summary>

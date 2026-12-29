@@ -91,6 +91,8 @@
       <li>Knighthood</li>
     </researchPrerequisites>
     <label>plate armor</label>
+    <labelSingular>suit of plate armor</labelSingular>
+    <labelPlural>suits of plate armor</labelPlural>
     <description>Shaped steel plates over the whole body. Its wearer walks through arrows; only a bolt, a ball or a heavy blow reaches them.</description>
     <techLevel>Medieval</techLevel>
     <stuffCategories>

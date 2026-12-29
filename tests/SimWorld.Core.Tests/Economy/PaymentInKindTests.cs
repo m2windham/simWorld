@@ -205,7 +205,8 @@ namespace SimWorld.Tests.Economy
             Assert.True(Bought(town) / (20 * PersonDay) >= GrainPurchaseTuning.MinLoadDays);
 
             string text = OrderLetter()!.text;
-            Assert.Contains("knife", text);
+            int knivesPaid = 4 - town.StoreCountOf(Def("MeleeWeapon_Knife"));
+            Assert.Contains(Def("MeleeWeapon_Knife").CountedLabel(knivesPaid), text);
             Assert.DoesNotContain("374 coal", text);
             Assert.Contains("would not take its limestone blocks and coal", text);
             Assert.Contains("not worth the carting", text);

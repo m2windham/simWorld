@@ -936,7 +936,7 @@ namespace SimWorld.Economy
             var sorted = new List<(ThingDef def, int count)>(goods);
             sorted.Sort((a, b) => a.count != b.count ? b.count.CompareTo(a.count) : string.CompareOrdinal(a.def.defName, b.def.defName));
             int shown = sorted.Count <= MaxGoodsNamed ? sorted.Count : MaxGoodsNamed - 1;
-            for (int i = 0; i < shown; i++) parts.Add(Int(sorted[i].count) + " " + Label(sorted[i].def));
+            for (int i = 0; i < shown; i++) parts.Add(Int(sorted[i].count) + " " + sorted[i].def.LabelFor(sorted[i].count));
             int more = sorted.Count - shown;
             if (more > 0) parts.Add(Int(more) + (more == 1 ? " other good" : " other goods"));
             return Names(parts);

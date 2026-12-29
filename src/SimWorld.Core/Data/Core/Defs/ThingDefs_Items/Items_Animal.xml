@@ -58,6 +58,7 @@
   <ThingDef ParentName="BaseAnimalProductItem">
     <defName>EggAnimalUnfertilized</defName>
     <label>egg</label>
+    <labelPlural>eggs</labelPlural>
     <description>An unfertilized egg. Edible raw, better cooked.</description>
     <thingCategories><li>AnimalProductRaw</li></thingCategories>
     <stackLimit>50</stackLimit>
