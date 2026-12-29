@@ -203,7 +203,7 @@ namespace SimWorld.Director
                 + " You can send a posse after them, post a watch on the roads, pay them to stay away, or offer them a pardon.";
             Find.LetterStack.ReceiveLetter("Thieves in the night", text, LetterDefOf.NegativeEvent);
 
-            OutlawRoads.OfferPosse(town, band);
+            OutlawRoads.OfferPosse(town, band, byNight: true);
             return theft;
         }
 

@@ -80,8 +80,12 @@ namespace SimWorld.Quests
 
         public static readonly FloatRange WoundDamage = new FloatRange(4f, 12f);
 
-        /// <summary>The band's size when it robbed the carts.</summary>
+        /// <summary>The band's size when it robbed the carts, or stole into the town by night.</summary>
         public int band;
+
+        /// <summary>Whether the band stole into the town by night (<see cref="Director.OutlawNightTheft"/>) rather than
+        /// robbed the carts on the roads (<see cref="Director.OutlawRoads.Rob"/>). Only the wording reads it.</summary>
+        public bool byNight;
 
         /// <summary>How many riders the town is asked to send.</summary>
         public int count;
@@ -145,7 +149,7 @@ namespace SimWorld.Quests
             {
                 outcome = PosseOutcome.NobodyWent;
                 Find.LetterStack.ReceiveLetter("Nobody to send", "Nobody in " + Place + " was fit to ride after the outlaws, so"
-                    + " they are still loose on the roads.", LetterDefOf.NegativeEvent);
+                    + " they are still loose" + (byNight ? "." : " on the roads."), LetterDefOf.NegativeEvent);
                 quest.End(QuestEndOutcome.Fail);
                 return;
             }
@@ -161,7 +165,7 @@ namespace SimWorld.Quests
             Find.Storyteller.RecordChronicle(ChroniclePrefix + AwayFromHome.Names(memberNames) + " rode out of " + Place
                 + " after the outlaws.");
             Find.LetterStack.ReceiveLetter("A posse rides out",
-                AwayFromHome.Names(memberNames) + " rode out of " + Place + " after the outlaws who robbed the carts, with food"
+                AwayFromHome.Names(memberNames) + " rode out of " + Place + " after the outlaws who " + WhatTheyDid() + ", with food"
                 + " for the hunt. They should be back in about " + Days.ToString(CultureInfo.InvariantCulture)
                 + " days, and neither work nor keep watch at home until then.", LetterDefOf.NeutralEvent);
         }
@@ -241,7 +245,7 @@ namespace SimWorld.Quests
         {
             if (departTick >= 0) return;
             Find.Storyteller.RecordChronicle(ChroniclePrefix + "nobody rode out of " + Place + " after the outlaws, and they stayed"
-                + " loose on the roads.");
+                + (byNight ? " loose." : " loose on the roads."));
         }
 
         // ---- the offer's words (IQuestOfferTermsPart) ----
@@ -277,7 +281,8 @@ namespace SimWorld.Quests
         {
             get
             {
-                string text = "the band stays loose, robs the carts again when it comes back, and grows while nobody breaks it;"
+                string text = "the band stays loose, " + (byNight ? "steals from " + Place + " again" : "robs the carts again")
+                    + " when it comes back, and grows while nobody breaks it;"
                     + " ignoring the offer counts as refusing";
                 float refire = quest?.root != null ? quest.root.declinedRefireDays : 0f;
                 if (refire > 0f) text += "; no offer like it comes for " + GenDate.ToStringTicksToPeriod((int)(refire * GenDate.TicksPerDay));
@@ -296,6 +301,16 @@ namespace SimWorld.Quests
         }
 
         private string Place => string.IsNullOrEmpty(homeName) ? RefugeeTerms.PlaceLabel(Town()) : homeName;
+
+        /// <summary>After "the outlaws who": what the band did to call the posse out.</summary>
+        private string WhatTheyDid() => byNight ? "stole into " + Place + " by night" : "robbed the carts";
+
+        /// <summary>The offer's description: what the band did, and that a posse can go after it.</summary>
+        public static string Description(string place, bool byNight) =>
+            (byNight
+                ? "Outlaws stole into " + place + " by night and got away. They will be back while they are loose."
+                : "Outlaws are robbing the carts on the roads around " + place + ".")
+            + " The town can send a posse after them.";
 
         private string ReturnLabel() => outcome switch
         {
@@ -345,6 +360,7 @@ namespace SimWorld.Quests
         {
             base.ExposeData();
             Scribe_Values.Look(ref band, "band");
+            Scribe_Values.Look(ref byNight, "byNight", false);
             Scribe_Values.Look(ref count, "count");
             Scribe_Values.Look(ref seed, "seed");
             Scribe_Values.Look(ref homeTile, "homeTile", -1);
@@ -370,6 +386,10 @@ namespace SimWorld.Quests
     /// <see cref="Director.OutlawRoads.TownKey"/>). Never drawn at random: only a robbery offers it.</summary>
     public sealed class QuestNode_OutlawPosse : QuestNode
     {
+        /// <summary>The offer's name after a night theft; the def's name template tells of the roads, and the theft's own
+        /// letter is already called "Thieves in the night".</summary>
+        public const string NightName = "After the thieves";
+
         protected override bool TestRunInt(Slate slate)
         {
             int band = slate.Get(Director.OutlawRoads.BandKey, 0);
@@ -382,19 +402,21 @@ namespace SimWorld.Quests
         {
             Slate slate = QuestGen.slate;
             int band = slate.Get(Director.OutlawRoads.BandKey, 0);
+            bool byNight = slate.Get(Director.OutlawRoads.ByNightKey, false);
             Settlement? town = TownOn(slate);
             var part = new QuestPart_OutlawPosse
             {
                 inSignal = CurrentInSignal,
                 band = band,
+                byNight = byNight,
                 count = QuestPart_OutlawPosse.RidersFor(band),
                 seed = Rand.Int,
                 homeName = town?.name ?? "",
                 homeTile = town?.tile ?? -1,
             };
             QuestGen.AddPart(part);
-            QuestGen.quest.description = "Outlaws are robbing the carts on the roads around " + (town?.name ?? "the town")
-                + ". The town can send a posse after them.";
+            QuestGen.quest.description = QuestPart_OutlawPosse.Description(town?.name ?? "the town", byNight);
+            if (byNight) QuestGen.quest.name = NightName;
         }
 
         private static Settlement? TownOn(Slate slate)

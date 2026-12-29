@@ -58,6 +58,10 @@ namespace SimWorld.Director
         /// <summary>The slate key the posse quest reads the robbed town's name from.</summary>
         public const string TownKey = "outlawTown";
 
+        /// <summary>The slate key that says the band stole into the town by night (<see cref="OutlawNightTheft"/>)
+        /// rather than robbed the carts on the roads, so the posse's offer tells what actually happened.</summary>
+        public const string ByNightKey = "outlawByNight";
+
         /// <summary>Whether a band of <paramref name="band"/> keeps to the roads rather than come at
         /// <paramref name="town"/>: its able fighters outnumber the band <see cref="OutnumberedBy"/> to one.</summary>
         public static bool KeepToTheRoads(CoreSettlement town, int band)
@@ -203,8 +207,9 @@ namespace SimWorld.Director
         }
 
         /// <summary>Offers the posse after a robbery, unless one is already out or waiting, or the offer's own spacing
-        /// holds it back. A night theft offers it the same way (<see cref="OutlawNightTheft"/>).</summary>
-        internal static void OfferPosse(CoreSettlement town, int band)
+        /// holds it back. A night theft offers it the same way (<see cref="OutlawNightTheft"/>), with
+        /// <paramref name="byNight"/> set so the offer says the band stole into the town rather than robbed the carts.</summary>
+        internal static void OfferPosse(CoreSettlement town, int band, bool byNight = false)
         {
             QuestScriptDef? def = OutlawPosseQuestDefOf.Quest_OutlawPosse;
             if (def == null || PosseOpen()) return;
@@ -213,6 +218,7 @@ namespace SimWorld.Director
             var slate = new Slate();
             slate.Set(BandKey, band);
             slate.Set(TownKey, town.name);
+            slate.Set(ByNightKey, byNight);
             if (!def.CanRun(slate)) return;
             Quest quest = QuestGen.Generate(def, slate);
             Find.QuestManager.Add(quest);
