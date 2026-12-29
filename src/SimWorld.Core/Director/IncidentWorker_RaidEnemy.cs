@@ -293,8 +293,21 @@ namespace SimWorld.Director
             LastRaidSettlement = civ == null ? null : warnedFor ?? RaidReach.ChooseTargetSettlement(civ, faction, Rand.Current);
             LastRaidOutcome = null;
 
-            // Outlaws too few to come at a town that outnumbers them keep to the roads and rob its carts instead
-            // (OutlawRoads): highwaymen did not storm towns.
+            // A band that comes for a small town steals from it by night (OutlawNightTheft): frontier homesteads lost
+            // stores and stock to thieves far more often than they were stormed, and a hamlet has few carts to rob.
+            // Asked before the roads, so a small town that outnumbers the band is still stolen from, not robbed on the
+            // road. No draw either way.
+            if (outlaws && unforced && LastRaidSettlement != null && OutlawNightTheft.StealsAtNight(LastRaidSettlement))
+            {
+                LastRaidPawns = null;
+                LastRaidFaction = faction;
+                LastNightTheft = Find.Storyteller.raidAftermath.Watch.TryTurnBack(LastRaidSettlement, pawns.Count, atNight: true)
+                    ? null
+                    : OutlawNightTheft.Steal(LastRaidSettlement, pawns.Count, faction);
+                return true;
+            }
+            // Outlaws too few to come at a bigger town that outnumbers them two to one keep to the roads and rob its
+            // carts instead (OutlawRoads.OutnumberedBy): highwaymen did not storm towns.
             if (outlaws && unforced && LastRaidSettlement != null && OutlawRoads.KeepToTheRoads(LastRaidSettlement, pawns.Count))
             {
                 // Nobody arrived: no squad for a reader to count as raiders, and none left over from the last raid.
@@ -304,18 +317,6 @@ namespace SimWorld.Director
                 LastRoadRobbery = Find.Storyteller.raidAftermath.Watch.TryTurnBack(LastRaidSettlement, pawns.Count)
                     ? null
                     : OutlawRoads.Rob(LastRaidSettlement, pawns.Count);
-                return true;
-            }
-            // A band that would come at a small town steals from it by night instead (OutlawNightTheft): frontier
-            // homesteads lost stores and stock to thieves far more often than they were stormed. No draw, so a town of
-            // OutlawNightTheft.SmallTownBelow or more draws exactly as before.
-            if (outlaws && unforced && LastRaidSettlement != null && OutlawNightTheft.StealsAtNight(LastRaidSettlement))
-            {
-                LastRaidPawns = null;
-                LastRaidFaction = faction;
-                LastNightTheft = Find.Storyteller.raidAftermath.Watch.TryTurnBack(LastRaidSettlement, pawns.Count, atNight: true)
-                    ? null
-                    : OutlawNightTheft.Steal(LastRaidSettlement, pawns.Count, faction);
                 return true;
             }
             // A band that comes at the town spends itself on the walls, win or lose (OutlawBoldness).

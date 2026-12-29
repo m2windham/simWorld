@@ -138,7 +138,7 @@ namespace SimWorld.Director
         /// Calling the incident off would take the one threat a young peaceful town meets out of its first seasons,
         /// which is the flat start the engagement studies name as the failure mode; frontier settlements met thieves
         /// and horse-stealers from their first year. So the storyteller's turn still comes, as the smallest band that
-        /// is a band. A town this small still outnumbers three four to one once it has a dozen fighters, so they keep
+        /// is a band. A town this small still outnumbers three two to one once it has six fighters, so they keep
         /// to the roads and rob the carts (<see cref="OutlawRoads"/>), a loss of days of food, not lives.
         /// </para>
         /// </summary>

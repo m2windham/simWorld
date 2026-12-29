@@ -33,15 +33,31 @@ namespace SimWorld.Director
     /// town is told, and is offered the choice of sending a posse after them (<see cref="QuestPart_OutlawPosse"/>).
     /// A posse that breaks the band clears the roads for a while (<see cref="Cleared"/>), and no outlaws come then.
     ///
-    /// <para/>A small town, which outlaws could plausibly rob at home, is raided as before. SimWorld's own rule, not
+    /// <para/>A town that cannot outnumber the band two to one, as a grown band or a town short of fighters, is raided as
+    /// before; a small town is stolen from by night instead (<see cref="OutlawNightTheft"/>). SimWorld's own rule, not
     /// RimWorld's; the numbers are judgement (UNSOURCED), pinned by tests on behaviour.
     /// </summary>
     public static class OutlawRoads
     {
-        /// <summary>The band keeps to the roads when the town's able fighters are at least this many times its number.
-        /// At four, a starting camp of twenty-five (a band of five against fifteen) is still raided; a town of eighty
-        /// (five against forty-five) is not.</summary>
-        public const float OutnumberedBy = 4f;
+        /// <summary>
+        /// The band keeps to the roads when the town's able fighters are at least this many times its number: a band
+        /// outnumbered two to one does not storm the town.
+        ///
+        /// <para/>Why two. A fresh band is about a fifth of the town (<see cref="OutlawBand.ShareOfTown"/>) and the
+        /// town's able fighters are a little over half of it, so the fighters run about three to one against a fresh
+        /// band at any size up to <see cref="OutlawBand.MaxBand"/>. At the old four to one nearly every town of fifteen
+        /// to sixty was stormed by its band of three to twelve, and a town of twenty met four outlaws walking in against
+        /// a dozen fighters. Robber bands did not do that: the gangs that tried it against a roused town, the James-Younger
+        /// gang at Northfield (eight men, 1876) and the Daltons at Coffeyville (five, 1892), were shot to pieces in the
+        /// street. The soldier's rule of thumb wants three attackers to every defender, not a third of one. Under the
+        /// square law the town's war parties fight by (<see cref="PunitiveStrike.WinChance"/>, with
+        /// <see cref="PunitiveStrike.HomeGroundAdvantage"/>), a band outnumbered two to one wins about one time in seven.
+        /// So a fresh band robs the roads, or steals by night from a small town (<see cref="OutlawNightTheft"/>), and
+        /// what comes at the town is a band that has grown while it was left loose (<see cref="OutlawBoldness"/>), or
+        /// a town caught short of fighters: the sick, the old, the posse away. The figure is judgement (UNSOURCED),
+        /// pinned by tests on behaviour.
+        /// </summary>
+        public const float OutnumberedBy = 2f;
 
         /// <summary>Days of one person's eating each robber carries off from the carts.</summary>
         public const float DaysOfFoodPerRobber = 6f;

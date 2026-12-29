@@ -21,7 +21,7 @@ namespace SimWorld.Director
     ///
     /// <para/><b>What was wrong.</b> An outlaw band is never fewer than three (<see cref="OutlawBand.TopUp"/>), the
     /// quiet-roads rule brings one for certain after a quiet spell (<see cref="OutlawBand.RoadsQuiet"/>), and a band
-    /// keeps to the roads only when the town's fighters outnumber it four to one
+    /// kept to the roads only when the town's fighters outnumbered it four to one (since two to one)
     /// (<see cref="OutlawRoads.KeepToTheRoads"/>). A camp of three to eight therefore had three armed outlaws storming
     /// it by about day 50: a fight to the death over a handful of sacks.
     ///
