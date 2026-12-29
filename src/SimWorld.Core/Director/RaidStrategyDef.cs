@@ -82,11 +82,13 @@ namespace SimWorld.Director
 
         public virtual PawnGroupKindDef PawnGroupKind => PawnGroupKindDefOf.Combat;
 
-        /// <summary>True when <paramref name="faction"/>'s own tech level meets this tactic's floor.</summary>
+        /// <summary>True when <paramref name="faction"/>'s tech level in the world's age
+        /// (<see cref="FactionAdvancement.TechLevelOf"/>) meets this tactic's floor. Not its def's: a people whose
+        /// def says Industrial does not dig in and bombard a Bronze-age town with guns it does not have yet.</summary>
         public virtual bool CanUseWith(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
-            return faction.def.techLevel >= def.minTechLevel;
+            return FactionAdvancement.TechLevelOf(faction) >= def.minTechLevel;
         }
 
         /// <summary>

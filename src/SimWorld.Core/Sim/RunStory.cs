@@ -289,7 +289,7 @@ namespace SimWorld.Sim
                 ChronicleEntry e = chronicle[i];
                 if (e.tick >= now) break;
                 string head = e.incidentDefName ?? "";
-                if (head.StartsWith(OutlawRoads.ChroniclePrefix, StringComparison.Ordinal)) robberies++;
+                if (OutlawNightTheft.CountsAsRobbery(head)) robberies++;
                 else if (Letters.SeasonDispatch.IsRaid(head)) raidsMet++;
             }
             scannedToTick = now;

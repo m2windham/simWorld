@@ -42,9 +42,16 @@
     <stockGenerators>
       <li Class="SimWorld.Economy.StockGenerator_MultiDef">
         <thingDefs>
-          <li><def>Steel</def><count>20~60</count></li>
+          <!-- A trading people sells the best metal of its own age (IncidentWorker_TraderCaravanArrival drops
+               every line from an age it has not reached): bronze in the bronze age, iron from the classical,
+               steel from the medieval, a revolver only once its own war parties carry guns. Cloth, cooked meals
+               and a knife are every age's. -->
           <li><def>Cloth</def><count>10~30</count></li>
           <li><def>MealFine</def><count>5~20</count></li>
+          <li><def>MeleeWeapon_Knife</def><count>0~3</count></li>
+          <li><def>Bronze</def><count>15~40</count></li>
+          <li><def>Iron</def><count>15~40</count></li>
+          <li><def>Steel</def><count>20~60</count></li>
           <li><def>Gun_Revolver</def><count>0~2</count></li>
         </thingDefs>
       </li>

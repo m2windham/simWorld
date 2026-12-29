@@ -404,8 +404,10 @@ namespace SimWorld.Tests.Pawns
         }
 
         [Fact]
-        public void Gunner_kind_never_armed_for_a_neolithic_faction_but_armed_for_an_industrial_one()
+        public void Gunner_kind_never_armed_in_the_stone_age_but_armed_once_the_world_has_guns()
         {
+            // Every people lives in the world's age (FactionAdvancement.TechLevelOf): a tribe at the start has no
+            // guns to hand its gunner, and the borderland people has them once the world has mastered industry.
             Faction tribal = NewFaction("TribalCivilization", "GearTribal");
             for (int i = 0; i < 30; i++)
             {
@@ -413,6 +415,7 @@ namespace SimWorld.Tests.Pawns
                 Assert.Null(pawn.equipment.Primary);
             }
 
+            global::SimWorld.Tests.Factions.WorldAge.In("Information");
             Faction outlander = NewFaction("OutlanderCivilization", "GearOutlander");
             bool sawWeapon = false;
             for (int i = 0; i < 30 && !sawWeapon; i++)

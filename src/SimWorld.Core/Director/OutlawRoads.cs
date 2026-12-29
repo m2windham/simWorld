@@ -203,8 +203,8 @@ namespace SimWorld.Director
         }
 
         /// <summary>Offers the posse after a robbery, unless one is already out or waiting, or the offer's own spacing
-        /// holds it back.</summary>
-        private static void OfferPosse(CoreSettlement town, int band)
+        /// holds it back. A night theft offers it the same way (<see cref="OutlawNightTheft"/>).</summary>
+        internal static void OfferPosse(CoreSettlement town, int band)
         {
             QuestScriptDef? def = OutlawPosseQuestDefOf.Quest_OutlawPosse;
             if (def == null || PosseOpen()) return;

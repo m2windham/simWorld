@@ -170,7 +170,7 @@ namespace SimWorld.Letters
             // put a newcomer in the tally that never reached the head count (backlog 104).
             else if (head.StartsWith("Wanderer:", StringComparison.Ordinal) && head.IndexOf(" joins ", StringComparison.Ordinal) >= 0) newcomers++;
             else if (head.StartsWith(Quests.QuestPart_Refugees.ChroniclePrefix, StringComparison.Ordinal)) newcomers += RefugeesTakenIn(head);
-            else if (head.StartsWith(Director.OutlawRoads.ChroniclePrefix, StringComparison.Ordinal)) robberies++;
+            else if (Director.OutlawNightTheft.CountsAsRobbery(head)) robberies++;
             else if (IsRaid(head)) raids++;
         }
 

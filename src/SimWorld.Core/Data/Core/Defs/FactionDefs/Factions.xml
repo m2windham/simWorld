@@ -95,12 +95,24 @@
     <pawnSingular>borderer</pawnSingular>
     <pawnsPlural>borderers</pawnsPlural>
     <earliestRaidDays>5</earliestRaidDays>
+    <!-- A borderland people lives in the world's age like everyone else (FactionAdvancement.TechLevelOf): its
+         Industrial techLevel above is flavour (names, when it emerges), not what it carries. Its war parties are
+         the age's, leaning to missile troops as a people of towns and trade roads would: bows before bronze,
+         gunmen only once the world has mastered gunpowder. Era kinds: PawnKinds_EraRaiders.xml. -->
     <pawnGroupMakers>
       <li>
         <kindDef>Combat</kindDef>
         <options>
-          <li><kind>Raider_Gunner</kind><selectionWeight>2.0</selectionWeight></li>
           <li><kind>Raider_Melee</kind><selectionWeight>0.5</selectionWeight></li>
+          <li><kind>Raider_Bow</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Spearman</kind><selectionWeight>0.5</selectionWeight></li>
+          <li><kind>Raider_Bowman</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Legionary</kind><selectionWeight>0.5</selectionWeight></li>
+          <li><kind>Raider_Longbowman</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_ManAtArms</kind><selectionWeight>0.5</selectionWeight></li>
+          <li><kind>Raider_Crossbowman</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Gunner</kind><selectionWeight>2.0</selectionWeight></li>
+          <li><kind>Raider_Rifleman</kind><selectionWeight>1.0</selectionWeight></li>
         </options>
       </li>
     </pawnGroupMakers>

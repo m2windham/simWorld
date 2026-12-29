@@ -482,7 +482,8 @@ namespace SimWorld.Factions
         private static string Quarrel(Faction them, float travelDays)
         {
             TechLevel age = Find.ResearchManager?.CurrentEra?.techLevel ?? TechLevel.Neolithic;
-            if (them.def.techLevel < age) age = them.def.techLevel;
+            TechLevel theirs = FactionAdvancement.TechLevelOf(them);
+            if (theirs < age) age = theirs;
             string apart = travelDays < 0f ? ""
                 : travelDays < 1f ? ", less than a day's walk away,"
                 : travelDays < 1.5f ? ", about a day's walk away,"

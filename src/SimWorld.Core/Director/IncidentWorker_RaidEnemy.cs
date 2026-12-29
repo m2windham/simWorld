@@ -84,6 +84,10 @@ namespace SimWorld.Director
         /// (<see cref="OutlawRoads"/>), or null. A diagnostic like the other <c>Last*</c> members.</summary>
         public OutlawRoads.Robbery? LastRoadRobbery { get; private set; }
 
+        /// <summary>What outlaws stole when the most recent firing sent them into a small town by night
+        /// (<see cref="OutlawNightTheft"/>), or null. A diagnostic like the other <c>Last*</c> members.</summary>
+        public OutlawNightTheft.Theft? LastNightTheft { get; private set; }
+
         /// <summary>Whether any people hostile to the player, able to raid yet, in reach and not sworn to peace exists:
         /// the same test <see cref="ResolveFaction"/>'s draw applies, without the draw.</summary>
         private static bool AnyRaiderInReach(IncidentParms parms)
@@ -154,6 +158,7 @@ namespace SimWorld.Director
             LastWarned = null;
             LastOutlaws = false;
             LastRoadRobbery = null;
+            LastNightTheft = null;
             // No people can raid this town (every one in reach is sworn to peace, or none is hostile): outlaws may
             // come instead (OutlawBand, backlog 127). The roll is made only here, so a town with an enemy in reach
             // draws exactly as it did before.
@@ -299,6 +304,18 @@ namespace SimWorld.Director
                 LastRoadRobbery = Find.Storyteller.raidAftermath.Watch.TryTurnBack(LastRaidSettlement, pawns.Count)
                     ? null
                     : OutlawRoads.Rob(LastRaidSettlement, pawns.Count);
+                return true;
+            }
+            // A band that would come at a small town steals from it by night instead (OutlawNightTheft): frontier
+            // homesteads lost stores and stock to thieves far more often than they were stormed. No draw, so a town of
+            // OutlawNightTheft.SmallTownBelow or more draws exactly as before.
+            if (outlaws && unforced && LastRaidSettlement != null && OutlawNightTheft.StealsAtNight(LastRaidSettlement))
+            {
+                LastRaidPawns = null;
+                LastRaidFaction = faction;
+                LastNightTheft = Find.Storyteller.raidAftermath.Watch.TryTurnBack(LastRaidSettlement, pawns.Count, atNight: true)
+                    ? null
+                    : OutlawNightTheft.Steal(LastRaidSettlement, pawns.Count, faction);
                 return true;
             }
             // A band that comes at the town spends itself on the walls, win or lose (OutlawBoldness).

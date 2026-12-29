@@ -19,8 +19,8 @@ namespace SimWorld.Factions
     /// forever: its threat could only grow by head count, which is the era multiplier this replaces (commit
     /// 868d0a5). So the world keeps its own clock. A rival civilization enters each era when a nominal settlement
     /// would (<see cref="EraDef.intendedYears"/>, the pacing intent), and like the player it fights with the era it
-    /// has mastered, the one before the era it is in (<see cref="ArmsEra"/>): its tech level rises with that era
-    /// (never below its def's), and its raiding roster narrows to that era's kinds
+    /// has mastered, the one before the era it is in (<see cref="ArmsEra"/>): its tech level is that era's
+    /// (<see cref="TechLevelOf"/>), whatever its def says, and its raiding roster narrows to that era's kinds
     /// (<see cref="Pawns.PawnKindDef.era"/>). Points stay RimWorld's formula; the later kinds cost more of them,
     /// so the same points buy fewer, better-armed raiders.
     ///
@@ -135,20 +135,40 @@ namespace SimWorld.Factions
         public static EraDef? EraOf(Faction? faction) => Advances(faction) ? RivalEra() : null;
 
         /// <summary>
-        /// The tech level <paramref name="faction"/>'s gear is capped at: its def's, raised to its arms era's for
-        /// a rival (a Neolithic tribe in a Medieval world forges steel). The player's is the tech level of the era
-        /// its civilization is in (<see cref="PlayerEra"/>), not its def's: <c>PlayerCivilization</c> is Industrial
-        /// because RimWorld's colony faction is, and capped at that a sticks-and-stones band was founded with
-        /// revolvers it carried into the Exotic age (era-arc §12.4). RimWorld caps a pawn's gear at its faction's
-        /// level; here the player's faction lives through eight of them, so its level is its era's.
+        /// The tech level <paramref name="faction"/>'s gear, goods and reach are capped at. A rival's is its arms
+        /// era's (<see cref="ArmsEra"/>), or the first era's before it has mastered one: a Neolithic tribe in a
+        /// Medieval world forges steel, and a borderland people in the Bronze age fights with what the age before
+        /// it made. Its def's level is not a floor. It used to be, and a people whose def said Industrial
+        /// (<c>OutlanderCivilization</c>) walked into a Bronze-age world with revolvers, sold them from its caravans
+        /// and sieged towns with guns: a time-traveller, not a neighbour. Every people lives in the world's age, the
+        /// more worldly ones included; the def's level is flavour (its names, when it emerges), not what it carries.
+        /// A faction with no tech at all (animals) keeps its def's level. The player's is the tech level of the era its civilization is in (<see cref="PlayerEra"/>), not its def's:
+        /// <c>PlayerCivilization</c> is Industrial because RimWorld's colony faction is, and capped at that a
+        /// sticks-and-stones band was founded with revolvers it carried into the Exotic age (era-arc §12.4).
+        /// RimWorld caps a pawn's gear at its faction's level; here every faction lives through eight of them, so
+        /// its level is its era's. The def's level stands only when no eras are loaded.
         /// </summary>
         public static TechLevel TechLevelOf(Faction faction)
         {
             if (faction == null) throw new ArgumentNullException(nameof(faction));
             TechLevel own = faction.def.techLevel;
             if (faction.def.isPlayer) return PlayerEra()?.techLevel ?? own;
-            EraDef? era = ArmsEra(EraOf(faction));
-            return era != null && era.techLevel > own ? era.techLevel : own;
+            if (own <= TechLevel.Animal) return own; // beasts carry no age's gear
+            EraDef? era = EraOf(faction);
+            if (era == null) return own;
+            return (ArmsEra(era) ?? FirstEra())?.techLevel ?? own;
+        }
+
+        /// <summary>The first era of the ladder (lowest <see cref="EraDef.order"/>), or null with no eras loaded.</summary>
+        public static EraDef? FirstEra()
+        {
+            EraDef? first = null;
+            IReadOnlyList<EraDef> eras = DefDatabase<EraDef>.AllDefsListForReading;
+            for (int i = 0; i < eras.Count; i++)
+            {
+                if (first == null || eras[i].order < first.order) first = eras[i];
+            }
+            return first;
         }
 
         /// <summary>
@@ -176,7 +196,7 @@ namespace SimWorld.Factions
         /// <summary>
         /// <paramref name="options"/> narrowed to what <paramref name="faction"/> fields now: the kinds of the
         /// latest era it has mastered (<see cref="ArmsEra"/>) that the roster offers. A kind with no <see cref="Pawns.PawnKindDef.era"/>
-        /// counts as before every era, so a roster of such kinds (the outlanders') is returned whole, and a
+        /// counts as before every era, so a roster of only such kinds is returned whole, and a
         /// tribe fields its stone-age band until its first era kinds come due. The player's faction, and any
         /// roster with nothing to narrow, come back unchanged. Costs no random draw.
         /// </summary>
