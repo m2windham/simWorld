@@ -42,6 +42,54 @@ namespace SimWorld.Tests.Director
             Assert.Equal(RaidingSeason.LullKind.Rains, RaidingSeason.KindAt(tropic, WinterStart(3f), GenDate.TicksPerQuadrum));
         }
 
+        /// <summary>
+        /// What closes the roads is the weather, not the latitude. A tropical seat whose lull freezes (a cold world, a
+        /// high plateau) is snowbound, one that is cold without freezing has hard months, and only a mild or warm one
+        /// has the rains. A bench run on a cold world used to be told "The rains close the roads" every year on a
+        /// tropical seat, whatever the cold.
+        /// </summary>
+        [Fact]
+        public void A_cold_lull_in_the_tropics_is_snow_or_hard_months_never_the_rains()
+        {
+            const float lat = 4f;
+            long start = WinterStart(lat);
+            int lull = GenDate.TicksPerQuadrum;
+            // Scan the annual mean from bitter to hot: the kind only ever warms Snow -> HardMonths -> Rains, each
+            // shows up, and no lull that freezes on any day is called the rains.
+            int stage = 0;
+            var seen = new System.Collections.Generic.HashSet<RaidingSeason.LullKind>();
+            for (float mean = -20f; mean <= 32f; mean += 0.5f)
+            {
+                MapClimate climate = Climate(lat, mean);
+                RaidingSeason.LullKind kind = RaidingSeason.KindAt(climate, start, lull);
+                seen.Add(kind);
+                int s = kind == RaidingSeason.LullKind.Snow ? 0 : kind == RaidingSeason.LullKind.HardMonths ? 1 : 2;
+                Assert.NotEqual(RaidingSeason.LullKind.PolarNight, kind);
+                Assert.True(s >= stage, "a warmer tropical lull was worded colder at mean " + mean);
+                stage = s;
+                if (Coldest(climate, start, lull) < RaidingSeason.FreezingC)
+                {
+                    Assert.Equal(RaidingSeason.LullKind.Snow, kind);
+                }
+            }
+            Assert.Contains(RaidingSeason.LullKind.Snow, seen);
+            Assert.Contains(RaidingSeason.LullKind.HardMonths, seen);
+            Assert.Contains(RaidingSeason.LullKind.Rains, seen);
+            // A cool tropical highland keeps its rains: the latitude still counts once the lull is mild.
+            Assert.Equal(RaidingSeason.LullKind.Rains, RaidingSeason.KindAt(Climate(lat, 15f), start, lull));
+            Assert.Equal(RaidingSeason.LullKind.HardMonths, RaidingSeason.KindAt(Climate(30f, 15f), WinterStart(30f), lull));
+        }
+
+        private static float Coldest(MapClimate climate, long start, int span)
+        {
+            float coldest = float.MaxValue;
+            for (int t = 0; t <= span; t += GenDate.TicksPerDay / 2)
+            {
+                coldest = System.Math.Min(coldest, global::SimWorld.Weather.GenTemperature.SeasonalTemperatureAt(climate, start + t));
+            }
+            return coldest;
+        }
+
         [Fact]
         public void A_mild_coast_is_closed_by_the_hard_months_and_the_far_north_by_the_polar_night()
         {
