@@ -45,7 +45,7 @@ namespace SimWorld.Building
             if (compound == null) return 0;
 
             compound.EnsureDwellingIds();
-            NoteCompletions(map, compound);
+            NoteCompletions(settlement, map, compound);
             // A house stalled on a material the town cannot get is given up for a plan it can raise, and comes down
             // with the rest (DwellingMaterials: a band without timber digs).
             DwellingMaterials.GiveUpStalled(settlement, map);
@@ -216,8 +216,10 @@ namespace SimWorld.Building
             ? new CellRect(plot.maxX - size.x + 1, plot.maxZ - size.z + 1, size.x, size.z)
             : new CellRect(plot.minX, plot.minZ, size.x, size.z);
 
-        /// <summary>Stamps the tick a house first stood whole, and the founding house: the first one to.</summary>
-        private static void NoteCompletions(Map.Map map, SettlementCompound compound)
+        /// <summary>Stamps the tick a house first stood whole, and the founding house: the first one to. A house of the
+        /// player's town that first stands whole is one building raised in the run's recap (<see cref="NamedBuildings"/>):
+        /// a house is its walls, door and beds together, so none of those counts on its own.</summary>
+        private static void NoteCompletions(Settlement settlement, Map.Map map, SettlementCompound compound)
         {
             List<Dwelling> dwellings = compound.dwellings;
             for (int i = 0; i < dwellings.Count; i++)
@@ -225,6 +227,7 @@ namespace SimWorld.Building
                 Dwelling d = dwellings[i];
                 if (d.completedTick != Building.UnknownBuiltTick || !d.IsComplete(map)) continue;
                 d.completedTick = Find.TickManager.TicksGame;
+                if (settlement.faction != null && settlement.faction.def.isPlayer) Find.CurrentGame?.RunStory.NoteBuilt();
                 if (compound.foundingDwellingId == 0)
                 {
                     compound.foundingDwellingId = d.id;
