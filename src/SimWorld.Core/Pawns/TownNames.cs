@@ -20,8 +20,9 @@ namespace SimWorld.Pawns
     /// here: a name is taken while a living member of the same people goes by it.
     ///
     /// <para/><b>Who counts as living and ours.</b> The citizens of every settlement the people own, anyone of
-    /// that people on a live map, and anyone named for that people in the last day who may not be on either
-    /// roster yet (a founding band is named one by one before any of it is placed). Read live each time, so it
+    /// that people on a live map, anyone of it held away from every roster (a captive over the hills, a caravan on
+    /// the road: <see cref="World.WorldObject.PeopleHeldHere"/>), and anyone named for that people in the last day
+    /// who may not be on either roster yet (a founding band is named one by one before any of it is placed). Read live each time, so it
     /// cannot drift from the rosters it reads; nothing here is saved.
     ///
     /// <para/><b>When the name is still taken: a byname.</b> English villages full of Johns grew bynames
@@ -104,6 +105,11 @@ namespace SimWorld.Pawns
                 IReadOnlyList<World.WorldObject> objects = world.worldObjects;
                 for (int i = 0; i < objects.Count; i++)
                 {
+                    // Held away from every roster (a captive over the hills, a caravan on the road), and still ours.
+                    foreach (Pawn held in objects[i].PeopleHeldHere)
+                    {
+                        if (ReferenceEquals(held.Faction, faction) && Counts(held) && seen.Add(held)) yield return held;
+                    }
                     if (!(objects[i] is World.Settlement s) || !ReferenceEquals(s.faction, faction)) continue;
                     IReadOnlyList<Pawn> citizens = s.Citizens;
                     for (int c = 0; c < citizens.Count; c++)
@@ -171,6 +177,7 @@ namespace SimWorld.Pawns
                 IReadOnlyList<World.WorldObject> objects = world.worldObjects;
                 for (int i = 0; i < objects.Count; i++)
                 {
+                    foreach (Pawn held in objects[i].PeopleHeldHere) Add(held);
                     if (!(objects[i] is World.Settlement s)) continue;
                     IReadOnlyList<Pawn> citizens = s.Citizens;
                     for (int c = 0; c < citizens.Count; c++) Add(citizens[c]);

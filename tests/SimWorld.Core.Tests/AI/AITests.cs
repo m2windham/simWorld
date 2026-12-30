@@ -104,16 +104,19 @@ namespace SimWorld.Tests.AI
             Assert.IsType<JobGiver_SeekShade>(root.subNodes[11]);
             Assert.IsType<ThinkNode_ConditionalLowJoy>(root.subNodes[12]);
             Assert.IsType<JobGiver_DirectedOrder>(root.subNodes[13]);
+            // A child under 13 puts down a weapon or armour it still holds, just above dressing (backlog 94,
+            // Tests.AI.LayDownArmsTests).
+            Assert.IsType<JobGiver_LayDownArms>(root.subNodes[14]);
             // Dressing and arming between the directed order and the edicts (crafting.billcreators).
-            Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[14]);
+            Assert.IsType<JobGiver_OptimizeApparel>(root.subNodes[15]);
             // Mending (backlog item 34) just under dressing: change into a sound spare first, patch the old piece if none.
-            Assert.IsType<global::SimWorld.Crafting.JobGiver_MendApparel>(root.subNodes[15]);
-            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[16]);
-            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[17]);
-            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[18]).emergency);
-            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[19]);
-            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[20]);
-            Assert.Equal(21, root.subNodes.Count);
+            Assert.IsType<global::SimWorld.Crafting.JobGiver_MendApparel>(root.subNodes[16]);
+            Assert.IsType<JobGiver_PickUpOpportunisticWeapon>(root.subNodes[17]);
+            Assert.IsType<global::SimWorld.AI.JobGiver_Edicts>(root.subNodes[18]);
+            Assert.False(Assert.IsType<JobGiver_Work>(root.subNodes[19]).emergency);
+            Assert.IsType<JobGiver_IdleJoy>(root.subNodes[20]);
+            Assert.IsType<JobGiver_WanderAnywhere>(root.subNodes[21]);
+            Assert.Equal(22, root.subNodes.Count);
 
             // And the mental-state tier hands a brawling pawn a job rather than leaving the mental state to
             // swing a verb out of its own tick at range zero — see MentalState_SocialFighting.

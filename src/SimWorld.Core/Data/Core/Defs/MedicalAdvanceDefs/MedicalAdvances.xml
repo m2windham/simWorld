@@ -240,16 +240,18 @@
 
   <!--
     Biochemistry: antibiotics (sulfonamides 1935, penicillin mass-produced from 1943). Given as part of treating an
-    infection, so only a tended infection gets them. 1.5 takes WoundInfection's immunity gain (0.644 a day) past
-    its untreated severity climb (0.84 a day) even in the open, so a treated infection is almost always beaten,
-    as it has been since the 1940s; an untreated one kills as it always did.
+    infection, so only a tended infection gets them. A treated infection is beaten in days, as it has been since
+    the 1940s; an untreated one kills as it always did. The factor was 1.5 at RimWorld's pace; at the sixth of it
+    the wound infection now runs (Hediffs_Diseases_Infectious.xml, lane L4) it is 6, which gives a treated case
+    back RimWorld's own immunity gain (about 0.64 a day) against a climb of 0.14 a day: immune in a day or two, the
+    infection never past its first stage. Before antibiotics the same infection took a week or more either way.
   -->
   <MedicalAdvanceDef>
     <defName>Advance_Biochemistry</defName>
     <label>biochemistry</label>
     <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread, and with transfusion and a safe caesarean, death in childbirth becomes rare.</description>
     <research>Biochemistry</research>
-    <tendedInfectionImmunityFactor>1.5</tendedInfectionImmunityFactor>
+    <tendedInfectionImmunityFactor>6</tendedInfectionImmunityFactor>
     <!-- Modern obstetrics: antibiotics, transfusion, the safe caesarean. See the header. -->
     <maternalDeathFactor>0.25</maternalDeathFactor>
     <stillbirthFactor>0.5</stillbirthFactor>

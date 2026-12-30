@@ -60,6 +60,7 @@ namespace SimWorld.Bench.Suites
             var player = new Player(style, opt.Seed, outlawsStandIn, opt.PeaceGiven);
             StoryReading? story = StoryReading.Enabled ? new StoryReading() : null;
             var raids = new RaidReading(game);
+            var names = new NameReading();
             ResearchManager research = Find.ResearchManager;
             int day = 0;
             string lastEra = research.CurrentEra?.defName ?? "-";
@@ -95,6 +96,7 @@ namespace SimWorld.Bench.Suites
                     if (now % 2500 == 0) watch.SampleBabies(watched);
                 }
                 story?.Daily();
+                foreach (string clash in names.Daily(game.CivilizationTarget.Seat ?? home, day)) Console.WriteLine(clash);
                 benchDay = SimWorld.Sim.TickProfiler.Begin();
                 raids.DayTick();
 
@@ -143,7 +145,7 @@ namespace SimWorld.Bench.Suites
                     if (!seenLetters.Add(letter.LetterID)) continue;
                     lettersAll++;
                     if (letter.IsChoice) lettersChoice++;
-                    Console.WriteLine("t d" + day + " letter" + (letter.IsChoice ? " (choice)" : "") + ": " + Flat(letter.Label) + " | " + Clip(Flat(letter.Text), 220));
+                    Console.WriteLine("t d" + day + " letter" + (letter.IsChoice ? " (choice)" : "") + ": " + Flat(letter.Label) + " | " + (opt.FullLetters ? Flat(letter.Text) : Clip(Flat(letter.Text), 220)));
                     eventsToday++;
                 }
 
@@ -297,6 +299,7 @@ namespace SimWorld.Bench.Suites
                 "outlaw.largest=" + raids.OutlawLargest.ToString(CultureInfo.InvariantCulture),
             };
             if (opt.Outlaws != "none") parts.AddRange(outlawsStandIn.Tokens());
+            parts.Add(names.ResultPairs());
             foreach ((string era, int d) in eraDays) parts.Add("eraDay." + era + "=" + d.ToString(CultureInfo.InvariantCulture));
             Console.WriteLine("playstyle-result: " + string.Join(" ", parts));
             if (story != null) StoryReading.Recap();

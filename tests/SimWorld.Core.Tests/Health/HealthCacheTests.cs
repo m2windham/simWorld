@@ -186,7 +186,7 @@ namespace SimWorld.Tests.Health
         [Fact]
         public void An_untended_infections_cached_values_track_gradual_per_tick_drift_all_the_way_to_death()
         {
-            // An untended WoundInfection's severityPerDayNotImmune (0.84) outruns immunityPerDaySick (0.7) by
+            // An untended WoundInfection's severityPerDayNotImmune outruns immunityPerDaySick by
             // design (see the doc comment on Hediffs_Diseases_Infectious.xml), so this pawn should die of it —
             // entirely through HediffComp_Immunizable's per-tick nudges, never one big jump. If the stage-aware
             // skip above ever missed a real crossing, the symptom would be exactly this: a pawn that fails to
@@ -198,10 +198,13 @@ namespace SimWorld.Tests.Health
 
             bool sawMajor = false;
             bool sawExtreme = false;
-            for (int chunk = 0; chunk < 300 && !pawn.Dead; chunk++)
+            for (int chunk = 0; chunk < 1800 && !pawn.Dead; chunk++)
             {
                 RunTicks(1000, pawn);
                 if (pawn.Dead) break;
+                // Fed and rested, so the infection is what kills over its week-long course.
+                if (pawn.needs.food != null) pawn.needs.food.CurLevel = pawn.needs.food.MaxLevel;
+                if (pawn.needs.rest != null) pawn.needs.rest.CurLevel = 1f;
 
                 AssertCacheMatchesFreshRecompute(pawn, consciousness);
 
