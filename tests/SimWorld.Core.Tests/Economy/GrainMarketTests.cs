@@ -253,7 +253,30 @@ namespace SimWorld.Tests.Economy
         }
 
         [Fact]
-        public void A_routine_top_up_pays_in_silver_only_and_never_sells_the_armoury()
+        public void A_routine_top_up_pays_with_trade_goods_and_never_sells_the_armoury()
+        {
+            BeginIn("Industrial");
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Granary(world, Neighbour(world.grid), 200000);
+            ThingDef bow = DefDatabase<ThingDef>.GetNamed("Bow_Great");
+            ThingDef cloth = DefDatabase<ThingDef>.GetNamed("Cloth");
+            town.AddStore(bow, 40);
+
+            // Arms alone buy nothing at the market.
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
+            Assert.Equal(40, town.StoreCountOf(bow));
+
+            // What its works make does.
+            town.AddStore(cloth, 2000);
+            GrainShipment? load = GrainPurchase.TryOrder(town, Plain(), Held(5f));
+            Assert.NotNull(load);
+            Assert.True(load!.Routine);
+            Assert.True(town.StoreCountOf(cloth) < 2000, "paid nothing in cloth");
+            Assert.Equal(40, town.StoreCountOf(bow));
+        }
+
+        [Fact]
+        public void In_a_dearth_a_town_sells_what_it_must()
         {
             BeginIn("Industrial");
             (CoreWorld world, Settlement town) = PosedWorld();
@@ -261,10 +284,6 @@ namespace SimWorld.Tests.Economy
             ThingDef bow = DefDatabase<ThingDef>.GetNamed("Bow_Great");
             town.AddStore(bow, 40);
 
-            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
-            Assert.Equal(40, town.StoreCountOf(bow));
-
-            // A dearth is another matter: then a town sells what it must.
             Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), Dearth()));
             Assert.True(town.StoreCountOf(bow) < 40);
         }

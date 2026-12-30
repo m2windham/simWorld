@@ -191,7 +191,7 @@ namespace SimWorld.Economy
             if (OnTheRoad(buyer.tile) != null) return null;
             if (!MetalImport.CanTrade()) return null;
             bool routineBuy = market && !dearth;
-            if (Purse.Of(buyer, map, allowKept: !routineBuy, silverOnly: routineBuy).Value(AtTheDoor, 0f) <= 0f) return null;
+            if (Purse.Of(buyer, map, tradeOnly: routineBuy).Value(AtTheDoor, 0f) <= 0f) return null;
             SimWorld.World.World? world = Find.World;
             if (world == null) return null;
 
@@ -207,9 +207,10 @@ namespace SimWorld.Economy
             }
 
             // From the Industrial age the town buys at the market, to keep its stores toward the age's ask, at a price
-            // that rises as the order takes more of what its neighbours can spare. A routine top-up pays in silver
-            // only, writes no letter, and does not buy from the town's own people's other settlements (their grain is
-            // already the people's); a dearth keeps every answer it had, goods in kind and its letter included.
+            // that rises as the order takes more of what its neighbours can spare. A routine top-up pays in silver and
+            // trade goods only (never what the town keeps back, nor its arms), writes no letter, and does not buy from
+            // the town's own people's other settlements (their grain is already the people's); a dearth keeps every
+            // answer it had, its last extremity and its letter included.
             if (!dearth) sellers = sellers.FindAll(s => !ReferenceEquals(s.seller.faction, buyer.faction) || buyer.faction == null);
             if (sellers.Count == 0) return null;
             float travelDays = TravelTicks(sellers[0].route) / (float)GenDate.TicksPerDay;
@@ -573,15 +574,11 @@ namespace SimWorld.Economy
                 Extremity = extremity;
             }
 
-            /// <summary>What <paramref name="buyer"/> can pay with. <paramref name="allowKept"/> false leaves out the
-            /// goods it keeps back even in its last extremity: a routine purchase at the market is never that.</summary>
-            public static Purse Of(Settlement buyer, Map.Map? map, bool allowKept = true, bool silverOnly = false)
+            /// <summary>What <paramref name="buyer"/> can pay with. <paramref name="tradeOnly"/>, for a routine purchase
+            /// at the market: silver and the goods the town trades, never what it keeps back, nor its arms and armour
+            /// (an industrial town paid for its bread with what its works made, not by emptying its armoury).</summary>
+            public static Purse Of(Settlement buyer, Map.Map? map, bool tradeOnly = false)
             {
-                if (silverOnly)
-                {
-                    return new Purse(Math.Max(0, buyer.StoreCountOf(EconomyThingDefOf.Silver)), new List<Good>(),
-                        new List<(ThingDef def, int count)>(), false);
-                }
                 Dictionary<ThingDef, int> keep = PaymentInKind.KeptBack(buyer, map);
                 var held = new List<KeyValuePair<ThingDef, int>>(buyer.Stores);
                 held.Sort((a, b) => string.CompareOrdinal(a.Key.defName, b.Key.defName));
@@ -590,11 +587,12 @@ namespace SimWorld.Economy
                 foreach (KeyValuePair<ThingDef, int> entry in held)
                 {
                     if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
+                    if (tradeOnly && (entry.Key.IsWeapon || Crafting.Armoury.IsArmour(entry.Key))) continue;
                     int kept = Math.Min(entry.Value, keep.TryGetValue(entry.Key, out int k) ? k : 0);
                     if (entry.Value - kept > 0) goods.Add(new Good(entry.Key, entry.Value - kept, false));
                     if (kept > 0) keptHeld.Add((entry.Key, kept));
                 }
-                bool extremity = allowKept && keptHeld.Count > 0 && PaymentInKind.InLastExtremity(buyer);
+                bool extremity = !tradeOnly && keptHeld.Count > 0 && PaymentInKind.InLastExtremity(buyer);
                 if (extremity)
                 {
                     foreach ((ThingDef def, int count) in keptHeld) goods.Add(new Good(def, count, true));
@@ -894,7 +892,7 @@ namespace SimWorld.Economy
             List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least,
             float premium = GrainPurchaseTuning.DearthPriceFactor, bool routine = false)
         {
-            var plan = new Plan { Purse = Purse.Of(buyer, map, allowKept: !routine, silverOnly: routine) };
+            var plan = new Plan { Purse = Purse.Of(buyer, map, tradeOnly: routine) };
             foreach ((Settlement seller, TradeRouteAccess route, float priceFactor) in sellers)
             {
                 if (wanted - plan.Got <= 0f) break;
