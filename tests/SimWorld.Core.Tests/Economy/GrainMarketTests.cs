@@ -406,6 +406,24 @@ namespace SimWorld.Tests.Economy
             Assert.Equal(1e9f, GrainPurchase.MarketReserve(town, map, 1e9f));
         }
 
+        [Fact]
+        public void A_market_town_pays_for_ore_out_of_the_food_it_would_not_give_away()
+        {
+            // The works come before the larder's top: food over the usual reserve still buys ore in a market age, and
+            // the market refills the stock. Holding the whole stock back left the town short of iron ore and its first
+            // generator a month late (4-seed arc and play styles, Dec 30).
+            BeginIn("Industrial");
+            (CoreWorld _, Settlement town) = PosedWorld();
+            CoreMap map = Plain();
+            float usual = MetalImport.FoodReserve(town, map);
+            float stock = GrainPurchase.MarketReserve(town, map, usual);
+            Assert.True(stock > usual + 2f * Rice.ingestible!.nutrition, "usual " + usual + ", stock " + stock);
+            town.AddStore(Rice, (int)System.Math.Ceiling((usual + stock) / 2f / Rice.ingestible.nutrition));
+
+            Assert.True(MetalImport.SpareNutrition(town, map) > 0f, "ore can be paid from food over the usual reserve");
+            Assert.True(MetalImport.SpareOverStock(town, map) <= 0f, "nothing is given away from under the stock");
+        }
+
         private static float HuntingInitiativeBurn(Settlement town, CoreMap map) =>
             SimWorld.AI.HuntingInitiative.NutritionEatenPerDay(town, map);
 

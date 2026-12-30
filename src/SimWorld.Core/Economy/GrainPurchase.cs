@@ -262,10 +262,11 @@ namespace SimWorld.Economy
         }
 
         /// <summary>
-        /// The food a town with a map keeps back from selling (for ore, in kind, as a toll, or to a neighbour's plea):
-        /// in a market age, at least the stock it buys toward (<see cref="MarketStockDays"/>), so that grain bought at the
-        /// market is not sold on and bought again; a market-fed town meets those calls from what it holds over that
-        /// stock, as a town that buys its bread does. <paramref name="usual"/> is the reserve it would keep otherwise.
+        /// The food a town with a map keeps back from giving or selling away (as a toll, to a neighbour's plea, or to
+        /// another buyer; <see cref="MetalImport.SpareOverStock"/>): in a market age, at least the stock it buys toward
+        /// (<see cref="MarketStockDays"/>), so that grain bought at the market is not handed on and bought again.
+        /// Ore is the exception and is paid over the usual reserve (<see cref="MetalImport.FoodReserve(Settlement, Map.Map)"/>).
+        /// <paramref name="usual"/> is the reserve it would keep otherwise.
         /// </summary>
         public static float MarketReserve(Settlement town, Map.Map map, float usual)
         {
@@ -395,7 +396,7 @@ namespace SimWorld.Economy
 
         /// <summary>
         /// Nutrition <paramref name="seller"/> can sell right now: what it holds above its own reserve
-        /// (<see cref="MetalImport.SpareNutrition"/>, the figure it already sells food by for ore), plus
+        /// (<see cref="MetalImport.SpareOverStock"/>: in a market age, over the stock it buys toward), plus
         /// <see cref="GrainPurchaseTuning.SurplusShare"/> of what its land grows beyond its own eating over a
         /// <see cref="GrainPurchaseTuning.SellingWindowDays"/> window, less what it has already sold from that
         /// surplus in the window. A drought (<c>AggregateGrowthFactor</c>) cuts its land as it cuts everybody's.
@@ -403,7 +404,7 @@ namespace SimWorld.Economy
         public static float SpareForSale(Settlement seller)
         {
             if (seller == null) throw new ArgumentNullException(nameof(seller));
-            float stores = Math.Max(0f, MetalImport.SpareNutrition(seller, seller.InteriorMap));
+            float stores = Math.Max(0f, MetalImport.SpareOverStock(seller, seller.InteriorMap));
             return SettlementSubsistence.SubsistenceFoodDef() != null ? stores + SurplusLeft(seller) : stores;
         }
 
@@ -845,7 +846,7 @@ namespace SimWorld.Economy
             if (wanted <= 0f || purse <= 0f) return load;
 
             // Out of the seller's barns first: grain already threshed and stored, above what it keeps back.
-            float storeSpare = Math.Max(0f, MetalImport.SpareNutrition(seller, seller.InteriorMap));
+            float storeSpare = Math.Max(0f, MetalImport.SpareOverStock(seller, seller.InteriorMap));
             foreach ((ThingDef food, int count) in MetalImport.FoodsByDefName(seller))
             {
                 if (wanted - load.Nutrition <= 0f || storeSpare <= 0f) break;

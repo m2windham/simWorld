@@ -26,8 +26,8 @@ namespace SimWorld.Director
     /// robbery than the robbery itself.
     ///
     /// <para/><b>The reserve.</b> The food comes only from what the town can spare above what it keeps against its
-    /// next lean season (<see cref="MetalImport.SpareNutrition"/>), the same line the town draws when it pays a
-    /// neighbour for ore in food: a town does not buy off a band with its seed corn. A town that can't cover the toll
+    /// next lean season (<see cref="MetalImport.SpareOverStock"/>), the line the town draws when it pays a neighbour
+    /// for ore in food, or in a market age the stock it buys toward: a town does not buy off a band with its seed corn. A town that can't cover the toll
     /// from its silver and its spare food together is refused, and told how short it is.
     ///
     /// <para/>No roll; a reading and a payment. The food leaves the town's stores by def name, as a robbery's does.
@@ -80,7 +80,7 @@ namespace SimWorld.Director
             int silver = Math.Max(0, Math.Min(held, toll));
             int shortBy = Math.Max(0, toll - silver);
             int days = shortBy <= 0 ? 0 : (int)Math.Ceiling(shortBy / SilverPerPersonDay - 1e-4f);
-            float spare = shortBy <= 0 ? 0f : MetalImport.SpareNutrition(town, town.InteriorMap);
+            float spare = shortBy <= 0 ? 0f : MetalImport.SpareOverStock(town, town.InteriorMap);
             return new Split(toll, silver, days, days * PunitiveStrike.NutritionPerHeadPerDay, spare);
         }
 
