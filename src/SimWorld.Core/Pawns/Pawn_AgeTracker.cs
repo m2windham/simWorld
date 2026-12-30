@@ -311,9 +311,13 @@ namespace SimWorld.Pawns
 
         internal void AdjustLifespan(float days, string reason)
         {
-            if (deathAgeBudgetTicks == long.MaxValue) return;
+            if (deathAgeBudgetTicks == long.MaxValue || float.IsNaN(days) || float.IsInfinity(days)) return;
             long deltaTicks = (long)(days * GenDate.TicksPerDay);
+            long before = deathAgeBudgetTicks;
             deathAgeBudgetTicks = Math.Max(deathAgeBudgetTicks + deltaTicks, ageBiologicalTicks);
+            // What the budget really moved: a budget already at the pawn's age can lose no more.
+            days = (deathAgeBudgetTicks - before) / (float)GenDate.TicksPerDay;
+            if (days == 0f) return;
 
             // One entry per reason, its days summed. Hunger calls this every food interval it lasts (400 a day), and
             // an entry per call filled the log with eight of the last slices of hunger, each too small to show:
@@ -335,10 +339,10 @@ namespace SimWorld.Pawns
         }
 
         /// <summary>A short, human-readable summary of what shaped this pawn's lifespan — for the Chronicle to
-        /// say why someone lived long or died young at the moment they actually die, never before: "old age; hunger
-        /// cost a year". Empty when nothing moved the budget by a whole day (the common case), so a plain death reads
-        /// as a plain death rather than manufacturing commentary. Only an old-age death carries it
-        /// (<c>FamilyManager.HandleDeath</c>), so it names old age first. Internal: the raw log itself is never exposed,
+        /// say why someone lived long or died young at the moment they actually die, never before: "hunger cost a year".
+        /// Empty when nothing moved the budget by a whole day (the common case), so a plain death reads as a plain death
+        /// rather than manufacturing commentary. Only an old-age death carries it (<c>FamilyManager.HandleDeath</c>,
+        /// which names old age before it). Internal: the raw log itself is never exposed,
         /// only this rolled-up string, and only to callers inside Core.</summary>
         internal string DescribeLifespanForChronicle()
         {
@@ -349,7 +353,7 @@ namespace SimWorld.Pawns
                 if (Math.Abs(days) < 1f) continue;
                 (parts ??= new List<string>()).Add(Cause(lifespanAdjustmentReasons[i]) + (days < 0f ? " cost " : " added ") + Span(Math.Abs(days)));
             }
-            return parts == null ? "" : "old age; " + string.Join("; ", parts);
+            return parts == null ? "" : string.Join("; ", parts);
         }
 
         /// <summary>What a reason is called in the chronicle: a gene by its label ("gene:Gene_Longevity" is
@@ -367,17 +371,18 @@ namespace SimWorld.Pawns
         /// <see cref="GenDate.DaysPerYear"/> days and a season <see cref="GenDate.DaysPerQuadrum"/>.</summary>
         internal static string Span(float days)
         {
-            if (days >= GenDate.DaysPerYear * 0.75f)
+            // A year once it is nearer four seasons than three, a season once nearer one than a few days.
+            if (days >= GenDate.DaysPerYear - GenDate.DaysPerQuadrum / 2f)
             {
-                int years = Math.Max(1, (int)Math.Round(days / GenDate.DaysPerYear));
+                int years = Math.Max(1, (int)Math.Round(days / GenDate.DaysPerYear, MidpointRounding.AwayFromZero));
                 return years == 1 ? "a year" : years + " years";
             }
             if (days >= GenDate.DaysPerQuadrum * 0.75f)
             {
-                int seasons = Math.Max(1, (int)Math.Round(days / GenDate.DaysPerQuadrum));
+                int seasons = Math.Max(1, (int)Math.Round(days / GenDate.DaysPerQuadrum, MidpointRounding.AwayFromZero));
                 return seasons == 1 ? "a season" : seasons + " seasons";
             }
-            int whole = Math.Max(1, (int)Math.Round(days));
+            int whole = Math.Max(1, (int)Math.Round(days, MidpointRounding.AwayFromZero));
             return whole == 1 ? "a day" : whole + " days";
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SimWorld.Director;
 using SimWorld.Pawns;
@@ -30,7 +31,10 @@ namespace SimWorld.Tests.Pawns
             public void ExposeData() => Scribe_Deep.Look(ref pawn, "pawn");
         }
 
-        /// <summary>Hunger a food interval at a time, as <c>Pawn.Notify_StarvationInterval</c> calls it: 400 to a day.</summary>
+        /// <summary>Food intervals of hunger that cost <paramref name="days"/> of life at the tuned rate.</summary>
+        private static int IntervalsCosting(float days) => (int)Math.Round(days / DemographyTuning.StarvationLifespanPenaltyDays);
+
+        /// <summary>Hunger a food interval at a time, as <c>Pawn.Notify_StarvationInterval</c> calls it.</summary>
         private static void Famine(Pawn pawn, int intervals)
         {
             for (int i = 0; i < intervals; i++)
@@ -43,11 +47,11 @@ namespace SimWorld.Tests.Pawns
         public void A_famine_reads_as_one_line_of_what_hunger_cost()
         {
             Pawn pawn = NewAdult();
-            Famine(pawn, 6000);
+            Famine(pawn, IntervalsCosting(GenDate.DaysPerYear));
 
             string described = pawn.ageTracker.DescribeLifespanForChronicle();
 
-            Assert.Equal("old age; hunger cost a year", described);
+            Assert.Equal("hunger cost a year", described);
             Assert.DoesNotContain("0d", described);
         }
 
@@ -55,7 +59,7 @@ namespace SimWorld.Tests.Pawns
         public void Hunger_too_short_to_cost_a_day_says_nothing()
         {
             Pawn pawn = NewAdult();
-            Famine(pawn, 50);
+            Famine(pawn, IntervalsCosting(0.5f));
 
             Assert.Equal("", pawn.ageTracker.DescribeLifespanForChronicle());
         }
@@ -64,12 +68,13 @@ namespace SimWorld.Tests.Pawns
         public void A_gene_is_named_by_its_label_not_its_def()
         {
             Pawn pawn = NewAdult();
+            Assert.Equal("", pawn.ageTracker.DescribeLifespanForChronicle());
             pawn.ageTracker.AdjustLifespan(10f * GenDate.DaysPerYear, "gene:Gene_Longevity");
-            Famine(pawn, 800);
+            Famine(pawn, IntervalsCosting(8f));
 
             string described = pawn.ageTracker.DescribeLifespanForChronicle();
 
-            Assert.Equal("old age; longevity added 10 years; hunger cost 8 days", described);
+            Assert.Equal("longevity added 10 years; hunger cost 8 days", described);
             Assert.DoesNotContain("gene:", described);
         }
 
@@ -78,7 +83,10 @@ namespace SimWorld.Tests.Pawns
         [InlineData(4.4f, "4 days")]
         [InlineData(15f, "a season")]
         [InlineData(32f, "2 seasons")]
+        [InlineData(45f, "3 seasons")]
+        [InlineData(53f, "a year")]
         [InlineData(60f, "a year")]
+        [InlineData(90f, "2 years")]
         [InlineData(600f, "10 years")]
         public void A_span_of_days_reads_in_the_calendar_s_words(float days, string words)
         {
@@ -90,7 +98,7 @@ namespace SimWorld.Tests.Pawns
         {
             Find.Storyteller = new Storyteller();
             Pawn pawn = NewAdult();
-            Famine(pawn, 6000);
+            Famine(pawn, IntervalsCosting(GenDate.DaysPerYear));
             pawn.ageTracker.DebugSetAge(500f);
 
             Find.FamilyManager.ProcessDeathsFromAge(new List<Pawn> { pawn });
@@ -100,17 +108,31 @@ namespace SimWorld.Tests.Pawns
         }
 
         [Fact]
+        public void Hunger_counts_only_the_days_it_really_took()
+        {
+            Pawn pawn = NewAdult();
+            pawn.ageTracker.AdjustLifespan(-1000f * GenDate.DaysPerYear, "hunger");
+            string pinned = pawn.ageTracker.DescribeLifespanForChronicle();
+            Assert.DoesNotContain("1000 years", pinned);
+
+            Famine(pawn, IntervalsCosting(GenDate.DaysPerYear));
+            pawn.ageTracker.AdjustLifespan(float.NaN, "hunger");
+
+            Assert.Equal(pinned, pawn.ageTracker.DescribeLifespanForChronicle());
+        }
+
+        [Fact]
         public void The_totals_survive_a_save_and_a_load()
         {
             Pawn pawn = NewAdult();
-            Famine(pawn, 6000);
+            Famine(pawn, IntervalsCosting(GenDate.DaysPerYear));
             string xml = Scribe.SaveToString(new PawnHolder { pawn = pawn }, "game");
 
             PawnHolder loaded = Scribe.Load<PawnHolder>(xml, "game", out IReadOnlyList<string> errors);
             Assert.Empty(errors);
-            Famine(loaded.pawn!, 6000);
+            Famine(loaded.pawn!, IntervalsCosting(GenDate.DaysPerYear));
 
-            Assert.Equal("old age; hunger cost 2 years", loaded.pawn!.ageTracker.DescribeLifespanForChronicle());
+            Assert.Equal("hunger cost 2 years", loaded.pawn!.ageTracker.DescribeLifespanForChronicle());
         }
 
         [Fact]
@@ -129,7 +151,7 @@ namespace SimWorld.Tests.Pawns
             PawnHolder loaded = Scribe.Load<PawnHolder>(legacy, "game", out IReadOnlyList<string> errors);
 
             Assert.Empty(errors);
-            Assert.Equal("old age; hunger cost 2 seasons", loaded.pawn!.ageTracker.DescribeLifespanForChronicle());
+            Assert.Equal("hunger cost 2 seasons", loaded.pawn!.ageTracker.DescribeLifespanForChronicle());
         }
     }
 }
