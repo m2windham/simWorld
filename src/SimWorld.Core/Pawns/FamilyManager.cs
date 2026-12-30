@@ -923,6 +923,7 @@ namespace SimWorld.Pawns
             // Find.Storyteller is Layer 5 (Director); reached only through the Find service locator, the same
             // sanctioned cross-layer path Find.cs itself uses — this file never references SimWorld.Director.
             string detail = cause == DeathCause.Age ? pawn.ageTracker.DescribeLifespanForChronicle() : "";
+            if (detail.Length > 0) detail = "old age; " + detail;
             if (!AnotherPeoplesAffair(pawn)) Find.Storyteller.RecordDeath(pawn, cause, detail);
         }
 

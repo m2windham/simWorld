@@ -139,6 +139,9 @@ namespace SimWorld.Tests.AI
                     else if (rand.Chance(0.10f) && p.Spawned) p.DeSpawn();
                     else if (rand.Chance(0.15f)) p.faction = rand.Chance(0.3f) ? null : rand.Element(factions);
                     if (rand.Chance(0.15f) && pawns.Count > 1) Provoke(p, pawns[rand.Range(0, pawns.Count)]);
+                    // A maddened beast, wild or tamed (backlog 119): hostile to every person on the map, whatever
+                    // their faction, which no faction bucket answers for a searcher with no faction of its own.
+                    if (!p.RaceProps.Humanlike && rand.Chance(0.3f)) p.mindState.manhunterUntilTick = Find.TickManager.TicksGame + 5000;
                 }
 
                 // A late arrival, after all of the above — the "spawned mid-fight" case, inside the sweep.
