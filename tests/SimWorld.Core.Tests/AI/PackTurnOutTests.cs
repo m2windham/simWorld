@@ -116,5 +116,52 @@ namespace SimWorld.Tests.AI
             Assert.True(TurnOut.FallsBack(farmer));
             Assert.False(TurnOut.TurnsOutAgainstPack(farmer));
         }
+
+        [Fact]
+        public void The_whole_tree_sends_an_unarmed_farmer_at_the_beast_and_a_child_indoors()
+        {
+            (Faction ours, Faction _) = Factions();
+            var map = new CoreMap(60, 60, TerrainDefOf.Soil);
+            Pawn farmer = Person(map, new IntVec3(10, 0, 10), ours, "Farmer");
+            Pawn child = Person(map, new IntVec3(10, 0, 14), ours, "Child", age: 9f);
+            Pawn beast = MadBeast(map, new IntVec3(25, 0, 10));
+
+            Job? job = ThinkTreeDefOf.Humanlike.thinkRoot.TryIssueJobPackage(farmer).Job;
+            Assert.Same(CombatAIDefOf.AttackMelee, job?.def);
+            Assert.Same(beast, job!.targetA.Thing);
+            Assert.True(JobGiver_ChildTakeCover.ShouldTakeCover(child), "a child stays out while a beast is loose");
+        }
+
+        [Fact]
+        public void A_hurt_unarmed_citizen_falls_back_only_with_a_beast_near_and_a_hurt_raider_never_for_a_beast()
+        {
+            (Faction ours, Faction theirs) = Factions();
+            var map = new CoreMap(120, 120, TerrainDefOf.Soil);
+            Pawn farmer = Person(map, new IntVec3(10, 0, 10), ours, "Farmer");
+            Pawn raider = Person(map, new IntVec3(12, 0, 10), theirs, "Raider", weapon: "MeleeWeapon_Club");
+            Bruise(farmer);
+            Bruise(raider);
+
+            Pawn beast = MadBeast(map, new IntVec3(110, 0, 110));
+            Assert.True((beast.Position - farmer.Position).LengthHorizontal > CombatAITuning.TargetAcquireRadius);
+            Assert.False(TurnOut.FallsBack(farmer), "a beast at the far end of the map keeps nobody indoors");
+            Assert.False(TurnOut.TurnsOutAgainstPack(farmer), "hurt below half, the farmer does not go out");
+
+            beast.DeSpawn();
+            GenSpawn.Spawn(beast, new IntVec3(30, 0, 10), map);
+            Assert.True(TurnOut.FallsBack(farmer));
+            Assert.False(TurnOut.FallsBack(raider), "a beast loose is no reason for a raider to change how it fights");
+        }
+
+        /// <summary>Bruises the torso until below <see cref="TurnOut.FallBackHealth"/> and still on its feet.</summary>
+        private static void Bruise(Pawn pawn)
+        {
+            BodyPartRecord torso = pawn.RaceProps.body!.corePart!;
+            for (int i = 0; i < 200 && pawn.health.summaryHealth.SummaryHealthPercent >= TurnOut.FallBackHealth; i++)
+            {
+                DamageDefOf.Blunt.Worker.Apply(new DamageInfo(DamageDefOf.Blunt, 1.5f, 0f, null, hitPart: torso), pawn);
+            }
+            Assert.False(pawn.Dead || pawn.Downed, "the bruising put " + pawn.Label + " down");
+        }
     }
 }
