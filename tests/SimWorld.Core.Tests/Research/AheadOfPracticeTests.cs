@@ -247,10 +247,30 @@ namespace SimWorld.Tests.Research
         public void The_measured_town_pays_the_frontier_price_for_the_age_ahead()
         {
             using var town = new Town("desks-measured");
+            GrowTo((int)System.Math.Round(EraPacing.PricedCitizens(Era("Bronze"))));
             IntoBronze(town);
 
             Assert.Equal(1f, EraPacing.DesksPastThePrice(), 4);
             Assert.Equal(Era("Classical").researchCostFactor, EraPacing.CostFactorFor(Era("Classical").Projects[0]), 4);
+        }
+
+        [Fact]
+        public void The_price_ahead_rises_when_the_town_wants_another_bench_and_reads_the_living()
+        {
+            // One bench to 25 citizens in Bronze (Eras.xml), rounded: 37 people keep one, 38 want a second.
+            using var town = new Town("desks-step");
+            GrowTo(37);
+            IntoBronze(town);
+            Assert.Equal(1f, EraPacing.DesksPastThePrice(), 4);
+
+            GrowTo(38);
+            Day(144);
+            Assert.Equal(2f, EraPacing.DesksPastThePrice(), 4);
+
+            // One of them dies: the desk the town wanted for them goes with them.
+            OpenTown().Citizens.Last().health.Kill(null, null);
+            Day(145);
+            Assert.Equal(1f, EraPacing.DesksPastThePrice(), 4);
         }
 
         [Fact]

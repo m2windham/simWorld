@@ -120,20 +120,29 @@ namespace SimWorld.Research
         /// </summary>
         public static float DesksPastThePrice()
         {
-            ResearchManager? manager = Find.ResearchManager;
-            EraDef? current = manager?.CurrentEra;
-            if (manager == null || current == null) return 1f;
+            ResearchManager manager = Find.ResearchManager;
+            EraDef? current = manager.CurrentEra;
+            if (current == null) return 1f;
             int tick = Find.TickManager?.TicksGame ?? 0;
             if (ReferenceEquals(desksCacheManager, manager) && desksCacheTick == tick && ReferenceEquals(desksCacheEra, current)) return desksCacheValue;
 
             int benches = 0;
-            List<World.Settlement> towns = EraConditionContext.MeasuredSettlements();
-            for (int i = 0; i < towns.Count; i++)
+            World.World? world = Find.World;
+            Factions.Faction? player = Find.FactionManager?.OfPlayer;
+            if (world != null)
             {
-                if (towns[i].Citizens.Count > 0) benches += WorksInitiativeTuning.ResearchBenchesWanted(towns[i].Citizens.Count, current);
+                IReadOnlyList<World.WorldObject> objects = world.worldObjects;
+                for (int i = 0; i < objects.Count; i++)
+                {
+                    // The player's own towns with a map, by their living people: a neighbour's town opened to look at
+                    // keeps no scholars of ours, and the dead keep no desk.
+                    if (objects[i] is not World.Settlement town || town.InteriorMap == null) continue;
+                    if (player != null && !ReferenceEquals(town.faction, player)) continue;
+                    benches += WorksInitiativeTuning.ResearchBenchesWanted(LivingCitizens(town), current);
+                }
             }
             int priced = WorksInitiativeTuning.ResearchBenchesWanted((int)Math.Round(PricedCitizens(current)), current);
-            float value = benches <= priced || priced <= 0 ? 1f : (float)benches / priced;
+            float value = benches <= priced ? 1f : (float)benches / priced;
 
             desksCacheManager = manager;
             desksCacheTick = tick;
@@ -142,11 +151,24 @@ namespace SimWorld.Research
             return value;
         }
 
-        // Read on every research tick while the scholars work ahead of practice; the towns are walked once a tick.
-        private static ResearchManager? desksCacheManager;
-        private static int desksCacheTick = int.MinValue;
-        private static EraDef? desksCacheEra;
-        private static float desksCacheValue = 1f;
+        private static int LivingCitizens(World.Settlement town)
+        {
+            int n = 0;
+            IReadOnlyList<Pawns.Pawn> citizens = town.Citizens;
+            for (int i = 0; i < citizens.Count; i++)
+            {
+                if (!citizens[i].Dead) n++;
+            }
+            return n;
+        }
+
+        // Read on every research tick while the scholars work ahead of practice, so the towns are walked once a tick.
+        // Thread-static like Find's own services, so two games on two threads (a host and a test runner) never share it;
+        // keyed on the manager, the tick and the era, so a load, a new game or an era turn reads afresh.
+        [ThreadStatic] private static ResearchManager? desksCacheManager;
+        [ThreadStatic] private static int desksCacheTick;
+        [ThreadStatic] private static EraDef? desksCacheEra;
+        [ThreadStatic] private static float desksCacheValue;
 
         /// <summary>
         /// The citizens of the town the era prices were derived for (<c>Eras.xml</c>, PACING), on the day the world's
