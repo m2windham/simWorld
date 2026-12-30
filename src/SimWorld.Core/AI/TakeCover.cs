@@ -9,7 +9,7 @@ using SimWorld.Sim;
 namespace SimWorld.AI
 {
     /// <summary>
-    /// A child goes indoors while raiders are on the map, and waits there until they have gone.
+    /// A child goes indoors while raiders, or maddened beasts, are on the map, and waits there until they have gone.
     /// <para/>
     /// <b>Why.</b> No citizen here flees (<see cref="CombatPostureUtility"/>, "no citizen flees"), so during a raid a
     /// child goes on with whatever it was doing, and a child's work is cleaning and hauling about the yards. Raiders
@@ -47,8 +47,8 @@ namespace SimWorld.AI
             return TryFindCover(pawn, out IntVec3 cell) ? new Job(TakeCoverJobDefOf.GotoTakeCover, cell) : null;
         }
 
-        /// <summary>Whether <paramref name="pawn"/> is a child on its feet with a raider it could reach anywhere on
-        /// its map, or a grown defender falling back from a raid.</summary>
+        /// <summary>Whether <paramref name="pawn"/> is a child on its feet with a raider or a maddened beast it could
+        /// reach anywhere on its map, or a grown defender falling back from a raid or a beast near it.</summary>
         public static bool ShouldTakeCover(Pawn pawn)
         {
             if (pawn == null || !pawn.Spawned || pawn.Dead || pawn.Downed || !pawn.RaceProps.Humanlike) return false;

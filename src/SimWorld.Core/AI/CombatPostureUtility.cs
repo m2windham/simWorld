@@ -27,6 +27,10 @@ namespace SimWorld.AI
     /// active and <see cref="EdictWorker.AppliesTo"/> reaches them, an unarmed citizen goes looking for the
     /// enemy at full acquire radius instead of waiting to be cornered. That is the decision the god actually
     /// gets to make, and it costs public mood like every other edict.</item>
+    /// <item><b>A maddened pack turns out the unarmed grown too.</b> While a beast in a manhunt is loose, an unarmed
+    /// teenager or adult of the town goes for a beast, and only a beast, within the acquire radius
+    /// (<see cref="TurnOut.TurnsOutAgainstPack"/>; the second scan is in <see cref="JobGiver_AIFightEnemies"/>),
+    /// as villagers went out with staves against a mad dog. Against raiders they still wait to be cornered.</item>
     /// </list>
     /// <b>What this deliberately does not do: no citizen flees.</b> There is no humanlike counterpart to
     /// <see cref="JobGiver_AnimalFlee"/> here, and none of the twelve shipped <c>MentalStateDef</c>s is a
@@ -39,7 +43,7 @@ namespace SimWorld.AI
     /// <b>Consequence worth knowing.</b> No <see cref="PawnKindDef"/> this port ships gives
     /// <c>Colonist</c>/<c>Villager</c> any weapon tags (<see cref="HuntUtility.HasHuntingWeapon"/> records
     /// the same thing for hunting), so in a generated settlement <i>every</i> citizen is unarmed and rules 2
-    /// and 3 are the only ones that fire for them. A raid on a civilization that has not issued
+    /// to 4 are the only ones that fire for them. A raid on a civilization that has not issued
     /// <c>TakeUpArms</c> is met by people who fight only once the raiders are on top of them. That is a
     /// content gap making itself felt through working mechanics, not a mechanics gap.
     /// </summary>
