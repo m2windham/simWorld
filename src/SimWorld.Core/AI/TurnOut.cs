@@ -76,7 +76,56 @@ namespace SimWorld.AI
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             if (!pawn.Spawned || pawn.Dead || pawn.Downed || !pawn.RaceProps.Humanlike || IsChild(pawn)) return false;
             if (pawn.health.summaryHealth.SummaryHealthPercent >= FallBackHealth) return false;
-            return UnderRaid(pawn);
+            // A pack too: a defender badly bitten gets indoors rather than wade back in.
+            return UnderRaid(pawn) || UnderPack(pawn);
+        }
+
+        /// <summary>Whether a maddened beast is loose on <paramref name="pawn"/>'s map: one on its feet, manhunting
+        /// and hostile to this pawn. Read off the target index's grudge list, which files every manhunter.</summary>
+        public static bool UnderPack(Pawn pawn)
+        {
+            if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            Map.Map? map = pawn.Map;
+            if (map == null) return false;
+            IReadOnlyList<Pawn> holders = map.mapPawns.AttackTargets.GrudgeHolders;
+            for (int i = 0; i < holders.Count; i++)
+            {
+                Pawn beast = holders[i];
+                if (!beast.Spawned || !ReferenceEquals(beast.Map, map) || AttackTargetsUtility.ThreatDisabled(beast)) continue;
+                if (!AttackTargetsUtility.IsManhunting(beast)) continue;
+                if (AttackTargetsUtility.HostileTo(beast, pawn)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="pawn"/>, unarmed, goes out against a maddened pack (backlog 119 follow-up, lane L4):
+        /// one of the town's own grown people (a teenager or adult), on their feet, not falling back hurt, with a beast
+        /// loose on the map.
+        /// <para/>
+        /// <b>Why.</b> The unarmed fought a pack only when a beast reached them, so a pack turned among the town was
+        /// met by the few who carried weapons while everyone else went on working beside it. Villagers did not wait
+        /// to be bitten one by one: a mad dog or wolf in the village brought people out with whatever was to hand,
+        /// staves, pitchforks, flails, to drive it off or kill it, and the children were shut indoors. A raid is
+        /// different, and the unarmed stay out of that one: grown men with spears are not driven off with a stick.
+        /// So the unarmed look for a beast (and only a beast) within <see cref="CombatAITuning.TargetAcquireRadius"/>;
+        /// they still fight anything else only when cornered.
+        /// </summary>
+        public static bool TurnsOutAgainstPack(Pawn pawn)
+        {
+            if (pawn == null) throw new ArgumentNullException(nameof(pawn));
+            if (!pawn.Spawned || pawn.Dead || pawn.Downed || !pawn.RaceProps.Humanlike) return false;
+            if (!PawnUtility.IsColonist(pawn) || PawnUtility.IsPrisoner(pawn)) return false;
+            if (!IsGrown(pawn)) return false;
+            if (pawn.health.summaryHealth.SummaryHealthPercent < FallBackHealth) return false;
+            return UnderPack(pawn);
+        }
+
+        /// <summary>A teenager or adult: neither a baby nor a child.</summary>
+        public static bool IsGrown(Pawn pawn)
+        {
+            string? stage = pawn.ageTracker?.CurLifeStage?.defName;
+            return stage == "HumanlikeTeenager" || stage == "HumanlikeAdult";
         }
 
         /// <summary>A child (the <c>HumanlikeChild</c> life stage): hides, and fights only when cornered.</summary>

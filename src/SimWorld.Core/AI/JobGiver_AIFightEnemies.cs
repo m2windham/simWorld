@@ -1,3 +1,5 @@
+using System;
+
 using SimWorld.Combat;
 using SimWorld.Pawns;
 
@@ -51,8 +53,16 @@ namespace SimWorld.AI
 
         /// <summary>The enemy to go for; overridden by <see cref="JobGiver_Manhunter"/>, which has already
         /// decided.</summary>
-        protected virtual Pawn? FindTarget(Pawn pawn) =>
-            AttackTargetFinder.BestAttackTarget(pawn, CombatPostureUtility.TargetAcquireRadiusFor(pawn), Group.LordJob_CattleRaid.FightValidator(pawn));
+        protected virtual Pawn? FindTarget(Pawn pawn)
+        {
+            float radius = CombatPostureUtility.TargetAcquireRadiusFor(pawn);
+            Func<Pawn, bool>? validator = Group.LordJob_CattleRaid.FightValidator(pawn);
+            Pawn? target = AttackTargetFinder.BestAttackTarget(pawn, radius, validator);
+            if (target != null || radius >= CombatAITuning.TargetAcquireRadius || !TurnOut.TurnsOutAgainstPack(pawn)) return target;
+            // Unarmed against a maddened pack (TurnOut.TurnsOutAgainstPack): a beast, and only a beast, further off.
+            return AttackTargetFinder.BestAttackTarget(pawn, CombatAITuning.TargetAcquireRadius,
+                t => AttackTargetsUtility.IsManhunting(t) && (validator == null || validator(t)));
+        }
     }
 
     /// <summary>
