@@ -71,6 +71,14 @@ namespace SimWorld.Economy
         /// <summary>The first era order in which a town buys grain at the market as a matter of course, not only in a
         /// dearth: the Industrial age (5). See <see cref="GrainPurchase.MarketAge"/>.</summary>
         public const int MarketEraOrder = 5;
+
+        /// <summary>Days of eating a market order adds over the stock it keeps and what the carts' journey eats: one,
+        /// so that a load lands at the stock and not just under it. Judgement, not sourced.</summary>
+        public const float MarketMarginDays = 1f;
+
+        /// <summary>The premium under which a letter calls the price the market's own: a tenth over grain's value.
+        /// Judgement; pinned by the letter bands in <c>GrainMarketTests</c>.</summary>
+        public const float OrdinaryPriceUpTo = 1.1f;
     }
 
     /// <summary>
@@ -179,10 +187,11 @@ namespace SimWorld.Economy
             if (map == null) throw new ArgumentNullException(nameof(map));
             bool dearth = Wants(reading);
             bool market = MarketAge();
-            if (!dearth && !(market && WantsFromMarket(buyer, reading))) return null;
+            if (!dearth && !(market && reading.BurnPerDay > 0f)) return null;
             if (OnTheRoad(buyer.tile) != null) return null;
             if (!MetalImport.CanTrade()) return null;
-            if (Purse.Of(buyer, map, allowKept: dearth).Value(AtTheDoor, 0f) <= 0f) return null;
+            bool routineBuy = market && !dearth;
+            if (Purse.Of(buyer, map, allowKept: !routineBuy, silverOnly: routineBuy).Value(AtTheDoor, 0f) <= 0f) return null;
             SimWorld.World.World? world = Find.World;
             if (world == null) return null;
 
@@ -198,9 +207,14 @@ namespace SimWorld.Economy
             }
 
             // From the Industrial age the town buys at the market, to keep its stores toward the age's ask, at a price
-            // that rises as the order takes more of what its neighbours can spare. A dearth still writes its letters
-            // and may still sell what the town keeps back; a routine top-up does neither.
-            float wanted = reading.BurnPerDay * MarketDaysWanted(buyer, reading);
+            // that rises as the order takes more of what its neighbours can spare. A routine top-up pays in silver
+            // only, writes no letter, and does not buy from the town's own people's other settlements (their grain is
+            // already the people's); a dearth keeps every answer it had, goods in kind and its letter included.
+            if (!dearth) sellers = sellers.FindAll(s => !ReferenceEquals(s.seller.faction, buyer.faction) || buyer.faction == null);
+            if (sellers.Count == 0) return null;
+            float travelDays = TravelTicks(sellers[0].route) / (float)GenDate.TicksPerDay;
+            if (!dearth && !WantsFromMarket(buyer, reading, travelDays)) return null;
+            float wanted = reading.BurnPerDay * MarketDaysWanted(buyer, reading, travelDays);
             float premium = MarketPremium(wanted, SpareInReach(sellers));
             List<(Settlement seller, GrainShipment load)> bought = Order(buyer, map, sellers, wanted, least,
                 reading.BurnPerDay, premium, routine: !dearth);
@@ -223,37 +237,62 @@ namespace SimWorld.Economy
         }
 
         /// <summary>
-        /// Days of food a market-fed town keeps in store: the food the current age asks for before it opens the next
-        /// (<see cref="EraCondition_FoodStores"/>), or, in an age that asks for none, the larder every town wants in
-        /// hand (<see cref="TownIntake.WelcomeDays"/>), as a modern town lives on a few days' stock and the next
-        /// delivery.
+        /// Days of food a market-fed town keeps in store: the most any age up to the current one has asked for before
+        /// opening the next (<see cref="EraCondition_FoodStores"/>, 20 days from the Industrial age), and never less than
+        /// the larder every town wants in hand (<see cref="TownIntake.WelcomeDays"/>). Read over every age so far, not
+        /// the current one's alone: a later age that asks for nothing would otherwise drop the stock to four days, and
+        /// with the carts a day or more out each top-up would land in a dearth.
         /// </summary>
         public static float MarketStockDays()
         {
             EraDef? era = Find.ResearchManager?.CurrentEra;
-            float days = 0f;
-            if (era != null)
+            float days = TownIntake.WelcomeDays;
+            if (era == null) return days;
+            foreach (EraDef e in DefDatabase<EraDef>.AllDefsListForReading)
             {
-                foreach (EraCondition c in era.conditions)
+                if (e.order > era.order) continue;
+                foreach (EraCondition c in e.conditions)
                 {
                     if (c is EraCondition_FoodStores stores) days = Math.Max(days, stores.days);
                 }
             }
-            return days > 0f ? days : TownIntake.WelcomeDays;
+            return days;
         }
 
-        /// <summary>Whether a market-fed town is below the stock it keeps (<see cref="MarketStockDays"/>) by at least
-        /// the least load worth the carts.</summary>
-        public static bool WantsFromMarket(Settlement buyer, FoodForecast.Reading reading) =>
-            reading.BurnPerDay > 0f && MarketDaysWanted(buyer, reading) >= GrainPurchaseTuning.MinLoadDays;
+        /// <summary>
+        /// The food a town of the player's keeps back from selling (for ore, in kind, as a toll): in a market age, at
+        /// least the stock it buys toward (<see cref="MarketStockDays"/>), so that grain bought at the market is not
+        /// sold on and bought again. <paramref name="usual"/> is the reserve it would keep otherwise.
+        /// </summary>
+        public static float MarketReserve(Settlement town, Map.Map map, float usual)
+        {
+            if (!MarketAge()) return usual;
+            float burn = HuntingInitiative.NutritionEatenPerDay(town, map);
+            return Math.Max(usual, burn * MarketStockDays());
+        }
 
-        /// <summary>Days of eating a market-fed town buys: what brings its stores back to <see cref="MarketStockDays"/>,
-        /// never more than <see cref="GrainPurchaseTuning.MaxOrderDays"/>; 0 when it holds that much already.</summary>
-        public static float MarketDaysWanted(Settlement buyer, FoodForecast.Reading reading)
+        /// <summary>Whether a market-fed town should send for grain today: it holds less than the stock it keeps
+        /// (<see cref="MarketStockDays"/>) and what it will eat while the carts make the <paramref name="travelDays"/>
+        /// journey, the reorder point of any buyer who means never to fall under its stock.</summary>
+        public static bool WantsFromMarket(Settlement buyer, FoodForecast.Reading reading, float travelDays)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
             float held = float.IsInfinity(reading.DaysOfFood) || float.IsNaN(reading.DaysOfFood) ? 0f : reading.DaysOfFood;
-            return Math.Clamp(MarketStockDays() - held, 0f, GrainPurchaseTuning.MaxOrderDays);
+            return reading.BurnPerDay > 0f && held < MarketStockDays() + Math.Max(0f, travelDays);
+        }
+
+        /// <summary>
+        /// Days of eating a market-fed town buys: what brings its stores back to <see cref="MarketStockDays"/> once the
+        /// <paramref name="travelDays"/> the carts take have been eaten, and <see cref="GrainPurchaseTuning.MarketMarginDays"/>
+        /// over, as a buyer orders for the stock and for what is eaten before delivery; at least
+        /// <see cref="GrainPurchaseTuning.MinLoadDays"/> and never more than <see cref="GrainPurchaseTuning.MaxOrderDays"/>.
+        /// </summary>
+        public static float MarketDaysWanted(Settlement buyer, FoodForecast.Reading reading, float travelDays)
+        {
+            if (buyer == null) throw new ArgumentNullException(nameof(buyer));
+            float held = float.IsInfinity(reading.DaysOfFood) || float.IsNaN(reading.DaysOfFood) ? 0f : reading.DaysOfFood;
+            float days = MarketStockDays() + Math.Max(0f, travelDays) + GrainPurchaseTuning.MarketMarginDays - held;
+            return Math.Clamp(days, GrainPurchaseTuning.MinLoadDays, GrainPurchaseTuning.MaxOrderDays);
         }
 
         /// <summary>
@@ -536,8 +575,13 @@ namespace SimWorld.Economy
 
             /// <summary>What <paramref name="buyer"/> can pay with. <paramref name="allowKept"/> false leaves out the
             /// goods it keeps back even in its last extremity: a routine purchase at the market is never that.</summary>
-            public static Purse Of(Settlement buyer, Map.Map? map, bool allowKept = true)
+            public static Purse Of(Settlement buyer, Map.Map? map, bool allowKept = true, bool silverOnly = false)
             {
+                if (silverOnly)
+                {
+                    return new Purse(Math.Max(0, buyer.StoreCountOf(EconomyThingDefOf.Silver)), new List<Good>(),
+                        new List<(ThingDef def, int count)>(), false);
+                }
                 Dictionary<ThingDef, int> keep = PaymentInKind.KeptBack(buyer, map);
                 var held = new List<KeyValuePair<ThingDef, int>>(buyer.Stores);
                 held.Sort((a, b) => string.CompareOrdinal(a.Key.defName, b.Key.defName));
@@ -850,7 +894,7 @@ namespace SimWorld.Economy
             List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers, float wanted, float least,
             float premium = GrainPurchaseTuning.DearthPriceFactor, bool routine = false)
         {
-            var plan = new Plan { Purse = Purse.Of(buyer, map, allowKept: !routine) };
+            var plan = new Plan { Purse = Purse.Of(buyer, map, allowKept: !routine, silverOnly: routine) };
             foreach ((Settlement seller, TradeRouteAccess route, float priceFactor) in sellers)
             {
                 if (wanted - plan.Got <= 0f) break;
@@ -1118,15 +1162,15 @@ namespace SimWorld.Economy
                 + " " + PriceWords(premium) + " for " + days + " of food." + inKind + " " + due
                 + ". Until they come, the town has only what it has.";
             Find.LetterStack?.ReceiveLetter("Grain bought: " + buyer.name, text, LetterDefOf.NeutralEvent);
-            Find.Storyteller?.RecordChronicle("Dearth: " + buyer.name + " bought " + days + " of grain from " + sellers
-                + " for " + paid + ".");
+            Find.Storyteller?.RecordChronicle((premium >= GrainPurchaseTuning.DearthPriceFactor - 0.01f ? "Dearth: " : "Bought grain: ")
+                + buyer.name + " bought " + days + " of grain from " + sellers + " for " + paid + ".");
         }
 
         /// <summary>How a letter names the price paid: the dearth's, or, at the market, how far scarcity raised it.</summary>
         internal static string PriceWords(float premium)
         {
             if (premium >= GrainPurchaseTuning.DearthPriceFactor - 0.01f) return "at the dearth price";
-            if (premium <= 1.1f) return "at the market price";
+            if (premium <= GrainPurchaseTuning.OrdinaryPriceUpTo) return "at the market price";
             return "at a high market price";
         }
 

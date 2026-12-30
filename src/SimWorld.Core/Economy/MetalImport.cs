@@ -215,7 +215,7 @@ namespace SimWorld.Economy
         /// 101). A real town sold the grain its winter did not need, and kept the rest.
         /// </summary>
         public static float FoodReserve(Settlement settlement, Map.Map? map) =>
-            map == null ? FoodReserve(settlement) : Building.FarmingInitiative.StoreTarget(settlement, map);
+            map == null ? FoodReserve(settlement) : GrainPurchase.MarketReserve(settlement, map, Building.FarmingInitiative.StoreTarget(settlement, map));
 
         /// <summary>Nutrition the town could sell without eating into its reserve: what it holds on its map and in
         /// its ledger over <see cref="FoodReserve(Settlement, Map.Map)"/> (its ledger alone without a map), and no more

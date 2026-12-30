@@ -133,8 +133,10 @@ namespace SimWorld.Tests.Economy
 
             Assert.NotNull(load);
             Assert.True(load!.Routine);
-            // Toward the ask, not past it: the 5 days held plus the load make the age's days.
-            Assert.InRange(load.Nutrition / 8f, (ask - 5f) * 0.9f, ask - 5f + 0.01f);
+            // Toward the ask and what the carts' journey eats, a day over, and no further.
+            float travel = (load.ArrivalTick - load.OrderTick) / (float)GenDate.TicksPerDay;
+            float most = ask + travel + GrainPurchaseTuning.MarketMarginDays - 5f;
+            Assert.InRange(load.Nutrition / 8f, most * 0.9f, most + 0.01f);
             // A small order against a full market: under the dearth price over the same road.
             TradeRouteAccess route = TradeRouteUtility.Evaluate(world.grid, town.tile, barn.tile);
             float dearth = GrainPurchase.UnitPrice(Rice, route.PriceMultiplier * TradeTrust.BuyPriceFactor(TradeTrust.TierBetween(town.faction, barn.faction)));
@@ -147,14 +149,15 @@ namespace SimWorld.Tests.Economy
         }
 
         [Fact]
-        public void A_town_holding_what_the_age_asks_buys_nothing()
+        public void A_town_holding_the_age_s_ask_and_the_carts_journey_over_buys_nothing()
         {
             BeginIn("Industrial");
             (CoreWorld world, Settlement town) = PosedWorld();
             Granary(world, Neighbour(world.grid), 200000);
             town.AddStore(Silver, 50000);
 
-            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(GrainPurchase.MarketStockDays())));
+            // A neighbour next door: the carts take a day or two, so a season over the ask is well past the reorder point.
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(GrainPurchase.MarketStockDays() + GenDate.DaysPerQuadrum)));
             Assert.Equal(50000, town.StoreCountOf(Silver));
         }
 
@@ -212,11 +215,110 @@ namespace SimWorld.Tests.Economy
         }
 
         [Fact]
-        public void An_age_with_no_food_ask_keeps_the_larder_every_town_wants()
+        public void A_later_age_with_no_food_ask_keeps_the_stock_the_Industrial_age_asked_for()
         {
+            BeginIn("Industrial");
+            float industrial = GrainPurchase.MarketStockDays();
+            Assert.True(industrial > TownIntake.WelcomeDays);
             BeginIn("Information");
             Assert.True(GrainPurchase.MarketAge());
-            Assert.Equal(TownIntake.WelcomeDays, GrainPurchase.MarketStockDays());
+            Assert.Equal(industrial, GrainPurchase.MarketStockDays());
+        }
+
+        [Fact]
+        public void Day_by_day_the_top_ups_bring_the_stores_to_the_age_s_ask()
+        {
+            BeginIn("Industrial");
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Granary(world, Neighbour(world.grid), 500000);
+            town.AddStore(Silver, 100000);
+            town.AddStore(Rice, (int)(8f * 5f / Rice.ingestible!.nutrition));
+            float ask = GrainPurchase.MarketStockDays();
+            CoreMap map = Plain();
+            int firstIn = -1;
+            float lowestAfter = float.MaxValue;
+            for (int day = 1; day <= 40; day++)
+            {
+                Find.TickManager.DebugSetTicksGame(day * GenDate.TicksPerDay);
+                if (GrainPurchase.DeliverAndPrune() > 0 && firstIn < 0) firstIn = day;
+                float days = SettlementLarder.StoredNutrition(town) / 8f;
+                if (firstIn >= 0) lowestAfter = System.Math.Min(lowestAfter, days);
+                GrainPurchase.TryOrder(town, map, Held(days));
+                town.AddStore(Rice, -(int)System.Math.Ceiling(8f / Rice.ingestible!.nutrition));   // a day's eating
+            }
+
+            Assert.True(firstIn > 0, "no load came in");
+            Assert.True(lowestAfter >= ask, "the stores fell to " + lowestAfter + " days after the first load, under the " + ask + " asked");
+            Assert.True(lowestAfter < ask + 15f, "bought far past the ask: " + lowestAfter);
+        }
+
+        [Fact]
+        public void A_routine_top_up_pays_in_silver_only_and_never_sells_the_armoury()
+        {
+            BeginIn("Industrial");
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Granary(world, Neighbour(world.grid), 200000);
+            ThingDef bow = DefDatabase<ThingDef>.GetNamed("Bow_Great");
+            town.AddStore(bow, 40);
+
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
+            Assert.Equal(40, town.StoreCountOf(bow));
+
+            // A dearth is another matter: then a town sells what it must.
+            Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), Dearth()));
+            Assert.True(town.StoreCountOf(bow) < 40);
+        }
+
+        [Fact]
+        public void A_routine_top_up_does_not_buy_from_the_town_s_own_people()
+        {
+            BeginIn("Industrial");
+            WorldGrid grid = WorldGrid.Generate(2);
+            for (int i = 0; i < grid.TilesCount; i++)
+            {
+                grid.Tiles[i].elevation = 50f;
+                grid.Tiles[i].biome = BiomeDefOf.TemperateForest;
+            }
+            var world = new CoreWorld(new WorldInfo { name = "Test", seedString = "market", seed = 12, subdivisionLevel = 2 }, grid);
+            Find.World = world;
+            var people = new Faction(DefDatabase<FactionDef>.GetNamed("TribalCivilization"), "Ours", "F_Ours");
+            Settlement town = Add(world, "Millbridge", 0, people);
+            for (int i = 0; i < 5; i++) town.AddCitizen(NewHuman("Eater" + i));
+            Settlement sister = Add(world, "Sisterton", Neighbour(grid), people);
+            sister.AddStore(Rice, 200000);
+            town.AddStore(Silver, 50000);
+            Assert.True(GrainPurchase.SpareForSale(sister) > 0f, "the sister town has grain to spare");
+
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
+            Assert.Equal(200000, sister.StoreCountOf(Rice));
+        }
+
+        [Fact]
+        public void A_market_town_keeps_its_stock_back_from_selling()
+        {
+            BeginIn("Medieval");
+            (CoreWorld _, Settlement town) = PosedWorld();
+            CoreMap map = Plain();
+            Assert.Equal(10f, GrainPurchase.MarketReserve(town, map, 10f));
+
+            BeginIn("Industrial");
+            float burn = HuntingInitiativeBurn(town, map);
+            Assert.True(burn > 0f);
+            Assert.Equal(burn * GrainPurchase.MarketStockDays(), GrainPurchase.MarketReserve(town, map, 10f), 3);
+            Assert.Equal(1e9f, GrainPurchase.MarketReserve(town, map, 1e9f));
+        }
+
+        private static float HuntingInitiativeBurn(Settlement town, CoreMap map) =>
+            SimWorld.AI.HuntingInitiative.NutritionEatenPerDay(town, map);
+
+        [Theory]
+        [InlineData(1.0f, "at the market price")]
+        [InlineData(1.1f, "at the market price")]
+        [InlineData(1.3f, "at a high market price")]
+        [InlineData(1.5f, "at the dearth price")]
+        public void A_letter_names_the_price_paid(float premium, string words)
+        {
+            Assert.Equal(words, GrainPurchase.PriceWords(premium));
         }
 
         [Fact]

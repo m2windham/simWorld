@@ -118,7 +118,7 @@ namespace SimWorld.Economy
         public bool Routine
         {
             get => routine;
-            set => routine = value;
+            internal set => routine = value;
         }
 
         /// <summary>The load, by food.</summary>
