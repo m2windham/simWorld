@@ -171,9 +171,10 @@ namespace SimWorld.Tests.Research
         /// bench beyond, benches by <see cref="WorksInitiativeTuning.ResearchBenchesWanted(int, EraDef)"/> for a
         /// town of 35). Returns the first day the scholars had nothing to study, or <paramref name="lastDay"/>.
         /// </summary>
-        private static int DayTheScholarsRunOut(int enteredDay, int lastDay)
+        private int DayTheScholarsRunOut(int enteredDay, int lastDay, int band = 0)
         {
             using var town = new Town("ahead-of-practice");
+            if (band > 0) GrowTo(band);
             town.Ask(Era("SticksAndStones"));
             town.Ask(Era("Agrarian"));
             // Bronze keeps its shipped asks: a smithy standing and bronze cast, neither of which a fresh camp has.
@@ -183,7 +184,9 @@ namespace SimWorld.Tests.Research
             Find.ResearchManager.TryAdvanceEra();
             Assert.Same(Era("Bronze"), Find.ResearchManager.CurrentEra);
 
-            int benches = WorksInitiativeTuning.ResearchBenchesWanted(35, Era("Bronze"));
+            // The measured town of 35 by default; a big town keeps the benches its own people want.
+            int citizens = band > 0 ? Find.World!.worldObjects.OfType<Settlement>().First(s => s.InteriorMap != null).Citizens.Count : 35;
+            int benches = WorksInitiativeTuning.ResearchBenchesWanted(citizens, Era("Bronze"));
             float perDay = 550f + 650f * (benches - 1);
             const int Slices = 24;
             for (int day = enteredDay; day <= lastDay; day++)
@@ -216,6 +219,89 @@ namespace SimWorld.Tests.Research
             Assert.True(ranOut > RunLength,
                 $"The scholars of a town held in Bronze from day 143 ran out of things to study on day {ranOut}.");
             Assert.True(ranOut < LastDay, "A town held in Bronze never ran out: the one-age cap no longer holds.");
+            Assert.False(Era("Medieval").Projects.Any(p => p.IsFinished), "A Bronze-age town learned Medieval research.");
+        }
+        // ---- a big town learns the age ahead at the pace the price was set for (backlog 124, Dec 30) ----
+
+        private static Settlement OpenTown() => Find.World!.worldObjects.OfType<Settlement>().First(s => s.InteriorMap != null);
+
+        /// <summary>Newcomers join the open town until it counts <paramref name="citizens"/>: a band founds at 40 at most.</summary>
+        private void GrowTo(int citizens)
+        {
+            Settlement settlement = OpenTown();
+            for (int i = 0; settlement.Citizens.Count < citizens; i++) settlement.AddCitizen(NewHuman("Newcomer" + i));
+        }
+
+        private static void IntoBronze(Town town)
+        {
+            town.Ask(Era("SticksAndStones"));
+            town.Ask(Era("Agrarian"));
+            foreach (ResearchProjectDef p in Era("SticksAndStones").Projects) Learn(p);
+            foreach (ResearchProjectDef p in Era("Agrarian").Projects) Learn(p);
+            Day(143);
+            Find.ResearchManager.TryAdvanceEra();
+            Assert.Same(Era("Bronze"), Find.ResearchManager.CurrentEra);
+        }
+
+        [Fact]
+        public void The_measured_town_pays_the_frontier_price_for_the_age_ahead()
+        {
+            using var town = new Town("desks-measured");
+            IntoBronze(town);
+
+            Assert.Equal(1f, EraPacing.DesksPastThePrice(), 4);
+            Assert.Equal(Era("Classical").researchCostFactor, EraPacing.CostFactorFor(Era("Classical").Projects[0]), 4);
+        }
+
+        [Fact]
+        public void A_town_with_more_desks_than_the_price_assumed_pays_for_them_ahead_of_practice_but_not_in_its_own_age()
+        {
+            using var town = new Town("desks-big");
+            GrowTo(80);
+            IntoBronze(town);
+            EraDef bronze = Era("Bronze");
+
+            int citizens = OpenTown().Citizens.Count;
+            int benches = WorksInitiativeTuning.ResearchBenchesWanted(citizens, bronze);
+            int priced = WorksInitiativeTuning.ResearchBenchesWanted((int)System.Math.Round(EraPacing.PricedCitizens(bronze)), bronze);
+            Assert.True(benches > priced, $"A band of {citizens} keeps {benches} benches against the {priced} priced for.");
+
+            float desks = EraPacing.DesksPastThePrice();
+            Assert.Equal((float)benches / priced, desks, 4);
+            Assert.Equal(Era("Classical").researchCostFactor * desks, EraPacing.CostFactorFor(Era("Classical").Projects[0]), 3);
+            // Its own age, and the ones behind it, are priced as for any town.
+            Assert.Equal(IdeasSpread.CostFactor(bronze), EraPacing.CostFactorFor(bronze.Projects[0]), 4);
+            Assert.Equal(1f, EraPacing.CostFactorFor(Era("Agrarian").Projects[0]), 4);
+        }
+
+        [Fact]
+        public void The_priced_town_keeps_the_benches_the_ages_were_measured_with()
+        {
+            // Eras.xml: a town of 20 to 42 kept 1, 1, 1, 1.5-1.9, 2, 3-3.8 and 5 benches from Sticks and stones to Information.
+            int[] measured = { 1, 1, 1, 2, 2, 3, 5 };
+            List<EraDef> eras = DefDatabase<EraDef>.AllDefsListForReading.OrderBy(e => e.order).ToList();
+            for (int i = 0; i < measured.Length; i++)
+            {
+                int benches = WorksInitiativeTuning.ResearchBenchesWanted((int)System.Math.Round(EraPacing.PricedCitizens(eras[i])), eras[i]);
+                Assert.True(benches == measured[i], $"{eras[i].defName}: the priced town keeps {benches} benches, measured {measured[i]}.");
+            }
+        }
+
+        /// <summary>
+        /// The militarist town on seed 99 (Dec 19 build) sat in the Bronze age from day 39 to day 600 for want of tin and
+        /// copper, grew past 77 people, kept three to five benches and had learned the whole Classical age by about day
+        /// 330. Held the same way from day 143 with 80 people and the benches they want (three, against the one the price
+        /// was set for), this replay ran dry on day 426 before the change and on day 905 after it: about the day the
+        /// measured town of 35 runs dry (1,057, above), not two and a half times sooner.
+        /// </summary>
+        [Fact]
+        public void A_big_town_held_in_Bronze_learns_the_age_ahead_at_the_pace_the_price_was_set_for()
+        {
+            const int MostOfARun = 800;
+            const int LastDay = 2000;
+            int ranOut = DayTheScholarsRunOut(143, LastDay, band: 80);
+            Assert.True(ranOut > MostOfARun,
+                $"The scholars of a town of 80 held in Bronze from day 143 ran out of things to study on day {ranOut}.");
             Assert.False(Era("Medieval").Projects.Any(p => p.IsFinished), "A Bronze-age town learned Medieval research.");
         }
     }

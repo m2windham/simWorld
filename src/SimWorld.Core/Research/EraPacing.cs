@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
+
+using SimWorld.Building;
 using SimWorld.Defs;
+using SimWorld.Factions;
 using SimWorld.Sim;
 
 namespace SimWorld.Research
@@ -42,7 +46,7 @@ namespace SimWorld.Research
             if (project.era != null)
             {
                 if (IsMastered(project.era)) return 1f;
-                return IsAheadOfPractice(project.era) ? project.era.researchCostFactor : IdeasSpread.CostFactor(project.era);
+                return IsAheadOfPractice(project.era) ? project.era.researchCostFactor * DesksPastThePrice() : IdeasSpread.CostFactor(project.era);
             }
             if (!EndlessResearch.IsGenerated(project)) return 1f;
             EraDef? last = null;
@@ -95,6 +99,67 @@ namespace SimWorld.Research
         {
             EraDef? current = Find.ResearchManager.CurrentEra;
             return current != null && era.order > current.order;
+        }
+
+        /// <summary>
+        /// How many times the research desks the frontier price was set for the town keeps in its own age, never less
+        /// than 1: its ordinary benches (<see cref="WorksInitiativeTuning.ResearchBenchesWanted(int, EraDef)"/>, for its
+        /// citizens in <see cref="ResearchManager.CurrentEra"/>) over the benches the measured town keeps then
+        /// (<see cref="PricedCitizens"/>). The age ahead of the town's own costs its frontier price times this, so a
+        /// town with three times the desks learns that age at the pace the price was set for, not three times as fast.
+        /// The player's research focus and an edict's decreed desks are not counted, so pushing a project still pays.
+        /// 1 with no town to read (a headless game).
+        /// <para/><b>Why</b> (backlog item 124). Learning ahead of practice was already priced at the frontier, but a
+        /// frontier price buys an age's worth of learning only at the pace of the town it was derived for: the
+        /// militarist town on seed 99 grew to 77 and then 122 people while held in the Bronze age (no tin or copper in
+        /// reach), kept three to five benches against the one the price assumed, learned the whole Classical age by
+        /// about day 330 and had nothing to study for the last 270 days of a 600-day run. Real learning ahead of
+        /// practice comes at the pace the ideas reach a town and can be tried out (a traveller's account of an iron
+        /// forge, a neighbour's law code), and seating more scholars to puzzle over a craft nobody practises does not
+        /// bring it sooner. Within its own age a big town still learns at the pace of all its desks.
+        /// </summary>
+        public static float DesksPastThePrice()
+        {
+            ResearchManager? manager = Find.ResearchManager;
+            EraDef? current = manager?.CurrentEra;
+            if (manager == null || current == null) return 1f;
+            int tick = Find.TickManager?.TicksGame ?? 0;
+            if (ReferenceEquals(desksCacheManager, manager) && desksCacheTick == tick && ReferenceEquals(desksCacheEra, current)) return desksCacheValue;
+
+            int benches = 0;
+            List<World.Settlement> towns = EraConditionContext.MeasuredSettlements();
+            for (int i = 0; i < towns.Count; i++)
+            {
+                if (towns[i].Citizens.Count > 0) benches += WorksInitiativeTuning.ResearchBenchesWanted(towns[i].Citizens.Count, current);
+            }
+            int priced = WorksInitiativeTuning.ResearchBenchesWanted((int)Math.Round(PricedCitizens(current)), current);
+            float value = benches <= priced || priced <= 0 ? 1f : (float)benches / priced;
+
+            desksCacheManager = manager;
+            desksCacheTick = tick;
+            desksCacheEra = current;
+            desksCacheValue = value;
+            return value;
+        }
+
+        // Read on every research tick while the scholars work ahead of practice; the towns are walked once a tick.
+        private static ResearchManager? desksCacheManager;
+        private static int desksCacheTick = int.MinValue;
+        private static EraDef? desksCacheEra;
+        private static float desksCacheValue = 1f;
+
+        /// <summary>
+        /// The citizens of the town the era prices were derived for (<c>Eras.xml</c>, PACING), on the day the world's
+        /// clock leaves <paramref name="era"/> (<see cref="FactionAdvancement.DayReached"/> plus its length), the most it
+        /// has while in that age: 20 founding, about 30 by day 150, 35 by day 300 and 40 by day 600
+        /// (20 + 22(1 - e^(-day/250)), as the 600-day arcs on seeds 99 and 102 measured it on 2026-12-02). Not sourced
+        /// beyond that measurement; <c>EraPacingTests</c> replays the same town.
+        /// </summary>
+        public static float PricedCitizens(EraDef era)
+        {
+            if (era == null) throw new ArgumentNullException(nameof(era));
+            double leaves = FactionAdvancement.DayReached(era) + (double)era.intendedYears * GenDate.DaysPerYear;
+            return (float)(20d + 22d * (1d - Math.Exp(-leaves / 250d)));
         }
 
         /// <summary>
