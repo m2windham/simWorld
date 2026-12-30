@@ -72,7 +72,9 @@ namespace SimWorld.AI
                 for (int i = 0; i < worn.Count; i++)
                 {
                     if (!Crafting.Armoury.IsArmour(worn[i].def) || !pawn.apparel.RemoveApparel(worn[i])) continue;
-                    GenSpawn.Spawn(worn[i], pawn.Position, map);
+                    // Worn-out armour is scrapped, as JobDriver_Wear does when it takes a piece off, so it never counts as stock.
+                    if (Pawns.ApparelWear.IsWorn(worn[i])) worn[i].Destroy(DestroyMode.Vanish);
+                    else GenSpawn.Spawn(worn[i], pawn.Position, map);
                     laid++;
                 }
             }

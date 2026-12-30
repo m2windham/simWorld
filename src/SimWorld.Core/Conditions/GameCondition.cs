@@ -138,6 +138,11 @@ namespace SimWorld.Conditions
         /// <summary>A spell that cost less than this many days of the town's food ends without a letter.</summary>
         public const float LetterWorthyFoodDays = 0.5f;
 
+        /// <summary>Whether this spell's harm is counted (its dead of <see cref="HarmHediff"/>, the harvest it kept back).
+        /// One whose harm is not (a dry thunderstorm, whose fires nothing tallies) goes into the season's dispatch named,
+        /// and is never said to have passed without lasting harm (backlog 128).</summary>
+        protected virtual bool HarmIsCounted => true;
+
         /// <summary>
         /// Called once, as the condition is removed — by expiry or by hand (RimWorld:
         /// <c>GameCondition.End</c>, which sends <see cref="GameConditionDef.endMessage"/> as a transient
@@ -159,11 +164,6 @@ namespace SimWorld.Conditions
         /// parish registers of the frost of 1709 and the Chicago heat of 1995 are remembered by their dead, not by
         /// their length.
         /// </summary>
-        /// <summary>Whether this spell's harm is counted (its dead of <see cref="HarmHediff"/>, the harvest it kept back).
-        /// One whose harm is not (a dry thunderstorm, whose fires nothing tallies) goes into the season's dispatch named,
-        /// and is never said to have passed without lasting harm (backlog 128).</summary>
-        protected virtual bool HarmIsCounted => true;
-
         public virtual void End()
         {
             if (def?.endMessage == null) return;
