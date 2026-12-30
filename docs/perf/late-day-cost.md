@@ -67,9 +67,9 @@ In the day-400 trace of seed 99 after the claims and bill fixes, `CanReserve` fe
 from 5.2% to 1.1% of the tick, the bill check from 6.0% to 2.9%, and feeding
 patients (which asks about every food stack) from 7.5% to 3.0%.
 
-The pooled arc (`tools/bench/compare.py run`, seeds 99, 101, 102 and 2025, 600
-days, three runs at once) printed the same log before and after for every seed,
-apart from the wall-clock lines.
+On the pooled arc (`tools/bench/compare.py run`, seeds 99, 101, 102 and 2025,
+600 days, three runs at once) seeds 99 and 101 printed the same log before and
+after over all 600 days, apart from the wall-clock lines.
 
 Tests: `tests/SimWorld.Core.Tests/AI/ReservationIndexTests.cs` replays seeded
 claim and release sequences against the old walk, written out in the test, and
