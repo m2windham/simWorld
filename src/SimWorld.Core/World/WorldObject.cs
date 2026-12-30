@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 using SimWorld.Defs;
 using SimWorld.Factions;
 using SimWorld.Sim;
@@ -31,6 +33,13 @@ namespace SimWorld.World
         public virtual void Tick(World world)
         {
         }
+
+        /// <summary>
+        /// Living people kept here off every settlement's roster: a captive held by another people, the members of a
+        /// caravan on the road. Read by <see cref="Pawns.TownNames"/>, so a child born at home is not given the name of
+        /// a brother held captive over the hills, who may yet walk back in (backlog 105). Base holds nobody.
+        /// </summary>
+        public virtual IEnumerable<Pawns.Pawn> PeopleHeldHere => System.Array.Empty<Pawns.Pawn>();
 
         public virtual void ExposeData()
         {

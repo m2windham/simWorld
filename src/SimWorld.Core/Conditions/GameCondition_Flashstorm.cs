@@ -45,6 +45,9 @@ namespace SimWorld.Conditions
     /// </summary>
     public class GameCondition_Flashstorm : GameCondition
     {
+        /// <summary>Nothing counts what a storm's fires burn, so the dispatch names it without saying it did no harm.</summary>
+        protected override bool HarmIsCounted => false;
+
         /// <summary>Ticks between strikes. Rolled fresh after every strike, so a storm's rhythm is uneven
         /// rather than metronomic.</summary>
         public static readonly IntRange TicksBetweenStrikes = new IntRange(320, 800);

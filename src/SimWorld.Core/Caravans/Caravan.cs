@@ -43,6 +43,9 @@ namespace SimWorld.Caravans
 
         public IReadOnlyList<Pawn> Pawns => pawns;
 
+        /// <summary>The caravan's people, who are on no settlement's roster while on the road (backlog 105).</summary>
+        public override IEnumerable<Pawn> PeopleHeldHere => pawns;
+
         public bool Travelling => path != null;
 
         public int? Destination => destinationTile >= 0 ? destinationTile : (int?)null;

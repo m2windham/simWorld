@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6012,
+  "testsTotal": 6048,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1113,6 +1113,11 @@
           "id": "health.heatrelief",
           "label": "Shade and rest ease heatstroke: a roof takes 4 degrees and resting 5 off the heat the body takes, half for the old, applied to both gain and recovery (HeatRelief, TemperatureInjury; HeatReliefTests). Unsourced magnitudes, behaviour pinned.",
           "done": true
+        },
+        {
+          "id": "health.diseasedescriptions",
+          "label": "Flu and plague carry plain descriptions, so the disease letter says what they are (backlog 86, 2026-12-30). Tests: OpeningLettersTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -1469,6 +1474,11 @@
           "id": "ai.childcooling",
           "label": "Wet cloths for a child in killing heat (backlog 94, 2026-12-28): when the air a baby or downed small child feels in its shade and rest is still past its safe maximum, or it has heatstroke it cannot shed, a teenager or adult (kin first, anyone once it shows Minor heatstroke; one to a child; not an exhausted one) sits with it awake, sponging and fanning it, an hour at a time (WorkGiver_CoolChild, emergency chores). The child feels 12 degrees less (ChildCooling.SpongedDegrees, read by HeatRelief): skin kept wet is pulled toward the wet-bulb temperature, near 25 C in 47 C dry air, much less of a gain in humid heat; 12 is this port's middle figure, unsourced, behaviour pinned. A VeryHot hands-off run on seed 99 lost a baby on day 8 lying in the shade at 47 C (shade and rest left it at 38 against its safe 36). Real-world basis: sponging infants in lukewarm water and fanning them, as heat advice still says. ChildCoolingTests.",
           "done": true
+        },
+        {
+          "id": "ai.laydownarms",
+          "label": "A child under 13 puts down weapons and armour (backlog 94, 2026-12-30): one holding a weapon or wearing armour from before PR 254 lays it at its feet (JobGiver_LayDownArms), and children leave loose armour lying about; everyday clothes still go on. Tests: LayDownArmsTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -1786,6 +1796,21 @@
         {
           "id": "director.raidwoundedonce",
           "label": "Wounded told once across raids at once (backlog 97, 2026-12-28): the first After the raid letter written counts our wounded; a second raid open over the same hours skips a citizen already told unless they took a fresh raid wound since. Saved with the accounts. Tests: RaidAccountTests.",
+          "done": true
+        },
+        {
+          "id": "director.firstlessons.food",
+          "label": "The first council says how long the food lasts against the first harvest (backlog 86, 2026-12-30): one line with days in store, mouths and days to the first cut, so the first food letter is no longer day 10's \"Stores nearly empty\" (FirstLessons.FoodAhead). Tests: OpeningLettersTests.",
+          "done": true
+        },
+        {
+          "id": "director.yearname.losses",
+          "label": "A year with two or more deaths or raids is not named for an ordinary first (backlog 133, 2026-12-30), and year 1 makes no comparison with a year before it. Tests: YearNameLossesTests.",
+          "done": true
+        },
+        {
+          "id": "director.stormseen",
+          "label": "The season dispatch no longer says a storm passed \"without lasting harm\" (backlog 128, 2026-12-30): nothing counts a storm's damage, so it says only what weather came. Saved. Tests: StormDispatchTests.",
           "done": true
         }
       ],
@@ -2151,6 +2176,11 @@
           "id": "research.dispatchclaims",
           "label": "The season dispatch claims only what a quiet discovery does (DiscoveryNote): a step toward something of its own still waiting on more learning, named; counts toward the learning of its age (on the age's spine); or opens nothing new to build or make, with no 'yet' promising a later unlock (backlog 124). Tests: SeasonDispatchDiscoveryTests (7).",
           "done": true
+        },
+        {
+          "id": "research.eragoals.sameday",
+          "label": "Asks of an age met on the same day (backlog 132, 2026-12-30): each says one of the age's asks is met and a single closing line follows, and the ask-met letter arrives the day the age turns. Tests: MilestoneSameDayTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2411,6 +2441,11 @@
         {
           "id": "building.delivercheckorder",
           "label": "A day of game time no longer costs more the longer blueprints wait on materials (backlog 120, DeliverCheckOrderTests): WorkGiver_ConstructDeliverResources asks whether there is anything to bring before GenConstruct.FirstBlockingPawn floods up to 1,024 cells either side of a wall, which it had asked of every blueprint on every job search. Same answer, same run: hands-off seed 99 to day 390 printed byte-identical output apart from the profile table, and its tick cost at day 390 fell from 20.7 to 11.1 s per game day (the delivery scan 7.8 s to 0.13 s). Found with the opt-in Sim.TickProfiler (tools/bench --profile true).",
+          "done": true
+        },
+        {
+          "id": "building.latedaycost",
+          "label": "A day-400 day costs less, with the same game (backlog 120, docs/perf/late-day-cost.md): the job search read more for every person and thing a town added. ReservationManager files its claims by target beside its list, each target's in the order made, so every answer is the walk's (ReservationIndexTests replays seeded claim sequences against the old walk, and after a save and load); the bill ingredient search reuses its def set and candidate list; WorkGiver_GrowerSow reads a field cell's things once in the old precedence (SowCellCheckTests); the death check lists the lethal capacities once per def database. Day-400 resumes of seeds 99 and 2025, 20 days: logs byte-identical, 160 to 135 s and 172 to 136 s.",
           "done": true
         },
         {
@@ -2818,6 +2853,11 @@
           "id": "quests.paymentsums",
           "label": "Ransom and tribute sums (backlog 130): every offer that asks silver's worth says, as the stores stand, what would go (silver, or goods by name and amount, the town's food last) or that the stores cannot cover it, read off TributeBurden.Plan, the plan the hand-over takes. Goods are chosen to come close to the sum (coin, then the dearest goods that fit, the last sliver in the cheapest unit that covers it, or one dear good when it comes closer); a hand-over that runs well past the sum for want of anything smaller says so. QuestAcceptRefusal names why a ransom or border price cannot be accepted now, by the same test; the letter command refuses such an answer with that reason (GodCommands.ChoiceRefusal), so a host shows it closed before it is pressed. Pinned by RansomSumsTests and TributeBurdenTests.",
           "done": true
+        },
+        {
+          "id": "quests.omenchronicle",
+          "label": "The chronicle names an omen (backlog 93, 2026-12-30): \"Omen: a blood moon, read as an ill sign.\" in place of \"Quest offered: An omen\"; omens are a routine kind for the curator.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2935,6 +2975,11 @@
         {
           "id": "demography.landroom",
           "label": "Fewer births, and fewer strangers settling, in a farming town that has put all the ground it can reach under the plough (seed 99 land; Economy.LandRoom): with no free sowable ground left beside its field the birth chance falls to 0.7 and a wanderer's chance to stay to half, in proportion from room for a fifth more field down to none. Agrarian to Medieval only; channels being dug count as land on its way. Late marriage and the young leaving where land ran out (Hajnal's pattern, Tokugawa villages, Irish smallholders), never a cap (LandRoomTests).",
+          "done": true
+        },
+        {
+          "id": "demography.heldawaynames",
+          "label": "Our people held away keep their names (backlog 105, 2026-12-30): a citizen held captive or away with a caravan stays among the living names, so no baby born meanwhile takes the name (WorldObject.PeopleHeldHere, TownNames). Tests: HeldAwayNamesTests; PendingBirthDeathTests pin that a scheduled birth is dropped if the mother dies first, still comes after the father's death, and keeps the yearly rate.",
           "done": true
         }
       ],
@@ -3323,6 +3368,11 @@
         {
           "id": "conditions.harmwarning",
           "label": "A cold snap or heat wave that is killing says so while it lasts (WeatherHarmWatch, backlog 128): once an hour it counts our people at the serious stage of hypothermia or heatstroke and the first time there are any sends one warning with their names, how many are small children or babies and how many can no longer stand; its end letter and the season's dispatch name the dead it saw die of exposure and how many were children. simWorld's own: RimWorld leaves this to its hypothermia alert.",
+          "done": true
+        },
+        {
+          "id": "conditions.weatheradvice",
+          "label": "Heat wave, cold snap and dry thunderstorm letters say what our people do about it and name the raise-the-roofs edict when it can be issued and people sleep in the open (backlog 86, 2026-12-30; WeatherAdvice). Tests: OpeningLettersTests.",
           "done": true
         }
       ],
