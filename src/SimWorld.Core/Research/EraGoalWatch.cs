@@ -108,6 +108,10 @@ namespace SimWorld.Research
             string town = TownName(context);
             var beats = new List<string>();
             string? headline = null;
+            // Asks met today: their lines say "one of its asks" when the age has more than one, and what the age still
+            // asks is said once, after the last of them. Two met on one day each said "Every other ask of the Bronze age
+            // is met", and the first said so while the second was not yet in the letter (handsoff-99 day 127, backlog 132).
+            var metBeats = new List<int>();
             int day = now / GenDate.TicksPerDay;
             for (int i = 0; i < era.conditions.Count && i < tracks.Count; i++)
             {
@@ -158,13 +162,12 @@ namespace SimWorld.Research
                     string line = BeatLine(c, beat, reading, town, era);
                     if (beat == BeatMet)
                     {
-                        string still = StillAsked(era, i, context);
-                        if (still.StartsWith(StillAskedOpening, StringComparison.Ordinal)) line = OneOfItsAsks(line, era);
-                        line += " " + still;
+                        if (era.conditions.Count > 1) line = OneOfItsAsks(line, era);
+                        metBeats.Add(beats.Count);
                     }
                     beats.Add(line);
                     headline ??= BeatHeadline(c, beat, town, reading);
-                    Find.Storyteller.RecordChronicle("Milestone: " + line);
+                    if (beat != BeatMet) Find.Storyteller.RecordChronicle("Milestone: " + line);
                 }
 
                 if (!met && now - track.changedAtTick >= StallDays * GenDate.TicksPerDay)
@@ -182,6 +185,14 @@ namespace SimWorld.Research
                         SendStall(c, era, town, reading, (now - track.changedAtTick) / GenDate.TicksPerDay, why);
                     }
                 }
+            }
+
+            if (metBeats.Count > 0)
+            {
+                // Read after every ask has been looked at today, so it names only what is still unmet.
+                int last = metBeats[metBeats.Count - 1];
+                beats[last] += " " + StillAsked(era, -1, context);
+                for (int m = 0; m < metBeats.Count; m++) Find.Storyteller.RecordChronicle("Milestone: " + beats[metBeats[m]]);
             }
 
             if (beats.Count > 0)
@@ -382,7 +393,7 @@ namespace SimWorld.Research
             }
             return left == 0
                 ? "Every ask of the " + GodManager.AgeName(era) + " is met." + SeasonLine(era)
-                : "Every other ask of the " + GodManager.AgeName(era) + " is met; " + left + " of its research project" + (left == 1 ? "" : "s") + " remain" + (left == 1 ? "s" : "") + ".";
+                : "The " + GodManager.AgeName(era) + " asks nothing more of the town but its learning: " + left + " of its research project" + (left == 1 ? "" : "s") + " remain" + (left == 1 ? "s" : "") + ".";
         }
 
         /// <summary>" The Bronze age opens on day 54, once the town has lived 48 days in this one.", when every ask is
