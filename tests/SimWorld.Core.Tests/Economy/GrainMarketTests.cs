@@ -279,7 +279,7 @@ namespace SimWorld.Tests.Economy
         [Fact]
         public void A_routine_top_up_never_pays_with_the_stock_of_the_town_s_works()
         {
-            // An industrial town bought its bread with its wares and kept its iron, steel, ore and coal for the mills:
+            // An industrial town bought its bread with its wares and kept its iron, steel, ore, coal and wood for the mills:
             // paid for in steel, the trader and builder towns (seed 99, Dec 30) waited a month for their first generator.
             BeginIn("Industrial");
             ThingDef steel = DefDatabase<ThingDef>.GetNamed("Steel");
@@ -291,6 +291,8 @@ namespace SimWorld.Tests.Economy
             town.AddStore(steel, 3000);
             town.AddStore(iron, 3000);
             town.AddStore(ore, 3000);
+            ThingDef wood = DefDatabase<ThingDef>.GetNamed("WoodLog");
+            town.AddStore(wood, 3000);
 
             Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
 
@@ -300,6 +302,7 @@ namespace SimWorld.Tests.Economy
             Assert.Equal(3000, town.StoreCountOf(steel));
             Assert.Equal(3000, town.StoreCountOf(iron));
             Assert.Equal(3000, town.StoreCountOf(ore));
+            Assert.Equal(3000, town.StoreCountOf(wood));
         }
 
         [Fact]

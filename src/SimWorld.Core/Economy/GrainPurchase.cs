@@ -644,10 +644,12 @@ namespace SimWorld.Economy
             }
 
             /// <summary>What the town's works run on and turn out, which a routine purchase does not pay with: every
-            /// metal, every ore or other input of a smelting recipe, and the mined fuel the town keeps
-            /// (<see cref="SettlementFuelStock.MinedFuelWanted"/>). An industrial town bought its bread with cloth and
-            /// wares, and kept its iron, steel and coal for the mills; paying for grain in steel left the trader and
-            /// builder towns (seed 99, Dec 30) a month late with their first generator, waiting on steel they had made.</summary>
+            /// metal, every ore or other input of a smelting recipe, the mined fuel the town keeps
+            /// (<see cref="SettlementFuelStock.MinedFuelWanted"/>), and its timber, which its stoves and works burn and
+            /// which, with its spare food, pays for its ore (<see cref="MetalImport.Purse"/>). An industrial town bought
+            /// its bread with cloth and wares, and kept its iron, steel, coal and wood for the mills. Paid for in steel,
+            /// then in the logs its ore was bought with, the trader and builder towns (seed 99, Dec 30) waited a month
+            /// longer for their first generator.</summary>
             internal static HashSet<ThingDef> WorksStock(Map.Map? map)
             {
                 var works = new HashSet<ThingDef>();
@@ -669,6 +671,7 @@ namespace SimWorld.Economy
                 {
                     foreach (KeyValuePair<ThingDef, int> fuel in SettlementFuelStock.MinedFuelWanted(map)) works.Add(fuel.Key);
                 }
+                works.Add(StuffDefOf.WoodLog);
                 return works;
             }
 
