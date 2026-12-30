@@ -64,8 +64,9 @@ namespace SimWorld.AI
 
         /// <summary>
         /// How far this pawn will go looking for an enemy, in cells — the numeric form of the three rules in
-        /// this class's own doc. An animal always uses the full radius: a tamed one defends its faction's
-        /// settlement and a manhunter chases its grudge, and neither has a weapon to be judged on.
+        /// this class's own doc. A guard animal (a trained dog, <see cref="AttackTargetsUtility.IsGuardAnimal"/>) and a
+        /// wild animal use the full radius: the dog defends its settlement and a manhunter chases its prey, and neither
+        /// has a weapon to be judged on. Other tamed animals, livestock, fight only at arm's length (lane L4).
         /// <para/>
         /// <b>A pawn whose orders are to leave the map looks no further than arm's length</b>, armed or not
         /// (<see cref="Group.LordUtility.IsLeaving"/>: a raid that has given up or broken, or a raider its lord
@@ -79,7 +80,13 @@ namespace SimWorld.AI
         {
             if (pawn == null) throw new ArgumentNullException(nameof(pawn));
             if (Group.LordUtility.IsLeaving(pawn)) return CombatAITuning.MeleeReachCells;
-            if (!pawn.RaceProps.Humanlike) return CombatAITuning.TargetAcquireRadius;
+            if (!pawn.RaceProps.Humanlike)
+            {
+                // Livestock keeps to its pen and fights only when cornered; a guard dog goes out (lane L4). A wild
+                // animal (a manhunter, or one with a grudge) keeps the full radius, as before.
+                if (pawn.faction != null && !AttackTargetsUtility.IsGuardAnimal(pawn)) return CombatAITuning.MeleeReachCells;
+                return CombatAITuning.TargetAcquireRadius;
+            }
             // A child fights only when cornered, and a raid turns out every armed grown citizen (TurnOut).
             if (TurnOut.IsChild(pawn)) return CombatAITuning.MeleeReachCells;
             // So does a grown defender hurt below half while the raid is on (TurnOut.FallsBack).

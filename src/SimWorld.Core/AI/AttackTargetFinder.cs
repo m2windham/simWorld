@@ -73,6 +73,11 @@ namespace SimWorld.AI
             if (IsManhunting(a) && b.RaceProps.Humanlike) return true;
             if (IsManhunting(b) && a.RaceProps.Humanlike) return true;
 
+            // A guard dog and a maddened beast are at war both ways (lane L4): the dog goes out against the pack, and
+            // the pack turns on the dog, which draws bites off the people as a farm dog does.
+            if (IsManhunting(a) && !IsManhunting(b) && IsGuardAnimal(b)) return true;
+            if (IsManhunting(b) && !IsManhunting(a) && IsGuardAnimal(a)) return true;
+
             Faction? fa = a.faction;
             Faction? fb = b.faction;
             if (fa != null && fb != null) return fa.HostileTo(fb);
@@ -135,6 +140,18 @@ namespace SimWorld.AI
         /// <summary>Currently holding an unexpired grudge against this specific pawn.</summary>
         public static bool IsAngryAt(Pawn pawn, Pawn other) =>
             pawn.mindState != null && ReferenceEquals(pawn.mindState.angryAt, other) && HuntUtility.IsAngry(pawn);
+
+        /// <summary>
+        /// Whether <paramref name="pawn"/> is a guard animal: a tamed animal of a race bred to guard
+        /// (<see cref="RaceProperties.guardsHome"/>, a dog) that has been trained to obey. It goes out against
+        /// raiders and maddened beasts within the acquire radius (<see cref="CombatPostureUtility.TargetAcquireRadiusFor"/>);
+        /// every other tamed animal, livestock, keeps to its pen and fights only when cornered. Farm and herding dogs
+        /// were kept for exactly this: they met a wolf or a thief first and roused the house, while cattle and
+        /// poultry were penned. Lane L4, Dec 30.
+        /// </summary>
+        public static bool IsGuardAnimal(Pawn pawn) =>
+            pawn != null && pawn.RaceProps.Animal && pawn.faction != null && pawn.RaceProps.guardsHome
+            && pawn.training != null && pawn.training.HasLearned(TrainableDefOf.Obedience);
 
         /// <summary>
         /// Whether <paramref name="pawn"/> is currently manhunting — hostile to humanlikes at large rather

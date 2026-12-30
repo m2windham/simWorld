@@ -47,7 +47,10 @@
           A tamed animal defends its own faction, above fleeing and above its own needs — the same danger-over-
           needs ordering the humanlike tree uses. A wild animal has no faction, so nothing is ever hostile to
           it by relation (SimWorld.AI.AttackTargetsUtility.HostileTo) and this tier is a strict no-op for one:
-          a wild animal still flees on the next tier down, exactly as it always did.
+          a wild animal still flees on the next tier down, exactly as it always did. Since lane L4 (Dec 30) only a
+          guard animal (a tamed dog trained to obey) goes out to a fight here; other tamed animals fight only when a
+          hostile is at arm's length (CombatPostureUtility.TargetAcquireRadiusFor), and a maddened beast uses this
+          tier to go for people and guard dogs.
         -->
         <li Class="SimWorld.AI.JobGiver_AIFightEnemies" />
 

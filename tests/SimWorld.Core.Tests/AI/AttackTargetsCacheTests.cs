@@ -142,6 +142,8 @@ namespace SimWorld.Tests.AI
                     // A maddened beast, wild or tamed (backlog 119): hostile to every person on the map, whatever
                     // their faction, which no faction bucket answers for a searcher with no faction of its own.
                     if (!p.RaceProps.Humanlike && rand.Chance(0.3f)) p.mindState.manhunterUntilTick = Find.TickManager.TicksGame + 5000;
+                    // A guard dog (lane L4): a tamed dog trained to obey, at war with any maddened beast.
+                    if (!p.RaceProps.Humanlike && rand.Chance(0.5f)) p.training.Train(TrainableDefOf.Obedience, null);
                 }
 
                 // A late arrival, after all of the above — the "spawned mid-fight" case, inside the sweep.
