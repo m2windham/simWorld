@@ -230,7 +230,8 @@ namespace SimWorld.Tests.Health
             Infect(p, "torso", "left leg", "right leg", "left arm");
 
             float peak = 0f;
-            RunHours(GenDate.HoursPerDay * 3, () =>
+            // Three of RimWorld's days at the sixth of its pace the course runs here (Hediffs_Diseases_Infectious.xml).
+            RunHours(GenDate.HoursPerDay * 3 * 6, () =>
             {
                 TendEverything(p, TendUtility.MaxQualityNoMedicine);
                 foreach (Hediff h in p.health.hediffSet.hediffs)
@@ -242,7 +243,7 @@ namespace SimWorld.Tests.Health
             Assert.True(peak > 0.62f, "sanity: the infections must have got as far as the old extreme stage, where they used to kill");
             Assert.False(p.Dead, "tended every time it could be, the citizen must win the race");
             float worstLeft = p.health.hediffSet.hediffs.Where(h => h.def == HediffDefOf.WoundInfection).Select(h => h.Severity).DefaultIfEmpty(0f).Max();
-            Assert.True(worstLeft < peak, "three days on, immunity must be driving every infection back down");
+            Assert.True(worstLeft < peak, "eighteen days on, immunity must be driving every infection back down");
         }
 
         [Fact]
@@ -251,9 +252,9 @@ namespace SimWorld.Tests.Health
             Pawn p = NewHuman();
             Infect(p, "left leg");
 
-            RunHours(GenDate.HoursPerDay * 2, null, p);
+            RunHours(GenDate.HoursPerDay * 2 * 6, null, p);
 
-            Assert.True(p.Dead, "untended, the infection outruns immunity (RimWorld: +0.84/day against immunity's slower climb)");
+            Assert.True(p.Dead, "untended, the infection outruns immunity (its severity climbs faster than immunity does)");
             Assert.Same(HediffDefOf.WoundInfection, p.health.DeathCauseHediff);
         }
 

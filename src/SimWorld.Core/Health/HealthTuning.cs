@@ -49,7 +49,7 @@ namespace SimWorld.Health
         /// How fast one case of a disease is fought, against the pawn's own immunity gain speed (RimWorld:
         /// <c>ImmunityRecord.ImmunityChangePerTick</c> scales the sick gain by 0.8 to 1.2, drawn per disease
         /// instance; the decompile has it, the wiki does not, and main's #105 left it open as "the
-        /// immunity-gain spread"). One person throws off one infection in a day and is laid low by the next:
+        /// immunity-gain spread"). One person throws off one infection quickly and is laid low by the next:
         /// real infections differ, by the germ and by the day, and the race against an infection is close
         /// enough that this spread decides some of them.
         /// </summary>
