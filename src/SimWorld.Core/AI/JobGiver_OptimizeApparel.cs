@@ -53,10 +53,13 @@ namespace SimWorld.AI
 
             Thing? best = null;
             float bestGain = 0f;
+            bool oldEnoughForArmour = Crafting.ArmsBearers.OldEnough(pawn);
             IReadOnlyList<Thing> items = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.Item);
             for (int i = 0; i < items.Count; i++)
             {
                 if (items[i] is not ThingWithComps apparel || !apparel.def.IsApparel || !apparel.Spawned) continue;
+                // A child under the arms-bearing age leaves armour lying where it is (backlog 94; Crafting.ArmsBearers).
+                if (!oldEnoughForArmour && Crafting.Armoury.IsArmour(apparel.def)) continue;
                 float gain = ApparelScoreGain(pawn, apparel);
                 if (gain < MinScoreGainToCare || gain < bestGain) continue;
                 if (!pawn.Map.reservationManager.CanReserve(pawn, apparel)) continue;
