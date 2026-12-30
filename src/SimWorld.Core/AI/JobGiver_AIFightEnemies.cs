@@ -1,3 +1,5 @@
+using System;
+
 using SimWorld.Combat;
 using SimWorld.Pawns;
 
@@ -51,8 +53,23 @@ namespace SimWorld.AI
 
         /// <summary>The enemy to go for; overridden by <see cref="JobGiver_Manhunter"/>, which has already
         /// decided.</summary>
-        protected virtual Pawn? FindTarget(Pawn pawn) =>
-            AttackTargetFinder.BestAttackTarget(pawn, CombatPostureUtility.TargetAcquireRadiusFor(pawn), Group.LordJob_CattleRaid.FightValidator(pawn));
+        protected virtual Pawn? FindTarget(Pawn pawn)
+        {
+            float radius = CombatPostureUtility.TargetAcquireRadiusFor(pawn);
+            Func<Pawn, bool>? validator = Group.LordJob_CattleRaid.FightValidator(pawn);
+            Pawn? target = AttackTargetFinder.BestAttackTarget(pawn, radius, validator);
+            if (target != null || radius >= CombatAITuning.TargetAcquireRadius || !TurnOut.TurnsOutAgainstPack(pawn)) return target;
+            return NearestBeast(pawn, validator);
+        }
+
+        /// <summary>Unarmed against a maddened pack (<see cref="TurnOut.TurnsOutAgainstPack"/>): a beast, and only a
+        /// beast, within the ordinary acquire radius. Its own method so the closure over <paramref name="validator"/> is
+        /// made only when a pack is loose, never on the peacetime call above.</summary>
+        private static Pawn? NearestBeast(Pawn pawn, Func<Pawn, bool>? validator) =>
+            AttackTargetFinder.BestAttackTarget(pawn, CombatAITuning.TargetAcquireRadius,
+                validator == null ? OnlyBeasts : t => AttackTargetsUtility.IsManhunting(t) && validator(t));
+
+        private static readonly Func<Pawn, bool> OnlyBeasts = AttackTargetsUtility.IsManhunting;
     }
 
     /// <summary>
