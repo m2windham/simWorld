@@ -16,7 +16,7 @@ namespace SimWorld.AI
     /// O(population squared) per interval across a settlement. This keeps the answer as an index instead:
     /// spawned pawns filed by faction, the (usually empty) list of pawns holding a grudge, and the humanlikes
     /// belonging to no faction at all. A searcher then visits only the buckets whose faction is hostile to it,
-    /// which in peacetime is none at all.
+    /// which in peacetime is none at all; a manhunting beast, hostile to every person, visits them all.
     ///
     /// <para/><b>The invariant, and why it is the weak one on purpose.</b> This index is a <i>superset</i> of
     /// the true candidate set, never an answer in itself: <see cref="AttackTargetFinder"/> still applies every
