@@ -68,6 +68,12 @@ namespace SimWorld.Pawns
         /// hunting stealth.</summary>
         public float manhunterOnDamageChance;
 
+        /// <summary>A race bred to guard: once tamed and grown, it goes out against raiders and maddened beasts inside
+        /// its town's home area, as farm and herding dogs did, where other tamed animals run from danger and fight only
+        /// when cornered (<see cref="AI.AttackTargetsUtility.IsGuardAnimal"/>). SimWorld's own field (lane L4, Dec
+        /// 30); RimWorld leaves its animals' fights to the player's release and attack orders.</summary>
+        public bool guardsHome;
+
         /// <summary>How close an attacker closes in on a <i>downed</i> member of this race before finishing it
         /// off — RimWorld: <c>RaceProperties.executionRange</c>, read by <c>Toils_Combat.GotoCastPosition</c>
         /// (<c>closeIfDowned</c>) and <c>Toils_Jump.JumpIfTargetDownedDistant</c> in <c>JobDriver_Hunt</c>.
