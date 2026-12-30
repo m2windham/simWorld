@@ -1,6 +1,13 @@
+using System.Linq;
+
 using SimWorld.Director;
+using SimWorld.God.View;
+using SimWorld.Letters;
 using SimWorld.Pawns;
+using SimWorld.Scenario;
+using SimWorld.Sim;
 using SimWorld.Tests.Content;
+using SimWorld.Things;
 
 using Xunit;
 
@@ -44,6 +51,23 @@ namespace SimWorld.Tests.Director
             Assert.Equal("the year the Bronze age began", YearReckoning.NameOfYear(Moment("Era reached: Bronze age, after Agrarian."), 0, 100, 2, 3));
             Assert.Equal("the year of war between Bone Horde and Red Tribe",
                 YearReckoning.NameOfYear(Moment("War declared: Bone Horde vs Red Tribe."), 0, 100, 2, 3));
+        }
+
+        [Fact]
+        public void The_founding_year_is_not_compared_with_stores_read_before_the_band_unpacked()
+        {
+            CorpseDefGenerator.EnsureGenerated();
+            Game game = Game.NewGame(ScenarioDefOf.TribalStart.scenario, "year-one-food", subdivisionOverride: 3, soloStart: true, bandSize: 20);
+            GodCommands.OpenSettlement(game.CivilizationTarget.Seat!.tile);
+            Find.Storyteller.yearReckoning.Begin(0);
+            Find.Storyteller.yearReckoning.AddSeason(new SeasonTally(0, 0, 0, 0), true, GenDate.TicksPerYear);
+            Find.Storyteller.yearReckoning.AddSeason(new SeasonTally(0, 0, 0, 0), true, 2 * GenDate.TicksPerYear);
+
+            var years = Find.LetterStack.LettersListForReading.Where(l => l.def == CalendarLetterDefOf.YearReckoning).ToList();
+            Assert.Equal(2, years.Count);
+            Assert.Contains("Food in store:", years[0].text, System.StringComparison.Ordinal);
+            Assert.DoesNotContain("a year ago", years[0].text, System.StringComparison.Ordinal);
+            Assert.Contains("a year ago", years[1].text, System.StringComparison.Ordinal);
         }
     }
 }

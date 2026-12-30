@@ -165,7 +165,9 @@ namespace SimWorld.Director
             if (end.FoodDays >= 0f)
             {
                 string food = "Food in store: " + Days(end.FoodDays);
-                if (foodDaysAtStart >= 0f) food += ", against " + Days(foodDaysAtStart) + " a year ago";
+                // Not in the founding year: there was no town a year ago, and its stores were read before the band had
+                // unpacked ("Food in store: 25 days, against 0 days a year ago", every year 1).
+                if (foodDaysAtStart >= 0f && yearNumber > 1) food += ", against " + Days(foodDaysAtStart) + " a year ago";
                 parts.Add(food + ".");
             }
 
