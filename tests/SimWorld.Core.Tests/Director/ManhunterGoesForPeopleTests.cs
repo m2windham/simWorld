@@ -26,7 +26,7 @@ namespace SimWorld.Tests.Director
     /// <para/><b>What was wrong.</b> The cached target scan (<see cref="AttackTargetFinder.BestAttackTarget"/>) offered
     /// a wild, factionless searcher no candidate but other grudge holders, so a manhunting beast standing among the
     /// townsfolk found nobody and wandered until it was shot. The whole-map walk it is pinned against found the person
-    /// next to it. Every pack in four 400-day played runs on Dec 30 (12 of 12, up to a dozen huskies) hurt nobody,
+    /// next to it. Every pack in four played runs on Dec 30 (250 to 340 days each; 12 of 12, up to a dozen huskies) hurt nobody,
     /// while the first-pack letter told the player the beasts "go for anyone near them". A rabid dog bites.
     /// </summary>
     [Collection("GlobalDefs")]

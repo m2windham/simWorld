@@ -17,7 +17,7 @@ namespace SimWorld.AI
     public static class AttackTargetsUtility
     {
         /// <summary>
-        /// Whether <paramref name="a"/> would attack <paramref name="b"/>. Two sources, and nothing else:
+        /// Whether <paramref name="a"/> would attack <paramref name="b"/>. Four sources, and nothing else (two in custody of each other never are):
         /// <list type="bullet">
         /// <item><b>Faction relation.</b> Both sides have a <see cref="Pawn.faction"/> and those factions are
         /// <see cref="FactionRelationKind.Hostile"/> to one another. A pawn with no faction at all — every
@@ -34,6 +34,8 @@ namespace SimWorld.AI
         /// field the animals and hunting lanes actually built, not a narrowing of RimWorld for its own
         /// sake — and it is why a provoked muffalo charges the archer who shot it and walks past everyone
         /// else.</item>
+        /// <item><b>A maddened beast.</b> One side is manhunting (<see cref="IsManhunting"/>, a pack the storyteller
+        /// sent) and the other is humanlike: a pack is hostile to every person, whatever their faction.</item>
         /// </list>
         /// Symmetric on purpose: a pawn one of whose neighbours has decided to kill it is at war whether it
         /// agreed or not, so the hunter who provoked an animal may fight back without needing a grudge of its
@@ -219,7 +221,8 @@ namespace SimWorld.AI
             // 1. Every faction hostile to ours, and nobody else's. In peacetime there is one faction on the
             //    map and it is not hostile to itself, so this loop ends having looked at no pawn at all —
             //    which is the entire reason this class has a cache. 1b and 1c below are the same question
-            //    asked of the third hostility rule, which no faction bucket can answer.
+            //    asked of the factionless rule, which no faction bucket can answer; 1d asks it of the manhunting
+            //    rule.
             Faction? ours = searcher.faction;
             if (ours != null)
             {
@@ -266,7 +269,7 @@ namespace SimWorld.AI
             //     while the whole-map walk found the person standing next to it. Every pack in the Dec 30 runs
             //     (12 of 12, up to 12 huskies each) hurt nobody for that reason (backlog 119). A tamed animal gone
             //     mad is covered too: it turns on its own people as well. Buckets step 1 already offered are
-            //     skipped, as step 2 skips them.
+            //     skipped; a grudge holder steps 2 and 3 offer again is weighed twice, which Consider makes harmless.
             if (AttackTargetsUtility.IsManhunting(searcher))
             {
                 IReadOnlyList<Faction> present = cache.FactionsPresent;
