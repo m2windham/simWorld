@@ -412,15 +412,53 @@ namespace SimWorld.Health
         /// <summary>The first lethal capacity the pawn no longer has, or null.</summary>
         public PawnCapacityDef? ShouldBeDeadFromRequiredCapacity()
         {
-            bool flesh = pawn.RaceProps.IsFlesh;
-            IReadOnlyList<PawnCapacityDef> all = DefDatabase<PawnCapacityDef>.AllDefsListForReading;
-            for (int i = 0; i < all.Count; i++)
+            IReadOnlyList<PawnCapacityDef> lethal = LethalCapacities(pawn.RaceProps.IsFlesh);
+            for (int i = 0; i < lethal.Count; i++)
             {
-                bool lethal = flesh ? all[i].lethalFlesh : all[i].lethalMechanoids;
-                if (lethal && !capacities.CapableOf(all[i])) return all[i];
+                if (!capacities.CapableOf(lethal[i])) return lethal[i];
             }
             return null;
         }
+
+        /// <summary>The capacities whose loss kills a flesh body (or a mechanoid), in database order: the defs the
+        /// check above used to filter out of the whole capacity list on every pawn's every tick (backlog 120).
+        /// Kept per database list, so a test that loads its own content gets its own.</summary>
+        private static IReadOnlyList<PawnCapacityDef> LethalCapacities(bool flesh)
+        {
+            IReadOnlyList<PawnCapacityDef> all = DefDatabase<PawnCapacityDef>.AllDefsListForReading;
+            LethalCapacityCache? cache = lethalCache;
+            if (cache == null || !ReferenceEquals(cache.Source, all) || cache.SourceCount != all.Count)
+            {
+                var forFlesh = new List<PawnCapacityDef>();
+                var forMechanoids = new List<PawnCapacityDef>();
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (all[i].lethalFlesh) forFlesh.Add(all[i]);
+                    if (all[i].lethalMechanoids) forMechanoids.Add(all[i]);
+                }
+                cache = new LethalCapacityCache(all, all.Count, forFlesh, forMechanoids);
+                lethalCache = cache;
+            }
+            return flesh ? cache.Flesh : cache.Mechanoids;
+        }
+
+        private sealed class LethalCapacityCache
+        {
+            public LethalCapacityCache(IReadOnlyList<PawnCapacityDef> source, int sourceCount, List<PawnCapacityDef> flesh, List<PawnCapacityDef> mechanoids)
+            {
+                Source = source;
+                SourceCount = sourceCount;
+                Flesh = flesh;
+                Mechanoids = mechanoids;
+            }
+
+            public IReadOnlyList<PawnCapacityDef> Source { get; }
+            public int SourceCount { get; }
+            public List<PawnCapacityDef> Flesh { get; }
+            public List<PawnCapacityDef> Mechanoids { get; }
+        }
+
+        [ThreadStatic] private static LethalCapacityCache? lethalCache;
 
         public bool ShouldBeDeadFromLethalDamageThreshold() => hediffSet.TotalInjurySeverityCached >= HealthTuning.LethalDamageThreshold;
 

@@ -50,18 +50,29 @@ namespace SimWorld.Building
             // RimWorld: WorkGiver_GrowerSow refuses a grower below the plant's sowMinSkill (healroot needs 8).
             if (toSow.plant.sowMinSkill > 0 && !CanSow(pawn, toSow)) return false;
 
-            // Nothing planned or built here.
-            if (map.thingGrid.CellContains(cell, ThingCategory.Blueprint)) return false;
-            if (map.thingGrid.CellContains(cell, ThingCategory.Frame)) return false;
+            // Nothing planned or built here, and a plant already here: the crop itself is done with, anything else is
+            // in the way and is cut first. One walk of the cell's things answers all of it (backlog 120: every field
+            // cell is asked on every job search, and a late town's fields are most of what a sowing search reads).
+            // The answer is the one four walks gave, in the same order of precedence: a blueprint or frame anywhere
+            // on the cell says no, then a building, then the first plant that is not the crop is the blocker, then
+            // any plant at all says no.
+            IReadOnlyList<Thing> things = map.thingGrid.ThingsListAt(cell);
+            Plant? blocker = null;
+            bool anyPlant = false;
+            for (int i = 0; i < things.Count; i++)
+            {
+                Thing t = things[i];
+                ThingCategory category = t.def.category;
+                if (category == ThingCategory.Blueprint || category == ThingCategory.Frame) return false;
+                if (category == ThingCategory.Plant) anyPlant = true;
+                if (blocker == null && t is Plant plant && plant.Spawned && !ReferenceEquals(plant.def, toSow)) blocker = plant;
+            }
             if (map.edificeGrid[cell] != null) return false;
-
-            // A plant already here: the crop itself is done with, anything else is in the way and is cut first.
-            Plant? blocker = BlockerAt(map, cell, toSow);
             if (blocker != null)
             {
                 return Reachability.CanReach(pawn, blocker, PathEndMode.Touch) && map.reservationManager.CanReserve(pawn, blocker);
             }
-            if (map.thingGrid.CellContains(cell, ThingCategory.Plant)) return false;
+            if (anyPlant) return false;
             if (!GenGrid.Standable(cell, map)) return false;
             if (!PlantUtility.SnowAllowsPlanting(cell, map)) return false;
 
