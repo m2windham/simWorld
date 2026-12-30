@@ -38,6 +38,8 @@
       <lifeExpectancy>12</lifeExpectancy>
       <wildness>0.3</wildness>
       <trainability>Intermediate</trainability>
+      <!-- A dog: tamed and grown, it guards the town against raiders and maddened beasts (lane L4). -->
+      <guardsHome>true</guardsHome>
       <meatDef>Meat_Generic</meatDef>
       <leatherDef>Leather_Plain</leatherDef>
       <lifeStageAges>

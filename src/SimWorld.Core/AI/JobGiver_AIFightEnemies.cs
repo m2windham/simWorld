@@ -57,6 +57,7 @@ namespace SimWorld.AI
         {
             float radius = CombatPostureUtility.TargetAcquireRadiusFor(pawn);
             Func<Pawn, bool>? validator = Group.LordJob_CattleRaid.FightValidator(pawn);
+            if (radius >= CombatAITuning.TargetAcquireRadius && AttackTargetsUtility.IsGuardAnimal(pawn)) return NearHome(pawn, radius, validator);
             Pawn? target = AttackTargetFinder.BestAttackTarget(pawn, radius, validator);
             if (target != null || radius >= CombatAITuning.TargetAcquireRadius || !TurnOut.TurnsOutAgainstPack(pawn)) return target;
             return NearestBeast(pawn, validator);
@@ -70,6 +71,19 @@ namespace SimWorld.AI
                 validator == null ? OnlyBeasts : t => AttackTargetsUtility.IsManhunting(t) && validator(t));
 
         private static readonly Func<Pawn, bool> OnlyBeasts = AttackTargetsUtility.IsManhunting;
+
+        /// <summary>A guard dog takes on what has come inside the town's home area, and does not chase a raider off the
+        /// map or a beast across the hills (lane L4). Anything at arm's length it fights wherever it stands. With no home
+        /// area drawn, it holds no line.</summary>
+        private static Pawn? NearHome(Pawn dog, float radius, Func<Pawn, bool>? validator)
+        {
+            Building.Area home = dog.Map!.areaManager.Home;
+            if (home.TrueCount == 0) return AttackTargetFinder.BestAttackTarget(dog, radius, validator);
+            Pawn? cornered = AttackTargetFinder.BestAttackTarget(dog, CombatAITuning.MeleeReachCells, validator);
+            if (cornered != null) return cornered;
+            return AttackTargetFinder.BestAttackTarget(dog, radius,
+                t => home[t.Position] && (validator == null || validator(t)));
+        }
     }
 
     /// <summary>

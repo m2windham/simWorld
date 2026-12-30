@@ -33,10 +33,14 @@ namespace SimWorld.AI
             return dest.IsValid ? new Job(JobDefOf.GotoWander, dest) : null;
         }
 
-        /// <summary>Only an untamed animal wild enough to bother (RimWorld: a tamed/player-owned animal does
-        /// not flee its own colonists).</summary>
+        /// <summary>An untamed animal wild enough to bother (RimWorld: a tamed/player-owned animal does not flee its
+        /// own colonists), or a tamed animal that is not a guard dog, from an enemy (lane L4): livestock runs from a
+        /// raider or a maddened beast rather than stand to be shot or charge it.</summary>
         public static bool ShouldFlee(Pawn pawn) =>
-            pawn.RaceProps.Animal && pawn.faction == null && pawn.RaceProps.wildness >= AnimalTuning.FleeWildnessThreshold;
+            pawn.RaceProps.Animal && !AttackTargetsUtility.IsManhunting(pawn)
+            && (pawn.faction == null
+                ? pawn.RaceProps.wildness >= AnimalTuning.FleeWildnessThreshold
+                : !AttackTargetsUtility.IsGuardAnimal(pawn));
 
         private static Pawn? NearestThreat(Pawn pawn, Map.Map map)
         {
@@ -46,7 +50,11 @@ namespace SimWorld.AI
             IReadOnlyList<Thing> pawnsOnMap = map.listerThings.ThingsInGroup(ThingRequestGroup.Pawn);
             for (int i = 0; i < pawnsOnMap.Count; i++)
             {
-                if (!(pawnsOnMap[i] is Pawn other) || !other.RaceProps.Humanlike || other.Dead) continue;
+                if (!(pawnsOnMap[i] is Pawn other) || other.Dead) continue;
+                // A wild animal shies from any person; a tamed one only from an enemy, a person or a maddened beast.
+                if (pawn.faction == null ? !other.RaceProps.Humanlike
+                    : other.Downed || !(other.RaceProps.Humanlike || AttackTargetsUtility.IsManhunting(other)) || !AttackTargetsUtility.HostileTo(other, pawn)
+                      || Group.LordJob_CattleRaid.IsReiver(other)) continue;
                 int distSq = (other.Position - pawn.Position).LengthHorizontalSquared;
                 if (distSq > radiusSq || distSq >= bestDistSq) continue;
                 best = other;
