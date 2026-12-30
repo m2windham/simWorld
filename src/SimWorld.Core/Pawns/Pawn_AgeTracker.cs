@@ -50,9 +50,14 @@ namespace SimWorld.Pawns
         // dies of age, since it never opted into the roll.
         private long deathAgeBudgetTicks = long.MaxValue;
 
-        /// <summary>Short log of what nudged the budget and by how much, for <see cref="DescribeLifespanForChronicle"/>
-        /// to summarize when the pawn actually dies — never exposed as raw data, only as that one summary string.</summary>
+        /// <summary>Short log of what nudged the budget, one entry per reason, for
+        /// <see cref="DescribeLifespanForChronicle"/> to summarize when the pawn actually dies — never exposed as raw
+        /// data, only as that one summary string. <see cref="lifespanAdjustmentDays"/> holds each reason's running
+        /// total in days, at the same index.</summary>
         private readonly List<string> lifespanAdjustmentReasons = new List<string>();
+
+        /// <summary>Days each reason in <see cref="lifespanAdjustmentReasons"/> has moved the budget, summed.</summary>
+        private readonly List<float> lifespanAdjustmentDays = new List<float>();
 
         private const int MaxLifespanAdjustmentReasonsKept = 8;
 
@@ -258,6 +263,7 @@ namespace SimWorld.Pawns
             if (rolledAgeYears < minAgeYears) rolledAgeYears = minAgeYears;
             deathAgeBudgetTicks = (long)(rolledAgeYears * GenDate.TicksPerYear);
             lifespanAdjustmentReasons.Clear();
+            lifespanAdjustmentDays.Clear();
         }
 
         /// <summary>
@@ -309,21 +315,70 @@ namespace SimWorld.Pawns
             long deltaTicks = (long)(days * GenDate.TicksPerDay);
             deathAgeBudgetTicks = Math.Max(deathAgeBudgetTicks + deltaTicks, ageBiologicalTicks);
 
-            lifespanAdjustmentReasons.Add((reason ?? "unspecified") + " (" + days.ToString("+0.#;-0.#;0", System.Globalization.CultureInfo.InvariantCulture) + "d)");
+            // One entry per reason, its days summed. Hunger calls this every food interval it lasts (400 a day), and
+            // an entry per call filled the log with eight of the last slices of hunger, each too small to show:
+            // "Death: Bronwen (hunger (0d); hunger (0d); ...)" in the chronicle after a famine (lane L1, Dec 30).
+            string why = reason ?? "unspecified";
+            int at = lifespanAdjustmentReasons.IndexOf(why);
+            if (at >= 0)
+            {
+                lifespanAdjustmentDays[at] += days;
+                return;
+            }
+            lifespanAdjustmentReasons.Add(why);
+            lifespanAdjustmentDays.Add(days);
             if (lifespanAdjustmentReasons.Count > MaxLifespanAdjustmentReasonsKept)
             {
                 lifespanAdjustmentReasons.RemoveAt(0);
+                lifespanAdjustmentDays.RemoveAt(0);
             }
         }
 
         /// <summary>A short, human-readable summary of what shaped this pawn's lifespan — for the Chronicle to
-        /// say why someone lived long or died young at the moment they actually die, never before. Empty when
-        /// nothing ever adjusted the budget (the common case), so a plain death reads as a plain death rather
-        /// than manufacturing commentary. Internal: the raw log itself is never exposed, only this rolled-up
-        /// string, and only to callers inside Core.</summary>
+        /// say why someone lived long or died young at the moment they actually die, never before: "old age; hunger
+        /// cost a year". Empty when nothing moved the budget by a whole day (the common case), so a plain death reads
+        /// as a plain death rather than manufacturing commentary. Only an old-age death carries it
+        /// (<c>FamilyManager.HandleDeath</c>), so it names old age first. Internal: the raw log itself is never exposed,
+        /// only this rolled-up string, and only to callers inside Core.</summary>
         internal string DescribeLifespanForChronicle()
         {
-            return lifespanAdjustmentReasons.Count == 0 ? "" : string.Join("; ", lifespanAdjustmentReasons);
+            List<string>? parts = null;
+            for (int i = 0; i < lifespanAdjustmentReasons.Count; i++)
+            {
+                float days = lifespanAdjustmentDays[i];
+                if (Math.Abs(days) < 1f) continue;
+                (parts ??= new List<string>()).Add(Cause(lifespanAdjustmentReasons[i]) + (days < 0f ? " cost " : " added ") + Span(Math.Abs(days)));
+            }
+            return parts == null ? "" : "old age; " + string.Join("; ", parts);
+        }
+
+        /// <summary>What a reason is called in the chronicle: a gene by its label ("gene:Gene_Longevity" is
+        /// "longevity"), anything else as written ("hunger").</summary>
+        private static string Cause(string reason)
+        {
+            const string GenePrefix = "gene:";
+            if (!reason.StartsWith(GenePrefix, StringComparison.Ordinal)) return reason;
+            string defName = reason.Substring(GenePrefix.Length);
+            Genes.GeneDef? gene = Defs.DefDatabase<Genes.GeneDef>.GetNamedSilentFail(defName);
+            return gene?.label ?? defName;
+        }
+
+        /// <summary>A span of game days in the words a chronicle uses: "4 days", "a season", "2 years". A year is
+        /// <see cref="GenDate.DaysPerYear"/> days and a season <see cref="GenDate.DaysPerQuadrum"/>.</summary>
+        internal static string Span(float days)
+        {
+            if (days >= GenDate.DaysPerYear * 0.75f)
+            {
+                int years = Math.Max(1, (int)Math.Round(days / GenDate.DaysPerYear));
+                return years == 1 ? "a year" : years + " years";
+            }
+            if (days >= GenDate.DaysPerQuadrum * 0.75f)
+            {
+                int seasons = Math.Max(1, (int)Math.Round(days / GenDate.DaysPerQuadrum));
+                return seasons == 1 ? "a season" : seasons + " seasons";
+            }
+            int whole = Math.Max(1, (int)Math.Round(days));
+            return whole == 1 ? "a day" : whole + " days";
         }
 
         public void ExposeData()
@@ -336,11 +391,49 @@ namespace SimWorld.Pawns
             // again on the cross-ref and post-load passes straight after a load.
             List<string>? reasons = lifespanAdjustmentReasons;
             Scribe_Collections.Look(ref reasons, "lifespanAdjustmentReasons", LookMode.Value);
+            List<float>? days = lifespanAdjustmentDays;
+            Scribe_Collections.Look(ref days, "lifespanAdjustmentDays", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
                 lifespanAdjustmentReasons.Clear();
-                if (reasons != null) lifespanAdjustmentReasons.AddRange(reasons);
+                lifespanAdjustmentDays.Clear();
+                if (reasons == null) return;
+                bool totals = days != null && days.Count == reasons.Count;
+                for (int i = 0; i < reasons.Count; i++)
+                {
+                    if (totals) AddLoaded(reasons[i], days![i]);
+                    else AddLoaded(LegacyReason(reasons[i], out float legacyDays), legacyDays);
+                }
             }
+        }
+
+        /// <summary>A loaded entry, folded into one of the same reason as <see cref="AdjustLifespan"/> folds them.</summary>
+        private void AddLoaded(string reason, float days)
+        {
+            int at = lifespanAdjustmentReasons.IndexOf(reason);
+            if (at >= 0)
+            {
+                lifespanAdjustmentDays[at] += days;
+                return;
+            }
+            lifespanAdjustmentReasons.Add(reason);
+            lifespanAdjustmentDays.Add(days);
+        }
+
+        /// <summary>A save from before the totals were kept wrote each entry as "hunger (-0.4d)": the reason and the
+        /// days in one string. Read both back; an entry that does not end that way is a reason with no days.</summary>
+        private static string LegacyReason(string entry, out float days)
+        {
+            days = 0f;
+            int open = entry.LastIndexOf(" (", StringComparison.Ordinal);
+            if (open < 0 || !entry.EndsWith("d)", StringComparison.Ordinal)) return entry;
+            string number = entry.Substring(open + 2, entry.Length - open - 4);
+            if (!float.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out days))
+            {
+                days = 0f;
+                return entry;
+            }
+            return entry.Substring(0, open);
         }
     }
 }
