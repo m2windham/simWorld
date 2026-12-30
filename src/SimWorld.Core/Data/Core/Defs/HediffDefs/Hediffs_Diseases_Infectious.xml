@@ -37,6 +37,17 @@
     rather than being pre-baked into this number. See StatPart_Resting's own doc for the rule those two stat
     parts settle: a downed pawn on open ground does not count as resting (RimWorld's own wiki: "Not resting
     (or downed): x100%") — only actually being in a bed does.
+
+    The course runs at a sixth of RimWorld's pace (lane L4, Dec 30): every per-day rate below is RimWorld's divided
+    by 6, the same divisor on all five, so who wins the race between the rot and the body is unchanged and only
+    the time it takes is stretched. RimWorld's rates let an untended bite kill about a day after it festered: in
+    the Dec 30 bench the first maddened pack's bite (day 4) killed a founder on day 5 or 6 on two of four seeds,
+    before any healer had a fair chance to cut. In life an infected wound shows its redness and fever over a day
+    or two and, untreated, takes a week or more to kill by spreading infection: the septic wounds of the
+    American Civil War and of the Crimea killed over one to three weeks, which is why lancing and cleaning a
+    festering wound (ExciseInfection) was worth doing at all. Now an untended infection kills in about seven
+    days and an infection the body wins clears in about a week and a half. WoundInfectionCourseTests pins the
+    odds and WoundInfectionPaceTests the pace; neither pins these literals.
   -->
   <HediffDef ParentName="DiseaseBase">
     <defName>WoundInfection</defName>
@@ -45,13 +56,15 @@
     <comps>
       <li Class="SimWorld.Health.HediffCompProperties_TendDuration">
         <baseTendDurationHours>12</baseTendDurationHours>
-        <severityPerDayTended>-0.53</severityPerDayTended>
+        <!-- RimWorld -0.53, / 6 -->
+        <severityPerDayTended>-0.0883</severityPerDayTended>
       </li>
       <li Class="SimWorld.Health.HediffCompProperties_Immunizable">
-        <immunityPerDaySick>0.6441</immunityPerDaySick>
-        <severityPerDayNotImmune>0.84</severityPerDayNotImmune>
-        <immunityPerDayNotSick>-0.4</immunityPerDayNotSick>
-        <severityPerDayImmune>-0.7</severityPerDayImmune>
+        <!-- RimWorld 0.6441, 0.84, -0.4 and -0.7, each / 6 -->
+        <immunityPerDaySick>0.10735</immunityPerDaySick>
+        <severityPerDayNotImmune>0.14</severityPerDayNotImmune>
+        <immunityPerDayNotSick>-0.0667</immunityPerDayNotSick>
+        <severityPerDayImmune>-0.1167</severityPerDayImmune>
       </li>
     </comps>
     <stages>

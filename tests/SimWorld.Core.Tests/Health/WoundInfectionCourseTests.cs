@@ -61,13 +61,17 @@ namespace SimWorld.Tests.Health
             Pawn p = NewHuman("Patient");
             Hediff infection = Infect(p);
             SetSpread(infection, spread);
-            for (int hour = 0; hour < 24 * 8 && !p.Dead; hour++)
+            // Eight of RimWorld's days, at the sixth of its pace the course runs here (Hediffs_Diseases_Infectious.xml).
+            for (int hour = 0; hour < 24 * 8 * 6 && !p.Dead; hour++)
             {
                 if (p.health.hediffSet.hediffs.Contains(infection) && infection.TendableNow()) TendAt(infection, quality);
                 RunTicks(GenDate.TicksPerHour, p);
                 if (!p.health.hediffSet.hediffs.Contains(infection)) return false;
+                // Fed and rested, so the infection alone decides: a course of weeks would otherwise end in hunger.
+                if (p.needs.food != null) p.needs.food.CurLevel = p.needs.food.MaxLevel;
+                if (p.needs.rest != null) p.needs.rest.CurLevel = 1f;
             }
-            return p.Dead;
+            return p.Dead && ReferenceEquals(p.health.DeathCauseHediff, HediffDefOf.WoundInfection);
         }
 
         // ---- 60: the chance a wound festers ----
