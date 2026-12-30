@@ -138,6 +138,9 @@ namespace SimWorld.Director
             string? asks = AgeAsks();
             if (asks != null) sb.Append("\n\nWhat this age asks: ").Append(asks);
 
+            string? food = seat == null ? null : FoodAhead(seat);
+            if (food != null) sb.Append("\n\n").Append(food);
+
             string? season = SeasonAhead(civ);
             if (season != null) sb.Append("\n\n").Append(season);
 
@@ -165,6 +168,47 @@ namespace SimWorld.Director
                 parts.Add(line);
             }
             return string.Join("; ", parts) + ".";
+        }
+
+        /// <summary>
+        /// The band's food, before anything goes wrong with it (backlog 86: a day-9 "Stores nearly empty" was the first a
+        /// new player heard of food). What it carried, how far off the first harvest is, and what feeds it until then:
+        /// the same numbers the stores letters later quote (<see cref="Economy.FoodForecast"/>), so the first of those
+        /// reads as the lesson's sequel rather than out of nowhere. Null without a map to read.
+        /// </summary>
+        internal static string? FoodAhead(World.Settlement seat)
+        {
+            Map.Map? map = seat.InteriorMap;
+            if (map == null) return null;
+            float burn = AI.HuntingInitiative.NutritionEatenPerDay(seat, map);
+            if (burn <= 0f) return null;
+            int mouths = seat.Citizens.Count(p => !p.Dead);
+            float days = AI.HuntingInitiative.NutritionAvailable(seat, map) / burn;
+            ThingDef? crop = Building.FarmingInitiative.CropFor(map);
+            float toHarvest = Building.HarvestCalendar.DaysToNextHarvest(map, crop, Weather.MapClimate.TryResolve(map));
+
+            var sb = new StringBuilder("Food: ");
+            sb.Append(Economy.FoodForecast.AboutDays(days)).Append(" in store for ").Append(Num(mouths)).Append(mouths == 1 ? " mouth. " : " mouths. ");
+            if (float.IsInfinity(toHarvest))
+            {
+                sb.Append("Nothing will ripen here for now, so the band eats what its hunters and foragers bring in.");
+                return sb.ToString();
+            }
+            string cropWord = Building.HarvestCalendar.CropWord(crop);
+            sb.Append(char.ToUpperInvariant(cropWord[0])).Append(cropWord.Substring(1)).Append(" can first be cut in ")
+                .Append(Economy.FoodForecast.AboutDays(toHarvest));
+            if (days >= toHarvest)
+            {
+                sb.Append(", and the stores last until then.");
+                return sb.ToString();
+            }
+            sb.Append("; until then the band eats what its hunters and foragers bring in.");
+            EdictDef? hunt = DefDatabase<EdictDef>.GetNamedSilentFail("HuntersMandate");
+            if (hunt != null && Find.God.CanActivate(hunt))
+            {
+                sb.Append(" If the stores run low first, a ").Append(hunt.label ?? hunt.defName).Append(" sends every able hand after game.");
+            }
+            return sb.ToString();
         }
 
         private static string? SeasonAhead(CivilizationTarget civ)

@@ -130,6 +130,8 @@ namespace SimWorld.Quests
             ThoughtDef memory = ill ? SignsDefOf.OmenIll : SignsDefOf.OmenGood;
             Townsfolk.Grant(people, memory);
 
+            // The chronicle keeps the sign and its reading, not "Quest offered: An omen" (backlog 93).
+            Find.Storyteller?.RecordChronicle(ChronicleLine(drawn, ill));
             Find.LetterStack?.ReceiveLetter(
                 "An omen: " + drawn.Label,
                 Text(drawn, cause, memory),
@@ -185,6 +187,14 @@ namespace SimWorld.Quests
             }
             return count;
         }
+
+        /// <summary>The chronicle's line: "Omen: ravens over the town, read as an ill sign."</summary>
+        public static string ChronicleLine(Sign drawn, bool ill) =>
+            OmenCategory + ": " + drawn.Label + ", read as " + (ill ? "an ill" : "a good") + " sign.";
+
+        /// <summary>The chronicle kind an omen's line is written under; routine for the curator, since omens come every
+        /// few weeks and the first one says nothing about the run (<see cref="MomentCurator.RoutineCategories"/>).</summary>
+        public const string OmenCategory = "Omen";
 
         /// <summary>The letter: the sign as seen, how the people read it and why, and what it does to them.</summary>
         public static string Text(Sign drawn, string? illCause, ThoughtDef memory)
