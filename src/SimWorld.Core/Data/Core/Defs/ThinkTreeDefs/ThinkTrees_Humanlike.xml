@@ -213,6 +213,8 @@
           The weapon radius is a recorded translation, see JobGiver_PickUpOpportunisticWeapon: RimWorld's
           colonists are armed by a player and this civilization has none.
         -->
+        <!-- A child under 13 still holding a weapon or wearing armour puts it down for the stores (backlog 94). -->
+        <li Class="SimWorld.AI.JobGiver_LayDownArms" />
         <li Class="SimWorld.AI.JobGiver_OptimizeApparel" />
         <!-- Mending (backlog item 34): with no sound spare to change into, patch the worn piece at its bench. -->
         <li Class="SimWorld.Crafting.JobGiver_MendApparel" />

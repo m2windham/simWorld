@@ -113,6 +113,7 @@ namespace SimWorld.Bench.Suites
             var neighbours = new NeighbourReading(game);
             var care = new CareReading();
             var infection = new InfectionReading();
+            var names = new NameReading();
             EdictStandIn? edicts = opt.AutoEdicts ? new EdictStandIn() : null;
             TributeStandIn? tribute = opt.PayTribute ? new TributeStandIn() : null;
             PeaceStandIn? peace = opt.AcceptPeace ? new PeaceStandIn() : null;
@@ -162,6 +163,7 @@ namespace SimWorld.Bench.Suites
 
                 wear.Daily(game.CivilizationTarget.Seat ?? home);
                 story?.Daily();
+                foreach (string clash in names.Daily(game.CivilizationTarget.Seat ?? home, day)) Console.WriteLine(clash);
                 births += BirthsSince(ref chronicleSeen, out int stillbornToday);
                 stillbirths += stillbornToday;
 
@@ -247,6 +249,7 @@ namespace SimWorld.Bench.Suites
             Console.WriteLine();
             string result = ResultLine(opt.Seed, samples, derived, research, raids, homeLife, births, stillbirths, game.CivilizationTarget.Seat ?? home);
             if (opt.Outlaws != "none") result += " " + string.Join(" ", outlawsStandIn.Tokens());
+            result += " " + names.ResultPairs();
             Console.WriteLine(result);
             if (story != null) StoryReading.Recap();
         }
