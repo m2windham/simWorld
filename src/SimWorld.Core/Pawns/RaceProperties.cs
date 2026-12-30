@@ -68,8 +68,8 @@ namespace SimWorld.Pawns
         /// hunting stealth.</summary>
         public float manhunterOnDamageChance;
 
-        /// <summary>A race bred to guard: once tamed and trained to obey, it goes out against raiders and maddened
-        /// beasts near home, as farm and herding dogs did, where other tamed animals keep to their pens and fight only
+        /// <summary>A race bred to guard: once tamed and grown, it goes out against raiders and maddened beasts inside
+        /// its town's home area, as farm and herding dogs did, where other tamed animals run from danger and fight only
         /// when cornered (<see cref="AI.AttackTargetsUtility.IsGuardAnimal"/>). SimWorld's own field (lane L4, Dec
         /// 30); RimWorld leaves its animals' fights to the player's release and attack orders.</summary>
         public bool guardsHome;

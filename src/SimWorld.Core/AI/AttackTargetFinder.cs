@@ -17,7 +17,7 @@ namespace SimWorld.AI
     public static class AttackTargetsUtility
     {
         /// <summary>
-        /// Whether <paramref name="a"/> would attack <paramref name="b"/>. Four sources, and nothing else (two in custody of each other never are):
+        /// Whether <paramref name="a"/> would attack <paramref name="b"/>. Five sources, and nothing else (two in custody of each other never are):
         /// <list type="bullet">
         /// <item><b>Faction relation.</b> Both sides have a <see cref="Pawn.faction"/> and those factions are
         /// <see cref="FactionRelationKind.Hostile"/> to one another. A pawn with no faction at all — every
@@ -36,6 +36,8 @@ namespace SimWorld.AI
         /// else.</item>
         /// <item><b>A maddened beast.</b> One side is manhunting (<see cref="IsManhunting"/>, a pack the storyteller
         /// sent) and the other is humanlike: a pack is hostile to every person, whatever their faction.</item>
+        /// <item><b>A maddened beast and a tamed animal.</b> One side is manhunting and the other is an animal of a
+        /// faction: a pack goes for the town's stock and dogs (lane L4).</item>
         /// </list>
         /// Symmetric on purpose: a pawn one of whose neighbours has decided to kill it is at war whether it
         /// agreed or not, so the hunter who provoked an animal may fight back without needing a grudge of its
@@ -73,10 +75,16 @@ namespace SimWorld.AI
             if (IsManhunting(a) && b.RaceProps.Humanlike) return true;
             if (IsManhunting(b) && a.RaceProps.Humanlike) return true;
 
-            // A guard dog and a maddened beast are at war both ways (lane L4): the dog goes out against the pack, and
-            // the pack turns on the dog, which draws bites off the people as a farm dog does.
-            if (IsManhunting(a) && !IsManhunting(b) && IsGuardAnimal(b)) return true;
-            if (IsManhunting(b) && !IsManhunting(a) && IsGuardAnimal(a)) return true;
+            // A maddened beast goes for the town's animals too (lane L4): wolves and stock-killing dogs went for the
+            // sheep and poultry first. Livestock runs from it (JobGiver_AnimalFlee); a guard dog goes out against it
+            // (CombatPostureUtility), drawing the bites off the people as a farm dog does.
+            bool aMad = IsManhunting(a);
+            bool bMad = IsManhunting(b);
+            if (aMad != bMad)
+            {
+                Pawn other = aMad ? b : a;
+                if (other.RaceProps.Animal && other.faction != null) return true;
+            }
 
             Faction? fa = a.faction;
             Faction? fb = b.faction;
@@ -142,16 +150,18 @@ namespace SimWorld.AI
             pawn.mindState != null && ReferenceEquals(pawn.mindState.angryAt, other) && HuntUtility.IsAngry(pawn);
 
         /// <summary>
-        /// Whether <paramref name="pawn"/> is a guard animal: a tamed animal of a race bred to guard
-        /// (<see cref="RaceProperties.guardsHome"/>, a dog) that has been trained to obey. It goes out against
-        /// raiders and maddened beasts within the acquire radius (<see cref="CombatPostureUtility.TargetAcquireRadiusFor"/>);
-        /// every other tamed animal, livestock, keeps to its pen and fights only when cornered. Farm and herding dogs
-        /// were kept for exactly this: they met a wolf or a thief first and roused the house, while cattle and
-        /// poultry were penned. Lane L4, Dec 30.
+        /// Whether <paramref name="pawn"/> is a guard animal: a grown, tamed animal of a race bred to guard
+        /// (<see cref="RaceProperties.guardsHome"/>, a dog), not itself maddened. It goes out against raiders and
+        /// maddened beasts inside the town's home area (<see cref="CombatPostureUtility.TargetAcquireRadiusFor"/>,
+        /// <see cref="JobGiver_AIFightEnemies"/>); every other tamed animal, livestock, runs from danger and fights
+        /// only when cornered. Farm and herding dogs were kept for exactly this: they met a wolf or a thief first and
+        /// roused the house, while cattle and poultry were driven in. The gate is the breed and being grown, not a
+        /// trained step: a farm dog guarded by nature, and obedience training here fades within days untended, which
+        /// would switch a dog's guarding on and off. Lane L4, Dec 30.
         /// </summary>
         public static bool IsGuardAnimal(Pawn pawn) =>
             pawn != null && pawn.RaceProps.Animal && pawn.faction != null && pawn.RaceProps.guardsHome
-            && pawn.training != null && pawn.training.HasLearned(TrainableDefOf.Obedience);
+            && ReferenceEquals(pawn.ageTracker?.CurLifeStage, GuardAnimalDefOf.AnimalAdult) && !IsManhunting(pawn);
 
         /// <summary>
         /// Whether <paramref name="pawn"/> is currently manhunting — hostile to humanlikes at large rather

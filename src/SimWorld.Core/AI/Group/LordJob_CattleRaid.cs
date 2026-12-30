@@ -94,13 +94,20 @@ namespace SimWorld.AI.Group
             bool any = false;
             for (int i = 0; i < lords.Count && !any; i++) any = lords[i].LordJob is LordJob_CattleRaid;
             if (!any) return null;
-            if (searcher!.RaceProps.Animal && searcher.faction != null) return target => !IsCattleRaider(target);
+            // A guard dog goes for the cattle thieves, and they fight it: that is the raid dogs were kept for (lane L4).
+            if (searcher!.RaceProps.Animal && searcher.faction != null)
+                return AttackTargetsUtility.IsGuardAnimal(searcher) ? null : target => !IsCattleRaider(target);
             if (IsCattleRaider(searcher))
-                return target => !(target.RaceProps.Animal && target.faction != null && !AttackTargetsUtility.IsManhunting(target));
+                return target => !(target.RaceProps.Animal && target.faction != null && !AttackTargetsUtility.IsManhunting(target)
+                    && !AttackTargetsUtility.IsGuardAnimal(target));
             return null;
         }
 
         private static bool IsCattleRaider(Pawn pawn) => pawn.GetLord()?.LordJob is LordJob_CattleRaid;
+
+        /// <summary>Whether <paramref name="pawn"/> is one of a cattle raid's band. The herd does not run from the men
+        /// quietly driving it (<see cref="JobGiver_AnimalFlee"/>), any more than it charges them.</summary>
+        public static bool IsReiver(Pawn pawn) => pawn != null && IsCattleRaider(pawn);
 
         /// <summary>
         /// A cattle raid moving on the herd by day is seen at once, and the town turns out. By night it is not: the town

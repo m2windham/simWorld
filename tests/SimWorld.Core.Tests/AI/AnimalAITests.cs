@@ -60,9 +60,9 @@ namespace SimWorld.Tests.AI
         {
             Assert.NotSame(ThinkTreeDefOf.Humanlike, ThinkTreeDefOf.Animal);
 
-            // The combat tier (system 9: AI — combat) sits between the angry tier and fleeing: a tamed animal
-            // defends its faction rather than running, and a wild one finds nothing hostile to it and still
-            // flees on the next tier down.
+            // The combat tier (system 9: AI — combat) sits between the angry tier and fleeing: a guard dog defends
+            // its town rather than running, livestock fights only when cornered and otherwise runs from an enemy
+            // (lane L4), and a wild one finds nothing hostile to it and still flees on the next tier down.
             var root = (ThinkNode_Priority)ThinkTreeDefOf.Animal.thinkRoot;
             // On fire comes before everything (RimWorld's BurningResponse) - see Tests.AI.BurningResponseTests.
             Assert.IsType<ThinkNode_ConditionalBurning>(root.subNodes[0]);
@@ -144,7 +144,8 @@ namespace SimWorld.Tests.AI
             muffalo.faction = f;
             SpawnHuman(map, new IntVec3(11, 0, 10));
 
-            Assert.False(JobGiver_AnimalFlee.ShouldFlee(muffalo));
+            // A tamed animal may run from an enemy since lane L4 (GuardAnimalTests), so ShouldFlee no longer refuses it
+            // outright; what it never does is run from its own people.
             Assert.False(new JobGiver_AnimalFlee().TryIssueJobPackage(muffalo).IsValid);
         }
 

@@ -31,6 +31,8 @@ namespace SimWorld.AI
     /// teenager or adult of the town goes for a beast, and only a beast, within the acquire radius
     /// (<see cref="TurnOut.TurnsOutAgainstPack"/>; the second scan is in <see cref="JobGiver_AIFightEnemies"/>),
     /// as villagers went out with staves against a mad dog. Against raiders they still wait to be cornered.</item>
+    /// <item><b>Animals.</b> A grown guard dog goes out against raiders and maddened beasts inside the home area;
+    /// livestock runs (<see cref="JobGiver_AnimalFlee"/>) and fights only when cornered (lane L4).</item>
     /// </list>
     /// <b>What this deliberately does not do: no citizen flees.</b> There is no humanlike counterpart to
     /// <see cref="JobGiver_AnimalFlee"/> here, and none of the twelve shipped <c>MentalStateDef</c>s is a
@@ -64,9 +66,11 @@ namespace SimWorld.AI
 
         /// <summary>
         /// How far this pawn will go looking for an enemy, in cells — the numeric form of the three rules in
-        /// this class's own doc. A guard animal (a trained dog, <see cref="AttackTargetsUtility.IsGuardAnimal"/>) and a
-        /// wild animal use the full radius: the dog defends its settlement and a manhunter chases its prey, and neither
-        /// has a weapon to be judged on. Other tamed animals, livestock, fight only at arm's length (lane L4).
+        /// this class's own doc. A guard animal (a grown dog, <see cref="AttackTargetsUtility.IsGuardAnimal"/>) and a
+        /// wild or maddened animal use the full radius: the dog defends its settlement (inside its home area, held by
+        /// <see cref="JobGiver_AIFightEnemies"/>) and a manhunter chases its prey, and neither has a weapon to be
+        /// judged on. Other tamed animals, livestock, and a guard dog hurt below half, fight only at arm's length
+        /// (lane L4).
         /// <para/>
         /// <b>A pawn whose orders are to leave the map looks no further than arm's length</b>, armed or not
         /// (<see cref="Group.LordUtility.IsLeaving"/>: a raid that has given up or broken, or a raider its lord
@@ -82,10 +86,13 @@ namespace SimWorld.AI
             if (Group.LordUtility.IsLeaving(pawn)) return CombatAITuning.MeleeReachCells;
             if (!pawn.RaceProps.Humanlike)
             {
-                // Livestock keeps to its pen and fights only when cornered; a guard dog goes out (lane L4). A wild
-                // animal (a manhunter, or one with a grudge) keeps the full radius, as before.
-                if (pawn.faction != null && !AttackTargetsUtility.IsGuardAnimal(pawn)) return CombatAITuning.MeleeReachCells;
-                return CombatAITuning.TargetAcquireRadius;
+                // A maddened beast, tamed or wild, and a wild animal with a grudge keep the full radius, as before.
+                if (pawn.faction == null || AttackTargetsUtility.IsManhunting(pawn)) return CombatAITuning.TargetAcquireRadius;
+                // Livestock runs from danger and fights only when cornered; a guard dog goes out, until it is hurt
+                // below half, when it too fights only when cornered (lane L4).
+                if (!AttackTargetsUtility.IsGuardAnimal(pawn)) return CombatAITuning.MeleeReachCells;
+                return pawn.health.summaryHealth.SummaryHealthPercent < TurnOut.FallBackHealth
+                    ? CombatAITuning.MeleeReachCells : CombatAITuning.TargetAcquireRadius;
             }
             // A child fights only when cornered, and a raid turns out every armed grown citizen (TurnOut).
             if (TurnOut.IsChild(pawn)) return CombatAITuning.MeleeReachCells;
