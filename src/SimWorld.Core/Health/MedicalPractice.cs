@@ -213,7 +213,8 @@ namespace SimWorld.Health
                 bool relevant = false;
                 float factor = 1f;
 
-                if (a.tendedInfectionImmunityFactor != 1f && ReferenceEquals(disease, HediffDefOf.WoundInfection))
+                if (a.tendedInfectionImmunityFactor != 1f
+                    && (ReferenceEquals(disease, HediffDefOf.WoundInfection) || a.antibioticAgainst.Contains(disease)))
                 {
                     infectionTended ??= AnyTended(pawn, disease);
                     if (infectionTended.Value) { factor *= a.tendedInfectionImmunityFactor; relevant = true; }
