@@ -204,7 +204,7 @@ namespace SimWorld.Economy
             settlement.TotalPopulation * MetalImportTuning.NutritionPerCitizenPerDay * MetalImportTuning.FoodReserveDays;
 
         /// <summary>
-        /// Nutrition the town keeps back when it pays in food: with a map, what its fields are sown to hold today
+        /// Nutrition the town keeps back when it pays for ore in food: with a map, what its fields are sown to hold today
         /// (<see cref="Building.FarmingInitiative.StoreTarget"/>: the harvest after the next lean season, and a lean
         /// month over); without one, <see cref="FoodReserve(Settlement)"/>.
         /// <para/>
@@ -223,7 +223,7 @@ namespace SimWorld.Economy
         public static float FoodReserve(Settlement settlement, Map.Map? map) =>
             map == null ? FoodReserve(settlement) : Building.FarmingInitiative.StoreTarget(settlement, map);
 
-        /// <summary>Nutrition the town could sell without eating into its reserve: what it holds on its map and in
+        /// <summary>Nutrition the town could sell for ore without eating into its reserve: what it holds on its map and in
         /// its ledger over <see cref="FoodReserve(Settlement, Map.Map)"/> (its ledger alone without a map), and no more
         /// than its ledger holds, since a load is paid out of the ledger.</summary>
         public static float SpareNutrition(Settlement settlement, Map.Map? map)
