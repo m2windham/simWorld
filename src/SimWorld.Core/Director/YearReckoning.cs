@@ -257,7 +257,10 @@ namespace SimWorld.Director
                     return "the year the " + string.Join(", ", names) + " and " + lastName + " began";
                 }
             }
-            if (best != null) return Phrase(best)!;
+            // An ordinary first (a wedding, a birth, a treaty) does not name a year that buried two or met two raids: a
+            // winter count remembers the losses and the fighting before the first wedding (chaotic-99 year 3: "the year of
+            // the first wedding" over a declared war and two raids).
+            if (best != null && (bestScore >= OrdinaryFirstScoreBelow || (deaths < 2 && raids < 2))) return Phrase(best)!;
             if (deaths >= 2) return "the year we lost " + N(deaths);
             if (raids >= 2) return "the year of " + N(raids) + " raids";
             if (mostHungry > 0) return "the hungry year";
@@ -266,6 +269,10 @@ namespace SimWorld.Director
             if (foodDaysAtEnd >= 0f && foodDaysAtEnd < 1f) return "a lean year";
             return "a quiet year";
         }
+
+        /// <summary>Moments scoring under this are ordinary firsts (<see cref="Score"/>: 300 for an incident, 200 for any
+        /// other line), which give way to a year's losses or raids.</summary>
+        public const int OrdinaryFirstScoreBelow = 500;
 
         /// <summary>How strongly a moment would be remembered: a day of many deaths first, then a new age, war,
         /// the heaviest blow, a named death, then any other first. Judgement; tests pin the order.</summary>
