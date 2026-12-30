@@ -260,6 +260,30 @@ namespace SimWorld.AI
                 }
             }
 
+            // 1d. A maddened beast goes for any person on the map, whatever their faction (HostileTo), and a wild
+            //     one has no faction and is not humanlike, so neither step above ran for it. Without this the index
+            //     offered a manhunter nobody at all: a pack turned among the townsfolk wandered until it was shot,
+            //     while the whole-map walk found the person standing next to it. Every pack in the Dec 30 runs
+            //     (12 of 12, up to 12 huskies each) hurt nobody for that reason (backlog 119). A tamed animal gone
+            //     mad is covered too: it turns on its own people as well. Buckets step 1 already offered are
+            //     skipped, as step 2 skips them.
+            if (AttackTargetsUtility.IsManhunting(searcher))
+            {
+                IReadOnlyList<Faction> present = cache.FactionsPresent;
+                for (int f = 0; f < present.Count; f++)
+                {
+                    Faction other = present[f];
+                    if (ours != null && ours.HostileTo(other)) continue;
+                    IReadOnlyList<Pawn> bucket = cache.PawnsInFaction(other);
+                    for (int i = 0; i < bucket.Count; i++) scan.Consider(bucket[i]);
+                }
+                if (ours == null || !ours.def.hostileToFactionlessHumanlikes)
+                {
+                    IReadOnlyList<Pawn> loose = cache.FactionlessHumanlikes;
+                    for (int i = 0; i < loose.Count; i++) scan.Consider(loose[i]);
+                }
+            }
+
             // 2. Anybody holding a grudge — against us or against somebody else; the predicate chain sorts
             //    that out. Skipping the ones a hostile bucket has already offered keeps a grudge-holding
             //    raider from being scored twice (harmless, since Consider takes a minimum under a total
