@@ -203,8 +203,24 @@ namespace SimWorld.Crafting
             Map.Map? map = billGiver.Map;
             if (map == null) return false;
 
-            List<Thing> candidates = IngredientCandidates(bill, billGiver, t =>
-                map.reservationManager.CanReserve(pawn, t) && Reachability.CanReach(pawn, t, PathEndMode.ClosestTouch));
+            List<Thing> candidates = RentCandidateList();
+            try
+            {
+                IngredientCandidates(bill, billGiver, t =>
+                    map.reservationManager.CanReserve(pawn, t) && Reachability.CanReach(pawn, t, PathEndMode.ClosestTouch), candidates);
+                return ChooseIngredients(bill, candidates, takes);
+            }
+            finally
+            {
+                candidates.Clear();
+                freeCandidateLists!.Push(candidates);
+            }
+        }
+
+        /// <summary>The second half of <see cref="TryFindBestBillIngredients"/>: given the candidates nearest the
+        /// bench first, the stacks the finder's totals are taken from, in that order.</summary>
+        private static bool ChooseIngredients(Bill_Production bill, List<Thing> candidates, List<(Thing thing, int count)> takes)
+        {
             if (candidates.Count == 0) return false;
 
             var candidateStacks = new List<ItemStack>(candidates.Count);
@@ -247,13 +263,43 @@ namespace SimWorld.Crafting
         internal static List<Thing> IngredientCandidates(Bill bill, Thing billGiver, Func<Thing, bool> usable)
         {
             var candidates = new List<Thing>();
+            IngredientCandidates(bill, billGiver, usable, candidates);
+            return candidates;
+        }
+
+        /// <summary>The same candidates as <see cref="IngredientCandidates(Bill, Thing, Func{Thing, bool})"/>, in the
+        /// same order, added to <paramref name="candidates"/> (empty on entry). A job search asks this of every bench
+        /// it passes, for every bill, and a late town's food recipes allow hundreds of defs over hundreds of stacks:
+        /// growing a fresh def set and a fresh list each time was most of what a bill check cost by day 400
+        /// (backlog 120), so the job search hands in a list it reuses and the def set is reused here.</summary>
+        internal static void IngredientCandidates(Bill bill, Thing billGiver, Func<Thing, bool> usable, List<Thing> candidates)
+        {
             Map.Map? map = billGiver.Map;
             List<IngredientCount>? need = bill.recipe.ingredients;
-            if (map == null || need == null) return candidates;
+            if (map == null || need == null) return;
 
             float radiusSquared = bill.ingredientSearchRadius * bill.ingredientSearchRadius;
             IntVec3 bench = billGiver.Position;
-            var seen = new HashSet<ThingDef>();
+            HashSet<ThingDef> seen = freeDefSets is { Count: > 0 } ? freeDefSets.Pop() : new HashSet<ThingDef>();
+            try
+            {
+                CollectCandidates(bill, billGiver, usable, candidates, map, need, radiusSquared, bench, seen);
+            }
+            finally
+            {
+                seen.Clear();
+                (freeDefSets ??= new Stack<HashSet<ThingDef>>()).Push(seen);
+            }
+            candidates.Sort((a, b) =>
+            {
+                int byDistance = (a.Position - bench).LengthHorizontalSquared.CompareTo((b.Position - bench).LengthHorizontalSquared);
+                return byDistance != 0 ? byDistance : a.thingIDNumber.CompareTo(b.thingIDNumber);
+            });
+        }
+
+        private static void CollectCandidates(Bill bill, Thing billGiver, Func<Thing, bool> usable, List<Thing> candidates,
+            Map.Map map, List<IngredientCount> need, float radiusSquared, IntVec3 bench, HashSet<ThingDef> seen)
+        {
             for (int n = 0; n < need.Count; n++)
             {
                 foreach (ThingDef def in need[n].filter.AllowedThingDefs)
@@ -270,12 +316,17 @@ namespace SimWorld.Crafting
                     }
                 }
             }
-            candidates.Sort((a, b) =>
-            {
-                int byDistance = (a.Position - bench).LengthHorizontalSquared.CompareTo((b.Position - bench).LengthHorizontalSquared);
-                return byDistance != 0 ? byDistance : a.thingIDNumber.CompareTo(b.thingIDNumber);
-            });
-            return candidates;
+        }
+
+        // Reused working sets for the bill checks above, per thread because tests run simulations side by side and
+        // as stacks so a nested call (none today) would take its own rather than share one.
+        [ThreadStatic] private static Stack<HashSet<ThingDef>>? freeDefSets;
+        [ThreadStatic] private static Stack<List<Thing>>? freeCandidateLists;
+
+        private static List<Thing> RentCandidateList()
+        {
+            freeCandidateLists ??= new Stack<List<Thing>>();
+            return freeCandidateLists.Count > 0 ? freeCandidateLists.Pop() : new List<Thing>();
         }
     }
 }
