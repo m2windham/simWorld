@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-28",
-  "testsTotal": 5985,
+  "testsTotal": 5997,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2825,7 +2825,7 @@
       "translationState": "implemented",
       "module": "src/SimWorld.Core/Pawns — Family · FamilyManager · Pawn_RelationsTracker · DemographyTuning · Pawn_TierTracker · MigrationManager · MigrationTuning · ChildbirthRisk",
       "status": "verified",
-      "tests": 83,
+      "tests": 95,
       "items": [
         {
           "id": "demography.households",
@@ -2860,6 +2860,11 @@
         {
           "id": "demography.chronicle",
           "label": "Births, marriages and deaths recorded to the chronicle through the storyteller",
+          "done": true
+        },
+        {
+          "id": "demography.lifespanwords",
+          "label": "An old-age death says in plain words what shaped the life: one running total per reason, \"old age; hunger cost a year\", a gene by its label, nothing under a day. Hunger moves the budget every food interval, and an entry per call had filled the chronicle line with \"hunger (0d)\" seven times after a famine (lane L1, Dec 30; LifespanChronicleTests).",
           "done": true
         },
         {
