@@ -24,6 +24,8 @@ namespace SimWorld.AI
         protected override Job? TryGiveJob(Pawn pawn)
         {
             if (pawn.Map == null || !pawn.RaceProps.Humanlike || pawn.Downed) return null;
+            // The town's own children; a stranger's gear is their own people's business.
+            if (pawn.Faction != null && !PawnUtility.IsColonist(pawn)) return null;
             if (Crafting.ArmsBearers.OldEnough(pawn) || !HoldsArms(pawn)) return null;
             return new Job(LayDownArmsJobDefOf.LayDownArms);
         }
