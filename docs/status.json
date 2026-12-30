@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6077,
+  "testsTotal": 6079,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2193,7 +2193,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Factions · Economy · Caravans",
       "status": "verified",
-      "tests": 381,
+      "tests": 383,
       "items": [
         {
           "id": "economy.goodwill",
@@ -2327,7 +2327,7 @@
         },
         {
           "id": "economy.grainmarket",
-          "label": "From the Industrial age a town buys grain at the market as a matter of course (backlog 137, GrainMarketTests): it keeps the most food any age so far has asked for (20 days from the Industrial age), sends for grain once its stores are not rising on their own and it holds less than that and what it eats while the carts travel, and orders back to that stock with the journey and a day over, from neighbours in reach that are not its own people's towns. The price is market value times route and trust times a premium rising from 1 to the dearth price as the order takes more of what those neighbours can spare. A routine top-up pays in silver and trade goods, never what the town keeps back, what a building site on its map still needs, nor its arms and armour (a town with nothing to trade still runs short), writes no letter, and the town keeps that stock back from selling for ore or in kind; a dearth keeps every answer it had. Before, an Industrial town grew from 86 to 134 on trader seed 99 while the age waited on 20 days in store, then sold its armoury at the dearth price. Real industrial towns were fed by the grain market, not their own barns.",
+          "label": "From the Industrial age a town buys grain at the market as a matter of course (backlog 137, GrainMarketTests): it keeps the most food any age so far has asked for (20 days from the Industrial age), sends for grain once its stores are not rising on their own (grain the carts brought in does not count as rising, and a town under three days buys whatever the trend) and it holds less than that and what it eats while the carts travel, and orders back to that stock with the journey and a day over, from neighbours in reach that are not its own people's towns. The price is market value times route and trust times a premium rising from 1 to the dearth price as the order takes more of what those neighbours can spare. A routine top-up pays in silver and trade goods, never what the town keeps back, as much as a building site on its map still needs, nor its arms and armour (a town with nothing to trade still runs short), writes no letter, and the town keeps that stock back from selling for ore or in kind; a dearth, in any age, is answered as before: to the harvest, at the dearth price, with its letter. Before, an Industrial town grew from 86 to 134 on trader seed 99 while the age waited on 20 days in store, then sold its armoury at the dearth price. Real industrial towns were fed by the grain market, not their own barns.",
           "done": true
         },
         {

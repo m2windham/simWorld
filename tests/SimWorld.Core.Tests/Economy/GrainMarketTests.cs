@@ -289,16 +289,22 @@ namespace SimWorld.Tests.Economy
             Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
             Assert.True(town.StoreCountOf(steel) < 3000, "spare steel bought nothing");
 
-            // With a bed of steel waiting on its site, none of it does.
+            // With a bed of steel waiting on its site, the steel it needs stays; only what is over it pays.
             (CoreWorld world2, Settlement town2) = PosedWorld();
             Granary(world2, Neighbour(world2.grid), 200000);
-            town2.AddStore(steel, 3000);
             CoreMap map = Plain();
             var bp = (SimWorld.Building.Blueprint)ThingMaker.MakeThing(SimWorld.Building.GenConstruct.BlueprintDefFor(SimWorld.Building.ConstructionThingDefOf.Bed)!);
             bp.stuffToUse = steel;
             GenSpawn.Spawn(bp, new SimWorld.Map.IntVec3(10, 0, 10), map);
+            int need = bp.TotalMaterialCost().Where(c => c.thingDef == steel).Sum(c => c.count);
+            Assert.True(need > 0);
+            town2.AddStore(steel, need);
             Assert.Null(GrainPurchase.TryOrder(town2, map, Held(5f)));
-            Assert.Equal(3000, town2.StoreCountOf(steel));
+            Assert.Equal(need, town2.StoreCountOf(steel));
+
+            town2.AddStore(steel, 3000);
+            Assert.NotNull(GrainPurchase.TryOrder(town2, map, Held(5f)));
+            Assert.True(town2.StoreCountOf(steel) >= need, "sold the steel the bed is waiting on");
         }
 
         [Fact]
@@ -312,6 +318,40 @@ namespace SimWorld.Tests.Economy
 
             Assert.Null(GrainPurchase.TryOrder(town, Plain(), rising));
             Assert.Equal(50000, town.StoreCountOf(Silver));
+        }
+
+        [Fact]
+        public void Grain_the_carts_brought_in_is_not_the_stores_rising_on_their_own()
+        {
+            BeginIn("Industrial");
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Settlement barn = Granary(world, Neighbour(world.grid), 200000);
+            town.AddStore(Silver, 50000);
+            // Delivered yesterday: 10 days of eating. The stores read rising only because of it.
+            Find.TickManager.DebugSetTicksGame(10 * GenDate.TicksPerDay);
+            var load = new GrainShipment(GrainWorldObjectDefOf.GrainShipment, town.tile, null, barn,
+                8 * GenDate.TicksPerDay, 9 * GenDate.TicksPerDay, 0, 0f) { Routine = true };
+            load.AddFood(Rice, (int)(80f / Rice.ingestible!.nutrition));
+            world.worldObjects.Add(load);
+            Find.TickManager.DebugSetTicksGame(9 * GenDate.TicksPerDay);
+            Assert.Equal(1, GrainPurchase.DeliverAndPrune());
+            Find.TickManager.DebugSetTicksGame(10 * GenDate.TicksPerDay);
+            var afterDelivery = new FoodForecast.Reading(8f * 14f, 8f, 0f, float.PositiveInfinity, hasTrend: true, stockThen: 8f * 8f);
+
+            Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), afterDelivery));
+        }
+
+        [Fact]
+        public void A_town_on_a_trickle_with_under_three_days_still_buys()
+        {
+            BeginIn("Industrial");
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Granary(world, Neighbour(world.grid), 200000);
+            town.AddStore(Silver, 50000);
+            var trickle = new FoodForecast.Reading(8f * 2f, 8f, 0f, float.PositiveInfinity, hasTrend: true, stockThen: 8f * 1.8f);
+
+            Assert.False(GrainPurchase.Wants(trickle), "not a dearth: the stores are not falling");
+            Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), trickle));
         }
 
         [Fact]

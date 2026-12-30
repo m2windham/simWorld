@@ -199,7 +199,8 @@ namespace SimWorld.Economy
             // dearth sent to every market that would sell, not only the nearest.
             List<(Settlement seller, TradeRouteAccess route, float priceFactor)> sellers = SellersByPrice(world, buyer);
             float least = reading.BurnPerDay * GrainPurchaseTuning.MinLoadDays;
-            if (!market)
+            // A dearth is answered as it always was, in any age: to the harvest, at the dearth price, with its letter.
+            if (!market || dearth)
             {
                 List<(Settlement seller, GrainShipment load)> sent = Order(buyer, map, sellers,
                     reading.BurnPerDay * DaysWanted(reading), least, reading.BurnPerDay);
@@ -211,14 +212,14 @@ namespace SimWorld.Economy
             // trade goods only (never what the town keeps back, nor its arms), writes no letter, and does not buy from
             // the town's own people's other settlements (their grain is already the people's); a dearth keeps every
             // answer it had, its last extremity and its letter included.
-            if (!dearth) sellers = sellers.FindAll(s => !ReferenceEquals(s.seller.faction, buyer.faction) || buyer.faction == null);
+            sellers = sellers.FindAll(s => !ReferenceEquals(s.seller.faction, buyer.faction) || buyer.faction == null);
             if (sellers.Count == 0) return null;
             float travelDays = TravelTicks(sellers[0].route) / (float)GenDate.TicksPerDay;
-            if (!dearth && !WantsFromMarket(buyer, reading, travelDays)) return null;
+            if (!WantsFromMarket(buyer, reading, travelDays)) return null;
             float wanted = reading.BurnPerDay * MarketDaysWanted(buyer, reading, travelDays);
             float premium = MarketPremium(wanted, SpareInReach(sellers));
             List<(Settlement seller, GrainShipment load)> bought = Order(buyer, map, sellers, wanted, least,
-                reading.BurnPerDay, premium, routine: !dearth);
+                reading.BurnPerDay, premium, routine: true);
             return bought.Count == 0 ? null : bought[0].load;
         }
 
@@ -261,9 +262,10 @@ namespace SimWorld.Economy
         }
 
         /// <summary>
-        /// The food a town of the player's keeps back from selling (for ore, in kind, as a toll): in a market age, at
-        /// least the stock it buys toward (<see cref="MarketStockDays"/>), so that grain bought at the market is not
-        /// sold on and bought again. <paramref name="usual"/> is the reserve it would keep otherwise.
+        /// The food a town with a map keeps back from selling (for ore, in kind, as a toll, or to a neighbour's plea):
+        /// in a market age, at least the stock it buys toward (<see cref="MarketStockDays"/>), so that grain bought at the
+        /// market is not sold on and bought again; a market-fed town meets those calls from what it holds over that
+        /// stock, as a town that buys its bread does. <paramref name="usual"/> is the reserve it would keep otherwise.
         /// </summary>
         public static float MarketReserve(Settlement town, Map.Map map, float usual)
         {
@@ -282,9 +284,31 @@ namespace SimWorld.Economy
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
             if (reading.BurnPerDay <= 0f) return false;
-            if (reading.HasTrend && reading.Stock > reading.StockThen) return false;
             float held = float.IsInfinity(reading.DaysOfFood) || float.IsNaN(reading.DaysOfFood) ? 0f : reading.DaysOfFood;
+            // Rising on its own: the trend less the grain the carts brought in over the same days (a delivery is not
+            // the fields filling the store), and only while the town has a few days in hand; one living on a trickle
+            // is short however it trends.
+            if (reading.HasTrend && held >= FoodForecastTuning.CriticalDays)
+            {
+                int since = Find.TickManager.TicksGame - FoodForecastTuning.TrendDays * GenDate.TicksPerDay;
+                if (reading.Stock - DeliveredSince(buyer.tile, since) > reading.StockThen) return false;
+            }
             return held < MarketStockDays() + Math.Max(0f, travelDays);
+        }
+
+        /// <summary>Nutrition the grain carts have brought in to <paramref name="buyerTile"/> since tick
+        /// <paramref name="since"/>, of the loads still on record (kept for a selling window after each order).</summary>
+        public static float DeliveredSince(int buyerTile, int since)
+        {
+            SimWorld.World.World? world = Find.World;
+            if (world == null) return 0f;
+            float total = 0f;
+            IReadOnlyList<WorldObject> objects = world.worldObjects;
+            for (int i = 0; i < objects.Count; i++)
+            {
+                if (objects[i] is GrainShipment s && s.BuyerTile == buyerTile && s.Delivered && s.ArrivalTick > since) total += s.Nutrition;
+            }
+            return total;
         }
 
         /// <summary>
@@ -587,8 +611,13 @@ namespace SimWorld.Economy
                 // A routine purchase keeps back, too, whatever a blueprint or a frame on the town's map still needs: the
                 // steel for the age's generator is not the town's to trade for bread (trader seed 99, Dec 30: the
                 // generator waited on 24 steel while the town bought grain).
-                HashSet<ThingDef>? building = tradeOnly && map != null ? SettlementStockInitiative.ConstructionMaterialsWanted(map) : null;
+                Dictionary<ThingDef, int>? building = tradeOnly && map != null ? SettlementStockInitiative.ConstructionMaterialsStillNeeded(map) : null;
                 Dictionary<ThingDef, int> keep = PaymentInKind.KeptBack(buyer, map);
+                if (building != null)
+                {
+                    foreach (KeyValuePair<ThingDef, int> need in building)
+                        keep[need.Key] = Math.Max(keep.TryGetValue(need.Key, out int k0) ? k0 : 0, need.Value);
+                }
                 var held = new List<KeyValuePair<ThingDef, int>>(buyer.Stores);
                 held.Sort((a, b) => string.CompareOrdinal(a.Key.defName, b.Key.defName));
                 var goods = new List<Good>();
@@ -597,7 +626,7 @@ namespace SimWorld.Economy
                 {
                     if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
                     if (tradeOnly && (entry.Key.IsWeapon || Crafting.Armoury.IsArmour(entry.Key))) continue;
-                    if (building != null && building.Contains(entry.Key)) continue;
+
                     int kept = Math.Min(entry.Value, keep.TryGetValue(entry.Key, out int k) ? k : 0);
                     if (entry.Value - kept > 0) goods.Add(new Good(entry.Key, entry.Value - kept, false));
                     if (kept > 0) keptHeld.Add((entry.Key, kept));
