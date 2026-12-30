@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6009,
+  "testsTotal": 6017,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2163,7 +2163,7 @@
       "translationState": "decided",
       "module": "src/SimWorld.Core/Factions · Economy · Caravans",
       "status": "verified",
-      "tests": 362,
+      "tests": 370,
       "items": [
         {
           "id": "economy.goodwill",
@@ -2293,6 +2293,11 @@
         {
           "id": "economy.grainpurchase",
           "label": "A town in dearth buys grain from its neighbours (backlog 122, GrainPurchaseTests): under three days of food and still short, with silver and pack animals, it sends to the cheapest road to a settlement not hostile to it with grain to spare, pays silver at a dearth price above an ordinary buy, and the load (GrainShipment, saved with the world) comes in after the carts' round trip, one load at a time. Limited by the seller's stores above its reserve and half its land's surplus over a season; a town at war with every neighbour, or with no silver, gets none, and the forecast letter says which. The Dec 12 soak's seed-99 towns sat at no food with 702 and 3,000 silver.",
+          "done": true
+        },
+        {
+          "id": "economy.grainmarket",
+          "label": "From the Industrial age a town buys grain at the market as a matter of course (backlog 137, GrainMarketTests): below the food its age asks for (an age that asks none keeps the 4-day larder) it tops its stores up toward it from neighbours in reach, at market value times route and trust times a premium that rises from 1 to the dearth price as the order takes more of what those neighbours can spare. A routine top-up writes no letter and sells nothing the town keeps back; a dearth still writes its letter. Before, an Industrial town grew from 86 to 134 on trader seed 99 while the age waited on 20 days in store, then sold its armoury at the dearth price. Real industrial towns were fed by the grain market, not their own barns.",
           "done": true
         },
         {
