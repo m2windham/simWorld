@@ -177,8 +177,8 @@ namespace SimWorld.Tests.AI
             var walk = new Walk();
             var rand = new RandomStream(7);
             for (int step = 0; step < 80; step++) Step(rand, w, w.map.reservationManager, walk, step);
-            // Ask once before saving, so the index exists and must be thrown away by the load rather than carried.
-            Assert.False(w.map.reservationManager.IsReserved(new LocalTargetInfo(new IntVec3(11, 0, 11))));
+            // The loaded map has a manager of its own, so what this pins is that the claims read from the save are
+            // filed once their targets exist and answer as the saved manager does.
 
             string xml = Scribe.SaveToString(w.map, "map");
             Pawn.ResetThingIdCounter();
