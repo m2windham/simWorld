@@ -51,9 +51,12 @@ namespace SimWorld.AI
     /// </summary>
     public sealed class WorkGiver_ExciseInfection : WorkGiver_Scanner
     {
-        /// <summary>Half a day: a part cut within it (by a raider, a fall, or a failed attempt) is not opened again
-        /// until it has passed. This port's own figure; tests pin "not the same hour, yes the next day".</summary>
-        public const int ReopenAfterTicks = GenDate.TicksPerDay / 2;
+        /// <summary>A day: a part cut within it (by a raider, a fall, or a failed attempt) is not opened again until it
+        /// has passed. Half a day until the wound infection's course was stretched to a week (lane L4); at that it
+        /// would have allowed nine or ten attempts on one leg, each failure a fresh cut. A festering wound was
+        /// opened again on a later day, not twice a day. This port's own figure; tests pin "not the same hour, yes
+        /// once the wait has passed".</summary>
+        public const int ReopenAfterTicks = GenDate.TicksPerDay;
 
         /// <summary>Medicine experience for an operation: twice a tend, for an hour's careful work.</summary>
         public const float SurgeryXp = JobDriver_TendPatient.TendXpHumanlike * 2f;

@@ -297,7 +297,7 @@ namespace SimWorld.Director
             var sb = new StringBuilder();
             sb.Append(patient.Label).Append("'s wound");
             if (infection.Part != null) sb.Append(" on the ").Append(infection.Part.Label);
-            sb.Append(" has gone bad, and nobody has tended it. Left alone an infection like this kills within a few days; "
+            sb.Append(" has gone bad, and nobody has tended it. Left alone an infection like this kills within a week; "
                 + "cleaned and dressed, most people recover.");
 
             WorkTypeDef? doctor = WorkTypeDefOf.Doctor;

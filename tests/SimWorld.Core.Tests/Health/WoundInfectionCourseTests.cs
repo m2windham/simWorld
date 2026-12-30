@@ -71,7 +71,8 @@ namespace SimWorld.Tests.Health
                 if (p.needs.food != null) p.needs.food.CurLevel = p.needs.food.MaxLevel;
                 if (p.needs.rest != null) p.needs.rest.CurLevel = 1f;
             }
-            return p.Dead && ReferenceEquals(p.health.DeathCauseHediff, HediffDefOf.WoundInfection);
+            if (p.Dead) Assert.Same(HediffDefOf.WoundInfection, p.health.DeathCauseHediff);
+            return p.Dead;
         }
 
         // ---- 60: the chance a wound festers ----

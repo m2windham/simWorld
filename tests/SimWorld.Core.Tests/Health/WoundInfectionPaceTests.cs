@@ -57,6 +57,26 @@ namespace SimWorld.Tests.Health
         }
 
         [Fact]
+        public void With_antibiotics_a_dressed_infection_is_beaten_in_days()
+        {
+            Find.ResearchManager.SetProjectFinishedForSetup(DefDatabase<SimWorld.Research.ResearchProjectDef>.GetNamed("Biochemistry"));
+            Pawn p = NewHuman();
+            Hediff infection = p.health.AddHediff(HediffDefOf.WoundInfection, Part(p, "left leg"));
+
+            int immuneAt = -1;
+            for (int h = 1; h <= GenDate.HoursPerDay * 10 && immuneAt < 0; h++)
+            {
+                if (p.health.hediffSet.hediffs.Contains(infection) && infection.TendableNow()) infection.Tended(1f, 0.5f);
+                RunTicks(GenDate.TicksPerHour, p);
+                Assert.False(p.Dead, "a dressed infection killed with antibiotics known");
+                if (p.needs.food != null) p.needs.food.CurLevel = p.needs.food.MaxLevel;
+                if (p.health.immunity.GetImmunity(HediffDefOf.WoundInfection) >= 1f) immuneAt = h;
+            }
+
+            Assert.True(immuneAt > 0 && immuneAt <= GenDate.HoursPerDay * 3, "with antibiotics the body took " + immuneAt + " hours to win; penicillin turned that into days");
+        }
+
+        [Fact]
         public void A_healer_has_days_in_which_cutting_it_out_is_called_for()
         {
             Pawn p = NewHuman();

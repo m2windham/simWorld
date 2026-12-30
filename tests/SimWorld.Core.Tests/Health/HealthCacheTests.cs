@@ -202,6 +202,9 @@ namespace SimWorld.Tests.Health
             {
                 RunTicks(1000, pawn);
                 if (pawn.Dead) break;
+                // Fed and rested, so the infection is what kills over its week-long course.
+                if (pawn.needs.food != null) pawn.needs.food.CurLevel = pawn.needs.food.MaxLevel;
+                if (pawn.needs.rest != null) pawn.needs.rest.CurLevel = 1f;
 
                 AssertCacheMatchesFreshRecompute(pawn, consciousness);
 
