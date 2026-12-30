@@ -277,34 +277,43 @@ namespace SimWorld.Tests.Economy
         }
 
         [Fact]
-        public void A_routine_top_up_keeps_what_a_building_site_still_needs()
+        public void A_routine_top_up_never_pays_with_the_stock_of_the_town_s_works()
         {
+            // An industrial town bought its bread with its wares and kept its iron, steel, ore and coal for the mills:
+            // paid for in steel, the trader and builder towns (seed 99, Dec 30) waited a month for their first generator.
             BeginIn("Industrial");
             ThingDef steel = DefDatabase<ThingDef>.GetNamed("Steel");
-
-            // With nothing going up, spare steel pays for grain.
+            ThingDef iron = DefDatabase<ThingDef>.GetNamed("Iron");
+            ThingDef ore = DefDatabase<ThingDef>.GetNamed("IronOre");
+            ThingDef cloth = DefDatabase<ThingDef>.GetNamed("Cloth");
             (CoreWorld world, Settlement town) = PosedWorld();
             Granary(world, Neighbour(world.grid), 200000);
             town.AddStore(steel, 3000);
-            Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
-            Assert.True(town.StoreCountOf(steel) < 3000, "spare steel bought nothing");
+            town.AddStore(iron, 3000);
+            town.AddStore(ore, 3000);
 
-            // With a bed of steel waiting on its site, the steel it needs stays; only what is over it pays.
-            (CoreWorld world2, Settlement town2) = PosedWorld();
-            Granary(world2, Neighbour(world2.grid), 200000);
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
+
+            town.AddStore(cloth, 2000);
+            Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
+            Assert.True(town.StoreCountOf(cloth) < 2000, "paid nothing in cloth");
+            Assert.Equal(3000, town.StoreCountOf(steel));
+            Assert.Equal(3000, town.StoreCountOf(iron));
+            Assert.Equal(3000, town.StoreCountOf(ore));
+        }
+
+        [Fact]
+        public void A_building_site_s_need_is_what_its_blueprint_still_wants()
+        {
+            ThingDef steel = DefDatabase<ThingDef>.GetNamed("Steel");
             CoreMap map = Plain();
+            Assert.Empty(SettlementStockInitiative.ConstructionMaterialsStillNeeded(map));
             var bp = (SimWorld.Building.Blueprint)ThingMaker.MakeThing(SimWorld.Building.GenConstruct.BlueprintDefFor(SimWorld.Building.ConstructionThingDefOf.Bed)!);
             bp.stuffToUse = steel;
             GenSpawn.Spawn(bp, new SimWorld.Map.IntVec3(10, 0, 10), map);
             int need = bp.TotalMaterialCost().Where(c => c.thingDef == steel).Sum(c => c.count);
             Assert.True(need > 0);
-            town2.AddStore(steel, need);
-            Assert.Null(GrainPurchase.TryOrder(town2, map, Held(5f)));
-            Assert.Equal(need, town2.StoreCountOf(steel));
-
-            town2.AddStore(steel, 3000);
-            Assert.NotNull(GrainPurchase.TryOrder(town2, map, Held(5f)));
-            Assert.True(town2.StoreCountOf(steel) >= need, "sold the steel the bed is waiting on");
+            Assert.Equal(need, SettlementStockInitiative.ConstructionMaterialsStillNeeded(map)[steel]);
         }
 
         [Fact]

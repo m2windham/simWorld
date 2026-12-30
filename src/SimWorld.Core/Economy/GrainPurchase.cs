@@ -4,6 +4,7 @@ using System.Globalization;
 
 using SimWorld.AI;
 using SimWorld.Caravans;
+using SimWorld.Crafting;
 using SimWorld.Defs;
 using SimWorld.Letters;
 using SimWorld.Research;
@@ -605,8 +606,9 @@ namespace SimWorld.Economy
             }
 
             /// <summary>What <paramref name="buyer"/> can pay with. <paramref name="tradeOnly"/>, for a routine purchase
-            /// at the market: silver and the goods the town trades, never what it keeps back, nor its arms and armour
-            /// (an industrial town paid for its bread with what its works made, not by emptying its armoury).</summary>
+            /// at the market: silver and the goods the town trades, never what it keeps back, its arms and armour, nor the
+            /// stock of its works (<see cref="WorksStock"/>): an industrial town paid for its bread with its wares, not by
+            /// emptying its armoury or its foundry.</summary>
             public static Purse Of(Settlement buyer, Map.Map? map, bool tradeOnly = false)
             {
                 // A routine purchase keeps back, too, whatever a blueprint or a frame on the town's map still needs: the
@@ -619,6 +621,7 @@ namespace SimWorld.Economy
                     foreach (KeyValuePair<ThingDef, int> need in building)
                         keep[need.Key] = Math.Max(keep.TryGetValue(need.Key, out int k0) ? k0 : 0, need.Value);
                 }
+                HashSet<ThingDef>? works = tradeOnly ? WorksStock(map) : null;
                 var held = new List<KeyValuePair<ThingDef, int>>(buyer.Stores);
                 held.Sort((a, b) => string.CompareOrdinal(a.Key.defName, b.Key.defName));
                 var goods = new List<Good>();
@@ -626,7 +629,7 @@ namespace SimWorld.Economy
                 foreach (KeyValuePair<ThingDef, int> entry in held)
                 {
                     if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
-                    if (tradeOnly && (entry.Key.IsWeapon || Crafting.Armoury.IsArmour(entry.Key))) continue;
+                    if (tradeOnly && (entry.Key.IsWeapon || Crafting.Armoury.IsArmour(entry.Key) || works!.Contains(entry.Key))) continue;
 
                     int kept = Math.Min(entry.Value, keep.TryGetValue(entry.Key, out int k) ? k : 0);
                     if (entry.Value - kept > 0) goods.Add(new Good(entry.Key, entry.Value - kept, false));
@@ -638,6 +641,35 @@ namespace SimWorld.Economy
                     foreach ((ThingDef def, int count) in keptHeld) goods.Add(new Good(def, count, true));
                 }
                 return new Purse(Math.Max(0, buyer.StoreCountOf(EconomyThingDefOf.Silver)), goods, keptHeld, extremity);
+            }
+
+            /// <summary>What the town's works run on and turn out, which a routine purchase does not pay with: every
+            /// metal, every ore or other input of a smelting recipe, and the mined fuel the town keeps
+            /// (<see cref="SettlementFuelStock.MinedFuelWanted"/>). An industrial town bought its bread with cloth and
+            /// wares, and kept its iron, steel and coal for the mills; paying for grain in steel left the trader and
+            /// builder towns (seed 99, Dec 30) a month late with their first generator, waiting on steel they had made.</summary>
+            internal static HashSet<ThingDef> WorksStock(Map.Map? map)
+            {
+                var works = new HashSet<ThingDef>();
+                foreach (RecipeDef recipe in DefDatabase<RecipeDef>.AllDefsListForReading)
+                {
+                    if (!Crafting.MaterialLadder.IsMetallurgy(recipe)) continue;
+                    foreach (ThingDefCountClass product in recipe.products!)
+                    {
+                        if (product.thingDef != null) works.Add(product.thingDef);
+                    }
+                    if (recipe.ingredients == null) continue;
+                    foreach (IngredientCount ingredient in recipe.ingredients)
+                    {
+                        ThingDef? input = Crafting.Guild.FixedDefOf(ingredient);
+                        if (input != null) works.Add(input);
+                    }
+                }
+                if (map != null)
+                {
+                    foreach (KeyValuePair<ThingDef, int> fuel in SettlementFuelStock.MinedFuelWanted(map)) works.Add(fuel.Key);
+                }
+                return works;
             }
 
             public int SilverLeft => silver;
