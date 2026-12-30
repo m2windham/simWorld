@@ -36,6 +36,7 @@ namespace SimWorld.Economy
         private int orderTick;
         private int arrivalTick;
         private bool delivered;
+        private bool routine;
 
         /// <summary>For Scribe's deep-load construction.</summary>
         public GrainShipment()
@@ -111,6 +112,14 @@ namespace SimWorld.Economy
 
         /// <summary>Whether the carts have come in.</summary>
         public bool Delivered => delivered;
+
+        /// <summary>Whether this load is a market-fed town's routine top-up (<see cref="GrainPurchase.MarketAge"/>)
+        /// rather than grain bought in a dearth: it comes in without a letter.</summary>
+        public bool Routine
+        {
+            get => routine;
+            internal set => routine = value;
+        }
 
         /// <summary>The load, by food.</summary>
         public IEnumerable<(ThingDef def, int count)> Load
@@ -188,6 +197,7 @@ namespace SimWorld.Economy
             Scribe_Values.Look(ref orderTick, "orderTick");
             Scribe_Values.Look(ref arrivalTick, "arrivalTick");
             Scribe_Values.Look(ref delivered, "delivered");
+            Scribe_Values.Look(ref routine, "routine");
         }
 
         public override string ToString() => "GrainShipment@" + tile + "<-" + supplierTile;

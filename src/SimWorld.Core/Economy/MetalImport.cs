@@ -204,7 +204,7 @@ namespace SimWorld.Economy
             settlement.TotalPopulation * MetalImportTuning.NutritionPerCitizenPerDay * MetalImportTuning.FoodReserveDays;
 
         /// <summary>
-        /// Nutrition the town keeps back when it pays in food: with a map, what its fields are sown to hold today
+        /// Nutrition the town keeps back when it pays for ore in food: with a map, what its fields are sown to hold today
         /// (<see cref="Building.FarmingInitiative.StoreTarget"/>: the harvest after the next lean season, and a lean
         /// month over); without one, <see cref="FoodReserve(Settlement)"/>.
         /// <para/>
@@ -213,19 +213,40 @@ namespace SimWorld.Economy
         /// twenty days and thirty stood above it all year: a Classical town with no ore underfoot had no food to
         /// spare for 435 days and smelted no iron, for want of a load that cost less than a day's eating (arc, seed
         /// 101). A real town sold the grain its winter did not need, and kept the rest.
+        /// <para/>
+        /// Ore is paid over this reserve in every age, a market age included: an industrial town sold its produce for
+        /// the raw stuff of its works and bought its bread at the market, which tops the larder back up toward its
+        /// stock (<see cref="GrainPurchase.MarketReserve"/>). Holding the whole market stock back from ore starved the
+        /// works instead: on the 4-seed arc and the trader and builder play styles (seed 99, Dec 30) the town stood
+        /// short of 300 iron ore with no food to spare, and its first generator came a month late.
         /// </summary>
         public static float FoodReserve(Settlement settlement, Map.Map? map) =>
             map == null ? FoodReserve(settlement) : Building.FarmingInitiative.StoreTarget(settlement, map);
 
-        /// <summary>Nutrition the town could sell without eating into its reserve: what it holds on its map and in
+        /// <summary>Nutrition the town could sell for ore without eating into its reserve: what it holds on its map and in
         /// its ledger over <see cref="FoodReserve(Settlement, Map.Map)"/> (its ledger alone without a map), and no more
         /// than its ledger holds, since a load is paid out of the ledger.</summary>
         public static float SpareNutrition(Settlement settlement, Map.Map? map)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            return map == null ? SpareOver(settlement, null, FoodReserve(settlement)) : SpareOver(settlement, map, FoodReserve(settlement, map));
+        }
+
+        /// <summary>Nutrition the town could give or sell away for anything but ore: as <see cref="SpareNutrition"/>,
+        /// but in a market age over the stock it buys toward (<see cref="GrainPurchase.MarketReserve"/>), so that grain
+        /// bought at the market is not handed on as a toll, to a neighbour's plea or to another buyer and bought again.</summary>
+        public static float SpareOverStock(Settlement settlement, Map.Map? map)
+        {
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            if (map == null) return SpareNutrition(settlement, null);
+            return SpareOver(settlement, map, GrainPurchase.MarketReserve(settlement, map, FoodReserve(settlement, map)));
+        }
+
+        private static float SpareOver(Settlement settlement, Map.Map? map, float reserve)
+        {
             float ledger = SettlementLarder.StoredNutrition(settlement);
-            if (map == null) return ledger - FoodReserve(settlement);
-            return Math.Min(ledger, HuntingInitiative.NutritionAvailable(settlement, map) - FoodReserve(settlement, map));
+            if (map == null) return ledger - reserve;
+            return Math.Min(ledger, HuntingInitiative.NutritionAvailable(settlement, map) - reserve);
         }
 
         /// <summary>What the town's food above its reserve would fetch.</summary>

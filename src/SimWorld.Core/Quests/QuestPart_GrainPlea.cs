@@ -72,7 +72,7 @@ namespace SimWorld.Quests
         {
             int daysBefore = GrainPleaTerms.DaysOfFood(town);
             Settlement? theirs = TheirTown();
-            float spare = MetalImport.SpareNutrition(town, town.InteriorMap);
+            float spare = MetalImport.SpareOverStock(town, town.InteriorMap);
             float owed = Math.Min(nutrition, Math.Max(0f, spare));
             foreach ((ThingDef food, int count) in MetalImport.FoodsByDefName(town))
             {
@@ -187,7 +187,7 @@ namespace SimWorld.Quests
             Settlement? town = QuestCivilization.TreasuryOf(QuestCivilization.Current);
             if (town == null) return false;
             float ask = GrainPleaTerms.Ask(town);
-            return ask > 0f && MetalImport.SpareNutrition(town, town.InteriorMap) >= ask;
+            return ask > 0f && MetalImport.SpareOverStock(town, town.InteriorMap) >= ask;
         }
 
         protected override void RunInt()

@@ -491,6 +491,32 @@ namespace SimWorld.Economy
             return wanted;
         }
 
+        /// <summary>How much of each material the <see cref="Blueprint"/>s on <paramref name="map"/> will need and its
+        /// <see cref="Frame"/>s still lack (<see cref="Frame.MaterialStillNeeded"/>), summed: what a town keeps back from
+        /// trading away (<c>GrainPurchase</c>'s routine market purchase).</summary>
+        internal static Dictionary<ThingDef, int> ConstructionMaterialsStillNeeded(Map.Map map)
+        {
+            var needed = new Dictionary<ThingDef, int>();
+            IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);
+            for (int i = 0; i < blueprints.Count; i++)
+            {
+                if (!(blueprints[i] is Blueprint bp)) continue;
+                foreach (ThingDefCountClass entry in bp.TotalMaterialCost())
+                    needed[entry.thingDef] = (needed.TryGetValue(entry.thingDef, out int n) ? n : 0) + entry.count;
+            }
+            IReadOnlyList<Thing> frames = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame);
+            for (int i = 0; i < frames.Count; i++)
+            {
+                if (!(frames[i] is Frame frame)) continue;
+                foreach (ThingDefCountClass entry in frame.TotalMaterialCost())
+                {
+                    int lack = frame.MaterialStillNeeded(entry.thingDef);
+                    if (lack > 0) needed[entry.thingDef] = (needed.TryGetValue(entry.thingDef, out int n) ? n : 0) + lack;
+                }
+            }
+            return needed;
+        }
+
         /// <summary>The recipe of every bill standing on a bench on <paramref name="map"/> that is not
         /// suspended.</summary>
         private static List<RecipeDef> StandingBillRecipes(Map.Map map)
