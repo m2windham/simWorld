@@ -170,16 +170,16 @@ namespace SimWorld.Director
             return string.Join("; ", parts) + ".";
         }
 
+        /// <summary>How many times the wait for the harvest the stores must cover before the founding council says they
+        /// last until then. Not sourced: room for births and spoilage over the first weeks.</summary>
+        public const float FoodAheadMargin = 1.5f;
+
         /// <summary>
         /// The band's food, before anything goes wrong with it (backlog 86: a day-9 "Stores nearly empty" was the first a
         /// new player heard of food). What it carried, how far off the first harvest is, and what feeds it until then:
         /// the same numbers the stores letters later quote (<see cref="Economy.FoodForecast"/>), so the first of those
         /// reads as the lesson's sequel rather than out of nowhere. Null without a map to read.
         /// </summary>
-        /// <summary>How many times the wait for the harvest the stores must cover before the founding council says they
-        /// last until then. Not sourced: room for births and spoilage over the first weeks.</summary>
-        public const float FoodAheadMargin = 1.5f;
-
         internal static string? FoodAhead(World.Settlement seat)
         {
             Map.Map? map = seat.InteriorMap;
