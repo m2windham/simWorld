@@ -8,6 +8,7 @@ using SimWorld.Letters;
 using SimWorld.Research;
 using SimWorld.Sim;
 using SimWorld.Tests.Content;
+using SimWorld.Things;
 using SimWorld.World;
 using SimWorld.World.Gen;
 
@@ -273,6 +274,44 @@ namespace SimWorld.Tests.Economy
             Assert.True(load!.Routine);
             Assert.True(town.StoreCountOf(cloth) < 2000, "paid nothing in cloth");
             Assert.Equal(40, town.StoreCountOf(bow));
+        }
+
+        [Fact]
+        public void A_routine_top_up_keeps_what_a_building_site_still_needs()
+        {
+            BeginIn("Industrial");
+            ThingDef steel = DefDatabase<ThingDef>.GetNamed("Steel");
+
+            // With nothing going up, spare steel pays for grain.
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Granary(world, Neighbour(world.grid), 200000);
+            town.AddStore(steel, 3000);
+            Assert.NotNull(GrainPurchase.TryOrder(town, Plain(), Held(5f)));
+            Assert.True(town.StoreCountOf(steel) < 3000, "spare steel bought nothing");
+
+            // With a bed of steel waiting on its site, none of it does.
+            (CoreWorld world2, Settlement town2) = PosedWorld();
+            Granary(world2, Neighbour(world2.grid), 200000);
+            town2.AddStore(steel, 3000);
+            CoreMap map = Plain();
+            var bp = (SimWorld.Building.Blueprint)ThingMaker.MakeThing(SimWorld.Building.GenConstruct.BlueprintDefFor(SimWorld.Building.ConstructionThingDefOf.Bed)!);
+            bp.stuffToUse = steel;
+            GenSpawn.Spawn(bp, new SimWorld.Map.IntVec3(10, 0, 10), map);
+            Assert.Null(GrainPurchase.TryOrder(town2, map, Held(5f)));
+            Assert.Equal(3000, town2.StoreCountOf(steel));
+        }
+
+        [Fact]
+        public void A_town_whose_stores_are_rising_on_their_own_buys_nothing()
+        {
+            BeginIn("Industrial");
+            (CoreWorld world, Settlement town) = PosedWorld();
+            Granary(world, Neighbour(world.grid), 200000);
+            town.AddStore(Silver, 50000);
+            var rising = new FoodForecast.Reading(8f * 6f, 8f, 0f, float.PositiveInfinity, hasTrend: true, stockThen: 8f * 4f);
+
+            Assert.Null(GrainPurchase.TryOrder(town, Plain(), rising));
+            Assert.Equal(50000, town.StoreCountOf(Silver));
         }
 
         [Fact]

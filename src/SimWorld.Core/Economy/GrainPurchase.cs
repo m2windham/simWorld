@@ -272,14 +272,19 @@ namespace SimWorld.Economy
             return Math.Max(usual, burn * MarketStockDays());
         }
 
-        /// <summary>Whether a market-fed town should send for grain today: it holds less than the stock it keeps
+        /// <summary>Whether a market-fed town should send for grain today: its stores are not rising on their own
+        /// (its fields and hunts are not already filling them), and it holds less than the stock it keeps
         /// (<see cref="MarketStockDays"/>) and what it will eat while the carts make the <paramref name="travelDays"/>
-        /// journey, the reorder point of any buyer who means never to fall under its stock.</summary>
+        /// journey, the reorder point of any buyer who means never to fall under its stock. A town whose harvest is
+        /// coming in does not pay for grain it is about to reap: on the 4-seed arc a town that buys whenever it is under
+        /// that point spent a quarter of its wealth on food its own fields would have brought in.</summary>
         public static bool WantsFromMarket(Settlement buyer, FoodForecast.Reading reading, float travelDays)
         {
             if (buyer == null) throw new ArgumentNullException(nameof(buyer));
+            if (reading.BurnPerDay <= 0f) return false;
+            if (reading.HasTrend && reading.Stock > reading.StockThen) return false;
             float held = float.IsInfinity(reading.DaysOfFood) || float.IsNaN(reading.DaysOfFood) ? 0f : reading.DaysOfFood;
-            return reading.BurnPerDay > 0f && held < MarketStockDays() + Math.Max(0f, travelDays);
+            return held < MarketStockDays() + Math.Max(0f, travelDays);
         }
 
         /// <summary>
@@ -579,6 +584,10 @@ namespace SimWorld.Economy
             /// (an industrial town paid for its bread with what its works made, not by emptying its armoury).</summary>
             public static Purse Of(Settlement buyer, Map.Map? map, bool tradeOnly = false)
             {
+                // A routine purchase keeps back, too, whatever a blueprint or a frame on the town's map still needs: the
+                // steel for the age's generator is not the town's to trade for bread (trader seed 99, Dec 30: the
+                // generator waited on 24 steel while the town bought grain).
+                HashSet<ThingDef>? building = tradeOnly && map != null ? SettlementStockInitiative.ConstructionMaterialsWanted(map) : null;
                 Dictionary<ThingDef, int> keep = PaymentInKind.KeptBack(buyer, map);
                 var held = new List<KeyValuePair<ThingDef, int>>(buyer.Stores);
                 held.Sort((a, b) => string.CompareOrdinal(a.Key.defName, b.Key.defName));
@@ -588,6 +597,7 @@ namespace SimWorld.Economy
                 {
                     if (entry.Value <= 0 || !TakenInKind(entry.Key)) continue;
                     if (tradeOnly && (entry.Key.IsWeapon || Crafting.Armoury.IsArmour(entry.Key))) continue;
+                    if (building != null && building.Contains(entry.Key)) continue;
                     int kept = Math.Min(entry.Value, keep.TryGetValue(entry.Key, out int k) ? k : 0);
                     if (entry.Value - kept > 0) goods.Add(new Good(entry.Key, entry.Value - kept, false));
                     if (kept > 0) keptHeld.Add((entry.Key, kept));

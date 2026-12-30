@@ -470,7 +470,7 @@ namespace SimWorld.Economy
 
         /// <summary>Every material a <see cref="Blueprint"/> on <paramref name="map"/> will need or a
         /// <see cref="Frame"/> on it still lacks (<see cref="Frame.MaterialStillNeeded"/>).</summary>
-        private static HashSet<ThingDef> ConstructionMaterialsWanted(Map.Map map)
+        internal static HashSet<ThingDef> ConstructionMaterialsWanted(Map.Map map)
         {
             var wanted = new HashSet<ThingDef>();
             IReadOnlyList<Thing> blueprints = map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint);
