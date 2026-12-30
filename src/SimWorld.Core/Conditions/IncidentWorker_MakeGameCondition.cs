@@ -96,7 +96,11 @@ namespace SimWorld.Conditions
         {
             LetterDef? letterDef = conditionDef.letterDef;
             if (letterDef == null) return;
-            Find.LetterStack.ReceiveLetter(conditionDef.LabelCap, conditionDef.description ?? conditionDef.LabelCap, letterDef);
+            string text = conditionDef.description ?? conditionDef.LabelCap;
+            // What our people do about it and the lever, if any (backlog 86).
+            string? advice = WeatherAdvice.For(conditionDef);
+            if (advice != null) text += " " + advice;
+            Find.LetterStack.ReceiveLetter(conditionDef.LabelCap, text, letterDef);
         }
     }
 }

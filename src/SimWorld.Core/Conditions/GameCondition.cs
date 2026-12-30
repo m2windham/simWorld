@@ -159,6 +159,11 @@ namespace SimWorld.Conditions
         /// parish registers of the frost of 1709 and the Chicago heat of 1995 are remembered by their dead, not by
         /// their length.
         /// </summary>
+        /// <summary>Whether this spell's harm is counted (its dead of <see cref="HarmHediff"/>, the harvest it kept back).
+        /// One whose harm is not (a dry thunderstorm, whose fires nothing tallies) goes into the season's dispatch named,
+        /// and is never said to have passed without lasting harm (backlog 128).</summary>
+        protected virtual bool HarmIsCounted => true;
+
         public virtual void End()
         {
             if (def?.endMessage == null) return;
@@ -179,6 +184,11 @@ namespace SimWorld.Conditions
             if (dead != null)
             {
                 Find.Storyteller.seasonDispatch.NoteDeadlyWeather(DispatchLine(days) + ", in which " + DeadPhrase(killed, HarmHediff) + WeatherHarmWatch.ChildrenClause(killed, harmDeadChildren));
+                return;
+            }
+            if (!HarmIsCounted)
+            {
+                Find.Storyteller.seasonDispatch.NoteWeatherSeen(DispatchLine(days));
                 return;
             }
             Find.Storyteller.seasonDispatch.NoteWeather(DispatchLine(days));

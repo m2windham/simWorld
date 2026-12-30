@@ -143,7 +143,7 @@ namespace SimWorld.Bench.Suites
                     if (!seenLetters.Add(letter.LetterID)) continue;
                     lettersAll++;
                     if (letter.IsChoice) lettersChoice++;
-                    Console.WriteLine("t d" + day + " letter" + (letter.IsChoice ? " (choice)" : "") + ": " + Flat(letter.Label) + " | " + Clip(Flat(letter.Text), 220));
+                    Console.WriteLine("t d" + day + " letter" + (letter.IsChoice ? " (choice)" : "") + ": " + Flat(letter.Label) + " | " + (opt.FullLetters ? Flat(letter.Text) : Clip(Flat(letter.Text), 220)));
                     eventsToday++;
                 }
 
