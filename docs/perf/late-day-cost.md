@@ -68,8 +68,19 @@ from 5.2% to 1.1% of the tick, the bill check from 6.0% to 2.9%, and feeding
 patients (which asks about every food stack) from 7.5% to 3.0%.
 
 On the pooled arc (`tools/bench/compare.py run`, seeds 99, 101, 102 and 2025,
-600 days, three runs at once) seeds 99 and 101 printed the same log before and
-after over all 600 days, apart from the wall-clock lines.
+600 days, three runs at once beside a full test run) all four seeds printed the
+same log before and after over all 600 days, apart from the wall-clock lines;
+every row of the report reads 0 change. The whole 600 days took:
+
+| seed | before | after |
+| --- | --- | --- |
+| 99 | 63.4 min | 60.6 min |
+| 101 | 54.3 min | 46.5 min |
+| 102 | 56.1 min | 53.2 min |
+| 2025 | 61.6 min | 56.8 min |
+
+That is 8% over whole runs, most of it in the later days; the box was shared, so
+read it as a direction, not a measurement.
 
 Tests: `tests/SimWorld.Core.Tests/AI/ReservationIndexTests.cs` replays seeded
 claim and release sequences against the old walk, written out in the test, and
