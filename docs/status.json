@@ -2118,6 +2118,7 @@
           "done": true
         },
         {
+          "id": "research.desksaheadofpractice",
           "label": "A big town learns the age ahead at the pace the price was set for (backlog 124, Dec 30). The militarist town on seed 99 (Dec 19 build) sat in the Bronze age from day 39 to 600 for want of tin and copper, grew to 77 and then 122 people, kept three to five benches against the one the frontier price assumed, and had learned the whole Classical age by about day 330. The age ahead now costs its frontier price times the town's ordinary benches (the player's own towns, living people) over those of the town the prices were derived for (EraPacing.DesksPastThePrice, EraPacing.PricedCitizens); its own age and the ones behind it are priced as before, and the player's research focus still adds desks that count. Replay of a town of 80 held in Bronze from day 143: dry on day 426 before, 905 after (the measured town of 35: 1,057). Tests: AheadOfPracticeTests (11).",
           "done": true
         },
