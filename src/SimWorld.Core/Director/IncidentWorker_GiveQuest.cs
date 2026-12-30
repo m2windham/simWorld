@@ -37,7 +37,9 @@ namespace SimWorld.Director
 
             Find.QuestManager.Add(quest);
             Find.QuestManager.Notify_QuestScriptFired(picked, Find.TickManager.TicksGame);
-            Find.Storyteller.RecordChronicle("Quest offered: " + quest.name);
+            // Only a quest that is offered is a "Quest offered" line: one that takes hold at once (the omen) offers the
+            // player nothing, and writes its own line of what happened (backlog 93: "Quest offered: An omen").
+            if (quest.root == null || !quest.root.autoAccept) Find.Storyteller.RecordChronicle("Quest offered: " + quest.name);
 
             Offer(quest);
             return true;

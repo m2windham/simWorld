@@ -98,6 +98,7 @@
   <HediffDef ParentName="DiseaseBase">
     <defName>Flu</defName>
     <label>flu</label>
+    <description>A fever, aches and a cough. Most are over it in a few days, sooner in a bed with someone to tend them.</description>
     <initialSeverity>0.1</initialSeverity>
     <comps>
       <li Class="SimWorld.Health.HediffCompProperties_TendDuration">
@@ -155,6 +156,7 @@
   <HediffDef ParentName="DiseaseBase">
     <defName>Plague</defName>
     <label>plague</label>
+    <description>A fever with swellings. Left alone it usually kills; a sickbed and a healer's care each day bring most through it.</description>
     <initialSeverity>0.1</initialSeverity>
     <comps>
       <li Class="SimWorld.Health.HediffCompProperties_TendDuration">

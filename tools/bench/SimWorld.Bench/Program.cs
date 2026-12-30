@@ -289,6 +289,9 @@ namespace SimWorld.Bench
                     case "--death-detail":
                         opt.DeathDetail = ParseBool(Next(args, ref i), "--death-detail");
                         break;
+                    case "--full-letters":
+                        opt.FullLetters = ParseBool(Next(args, ref i), "--full-letters");
+                        break;
                     case "--threats":
                         opt.Threats = ParseBool(Next(args, ref i), "--threats");
                         break;
@@ -455,6 +458,7 @@ OPTIONS
   --outlaws <pay|pardon|watch|none>  for --suite arc and playstyle: a stand-in player pays a loose outlaw band off,
                           offers it a pardon, or posts a road watch, whenever the god view says it can; a
                           playstyle player then sends no posse while that answer holds. none (default): neither.
+  --full-letters <bool>   for --suite playstyle: print every letter's whole text, not its first 220 characters.
   --temperature <name>    for --suite arc and playstyle: the world's overall temperature (VeryCold, Cold,
                           LittleBitColder, Normal (default), LittleBitWarmer, Hot, VeryHot); Cold founds the
                           seat on land with a winter.

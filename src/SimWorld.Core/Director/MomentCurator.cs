@@ -76,6 +76,7 @@ namespace SimWorld.Director
             "Visitors arrive",
             "VisitorGroup",
             "Eclipse",
+            "Omen",
             "Winter",
             "Spring",
             "Raiders fleeing",

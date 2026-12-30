@@ -91,6 +91,10 @@ namespace SimWorld.Bench
         /// (<see cref="Suites.ExposureWatch"/>). Read-only: the run is the same run without it.</summary>
         public bool DeathDetail { get; set; }
 
+        /// <summary>--suite playstyle: print each letter's whole text instead of its first 220 characters.
+        /// Read-only: the run is the same run without it.</summary>
+        public bool FullLetters { get; set; }
+
         /// <summary>--suite arc: time every tick hook, tick list and pawn subsystem (<see cref="SimWorld.Sim.TickProfiler"/>)
         /// and print the table and the accumulator counts after every sample (<see cref="Suites.ProfileReading"/>,
         /// backlog 120). Read-only: the run is the same run without it, apart from those lines and its wall clock.</summary>

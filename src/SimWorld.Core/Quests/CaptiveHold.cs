@@ -133,6 +133,15 @@ namespace SimWorld.Quests
         /// null once home, where the town's roster holds them.</summary>
         public Pawn? Captive => captive;
 
+        /// <summary>The captive while still held, so nobody at home is named for them meanwhile (backlog 105).</summary>
+        public override IEnumerable<Pawn> PeopleHeldHere
+        {
+            get
+            {
+                if (captive != null && !Finished && !captive.Dead) yield return captive;
+            }
+        }
+
         /// <summary>The person who came home, in the tick they did; not saved.</summary>
         public Pawn? Returned { get; private set; }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- A child under the arms-bearing age puts down a weapon or armour (backlog 94). Its own file (CLAUDE.md). Bound by
+       SimWorld.AI.LayDownArmsJobDefOf. -->
+
+  <JobDef>
+    <defName>LayDownArms</defName>
+    <label>put down a weapon</label>
+    <driverClass>SimWorld.AI.JobDriver_LayDownArms</driverClass>
+    <reportString>putting down a weapon.</reportString>
+  </JobDef>
+
+</Defs>
