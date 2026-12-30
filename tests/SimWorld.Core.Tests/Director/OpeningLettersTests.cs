@@ -78,7 +78,8 @@ namespace SimWorld.Tests.Director
             string food = FirstLessons.FoodAhead(seat)!;
 
             if (float.IsInfinity(toHarvest)) Assert.Contains("hunters and foragers", food);
-            else if (days >= toHarvest) Assert.Contains("the stores last until then", food);
+            else if (days >= toHarvest * FirstLessons.FoodAheadMargin) Assert.Contains("the stores last until then", food);
+            else if (days >= toHarvest) Assert.Contains("only just last", food);
             else
             {
                 Assert.DoesNotContain("last until then", food);
@@ -97,7 +98,7 @@ namespace SimWorld.Tests.Director
             Letter letter = Only(GameConditionDefOf.HeatWave.LabelCap);
             Assert.StartsWith(GameConditionDefOf.HeatWave.description!, letter.text);
             string advice = letter.text.Substring(GameConditionDefOf.HeatWave.description!.Length);
-            Assert.Contains("shade", advice);
+            Assert.Contains("small children cool", advice);
             Assert.True(advice.Contains("Nobody has a roof yet") || advice.Contains("without a roof"), advice);
             Assert.Contains("puts building first", advice);
         }

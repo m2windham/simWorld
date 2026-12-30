@@ -33,7 +33,7 @@ namespace SimWorld.Conditions
             switch (condition.defName)
             {
                 case "HeatWave":
-                    return Join("In the worst of the heat our people leave work out of doors for the shade, and keep the small children cool.",
+                    return Join("In the worst of it our people leave work out of doors to rest, and keep the small children cool.",
                         Roofs());
                 case "ColdSnap":
                     return Join("Small children are kept in out of the frost.", Roofs());

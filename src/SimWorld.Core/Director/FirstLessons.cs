@@ -176,6 +176,10 @@ namespace SimWorld.Director
         /// the same numbers the stores letters later quote (<see cref="Economy.FoodForecast"/>), so the first of those
         /// reads as the lesson's sequel rather than out of nowhere. Null without a map to read.
         /// </summary>
+        /// <summary>How many times the wait for the harvest the stores must cover before the founding council says they
+        /// last until then. Not sourced: room for births and spoilage over the first weeks.</summary>
+        public const float FoodAheadMargin = 1.5f;
+
         internal static string? FoodAhead(World.Settlement seat)
         {
             Map.Map? map = seat.InteriorMap;
@@ -197,12 +201,16 @@ namespace SimWorld.Director
             string cropWord = Building.HarvestCalendar.CropWord(crop);
             sb.Append(char.ToUpperInvariant(cropWord[0])).Append(cropWord.Substring(1)).Append(" can first be cut in ")
                 .Append(Economy.FoodForecast.AboutDays(toHarvest));
-            if (days >= toHarvest)
+            if (days >= toHarvest * FoodAheadMargin)
             {
                 sb.Append(", and the stores last until then.");
                 return sb.ToString();
             }
-            sb.Append("; until then the band eats what its hunters and foragers bring in.");
+            // A store about as long as the wait is no promise: mouths are born, meat spoils, and the seed-99 band that
+            // held 11 days against an 11-day crop was down to one on day 12.
+            sb.Append(days >= toHarvest
+                ? "; the stores would only just last that long, so the band lives on what its hunters and foragers bring in."
+                : "; until then the band eats what its hunters and foragers bring in.");
             EdictDef? hunt = DefDatabase<EdictDef>.GetNamedSilentFail("HuntersMandate");
             if (hunt != null && Find.God.CanActivate(hunt))
             {
