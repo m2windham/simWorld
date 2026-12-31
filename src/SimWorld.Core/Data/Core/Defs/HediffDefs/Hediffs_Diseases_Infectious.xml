@@ -173,10 +173,24 @@
     </stages>
   </HediffDef>
 
+  <!--
+    Plague, and what its description may promise (lane L8). It used to say "a sickbed and a healer's care each day
+    bring most through it". Measured with the bench's forced plague (arc, populated, band 20, one case every 8 days,
+    240 days, four seeds; PlagueReading): every case was tended within hours and nearly all lay in bed, at a mean tend
+    quality of 0.46 to 0.57, and 52 of 121 died (43%; children 8 of 18, adults 44 of 103; no elders were struck in a
+    founding band's first years). That matches the record:
+    bubonic plague killed roughly half of those who caught it before antibiotics, nursed or not (Black Death case
+    fatality about 50-60%; untreated bubonic plague today 30-60%, WHO), and the abandoned sick died more often than
+    that. So the mechanics stay and the words change. Left alone it kills (immunity cannot outrun 0.84 a day
+    untended); a better healer, a ward bed and herbs tilt the race, and only vaccines (Haffkine, 1897) and
+    antibiotics (MedicalAdvances.xml, Biochemistry) turn it. Not modelled: age. Plague took the young and the old a
+    little more often, but the Black Death was notorious for taking all ages, and immunity here has no age term for
+    any disease. PlagueCourseTests pins the shape.
+  -->
   <HediffDef ParentName="DiseaseBase">
     <defName>Plague</defName>
     <label>plague</label>
-    <description>A fever with swellings. Left alone it usually kills; a sickbed and a healer's care each day bring most through it.</description>
+    <description>A fever with swellings. Left alone it kills. With a sickbed and a healer's care each day, about half live. Vaccines and antibiotics, once known, save most.</description>
     <initialSeverity>0.1</initialSeverity>
     <comps>
       <li Class="SimWorld.Health.HediffCompProperties_TendDuration">

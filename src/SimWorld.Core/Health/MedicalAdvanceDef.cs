@@ -45,6 +45,11 @@ namespace SimWorld.Health
         /// is part of the treatment, so an untended infection gets none of it.</summary>
         public float tendedInfectionImmunityFactor = 1f;
 
+        /// <summary>Diseases besides the wound infection that <see cref="tendedInfectionImmunityFactor"/> also reaches
+        /// when the disease is being tended: what the same antibiotics cure (streptomycin and the sulfonamides against
+        /// plague, lane L8). Empty: the wound infection alone.</summary>
+        public List<HediffDef> antibioticAgainst = new List<HediffDef>();
+
         /// <summary>Multiplies what dressing an <b>already infected</b> wound does to the infection
         /// (<see cref="MedicalPractice.InfectionTreatmentFactor"/>): spirits poured into it, carbolic irrigation.
         /// The product starts from <see cref="HealthTuning.PreModernInfectionTreatmentFactor"/> and is capped at
@@ -110,6 +115,19 @@ namespace SimWorld.Health
             for (int i = 0; i < outbreakAgainst.Count; i++)
             {
                 if (outbreakAgainst[i] == null) yield return "outbreakAgainst contains a null entry.";
+            }
+            if (antibioticAgainst.Count > 0 && tendedInfectionImmunityFactor == 1f)
+            {
+                yield return "antibioticAgainst is set but tendedInfectionImmunityFactor is 1.";
+            }
+            for (int i = 0; i < antibioticAgainst.Count; i++)
+            {
+                HediffDef d = antibioticAgainst[i];
+                if (d == null) yield return "antibioticAgainst contains a null entry.";
+                else if (d.CompProps<HediffCompProperties_Immunizable>() == null)
+                {
+                    yield return "antibioticAgainst names " + d.defName + ", which no body builds immunity to.";
+                }
             }
             if (vaccineImmunityFactor != 1f && vaccinatedAgainst.Count == 0)
             {

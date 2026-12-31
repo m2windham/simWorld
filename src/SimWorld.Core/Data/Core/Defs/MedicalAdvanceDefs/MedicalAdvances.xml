@@ -249,9 +249,15 @@
   <MedicalAdvanceDef>
     <defName>Advance_Biochemistry</defName>
     <label>biochemistry</label>
-    <description>Antibiotics: a treated infection is fought off by the body far faster than it can spread, and with transfusion and a safe caesarean, death in childbirth becomes rare.</description>
+    <description>Antibiotics: a treated infection or case of plague is fought off far faster than it can spread, and with transfusion and a safe caesarean, death in childbirth becomes rare.</description>
     <research>Biochemistry</research>
     <tendedInfectionImmunityFactor>6</tendedInfectionImmunityFactor>
+    <!-- The same drugs cure plague (sulfonamides in the 1930s, streptomycin from 1946): a tended case now beats it
+         within the day, where before them about half of the tended died (lane L8; see the Plague def). Untended, it
+         still kills. -->
+    <antibioticAgainst>
+      <li>Plague</li>
+    </antibioticAgainst>
     <!-- Modern obstetrics: antibiotics, transfusion, the safe caesarean. See the header. -->
     <maternalDeathFactor>0.25</maternalDeathFactor>
     <stillbirthFactor>0.5</stillbirthFactor>
