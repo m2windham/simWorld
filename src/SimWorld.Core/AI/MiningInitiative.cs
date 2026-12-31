@@ -104,7 +104,7 @@ namespace SimWorld.AI
                 room = Designate(map, faces, room, rock => rock.def.mineableThing == need.Key, cells);
                 if (room < before || coming > 0f || room <= 0) continue;
                 Thing? tunnel = TunnelFace(map, need.Key);
-                if (tunnel == null) continue;
+                if (tunnel == null || map.designationManager.DesignationAt(tunnel.Position, DesignationDefOf.Mine) != null) continue;
                 map.designationManager.AddDesignation(new Designation(new LocalTargetInfo(tunnel.Position), DesignationDefOf.Mine));
                 faces.Remove(tunnel);
                 room--;
@@ -480,12 +480,15 @@ namespace SimWorld.AI
 
         /// <summary>Designates up to <paramref name="wanted"/> of <paramref name="faces"/> that <paramref name="accepts"/>,
         /// in order, skipping any whose removal would bring a roof down; returns the room left under the cap.</summary>
-        private static int Designate(Map.Map map, List<Thing> faces, int room, Func<Thing, bool> accepts, int wanted)
+        internal static int Designate(Map.Map map, List<Thing> faces, int room, Func<Thing, bool> accepts, int wanted)
         {
             for (int i = 0; i < faces.Count && room > 0 && wanted > 0; i++)
             {
                 Thing rock = faces[i];
                 if (!accepts(rock) || RoofCollapseUtility.WouldCollapseRoofIfRemoved(rock)) continue;
+                // A cell marked since the faces were listed (two faces on one cell, or the tunnel pass) is skipped, not
+                // marked twice: the double mark threw out of the tick (DougPC release candidate soak, seed 7, day 125).
+                if (map.designationManager.DesignationAt(rock.Position, DesignationDefOf.Mine) != null) { faces.RemoveAt(i--); continue; }
                 map.designationManager.AddDesignation(new Designation(new LocalTargetInfo(rock.Position), DesignationDefOf.Mine));
                 faces.RemoveAt(i--);
                 room--;
