@@ -47,6 +47,16 @@ namespace SimWorld.Letters
     {
         private readonly List<Letter> letters = new List<Letter>();
 
+        /// <summary>The <see cref="ChoiceLetter"/>s among <see cref="letters"/>, in the same order: the only letters
+        /// <see cref="LetterStackTick"/> can ever act on. Every letter stays on the stack for the letters page and the
+        /// save, so by day 900 the tick walked some 580 of them, almost none able to time out; now it asks only these
+        /// whether any is due, and walks the whole stack exactly as before only on a tick when one is. Kept beside
+        /// every change to <see cref="letters"/>: <see cref="Deliver"/>, <see cref="RemoveLetter"/> and a load.</summary>
+        private readonly List<ChoiceLetter> choiceLetters = new List<ChoiceLetter>();
+
+        /// <summary>The choice letters on the stack, in stack order. Internal for the tests.</summary>
+        internal IReadOnlyList<ChoiceLetter> ChoiceLettersForTick => choiceLetters;
+
         /// <summary>Next id <see cref="ReceiveLetter(Letter)"/> will hand out. Starts at 1 so an unassigned
         /// <see cref="Letter.letterID"/> ("") is never mistaken for a real one.</summary>
         private int nextLetterId = 1;
@@ -79,6 +89,7 @@ namespace SimWorld.Letters
             if (let.CanShowInLetterStack)
             {
                 letters.Add(let);
+                if (let is ChoiceLetter choice) choiceLetters.Add(choice);
             }
             let.Received();
             LetterReceived?.Invoke(let);
@@ -109,12 +120,30 @@ namespace SimWorld.Letters
             return let;
         }
 
-        public bool RemoveLetter(Letter let) => letters.Remove(let);
+        public bool RemoveLetter(Letter let)
+        {
+            bool removed = letters.Remove(let);
+            if (removed && let is ChoiceLetter choice) choiceLetters.Remove(choice);
+            return removed;
+        }
+
+        /// <summary>Whether any choice letter on the stack has a timeout armed and run out: the one case in which the
+        /// walk in <see cref="LetterStackTick"/> does anything. Reads only.</summary>
+        private bool AnyTimeoutDue()
+        {
+            for (int i = 0; i < choiceLetters.Count; i++)
+            {
+                ChoiceLetter choice = choiceLetters[i];
+                if (choice.TimeoutActive && choice.TimeoutTicks <= 0) return true;
+            }
+            return false;
+        }
 
         /// <summary>Runs any due <see cref="ChoiceLetter"/> timeout and removes the letter. Call once per game tick.</summary>
         public void LetterStackTick()
         {
             ReleaseDueFolds();
+            if (!AnyTimeoutDue()) return;
             for (int i = letters.Count - 1; i >= 0; i--)
             {
                 if (letters[i] is ChoiceLetter choice && choice.TimeoutActive && choice.TimeoutTicks <= 0)
@@ -183,6 +212,11 @@ namespace SimWorld.Letters
             Scribe_Collections.Look(ref list, "letters", LookMode.Deep);
             letters.Clear();
             if (list != null) letters.AddRange(list);
+            choiceLetters.Clear();
+            for (int i = 0; i < letters.Count; i++)
+            {
+                if (letters[i] is ChoiceLetter choice) choiceLetters.Add(choice);
+            }
 
             // The counter, not a value derived from the letters above — see this type's own doc for why.
             Scribe_Values.Look(ref nextLetterId, "nextLetterId", 1);
