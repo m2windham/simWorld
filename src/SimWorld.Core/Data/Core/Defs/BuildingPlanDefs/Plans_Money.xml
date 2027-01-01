@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The money family (buildings lane B5, simworld/backlog.md items 138 to 147): where the town's coin is counted and
+    kept, from the counting house to the bank. Building.BuildingPlanDef and Building.CivicWorksInitiative; the want
+    worker and the strongroom rule are in Building/Plans/Strongroom.cs.
+
+    Real-world blueprint.
+      Counting house (Medieval). The Italian merchant banker's house (the Medici bank in Florence, the money changers
+      of Bruges and Genoa): the banco, the counting table, in a front room open to customers, and behind it a small
+      strongroom with thick walls and one door where the coin and plate were locked. Comes with Banking, in a market
+      town of 40. 9 by 8 cells: a 3 by 2 strongroom behind a counting room.
+      Bank (Industrial). The Victorian joint-stock bank: a banking hall with the tellers' counter across it, the
+      manager's office behind, and the vault at the back. Comes with Insurance: the age of joint-stock banks and
+      insurers. 13 by 10 cells, two storeys, a 4 by 3 vault.
+
+    What it does. Coin kept in a strongroom is safe from raiders and night thieves until they break in (Doug, Dec 31).
+    While a finished money building stands with every wall and door whole, a raid or a night theft takes none of the
+    town's silver or gold; the grain, goods and livestock go as before. A wall or door of it down, broken in a raid
+    or burned, and the coin is open to them until it is mended (Strongroom.Protects). That is the history: a raiding
+    band took what it could carry out of houses and barns, and the coin that survived a sack was the coin behind
+    stone and iron that the raiders had no time to break into.
+
+    A town wants one once it has coin worth guarding: 1,000 silver in its store (PlanWantWorker_Coin), more than
+    almost any caravan carries to trade with (100 to 1,200), so the town is holding a merchant's fortune and a raid's
+    share of it (10 to 35 per cent) is a real loss. It comes last among the public buildings (priority 45): people
+    notice a sick neighbour before a counting house. RimWorld has no such building (recalled): its silver lies on a
+    stockpile and raiders carry it off like anything else.
+
+    Layout rows run back to front; the last row faces the street. v is a strongroom cell, m the counter (open floor
+    the host draws; the sim has no counter thing).
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_CountingHouse</defName>
+    <label>counting house</label>
+    <description>A counting room with the money changer's table at the front and a thick-walled strongroom behind, where the town's coin is counted and locked away.</description>
+    <family>Money</family>
+    <rung>1</rung>
+    <priority>45</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>Banking</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Coin</wantWorkerClass>
+    <layout>
+      <li>#########</li>
+      <li>#vvv#...#</li>
+      <li>#vvv#...#</li>
+      <li>##D##...#</li>
+      <li>#.......#</li>
+      <li>#.mmmmm.#</li>
+      <li>#.......#</li>
+      <li>####D####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Bank</defName>
+    <label>bank</label>
+    <description>A banking hall with the tellers' counter across it, the manager's office behind and a vault at the back, where the town's money is kept.</description>
+    <family>Money</family>
+    <rung>2</rung>
+    <priority>45</priority>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>Insurance</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>2</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Coin</wantWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#vvvv#......#</li>
+      <li>#vvvv#......#</li>
+      <li>#vvvv#......#</li>
+      <li>###D###D#####</li>
+      <li>#...........#</li>
+      <li>#.mmmmmmmmm.#</li>
+      <li>#...........#</li>
+      <li>#...........#</li>
+      <li>######D######</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>

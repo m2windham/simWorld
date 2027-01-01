@@ -68,7 +68,8 @@ namespace SimWorld.Economy
                 faction,
                 traderKind,
                 now,
-                now + Math.Max(1, rand.Range(TraderArrivalTuning.StayDurationTicks)));
+                // A market in the town holds the caravan a little longer (buildings lane B5): the same roll, scaled.
+                now + global::SimWorld.Building.MarketBuildings.StayTicks(host, Math.Max(1, rand.Range(TraderArrivalTuning.StayDurationTicks))));
 
             foreach ((ThingDef def, int count) in stock)
             {
