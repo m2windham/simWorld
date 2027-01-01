@@ -165,7 +165,8 @@ namespace SimWorld.Building
         {
             int citizens = LivingCitizens(settlement);
             if (citizens == 0) return "nobody lives here";
-            if (map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed).Count < citizens) return BedsShort;
+            // A care building's ward beds are the sick's, not sleeping places (CareBuildings).
+            if (map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed).Count - CareBuildings.CountCareBeds(map) < citizens) return BedsShort;
             if (FoodDays(settlement, map, citizens) < FoodDaysWanted()) return FoodShort;
             if (HostilesOnMap(settlement, map)) return "enemies are on the map";
             return null;
@@ -237,7 +238,7 @@ namespace SimWorld.Building
             IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
             for (int i = 0; i < beds.Count; i++)
             {
-                if (!DwellingUtility.IsDwellingBed(beds[i])) dormitory++;
+                if (!DwellingUtility.IsDwellingBed(beds[i]) && !CareBuildings.IsCareBed(beds[i])) dormitory++;
             }
             int unhoused = LivingCitizens(settlement) - DwellingUtility.HousedCitizens(settlement, map);
             return dormitory - unhoused >= members;

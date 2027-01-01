@@ -125,7 +125,8 @@ namespace SimWorld.AI
         }
 
         /// <summary>
-        /// The bed for a downed patient who is not a baby: home while home is safe from the cold, as before; else a bed
+        /// The bed for a downed patient who is not a baby: a free bed out of the cold in a care building first
+        /// (<see cref="RestUtility.FindCareBedFor"/>), then home while home is safe from the cold, as before; else a bed
         /// that is (<see cref="RestUtility.IsSafeTemperatureBed"/>), RimWorld's <c>Danger.None</c> pass of
         /// <c>FindBedFor</c>; else home anyway, or with no home the nearest. A patient already lying somewhere safe is
         /// not carried to an unsafe home, nor moved from one bed of its own house to another. Exposure4 lane: in the
@@ -134,8 +135,13 @@ namespace SimWorld.AI
         /// </summary>
         private static Thing? PatientBedFor(Pawn patient, Pawn rescuer, Thing? home)
         {
-            if (home != null && RestUtility.IsSafeTemperatureBed(patient, home)) return home;
+            // A care building first, where the healer and the beds are (buildings lane B4, RestUtility.FindCareBedFor);
+            // a patient already lying safe in one stays.
             Thing? lying = patient.CurrentBed();
+            if (lying != null && Building.CareBuildings.IsCareBed(lying) && RestUtility.IsSafeTemperatureBed(patient, lying)) return null;
+            Thing? care = RestUtility.FindCareBedFor(patient, rescuer);
+            if (care != null) return care;
+            if (home != null && RestUtility.IsSafeTemperatureBed(patient, home)) return home;
             if (lying != null && RestUtility.IsSafeTemperatureBed(patient, lying)) return null;
             Thing? safe = RestUtility.FindBedFor(patient, rescuer, safeOnly: true);
             if (safe != null) return safe;

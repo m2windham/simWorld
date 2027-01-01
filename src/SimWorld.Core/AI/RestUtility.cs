@@ -75,8 +75,21 @@ namespace SimWorld.AI
         /// warmer. See <see cref="IsSafeTemperatureBed"/> for what "no danger" means here.
         /// </summary>
         public static Thing? FindBedFor(Pawn sleeper, Pawn traveler) =>
-            FindWardBedFor(sleeper, traveler)
+            FindCareBedFor(sleeper, traveler) ?? FindWardBedFor(sleeper, traveler)
             ?? FindBedFor(sleeper, traveler, safeOnly: true) ?? FindBedFor(sleeper, traveler, safeOnly: false);
+
+        /// <summary>
+        /// A bed in one of the town's care buildings for a casualty (buildings lane B4, <see cref="CareBuildings"/>):
+        /// the nearest one out of the cold that is free, or null. Only a patient down from illness or injury, never a
+        /// baby lying down because it cannot walk yet. It comes before the dormitory's ward beds and before home
+        /// (<see cref="WorkGiver_RescueDowned"/>): the wounded were carried to where the healer and the beds were, the
+        /// healing house, the hospital, the infirmary; somebody who falls ill in their own bed is nursed at home.
+        /// </summary>
+        public static Thing? FindCareBedFor(Pawn sleeper, Pawn traveler)
+        {
+            if (!sleeper.health.DownedOtherThanByAge) return null;
+            return FindBedFor(sleeper, traveler, safeOnly: true, wardOnly: true, careOnly: true);
+        }
 
         /// <summary>
         /// A casualty goes to the ward first once the settlement keeps one (health.medicalresearch: a town that
@@ -95,7 +108,7 @@ namespace SimWorld.AI
         public static Thing? FindBedFor(Pawn sleeper, Pawn traveler, bool safeOnly) =>
             FindBedFor(sleeper, traveler, safeOnly, wardOnly: false);
 
-        private static Thing? FindBedFor(Pawn sleeper, Pawn traveler, bool safeOnly, bool wardOnly)
+        private static Thing? FindBedFor(Pawn sleeper, Pawn traveler, bool safeOnly, bool wardOnly, bool careOnly = false)
         {
             Map.Map? map = sleeper.Map;
             if (map == null || traveler.Map != map) return null;
@@ -103,6 +116,7 @@ namespace SimWorld.AI
             Thing? best = null;
             int bestDistSq = int.MaxValue;
             int family = sleeper.relations?.familyId ?? Pawns.Pawn_RelationsTracker.None;
+            bool patient = careOnly || CareBuildings.IsPatient(sleeper);
             IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
             for (int i = 0; i < beds.Count; i++)
             {
@@ -119,6 +133,8 @@ namespace SimWorld.AI
                 if (wardOnly && home != null) continue;
                 if (home != null && home.householdId != family) continue;
                 if (OccupiedByAnother(bed, sleeper)) continue;
+                // A care building's bed is kept for the sick (CareBuildings): nobody healthy sleeps in one.
+                if (careOnly ? !CareBuildings.IsCareBed(bed) : !patient && CareBuildings.IsCareBed(bed)) continue;
                 if (safeOnly && !IsSafeTemperatureBed(sleeper, bed)) continue;
                 if (!Reachability.CanReach(traveler, bed, PathEndMode.OnCell)) continue;
                 best = bed;

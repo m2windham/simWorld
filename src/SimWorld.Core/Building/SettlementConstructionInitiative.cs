@@ -341,7 +341,9 @@ namespace SimWorld.Building
             return count;
         }
 
-        private static bool InADwelling(Map.Map map, Thing t) => t.Spawned && DwellingUtility.DwellingAt(map, t.Position) != null;
+        // A care building's ward beds are the sick's (CareBuildings), so they are no more the dormitory's than a house's are.
+        private static bool InADwelling(Map.Map map, Thing t) =>
+            t.Spawned && (DwellingUtility.DwellingAt(map, t.Position) != null || CareBuildings.IsCareBed(t));
 
         /// <summary>Whether an active edict prioritises this need. Matched across
         /// <see cref="StoneWallMaterials.EquivalentsOf"/> for the same reason

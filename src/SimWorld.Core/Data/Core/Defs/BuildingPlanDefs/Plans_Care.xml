@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The care family (buildings lane B4, simworld/backlog.md items 138-147): the town's sick under a roof of their own,
+    as it grows. Building.BuildingPlanDef, Building.CareBuildings (the want, the beds, who may lie in them) and
+    AI.RestUtility.FindCareBedFor (a casualty is carried there first).
+
+    Real-world blueprint.
+      Healing house (Classical). The Greek asclepeion kept the sick overnight in its abaton, a hall where they slept
+      and were seen by the healer-priests; the Roman valetudinarium, the legion's hospital, was rows of small wards of
+      a few beds each off a corridor. Here: one small room, two beds and the healer's place. 6 by 6 cells, 16 square
+      metres inside, 8 a bed.
+      Hospital (Medieval). The monastic infirmary and the town hospital, the Hotel-Dieu of Paris or Beaune: one long
+      hall, the beds in a row along the wall, an aisle for the brothers and sisters who nursed them. Here: six beds in a
+      row. 13 by 6 cells, 44 square metres inside, about 7 a bed: medieval wards were crowded, often two to a bed.
+      General hospital (Industrial). The Victorian voluntary and general hospital, built after the Crimea to
+      Nightingale's pavilion plan: a long, narrow ward, the beds spaced along the wall, air and light between them,
+      the nurse's station at the end. Here: eight beds in a row. 17 by 7 cells, 75 square metres inside, about 9 a
+      bed, near what Nightingale asked for (Notes on Hospitals, 1859: about 1,600 cubic feet a bed).
+    Nightingale's wards had a row down each wall facing across the aisle; a plan's ward bed here always has its foot
+    toward the plan's back (BuildingPlanDef: a W has its b behind it), so each form keeps the single row along the back wall.
+
+    Gates. Each form waits for the research that teaches its care (Medicine, Hospitals, Antiseptics) and for a town
+    big enough to keep one (20, 40, 80: game scale, the translation BuildingPlanDef.minPopulation records), and the
+    town wants one once it has somebody to give the care (Building.PlanWantWorker_Care). It comes first among the
+    public buildings (priority 10): people notice a sick neighbour before a workshop.
+
+    The beds are the town's ward: nobody healthy sleeps in one, and the tend and immunity the ward gives stay with the
+    Hospitals research (MedicalAdvances.xml), as before. The building adds the beds and the place for them, no new
+    bonus. RimWorld has no such building: its player walls a room round hospital beds and the room reads as a
+    hospital (recalled).
+
+    Layout rows run back to front; the last row faces the street. W is a ward bed's head, b its foot behind it, s the
+    healer's or nurse's place (open floor; the sim has no chair).
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_HealingHouse</defName>
+    <label>healing house</label>
+    <description>A small house where the sick and hurt are kept and tended: two beds and the healer's place, out of the weather.</description>
+    <family>Care</family>
+    <rung>1</rung>
+    <priority>10</priority>
+    <era>Classical</era>
+    <researchPrerequisites>
+      <li>Medicine</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Care</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Ward</fitOutWorkerClass>
+    <layout>
+      <li>######</li>
+      <li>#b.b.#</li>
+      <li>#W.W.#</li>
+      <li>#...s#</li>
+      <li>#....#</li>
+      <li>##D###</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Hospital</defName>
+    <label>hospital</label>
+    <description>A long hall of beds for the town's sick, nursed day and night by those who keep it.</description>
+    <family>Care</family>
+    <rung>2</rung>
+    <priority>10</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>Hospitals</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Care</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Ward</fitOutWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#b.b.b.b.b.b#</li>
+      <li>#W.W.W.W.W.W#</li>
+      <li>#...........#</li>
+      <li>#s..........#</li>
+      <li>######D######</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_GeneralHospital</defName>
+    <label>general hospital</label>
+    <description>A long, airy ward of well-spaced beds, kept clean, with a nurse's station at the end.</description>
+    <family>Care</family>
+    <rung>3</rung>
+    <priority>10</priority>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>Antiseptics</li>
+    </researchPrerequisites>
+    <minPopulation>80</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Care</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Ward</fitOutWorkerClass>
+    <layout>
+      <li>#################</li>
+      <li>#b.b.b.b.b.b.b.b#</li>
+      <li>#W.W.W.W.W.W.W.W#</li>
+      <li>#...............#</li>
+      <li>#...............#</li>
+      <li>#s..............#</li>
+      <li>########D########</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>

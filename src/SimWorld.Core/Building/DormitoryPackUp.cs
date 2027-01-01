@@ -51,7 +51,8 @@ namespace SimWorld.Building
             for (int i = 0; i < beds.Count; i++)
             {
                 Thing bed = beds[i];
-                if (!bed.Spawned || DwellingUtility.DwellingAt(map, bed.Position) != null) continue;
+                // A house's beds are its household's, a care building's the sick's (CareBuildings): neither is the camp's.
+                if (!bed.Spawned || DwellingUtility.DwellingAt(map, bed.Position) != null || CareBuildings.IsCareBed(bed)) continue;
                 Designation? down = map.designationManager.DesignationOn(bed, PlayerDesignationDefOf.Deconstruct);
                 if (down != null)
                 {
