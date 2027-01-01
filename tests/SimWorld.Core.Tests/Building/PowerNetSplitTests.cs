@@ -104,6 +104,28 @@ namespace SimWorld.Tests.Building
             Assert.Empty(generator.GetComp<CompPower>()!.powerNet!.TickBatteries);
         }
 
+        /// <summary>The net's own add and remove reach a split already read, whether or not the manager goes on to
+        /// discard the net (as it does today after any removal).</summary>
+        [Fact]
+        public void Adding_and_removing_a_connector_directly_reaches_the_split()
+        {
+            var map = new CoreMap(8, 3, TerrainDefOf.Soil);
+            CompPowerTrader heater = Spawn(map, new IntVec3(0, 0, 0), "Heater").GetComp<CompPowerTrader>()!;
+            CompPowerTrader smelter = Spawn(map, new IntVec3(4, 0, 0), "ElectricSmelter").GetComp<CompPowerTrader>()!;
+            CompPowerBattery battery = Spawn(map, new IntVec3(6, 0, 2), "Battery").GetComp<CompPowerBattery>()!;
+            var net = new PowerNet();
+            net.AddConnector(heater);
+            Assert.Equal(new[] { heater }, net.TickTraders);
+            net.AddConnector(battery);
+            net.AddConnector(smelter);
+            Assert.Equal(new[] { heater, smelter }, net.TickTraders);
+            Assert.Equal(new[] { battery }, net.TickBatteries);
+            Assert.True(net.RemoveConnector(heater));
+            Assert.Equal(new[] { smelter }, net.TickTraders);
+            Assert.True(net.RemoveConnector(battery));
+            Assert.Empty(net.TickBatteries);
+        }
+
         /// <summary>The walk <see cref="PowerNet.PowerNetTick"/> made before the split, on the net's own live
         /// enumerations, with each sum taken in its own pass.</summary>
         private static void PlainTick(PowerNet net)
