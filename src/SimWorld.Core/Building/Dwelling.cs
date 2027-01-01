@@ -130,6 +130,11 @@ namespace SimWorld.Building
         /// </summary>
         public int bedsRequired = AllBeds;
 
+        /// <summary>The block this house is one household's share of (a terrace row, a tenement), named by the
+        /// <see cref="id"/> of its first unit, or 0 for a house standing on its own. Houses of one block share their
+        /// side walls, so a wall of one may be a wall of its neighbour too (<see cref="DenseHomes"/>).</summary>
+        public int blockId;
+
         [Unsaved] private HashSet<IntVec3>? interior;
 
         /// <summary>For Scribe.</summary>
@@ -390,6 +395,7 @@ namespace SimWorld.Building
             Scribe_Defs.Look(ref heritageWall, "heritageWall");
             Scribe_Defs.Look(ref heritageWallStuff, "heritageWallStuff");
             Scribe_Values.Look(ref bedsRequired, "bedsRequired", AllBeds);
+            Scribe_Values.Look(ref blockId, "blockId", 0);
             interior = null;
         }
     }
@@ -404,14 +410,24 @@ namespace SimWorld.Building
     {
         private static List<DwellingDef>? ladder;
 
+        /// <summary>How many dwelling defs the cached <see cref="Ladder"/> was read from.</summary>
+        private static int ladderSource = -1;
+
         /// <summary>The ladder, lowest rung first.</summary>
         public static IReadOnlyList<DwellingDef> Ladder
         {
             get
             {
-                if (ladder == null || ladder.Count != DefDatabase<DwellingDef>.DefCount)
+                if (ladder == null || ladderSource != DefDatabase<DwellingDef>.DefCount)
                 {
-                    ladder = new List<DwellingDef>(DefDatabase<DwellingDef>.AllDefsListForReading);
+                    ladder = new List<DwellingDef>();
+                    IReadOnlyList<DwellingDef> all = DefDatabase<DwellingDef>.AllDefsListForReading;
+                    // A block's share (a flat, a house in a row) is no rung: its block is (DenseHomes).
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        if (!all[i].blockUnit) ladder.Add(all[i]);
+                    }
+                    ladderSource = all.Count;
                     ladder.Sort((a, b) => a.rung != b.rung ? a.rung.CompareTo(b.rung) : string.CompareOrdinal(a.defName, b.defName));
                 }
                 return ladder;

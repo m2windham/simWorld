@@ -128,6 +128,19 @@ namespace SimWorld.Building
                     if (ReferenceEquals(exemplar, d)) continue;
                 }
                 Dwelling? replacement = null;
+                if (d.blockId != 0)
+                {
+                    // A house in a row (buildings lane B8) is rebuilt on its own plot between its neighbours' walls,
+                    // in the newest row plan of its size, while its household lodges (DenseHomes.RenewRowInPlace).
+                    DwellingDef? unit = DenseHomes.RowRenewalFor(d);
+                    if (unit != null && !bedsShort && CanLodge(settlement, map, d, households))
+                    {
+                        replacement = DenseHomes.RenewRowInPlace(map, d, unit, BedsFor(d, households));
+                    }
+                    if (replacement == null) continue;
+                    Notify_RenewalStarted(compound);
+                    return d;
+                }
                 if (plotFree)
                 {
                     replacement = DwellingPlanner.Renew(map, d, target, BedsFor(d, households));
@@ -250,6 +263,9 @@ namespace SimWorld.Building
         {
             if (d.isHeritage || d.replacedById != 0 || d.beingDemolished) return false;
             if (d.householdId == Pawn_RelationsTracker.None || !d.IsComplete(map)) return false;
+            // A unit of a block (buildings lane B8) is renewed only as a row house into a row plan that fits its plot;
+            // a flat behind a shared entrance stands as built.
+            if (d.blockId != 0) return DenseHomes.RowRenewalFor(d) != null;
             return target.rung > d.def.rung;
         }
 

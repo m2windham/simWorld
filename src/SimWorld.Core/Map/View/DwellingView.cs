@@ -24,8 +24,11 @@ namespace SimWorld.Map.View
             bool isComplete, int bedsStanding, int bedsPlanned, int? householdId, string? householdName,
             float? indoorTemperature, string? roofDefName,
             int dwellingId, string? eraDefName, int builtTick, float ageYears, float condition, bool isObsolete,
-            bool isHeritage, string renewal, int? replacedByDwellingId, int? replacesDwellingId)
+            bool isHeritage, string renewal, int? replacedByDwellingId, int? replacesDwellingId,
+            int storeys = 1, int? blockId = null)
         {
+            Storeys = storeys;
+            BlockId = blockId;
             DwellingId = dwellingId;
             EraDefName = eraDefName;
             BuiltTick = builtTick;
@@ -135,6 +138,17 @@ namespace SimWorld.Map.View
         /// the old one is gone. With <see cref="ReplacedByDwellingId"/>, what the host cross-fades between.</summary>
         public int? ReplacesDwellingId { get; }
 
+        // ---- dense homes (buildings lane B8) ----
+
+        /// <summary>How many floors to draw (<c>DwellingDef.storeys</c>): 1 for a house, more for a terrace house, a
+        /// tenement or an apartment block. The sim is one level; this is height on the street, not room.</summary>
+        public int Storeys { get; }
+
+        /// <summary>The block this home is one household's share of, named by the <see cref="DwellingId"/> of its
+        /// first unit, or null for a house standing on its own. Units of one block share their side walls and are
+        /// one building on the street: the host draws them as one.</summary>
+        public int? BlockId { get; }
+
         internal static DwellingView Of(SimWorld.Map.Map map, Dwelling d)
         {
             int? household = d.householdId == Pawn_RelationsTracker.None ? (int?)null : d.householdId;
@@ -161,7 +175,9 @@ namespace SimWorld.Map.View
                 d.isHeritage,
                 RenewalInitiative.StageOf(map, d).ToString(),
                 d.replacedById == 0 ? (int?)null : d.replacedById,
-                d.replacesId == 0 ? (int?)null : d.replacesId);
+                d.replacesId == 0 ? (int?)null : d.replacesId,
+                d.def.storeys,
+                d.blockId == 0 ? (int?)null : d.blockId);
         }
 
         /// <summary>The room at the plan's first bed, the cell <see cref="Dwelling.Interior"/> floods from.</summary>

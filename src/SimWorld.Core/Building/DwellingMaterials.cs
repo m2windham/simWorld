@@ -227,6 +227,9 @@ namespace SimWorld.Building
         {
             if (d.beingDemolished || d.isHeritage || d.completedTick != Building.UnknownBuiltTick) return false;
             if (d.householdId != Pawns.Pawn_RelationsTracker.None || d.replacesId != 0 || d.replacedById != 0) return false;
+            // A unit of a block is one household's share of a building its neighbours are rising in too: given up
+            // alone it would leave a gap in the row (buildings lane B8).
+            if (d.blockId != 0) return false;
             int walls = 0, standing = 0;
             foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 _) in d.Parts)
             {

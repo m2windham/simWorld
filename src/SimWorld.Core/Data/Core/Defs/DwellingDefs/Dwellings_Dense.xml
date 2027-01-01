@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Dense homes (buildings lane B8, docs/design/dense-homes.md): the units the blocks in HomeBlockDefs/HomeBlocks.xml
+    are laid from. Each is one household's home, an ordinary Building.Dwelling with its own room, door and beds, and
+    blockUnit keeps it off the dwelling ladder: only its block is ever planned.
+
+    Neighbouring units share the column where one ends and the next begins, so both draw the same wall there
+    (HomeBlockDef.ConfigErrors checks it). Layout rows run back to front: the last row faces the street.
+
+    Row houses (their own door on the street) are all six cells wide and seven deep, the width of a plot a real
+    terrace or burgage plot kept for centuries, so a row house is rebuilt on its own plot between its neighbours'
+    walls in the plan of a later age (DenseHomes.RowRenewalFor):
+
+      Home_RowBronze   Bronze        wall to wall along the street; the Bronze town house made narrow.
+      Home_ShopHouse   Medieval      the workshop on the street, the household's room behind (drawn over it).
+      Home_Terrace     Industrial    two up, two down: the parlour in front, the bedroom behind.
+
+    Flats (Home_Tenement*, Home_Apartment*) open onto a hall running behind the block's front wall; the block's one
+    street door is in the Door unit's front wall, off the shared columns so it turns as a door in a wall across.
+    Each flat holds four beds, as the detached houses of their age do: a household's beds are planned for its
+    members and one more (DwellingTuning.SpareBeds), and a flat with fewer would put its eldest children in the
+    dormitory.
+
+    storeys is what the host draws; the sim is one level (no stairs). Sizes and bed counts are this port's own.
+  -->
+
+  <DwellingDef>
+    <defName>Home_RowBronze</defName>
+    <label>row house</label>
+    <description>A town house built against its neighbours, sharing a wall on each side: a hearth for the winter and wet jars in a draught for the summer.</description>
+    <rung>3</rung>
+    <era>Bronze</era>
+    <blockUnit>true</blockUnit>
+    <storeys>1</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#c..h#</li>
+      <li>#f..t#</li>
+      <li>#....#</li>
+      <li>##D###</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_ShopHouse</defName>
+    <label>shop house</label>
+    <description>A narrow stone house on the street: the workshop open to passers-by in front, the household's room behind it and above.</description>
+    <rung>5</rung>
+    <era>Medieval</era>
+    <blockUnit>true</blockUnit>
+    <storeys>2</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#c.hf#</li>
+      <li>##D###</li>
+      <li>#...t#</li>
+      <li>###D##</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_Terrace</defName>
+    <label>terrace house</label>
+    <description>One house of a terrace: a front parlour on the street where the household eats, the bedroom behind, and a party wall on each side.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <blockUnit>true</blockUnit>
+    <storeys>2</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#ch.f#</li>
+      <li>###D##</li>
+      <li>#t...#</li>
+      <li>##D###</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_TenementWest</defName>
+    <label>tenement flat</label>
+    <description>One household's flat in a tenement, its door on the common hall behind the street door.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <blockUnit>true</blockUnit>
+    <storeys>4</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>#.....</li>
+      <li>######</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_TenementDoor</defName>
+    <label>tenement flat</label>
+    <description>One household's flat in a tenement, its door on the common hall behind the street door.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <blockUnit>true</blockUnit>
+    <storeys>4</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>......</li>
+      <li>###D##</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_TenementMid</defName>
+    <label>tenement flat</label>
+    <description>One household's flat in a tenement, its door on the common hall behind the street door.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <blockUnit>true</blockUnit>
+    <storeys>4</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>......</li>
+      <li>######</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_TenementEast</defName>
+    <label>tenement flat</label>
+    <description>One household's flat in a tenement, its door on the common hall behind the street door.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <blockUnit>true</blockUnit>
+    <storeys>4</storeys>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>.....#</li>
+      <li>######</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_ApartmentWest</defName>
+    <label>apartment</label>
+    <description>One household's apartment in a steel-framed block, its door on the common hall behind the street door.</description>
+    <rung>7</rung>
+    <era>Information</era>
+    <blockUnit>true</blockUnit>
+    <storeys>6</storeys>
+    <wallStuff>Steel</wallStuff>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>#.....</li>
+      <li>######</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_ApartmentDoor</defName>
+    <label>apartment</label>
+    <description>One household's apartment in a steel-framed block, its door on the common hall behind the street door.</description>
+    <rung>7</rung>
+    <era>Information</era>
+    <blockUnit>true</blockUnit>
+    <storeys>6</storeys>
+    <wallStuff>Steel</wallStuff>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>......</li>
+      <li>###D##</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_ApartmentMid</defName>
+    <label>apartment</label>
+    <description>One household's apartment in a steel-framed block, its door on the common hall behind the street door.</description>
+    <rung>7</rung>
+    <era>Information</era>
+    <blockUnit>true</blockUnit>
+    <storeys>6</storeys>
+    <wallStuff>Steel</wallStuff>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>......</li>
+      <li>######</li>
+    </layout>
+  </DwellingDef>
+
+  <DwellingDef>
+    <defName>Home_ApartmentEast</defName>
+    <label>apartment</label>
+    <description>One household's apartment in a steel-framed block, its door on the common hall behind the street door.</description>
+    <rung>7</rung>
+    <era>Information</era>
+    <blockUnit>true</blockUnit>
+    <storeys>6</storeys>
+    <wallStuff>Steel</wallStuff>
+    <layout>
+      <li>######</li>
+      <li>#bbbb#</li>
+      <li>#BBBB#</li>
+      <li>#h.tc#</li>
+      <li>##D###</li>
+      <li>.....#</li>
+      <li>######</li>
+    </layout>
+  </DwellingDef>
+
+</Defs>

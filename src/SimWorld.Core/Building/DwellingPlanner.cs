@@ -59,6 +59,21 @@ namespace SimWorld.Building
             // Two at a time, more when the hands and the stuff are there (HouseRaising, backlog 115).
             while (DwellingUtility.CountBuiltOrPlanned(map) < households.Count && HouseRaising.MayStartAnother(settlement, map, def))
             {
+                // Dense homes (buildings lane B8): a town with no free plot left within a walk of its door, that knows
+                // a denser form, builds a block of several homes instead of one more house at the edge.
+                List<Dwelling>? block = DenseHomes.TryPlanBlock(settlement, map, compound);
+                if (block != null)
+                {
+                    for (int i = 0; i < block.Count; i++)
+                    {
+                        if (spokenFor < waiting.Count) block[i].bedsRequired = households[waiting[spokenFor]] + DwellingTuning.SpareBeds;
+                        spokenFor++;
+                        compound.dwellings.Add(block[i]);
+                    }
+                    DenseHomes.NameBlock(compound, block);
+                    for (int i = 0; i < block.Count; i++) placed += PlaceMissingParts(map, block[i], households);
+                    continue;
+                }
                 Dwelling? dwelling = TryFindPlot(map, compound, def) ?? TryOpenStreet(map, compound, def);
                 if (dwelling == null) break;
                 // Built for the household that will move in: the lowest-id one waiting, as AssignHomes hands the
@@ -212,7 +227,7 @@ namespace SimWorld.Building
 
         /// <summary>Where a plan of <paramref name="size"/> sits on <paramref name="plot"/>: at the street edge, so a
         /// smaller house leaves the back of the plot open.</summary>
-        private static CellRect FootprintOn(CellRect plot, Rot4 rot, IntVec2 size) => rot == Rot4.South
+        internal static CellRect FootprintOn(CellRect plot, Rot4 rot, IntVec2 size) => rot == Rot4.South
             ? new CellRect(plot.maxX - size.x + 1, plot.maxZ - size.z + 1, size.x, size.z)
             : new CellRect(plot.minX, plot.minZ, size.x, size.z);
 
@@ -267,6 +282,9 @@ namespace SimWorld.Building
                 foreach (IntVec3 c in d.footprint.Cells)
                 {
                     if (!GenGrid.InBounds(c, map)) continue;
+                    // A wall this house shares with a neighbour that still stands is the neighbour's too: it stays,
+                    // with its roof (dense homes, buildings lane B8). Nothing else ever shares ground.
+                    if (DenseHomes.SharedWithStanding(map, compound, d, c)) continue;
                     if (map.roofGrid.RoofAt(c) is RoofDef roof && !roof.isNatural) map.roofGrid.SetRoof(c, null);
                     map.areaManager.BuildRoof[c] = false;
                     IReadOnlyList<Thing> here = map.thingGrid.ThingsListAt(c);
@@ -395,7 +413,7 @@ namespace SimWorld.Building
         }
 
         /// <summary>Every plot a house can stand on: the first street's, then each opened back street's.</summary>
-        private static IEnumerable<(CellRect Plot, Rot4 Rot)> AllPlots(Map.Map map, SettlementCompound compound)
+        internal static IEnumerable<(CellRect Plot, Rot4 Rot)> AllPlots(Map.Map map, SettlementCompound compound)
         {
             foreach ((CellRect, Rot4) plot in compound.DwellingPlots(int.MaxValue, map.Size)) yield return plot;
             for (int street = 1; street <= compound.openedStreets; street++)
@@ -404,7 +422,7 @@ namespace SimWorld.Building
             }
         }
 
-        private static bool OnAZone(Map.Map map, CellRect plot)
+        internal static bool OnAZone(Map.Map map, CellRect plot)
         {
             foreach (IntVec3 c in plot.Cells)
             {
@@ -413,7 +431,7 @@ namespace SimWorld.Building
             return false;
         }
 
-        private static bool Overlaps(Map.Map map, CellRect footprint)
+        internal static bool Overlaps(Map.Map map, CellRect footprint)
         {
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
             for (int i = 0; i < dwellings.Count; i++)
@@ -429,7 +447,7 @@ namespace SimWorld.Building
             return false;
         }
 
-        private static bool Open(Map.Map map, CellRect footprint, Area? within, IntVec3? band)
+        internal static bool Open(Map.Map map, CellRect footprint, Area? within, IntVec3? band)
         {
             foreach (IntVec3 c in footprint.Cells)
             {
@@ -441,7 +459,7 @@ namespace SimWorld.Building
             return true;
         }
 
-        private static bool CanPlaceAll(Map.Map map, Dwelling dwelling)
+        internal static bool CanPlaceAll(Map.Map map, Dwelling dwelling)
         {
             foreach ((DwellingPartKind kind, IntVec3 cell, Rot4 rot) in dwelling.Parts)
             {
@@ -451,7 +469,7 @@ namespace SimWorld.Building
             return true;
         }
 
-        private static int PlaceMissingParts(Map.Map map, Dwelling dwelling, SortedDictionary<int, int>? households = null)
+        internal static int PlaceMissingParts(Map.Map map, Dwelling dwelling, SortedDictionary<int, int>? households = null)
         {
             if (WaitsForOldToClear(map, dwelling)) return 0;
             int placed = 0;

@@ -639,7 +639,7 @@ namespace SimWorld.Research
         private static List<List<ResearchProjectDef>>? HouseRoutes(EraConditionContext context)
         {
             var houses = new List<DwellingDef>();
-            foreach (DwellingDef house in DefDatabase<DwellingDef>.AllDefs)
+            foreach (DwellingDef house in DwellingUtility.Ladder)
             {
                 if (house.IsResearchFinished) return BetterHouseRoutes(context);
                 houses.Add(house);
