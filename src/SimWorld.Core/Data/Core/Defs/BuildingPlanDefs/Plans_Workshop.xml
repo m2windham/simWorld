@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The workshop family (buildings lane B3, simworld/backlog.md items 138-147): the town's crafts other than the smith's
+    under a roof of their own. Building.BuildingPlanDef and Building.CivicWorksInitiative; the want and the fit-out are
+    Building.PlanWantWorker_Crafts and Building.PlanFitOutWorker_Crafts (Building/Plans/WorkBuildings.cs).
+
+    Real-world blueprint.
+      Craft workshop (Bronze). The craftsmen's quarters of Bronze Age towns, at Ugarit, Lothal and the Mesopotamian
+      cities: a walled shop where cloth was cut and sewn and stone dressed, out of the weather. It holds the tailor's
+      bench and the mason's bench, and opens with Masonry, the step that teaches dressed stone: before it the mason's
+      bench cannot be built at all, and a craft shop is a house.
+      Guild workshop (Medieval). A chartered guild's master shop on the street, two storeys with the household above:
+      the master's bench of each craft, and room for a journeyman's beside it. Opens with GuildSystem.
+      Factory (Industrial). The mill floor: rows of frames, filled as trade grew, the tailoring that became the
+      clothing trade and the stone yard's saws. Opens with IndustrialCapitalism, whose own words are the factory.
+
+    A spot is filled only when its craft has a use (Building.PlanFitOutWorker_Crafts): the first bench of a craft when
+    the town already has one or needs one, a journeyman's bench only when orders outrun the benches it has for days.
+    One tailor and one mason keep up with any town here (Crafting.StonecuttingTuning has the arithmetic), so in most
+    towns the later forms hold one bench of each and open floor for the rest. That is the truth of a guild shop's
+    spare bench, not a shortfall.
+
+    Sizes a metre a cell; the layouts, gates and town sizes are this port's own. RimWorld has no such building: its
+    player walls a room round a bench (recalled). Layout rows run back to front; the last row faces the street.
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_CraftWorkshop</defName>
+    <label>craft workshop</label>
+    <description>A walled craft shop where cloth is cut and sewn and stone is dressed, out of the wind and the rain.</description>
+    <family>Workshop</family>
+    <rung>1</rung>
+    <priority>25</priority>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>Masonry</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <benches>
+      <li>TableTailor</li>
+      <li>TableStonecutter</li>
+    </benches>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Crafts</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Crafts</fitOutWorkerClass>
+    <layout>
+      <li>#######</li>
+      <li>#.w.w.#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>###D###</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_GuildCraftWorkshop</defName>
+    <label>guild craft workshop</label>
+    <description>A guild master's shop on the street: the tailor's and the mason's benches below, room for journeymen beside them, the household above.</description>
+    <family>Workshop</family>
+    <rung>2</rung>
+    <priority>25</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>GuildSystem</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>2</storeys>
+    <benches>
+      <li>TableTailor</li>
+      <li>TableTailor</li>
+      <li>TableStonecutter</li>
+      <li>TableStonecutter</li>
+    </benches>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Crafts</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Crafts</fitOutWorkerClass>
+    <layout>
+      <li>#########</li>
+      <li>#.w.w...#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#.w.w...#</li>
+      <li>#.......#</li>
+      <li>####D####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Factory</defName>
+    <label>factory</label>
+    <description>A factory floor of rows of benches, filled bench by bench as the orders grow.</description>
+    <family>Workshop</family>
+    <rung>3</rung>
+    <priority>25</priority>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>IndustrialCapitalism</li>
+    </researchPrerequisites>
+    <minPopulation>80</minPopulation>
+    <storeys>2</storeys>
+    <benches>
+      <li>TableTailor</li>
+      <li>TableTailor</li>
+      <li>TableTailor</li>
+      <li>TableTailor</li>
+      <li>TableStonecutter</li>
+      <li>TableStonecutter</li>
+    </benches>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Crafts</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Crafts</fitOutWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#.w.w.w.w...#</li>
+      <li>#...........#</li>
+      <li>#...........#</li>
+      <li>#.w.w.......#</li>
+      <li>#...........#</li>
+      <li>#...........#</li>
+      <li>######D######</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>

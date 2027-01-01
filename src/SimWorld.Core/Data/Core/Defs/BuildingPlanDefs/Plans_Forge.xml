@@ -66,4 +66,56 @@
     </layout>
   </BuildingPlanDef>
 
+  <!--
+    The works (buildings lane B3). Real-world blueprint: the coke-fired ironworks of the eighteenth and nineteenth
+    centuries, Coalbrookdale (1709) the first, then Ironbridge, Merthyr Tydfil and Carron. Coke freed iron from the
+    charcoal forests, and the furnace, the forges and the casting floor came together under one long roof by the
+    coal and the ore. So it opens with CokeSmelting, the research step that is exactly that change, not with the
+    steam engine or capital, which followed it.
+
+    It holds the two forges of the guild workshop and the furnaces the town already smelts at: the bloomery, and the
+    clay smelting furnace for a town that never needed iron. A furnace spot is filled only when the town has that
+    furnace standing (Building.PlanFitOutWorker_Works), so a town that buys its metal gets a works of forges and open
+    floor, not a cold furnace. The electric smelter is left out: it wants power that few towns here have, and a
+    smelter moved off its grid would stop.
+
+    Town size 40, not 80. An ironworks went where the coal and the ore were, not where the people were: Coalbrookdale
+    was a village, and Merthyr grew round its works, not the other way. A town of 40 here is a market town, and its
+    smiths' forges are what the works grows from; at 80 most industrial towns would still be working iron in a
+    medieval guild shop.
+
+    Wanted once the forge stands (Building.PlanWantWorker_Works), as the two forms before it.
+  -->
+  <BuildingPlanDef>
+    <defName>Plan_Ironworks</defName>
+    <label>ironworks</label>
+    <description>A long ironworks round a furnace and its forges: iron smelted, cast and hammered under one roof.</description>
+    <family>Forge</family>
+    <rung>3</rung>
+    <priority>20</priority>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>CokeSmelting</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>2</storeys>
+    <benches>
+      <li>Bloomery</li>
+      <li>Smithy</li>
+      <li>Smithy</li>
+      <li>SmeltingFurnace</li>
+    </benches>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Works</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_Works</fitOutWorkerClass>
+    <layout>
+      <li>###########</li>
+      <li>#.w...w.w.#</li>
+      <li>#.........#</li>
+      <li>#.........#</li>
+      <li>#.w.......#</li>
+      <li>#.........#</li>
+      <li>#####D#####</li>
+    </layout>
+  </BuildingPlanDef>
+
 </Defs>
