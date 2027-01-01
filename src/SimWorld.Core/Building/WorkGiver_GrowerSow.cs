@@ -29,12 +29,60 @@ namespace SimWorld.Building
             Map.Map? map = pawn.Map;
             if (map == null) yield break;
 
+            // Each field's cells in the field's order, less those whose own things already refuse sowing to anyone
+            // (SowableCellIndex): a late town's fields are nearly all standing crop, and every cell was measured and
+            // asked on every job search. HasJobOnCell refuses exactly those cells itself, so the scan takes the same
+            // cell.
             IReadOnlyList<Zone> zones = map.zoneManager.AllZones;
             for (int i = 0; i < zones.Count; i++)
             {
                 if (!(zones[i] is Zone_Growing growing) || !growing.allowSow || growing.plantDefToGrow == null) continue;
-                for (int c = 0; c < growing.Cells.Count; c++) yield return growing.Cells[c];
+                IReadOnlyList<IntVec3> open = SowableCellIndex.OpenCells(map, growing);
+                for (int c = 0; c < open.Count; c++) yield return open[c];
             }
+        }
+
+        /// <summary>What a field cell's own things say about sowing <paramref name="toSow"/> there, for anyone.</summary>
+        internal enum CellThings
+        {
+            /// <summary>A blueprint, frame or building is there, or a plant that is only the crop: no sowing.</summary>
+            Refused,
+
+            /// <summary>A plant that is not the crop is there: it is cut first.</summary>
+            Blocker,
+
+            /// <summary>Nothing there decides it; the rest of <see cref="HasJobOnCell"/> does.</summary>
+            Open,
+        }
+
+        /// <summary>One walk of the cell's things (backlog 120: every field cell is asked on every job search, and a late
+        /// town's fields are most of what a sowing search reads). The answer is the one four walks gave, in the same
+        /// order of precedence: a blueprint or frame anywhere on the cell says no, then a building, then the first plant
+        /// that is not the crop is the blocker, then any plant at all says no. Reads only; the same for every pawn.</summary>
+        internal static CellThings ReadCellThings(Map.Map map, IntVec3 cell, ThingDef toSow, out Plant? blocker)
+        {
+            IReadOnlyList<Thing> things = map.thingGrid.ThingsListAt(cell);
+            blocker = null;
+            bool anyPlant = false;
+            for (int i = 0; i < things.Count; i++)
+            {
+                Thing t = things[i];
+                ThingCategory category = t.def.category;
+                if (category == ThingCategory.Blueprint || category == ThingCategory.Frame)
+                {
+                    blocker = null;
+                    return CellThings.Refused;
+                }
+                if (category == ThingCategory.Plant) anyPlant = true;
+                if (blocker == null && t is Plant plant && plant.Spawned && !ReferenceEquals(plant.def, toSow)) blocker = plant;
+            }
+            if (map.edificeGrid[cell] != null)
+            {
+                blocker = null;
+                return CellThings.Refused;
+            }
+            if (blocker != null) return CellThings.Blocker;
+            return anyPlant ? CellThings.Refused : CellThings.Open;
         }
 
         public override bool HasJobOnCell(Pawn pawn, IntVec3 cell, bool forced = false)
@@ -51,28 +99,14 @@ namespace SimWorld.Building
             if (toSow.plant.sowMinSkill > 0 && !CanSow(pawn, toSow)) return false;
 
             // Nothing planned or built here, and a plant already here: the crop itself is done with, anything else is
-            // in the way and is cut first. One walk of the cell's things answers all of it (backlog 120: every field
-            // cell is asked on every job search, and a late town's fields are most of what a sowing search reads).
-            // The answer is the one four walks gave, in the same order of precedence: a blueprint or frame anywhere
-            // on the cell says no, then a building, then the first plant that is not the crop is the blocker, then
-            // any plant at all says no.
-            IReadOnlyList<Thing> things = map.thingGrid.ThingsListAt(cell);
-            Plant? blocker = null;
-            bool anyPlant = false;
-            for (int i = 0; i < things.Count; i++)
+            // in the way and is cut first.
+            switch (ReadCellThings(map, cell, toSow, out Plant? blocker))
             {
-                Thing t = things[i];
-                ThingCategory category = t.def.category;
-                if (category == ThingCategory.Blueprint || category == ThingCategory.Frame) return false;
-                if (category == ThingCategory.Plant) anyPlant = true;
-                if (blocker == null && t is Plant plant && plant.Spawned && !ReferenceEquals(plant.def, toSow)) blocker = plant;
+                case CellThings.Refused:
+                    return false;
+                case CellThings.Blocker:
+                    return Reachability.CanReach(pawn, blocker!, PathEndMode.Touch) && map.reservationManager.CanReserve(pawn, blocker!);
             }
-            if (map.edificeGrid[cell] != null) return false;
-            if (blocker != null)
-            {
-                return Reachability.CanReach(pawn, blocker, PathEndMode.Touch) && map.reservationManager.CanReserve(pawn, blocker);
-            }
-            if (anyPlant) return false;
             if (!GenGrid.Standable(cell, map)) return false;
             if (!PlantUtility.SnowAllowsPlanting(cell, map)) return false;
 
