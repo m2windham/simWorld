@@ -28,6 +28,21 @@ namespace SimWorld.God.View
     /// <para/><b>Read-only and draw-free.</b> Reserves nothing and touches no random stream, so the host can
     /// ask it on every click. Wording is SimWorld's own.
     /// </summary>
+    /// <summary>Why a person is idle, one value per answer <see cref="IdleReason.Of"/> can give.</summary>
+    internal enum IdleKind
+    {
+        NotIdle,
+        NotInRightMind,
+        Downed,
+        TakesNoWork,
+        RestDay,
+        WillDoNoWork,
+        AllWorkOff,
+        KeptInFromCold,
+        /// <summary>Has work switched on and nothing of it needs doing: the town's work is caught up.</summary>
+        CaughtUp,
+    }
+
     internal static class IdleReason
     {
         /// <summary>At most this many building sites are asked why they are held, so a map strewn with
@@ -36,29 +51,49 @@ namespace SimWorld.God.View
 
         internal static string? Of(Pawn pawn)
         {
-            if (pawn == null || pawn.Dead || !pawn.Spawned || pawn.Map == null) return null;
-            if (!pawn.RaceProps.Humanlike || !PawnUtility.IsColonist(pawn)) return null;
+            IdleKind kind = KindOf(pawn);
+            if (kind == IdleKind.NotIdle) return null;
             string who = pawn.Label;
+            switch (kind)
+            {
+                case IdleKind.NotInRightMind:
+                    MentalStateDef mental = pawn.MentalStateDef!;
+                    return who + " is not in their right mind (" + (mental.label ?? mental.defName) + ") and won't work until it passes.";
+                case IdleKind.Downed: return who + " can't get up, so can't work.";
+                case IdleKind.TakesNoWork: return who + " does not take on work.";
+                case IdleKind.RestDay: return "It is a day of rest by your decree, so " + who + " is not doing routine work.";
+                case IdleKind.WillDoNoWork: return who + " will not do any kind of work.";
+                case IdleKind.AllWorkOff: return "Every kind of work is switched off for " + who + ".";
+                case IdleKind.KeptInFromCold:
+                    return "It is too cold out for a child, so " + who + " is kept off outdoor work until it warms up.";
+            }
+
+            string nothing = "Nothing " + who + " is set to do needs doing right now.";
+            string? held = pawn.workSettings!.WorkIsActive(WorkTypeDefOf.Construction) ? HeldBuilding(pawn.Map!) : null;
+            return held == null ? nothing : nothing + " Building is held up: " + held;
+        }
+
+        /// <summary>
+        /// Which of <see cref="Of"/>'s answers holds for <paramref name="pawn"/>, asked in the same order, so a
+        /// reader that groups people (the idle alert, <c>Alerts.Alert_ColonistsIdle</c>) and the one-line answer on
+        /// a citizen can never disagree. <see cref="IdleKind.NotIdle"/> for anybody busy or not a working citizen.
+        /// </summary>
+        internal static IdleKind KindOf(Pawn pawn)
+        {
+            if (pawn == null || pawn.Dead || !pawn.Spawned || pawn.Map == null) return IdleKind.NotIdle;
+            if (!pawn.RaceProps.Humanlike || !PawnUtility.IsColonist(pawn)) return IdleKind.NotIdle;
 
             // These stop work whatever there is to do, so they are true even mid-job (a break ends the job).
-            MentalStateDef? mental = pawn.MentalStateDef;
-            if (mental != null)
-            {
-                string state = mental.label ?? mental.defName;
-                return who + " is not in their right mind (" + state + ") and won't work until it passes.";
-            }
-            if (pawn.Downed) return who + " can't get up, so can't work.";
+            if (pawn.MentalStateDef != null) return IdleKind.NotInRightMind;
+            if (pawn.Downed) return IdleKind.Downed;
 
-            if (!IsIdle(pawn)) return null;
+            if (!IsIdle(pawn)) return IdleKind.NotIdle;
 
             Pawn_WorkSettings? work = pawn.workSettings;
-            if (work == null || !work.EverWork) return who + " does not take on work.";
+            if (work == null || !work.EverWork) return IdleKind.TakesNoWork;
 
             // A day of rest stops routine work by decree (JobGiver_Work).
-            if (EdictWorkUtility.OnRestDay(pawn))
-            {
-                return "It is a day of rest by your decree, so " + who + " is not doing routine work.";
-            }
+            if (EdictWorkUtility.OnRestDay(pawn)) return IdleKind.RestDay;
 
             int able = 0;
             int active = 0;
@@ -69,20 +104,19 @@ namespace SimWorld.God.View
                 able++;
                 if (work.WorkIsActive(types[i])) active++;
             }
-            if (able == 0) return who + " will not do any kind of work.";
-            if (active == 0) return "Every kind of work is switched off for " + who + ".";
+            if (able == 0) return IdleKind.WillDoNoWork;
+            if (active == 0) return IdleKind.AllWorkOff;
 
             // A small child is not sent out to work in a frost that would harm it (AI.ChildColdWork), so an idle child
             // on such a day may be idle for the cold, not for want of work. Say so rather than "nothing needs doing".
-            if (ChildColdWork.KeptInFromTheCold(pawn))
-            {
-                return "It is too cold out for a child, so " + who + " is kept off outdoor work until it warms up.";
-            }
+            if (ChildColdWork.KeptInFromTheCold(pawn)) return IdleKind.KeptInFromCold;
 
-            string nothing = "Nothing " + who + " is set to do needs doing right now.";
-            string? held = work.WorkIsActive(WorkTypeDefOf.Construction) ? HeldBuilding(pawn.Map) : null;
-            return held == null ? nothing : nothing + " Building is held up: " + held;
+            return IdleKind.CaughtUp;
         }
+
+        /// <summary>The first building site on <paramref name="map"/> that something is holding back, as its own
+        /// sentence, or null when every site is moving (or there are none).</summary>
+        internal static string? HeldBuildingOn(Map.Map map) => HeldBuilding(map);
 
         /// <summary>Awake with no job, or wandering: what the think tree does with somebody who found nothing.</summary>
         internal static bool IsIdle(Pawn pawn)

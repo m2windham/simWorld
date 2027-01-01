@@ -131,5 +131,76 @@ namespace SimWorld.Tests.God
             Assert.Equal(before, Rand.Current.Iterations);
             Assert.Equal(IdleReason.Of(tam), view.WhyNotWorking);
         }
+
+        private static Pawn Wandering(Pawn p)
+        {
+            p.jobs.curJob = new Job(JobDefOf.GotoWander, new IntVec3(5, 0, 5));   // set, not started: what the alert reads
+            return p;
+        }
+
+        private static string IdleExplanation(CoreMap map, params Pawn[] pawns)
+        {
+            var culprits = new List<Thing>(pawns);
+            var context = new SimWorld.Alerts.AlertContext(map, new List<Pawn>(pawns), 0);
+            return new SimWorld.Alerts.Alert_ColonistsIdle().GetExplanation(context, SimWorld.Alerts.AlertReport.CulpritsAre(culprits));
+        }
+
+        /// <summary>Backlog 157: a town whose work is caught up was told to "check work priorities", and a beta tester
+        /// went looking for a setting that was not wrong. The alert now says the work is caught up and what brings
+        /// more, and the priorities table is named only for someone whose work is all switched off.</summary>
+        [Fact]
+        public void The_idle_alert_says_the_work_is_caught_up_rather_than_blaming_the_priorities()
+        {
+            CoreMap map = NewMap();
+            Pawn tam = Wandering(Citizen(map, "Tam"));
+            Assert.Equal(IdleKind.CaughtUp, IdleReason.KindOf(tam));
+
+            string text = IdleExplanation(map, tam);
+            Assert.StartsWith(SimWorld.Alerts.Alert_ColonistsIdle.CaughtUpHeading, text);
+            Assert.Contains(tam.Label, text);
+            Assert.DoesNotContain("priorities", text);
+        }
+
+        [Fact]
+        public void The_idle_alert_sends_only_the_switched_off_to_the_priorities_table()
+        {
+            CoreMap map = NewMap();
+            Pawn tam = Wandering(Citizen(map, "Tam"));
+            Pawn ivo = Wandering(Citizen(map, "Ivo"));
+            ivo.workSettings.DisableAll();
+
+            string text = IdleExplanation(map, tam, ivo);
+            int caughtUp = text.IndexOf(SimWorld.Alerts.Alert_ColonistsIdle.CaughtUpHeading, System.StringComparison.Ordinal);
+            int allOff = text.IndexOf(SimWorld.Alerts.Alert_ColonistsIdle.AllOffHeading, System.StringComparison.Ordinal);
+            Assert.True(caughtUp >= 0 && allOff > caughtUp, text);
+            // Each name sits under its own heading.
+            Assert.InRange(text.IndexOf(tam.Label, System.StringComparison.Ordinal), caughtUp, allOff);
+            Assert.True(text.IndexOf(ivo.Label, allOff, System.StringComparison.Ordinal) > allOff, text);
+        }
+
+        [Fact]
+        public void The_idle_alert_names_a_stuck_site_for_builders_with_nothing_to_do()
+        {
+            CoreMap map = NewMap();
+            Pawn tam = Wandering(Citizen(map));
+            GenSpawn.Spawn(ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Blueprint_StorageHut")), new IntVec3(6, 0, 6), map);
+
+            string text = IdleExplanation(map, tam);
+            Assert.Contains("Building is held up", text);
+            Assert.Contains(DefDatabase<ThingDef>.GetNamed("WoodLog").label!, text);
+        }
+
+        [Fact]
+        public void The_idle_alert_and_the_citizen_line_agree()
+        {
+            CoreMap map = NewMap();
+            Pawn tam = Wandering(Citizen(map, "Tam"));
+            Pawn ivo = Wandering(Citizen(map, "Ivo"));
+            ivo.workSettings.DisableAll();
+
+            Assert.Contains("needs doing", IdleReason.Of(tam));
+            Assert.Contains("switched off", IdleReason.Of(ivo));
+            Assert.Equal(IdleKind.AllWorkOff, IdleReason.KindOf(ivo));
+        }
     }
 }
