@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6086,
+  "testsTotal": 6153,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -2695,33 +2695,33 @@
         },
         {
           "id": "building.forgefamily",
-          "label": "Forge family: smith's workshop (Bronze) and guild workshop (Medieval, 20 people); the works lands with lane B3",
-          "done": false
+          "label": "Forge and work families: smith's workshop (Bronze), guild workshop (Medieval, 20 people), ironworks (Industrial, 40); craft workshop, guild craft workshop and factory; benches the town already uses move inside with their bills (PublicBuildingTests, WorkBuildingTests). The mill waits on a flour chain",
+          "done": true
         },
         {
           "id": "building.carefamily",
-          "label": "Care family: healing house, hospital, general hospital, clinic; ward beds move inside (lane B4)",
-          "done": false
+          "label": "Care family: healing house (Classical), hospital (Medieval), general hospital (Industrial); ward beds move inside and the sick are laid there first (CareBuildingTests). The clinic is not built",
+          "done": true
         },
         {
           "id": "building.moneyfamily",
-          "label": "Market and money: market place, market hall, counting house, bank; strongroom keeps coin from raiders and thieves (lane B5)",
-          "done": false
+          "label": "Market and money: market place and market hall (traders stay longer), counting house and bank; the strongroom keeps silver and gold from raiders and night thieves while it stands whole (MarketBuildingTests, MoneyBuildingTests). Famine credit is a follow-up",
+          "done": true
         },
         {
           "id": "building.learningfamily",
-          "label": "Learning: scribes' school, library, schoolhouse, school (lane B6)",
-          "done": false
+          "label": "Learning: scribes' school, library, grammar school, schoolhouse, school, research desks moved inside (LearningBuildingTests). No schooling mechanic yet, so no children's boost",
+          "done": true
         },
         {
           "id": "building.civicfamily",
-          "label": "Hall and faith: shrine to great temple, halls, bath house, theatre; office seats and rites move inside (lane B7)",
-          "done": false
+          "label": "Hall and faith: shrine, temple, great temple; chief's hall to civic centre, seats and altars fitted (CivicHallTests). Bath house and theatre not built; no worship joy giver yet",
+          "done": true
         },
         {
           "id": "building.densehomes",
-          "label": "Denser homes: shared walls, house over the shop, tenement, apartment block, host-drawn storeys (lane B8)",
-          "done": false
+          "label": "Denser homes (B8): row houses, shop houses, terrace, tenement, apartment block as blocks of ordinary homes sharing side walls, built only when no plot near the door is free; a shared wall stands while a neighbour does; storeys for the host (DenseHomesTests, docs/design/dense-homes.md). Central redevelopment and whole-block renewal not built",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
