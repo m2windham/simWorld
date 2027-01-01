@@ -91,6 +91,8 @@ namespace SimWorld.Tests.God
             {
                 t.Destroy();
             }
+            // The alert counts both books, the map and the stores, so the stores are emptied too.
+            foreach (ThingDef d in s.Stores.Keys.Where(d => d.IsNutritionGivingIngestible).ToList()) s.SetStoreCount(d, 0);
 
             AlertView? low = Alert("Alert_LowFood");
             Assert.NotNull(low);

@@ -255,6 +255,7 @@ namespace SimWorld.Tests.Building
                 }
                 case "food":
                 {
+                    FoundingProvisionTestUtil.TakeOut(v.Settlement);
                     int stored = v.Settlement.StoreCountOf(Def("MealSimple"));
                     v.Settlement.SetStoreCount(Def("MealSimple"), 0);
                     foreach (Thing t in map.listerThings.ThingsInGroup(ThingRequestGroup.Item).Where(t => t.def.IsNutritionGivingIngestible).ToList()) t.Destroy();

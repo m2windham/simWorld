@@ -30,6 +30,11 @@ namespace SimWorld.Letters
         /// last tick, or <see cref="int.MinValue"/> before the first.</summary>
         private int lastQuadrum = int.MinValue;
 
+        /// <summary>The shortest stretch of a season, in days, that gets a dispatch of its own; a shorter one (the few
+        /// hours between founding and the first turn of the quarter) is told with the season after it. Not sourced:
+        /// long enough that the letter has something to say.</summary>
+        public const int MinDaysForDispatch = 3;
+
         private int seasonStartTick;
 
         /// <summary>Chronicle entries with a tick below this have been counted.</summary>
@@ -135,6 +140,14 @@ namespace SimWorld.Letters
 
             Scan(storyteller.Chronicle, now);
             if (quadrum == lastQuadrum) return;
+            // A season the town saw only the tail of is folded into the next rather than sent as a dispatch of its
+            // own: founded two hours before the quarter turned, the first letter after the council was "Summer
+            // dispatch, year 1: spirits rose over the season" (play harness, seed 7, 2027-01-01). Its tally rides on.
+            if (now - seasonStartTick < MinDaysForDispatch * GenDate.TicksPerDay)
+            {
+                lastQuadrum = quadrum;
+                return;
+            }
 
             Season ended = SeasonOf(lastQuadrum, latitude);
             int[]? ledgerNow = LedgerNow();

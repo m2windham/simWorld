@@ -309,6 +309,10 @@ namespace SimWorld.Sim
             // first long tick instead of before the first tick at all — a thirtieth of a day, against a
             // founding provision measured in days of food.
 
+            // The band makes camp with its packs open (Economy.SettlementSubsistence.ProvisionAtFounding): the food it
+            // carried is in the stores from the first screen. Rivals still get theirs on their first pass.
+            SimWorld.Economy.SettlementSubsistence.ProvisionAtFounding(settlement);
+
             target.Tile = tile;
             SyncCivilizationTarget(game, target);
 
