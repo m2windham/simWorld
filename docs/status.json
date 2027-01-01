@@ -1218,6 +1218,11 @@
           "done": true
         },
         {
+          "id": "work.latetickcost",
+          "label": "Late-game job search made cheaper (2026-12-31, after the release candidate soak ran at about 70% of top speed by day 900): the roofing cells of an area are kept until the area changes, harvest and forage scans walk their own plants (HarvestablePlantIndex), shell delivery returns at once on a map with no site, repair reads each def and stuff's most hit points once per scan, and felling keeps the map's wood-giving tree defs. Bench ms per tick at day 900: seed 7 0.251 to 0.236, seed 103 0.361 to 0.357. Seeds 7 and 103 give byte-identical 300-day runs and saves before and after.",
+          "done": true
+        },
+        {
           "id": "work.repairhome",
           "label": "WorkGiver_Repair skips buildings outside the home area unless forced, as RimWorld does. Builders had been repairing map-gen ruins across the map; houses built by tick 60k rose from 68/120 to 104/120 over 6 seeds x 2 runtimes. Open: ruins inside the home area still get repaired until buildings carry a faction.",
           "done": true
