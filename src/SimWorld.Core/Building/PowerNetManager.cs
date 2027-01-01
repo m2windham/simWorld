@@ -49,7 +49,7 @@ namespace SimWorld.Building
             if (neighborNets.Count == 0)
             {
                 var net = new PowerNet();
-                net.connectors.Add(comp);
+                net.AddConnector(comp);
                 comp.powerNet = net;
                 nets.Add(net);
                 return;
@@ -59,14 +59,14 @@ namespace SimWorld.Building
             for (int i = 1; i < neighborNets.Count; i++)
             {
                 PowerNet absorbed = neighborNets[i];
-                for (int c = 0; c < absorbed.connectors.Count; c++)
+                for (int c = 0; c < absorbed.Connectors.Count; c++)
                 {
-                    absorbed.connectors[c].powerNet = target;
-                    target.connectors.Add(absorbed.connectors[c]);
+                    absorbed.Connectors[c].powerNet = target;
+                    target.AddConnector(absorbed.Connectors[c]);
                 }
                 nets.Remove(absorbed);
             }
-            target.connectors.Add(comp);
+            target.AddConnector(comp);
             comp.powerNet = target;
         }
 
@@ -79,13 +79,13 @@ namespace SimWorld.Building
         {
             PowerNet? net = comp.powerNet;
             if (net == null) return;
-            net.connectors.Remove(comp);
+            net.RemoveConnector(comp);
             comp.powerNet = null;
             nets.Remove(net);
 
-            if (net.connectors.Count == 0) return;
+            if (net.Connectors.Count == 0) return;
 
-            var remaining = new HashSet<CompPower>(net.connectors);
+            var remaining = new HashSet<CompPower>(net.Connectors);
             while (remaining.Count > 0)
             {
                 CompPower seed = First(remaining);
@@ -94,7 +94,7 @@ namespace SimWorld.Building
                 for (int i = 0; i < component.Count; i++)
                 {
                     component[i].powerNet = newNet;
-                    newNet.connectors.Add(component[i]);
+                    newNet.AddConnector(component[i]);
                     remaining.Remove(component[i]);
                 }
                 nets.Add(newNet);

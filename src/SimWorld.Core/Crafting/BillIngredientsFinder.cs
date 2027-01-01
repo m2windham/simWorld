@@ -13,7 +13,7 @@ namespace SimWorld.Crafting
     /// </summary>
     public static class BillIngredientsFinder
     {
-        private const float Epsilon = 0.0001f;
+        internal const float Epsilon = 0.0001f;
 
         /// <summary>
         /// Fills <paramref name="chosen"/> with one entry per stack (or partial stack) consumed and returns

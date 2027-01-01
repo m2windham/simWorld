@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6098,
+  "testsTotal": 6111,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1220,6 +1220,11 @@
         {
           "id": "work.latetickcost",
           "label": "Late-game job search made cheaper (2026-12-31, after the release candidate soak ran at about 70% of top speed by day 900): the roofing cells of an area are kept until the area changes, harvest and forage scans walk their own plants (HarvestablePlantIndex), shell delivery returns at once on a map with no site, repair reads each def and stuff's most hit points once per scan, and felling keeps the map's wood-giving tree defs. Bench ms per tick at day 900: seed 7 0.251 to 0.236, seed 103 0.361 to 0.357. Seeds 7 and 103 give byte-identical 300-day runs and saves before and after.",
+          "done": true
+        },
+        {
+          "id": "work.latetickcost2",
+          "label": "Late-game tick cost, second pass (2026-12-31): the power net tick reads its traders and batteries from a split kept until a connector changes; a bill check stops before gathering ingredients when some slot's whole stock on the map is short by more than the finder's rounding (a fine-meal bill with no meat reserved, reached and sorted hundreds of vegetable stacks on every cook's search); the letter stack's tick asks only its choice letters whether a timeout is due, every letter still kept for the letters page and the save; the sowing scan skips field cells whose things already refuse sowing (SowableCellIndex) and the cutting scan keeps the map's plants to cut (PlantsToCutIndex), each until what it read can change. Bench ms per tick, 10 days resumed from saves: day 300 seed 7 0.152 to 0.144, seed 103 0.171 to 0.157; day 900 seed 7 0.256 to 0.235, seed 103 0.377 to 0.313. Seeds 7 and 103 give byte-identical 300-day runs and saves before and after, and identical resumes from their day-300 and day-900 saves. Left: the harvest scan on big fields (its early-harvest choice is memoized per tick, so filtering ahead of the walk could change it), the felling scan's shortfall, and trimming stored letters.",
           "done": true
         },
         {
