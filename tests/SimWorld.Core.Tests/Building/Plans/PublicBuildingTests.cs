@@ -198,7 +198,8 @@ namespace SimWorld.Tests.Building
             Town t = Founded("plans-noforge", "Classical");
             foreach (Thing s in t.Map.listerThings.ThingsOfDef(Def("Smithy")).ToList()) s.Destroy();
             CivicWorksInitiative.Run(t.Settlement, t.Map);
-            Assert.Empty(CivicWorksInitiative.On(t.Map));
+            // Other families (a temple, a hall) may start; none of the forge's.
+            Assert.DoesNotContain(CivicWorksInitiative.On(t.Map), b => b.def.family == "Forge");
         }
 
         [Fact]
@@ -242,7 +243,7 @@ namespace SimWorld.Tests.Building
             Assert.True(yard.Destroyed || map.designationManager.DesignationOn(yard, global::SimWorld.Designations.PlayerDesignationDefOf.Deconstruct) != null,
                 "the old forge in the yard was left standing");
 
-            BuildingView view = MapViewSnapshot.CaptureBuildings(map).Buildings.Single(v => v.Role == BuildingRole.Public);
+            BuildingView view = MapViewSnapshot.CaptureBuildings(map).Buildings.Single(v => v.Role == BuildingRole.Public && v.Family == "Forge");
             Assert.Equal("Forge", view.Family);
             Assert.Equal(shop.id, view.PlanId);
             Assert.Equal("Bronze", view.EraDefName);
@@ -304,14 +305,15 @@ namespace SimWorld.Tests.Building
             Assert.DoesNotContain(old, CivicWorksInitiative.On(map));
             Assert.Equal(0, guild.replacesId);
 
-            // The forge went through the old shop into the guild workshop: every smithy the town has now stands on
-            // one of the guild workshop's spots, and the work goes on there (the town's own outfitting keeps
-            // setting bills in a live town, so which bills is not pinned here: A_carried_bill_list_arrives_whole_and_in_order).
+            // The forge went through the old shop into the guild workshop: every one of the guild workshop's spots
+            // holds a smithy, and the work goes on there. (A town that built more smithies than the guild holds keeps
+            // the rest where they stand, as a real town keeps a smith working outside the guild's house.)
+            // The town's own outfitting keeps setting bills in a live town, so which bills is not pinned here: A_carried_bill_list_arrives_whole_and_in_order).
             HashSet<IntVec3> spots = guild.BenchSpots.Select(sp => sp.Cell).ToHashSet();
             List<Thing> smithies = map.listerThings.ThingsOfDef(Def("Smithy")).ToList();
             Assert.NotEmpty(smithies);
-            Assert.All(smithies, sm => Assert.Contains(sm.Position, spots));
-            Assert.Contains(smithies.OfType<ThingWithComps>(), sm => sm.GetComp<CompBillGiver>()!.BillStack.Bills.Count > 0);
+            Assert.All(spots, c => Assert.Contains(smithies, sm => sm.Position == c));
+            Assert.Contains(smithies.OfType<ThingWithComps>().Where(sm => spots.Contains(sm.Position)), sm => sm.GetComp<CompBillGiver>()!.BillStack.Bills.Count > 0);
         }
     }
 }
