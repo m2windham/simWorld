@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The hall family (buildings lane B7, simworld/backlog.md items 138 to 147): where the town's office holders sit
+    and its people meet, from the chief's hall to a civic centre. Building.BuildingPlanDef and
+    Building.CivicWorksInitiative; the want and fit-out workers are in Building/Plans/CivicPlanWorkers.cs.
+
+    Real-world blueprint.
+      Chief's hall. The chief's longhouse of Bronze Age and early medieval northern Europe: one long timber hall,
+        the door in the middle of the long side, the high seat opposite it and benches down both walls, where the
+        chief fed and judged the people who owed him. Comes with Kingship, in a town of 20.
+      Forum hall. The Roman basilica on the forum: a long hall opening onto the square by doors on its long side,
+        with the magistrates' tribunal at one end. Comes with CodifiedLaw: courts and written law need a place to
+        be read out. Tall, single-roomed: drawn two storeys high.
+      Guildhall. The medieval guildhall (the London Guildhall, the halls of the Flemish and Hanseatic towns): a
+        great hall with the masters' long table, over an undercroft. Comes with GuildHalls, in a market town of 40.
+      Town hall. The Victorian town hall (Manchester, Leeds): the council chamber at the back, the clerks' offices
+        and the public hall at the front, through an inner door. Comes with CivilService.
+      Civic centre. The post-war civic centre: an open hall of service counters with the council chamber behind it,
+        where the welfare state met its citizens. Comes with WelfareState.
+
+    A hall is built for a government that already exists, so the family is wanted once somebody in the town holds
+    an office (PlanWantWorker_OfficeHeld), and fitted with a table at each seat spot
+    (PlanFitOutWorker_SeatsAndAltars): the high table, the tribunal, the masters' board, the council's desks. They
+    are tables like any other, so people carry their meals there and the hall is used for what halls were used
+    for. Sizes are a metre a cell, scaled to the town as the houses are; the town sizes are game scale, recorded as
+    a translation. RimWorld has no such building: its player walls a room round a throne or a table (recalled).
+
+    Layout rows run back to front; the last row faces the street.
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_ChiefsHall</defName>
+    <label>chief's hall</label>
+    <description>A long timber hall with the chief's high seat and benches down both walls, where the chief feeds and judges the town.</description>
+    <family>Hall</family>
+    <rung>1</rung>
+    <priority>30</priority>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>Kingship</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_OfficeHeld</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>###########</li>
+      <li>#....s....#</li>
+      <li>#.s.....s.#</li>
+      <li>#.........#</li>
+      <li>#.s.....s.#</li>
+      <li>#.........#</li>
+      <li>#####D#####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_ForumHall</defName>
+    <label>forum hall</label>
+    <description>A tall hall on the square, with the magistrates' bench at one end, where the law is read and cases heard.</description>
+    <family>Hall</family>
+    <rung>2</rung>
+    <priority>30</priority>
+    <era>Classical</era>
+    <researchPrerequisites>
+      <li>CodifiedLaw</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <storeys>2</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_OfficeHeld</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#s..........#</li>
+      <li>#...........#</li>
+      <li>#s..........#</li>
+      <li>#...........#</li>
+      <li>#s..........#</li>
+      <li>#...........#</li>
+      <li>#...........#</li>
+      <li>####D###D####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Guildhall</defName>
+    <label>guildhall</label>
+    <description>A great hall over a stone undercroft, with the masters' long table, where the guilds meet and keep their accounts.</description>
+    <family>Hall</family>
+    <rung>3</rung>
+    <priority>30</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>GuildHalls</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>2</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_OfficeHeld</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>###########</li>
+      <li>#....s....#</li>
+      <li>#.........#</li>
+      <li>#..s.s.s..#</li>
+      <li>#.........#</li>
+      <li>#..s.s.s..#</li>
+      <li>#.........#</li>
+      <li>#.........#</li>
+      <li>#####D#####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_TownHall</defName>
+    <label>town hall</label>
+    <description>A council chamber behind a public hall and the clerks' offices, where the town is governed and its records kept.</description>
+    <family>Hall</family>
+    <rung>4</rung>
+    <priority>30</priority>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>CivilService</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>2</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_OfficeHeld</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#.....s.....#</li>
+      <li>#...s...s...#</li>
+      <li>#...........#</li>
+      <li>#...s...s...#</li>
+      <li>#...........#</li>
+      <li>######D######</li>
+      <li>#s.........s#</li>
+      <li>#...........#</li>
+      <li>#...........#</li>
+      <li>######D######</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_CivicCentre</defName>
+    <label>civic centre</label>
+    <description>An open hall of service counters with the council chamber behind, where people come for the town's help and its decisions.</description>
+    <family>Hall</family>
+    <rung>5</rung>
+    <priority>30</priority>
+    <era>Information</era>
+    <researchPrerequisites>
+      <li>WelfareState</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>3</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_OfficeHeld</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#..s..s..s..#</li>
+      <li>#...........#</li>
+      <li>#..s..s..s..#</li>
+      <li>#...........#</li>
+      <li>#####D#D#####</li>
+      <li>#...........#</li>
+      <li>#s.........s#</li>
+      <li>#...........#</li>
+      <li>#...........#</li>
+      <li>#####D#D#####</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>
