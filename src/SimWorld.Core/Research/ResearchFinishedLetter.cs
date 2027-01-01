@@ -95,6 +95,13 @@ namespace SimWorld.Research
                     string label = plan.label ?? plan.defName;
                     if (seen.Add(label)) things.Add(label);
                 }
+                else if (unlockable is SimWorld.Building.HomeBlockDef block)
+                {
+                    // A block of homes (row houses, a tenement): a crowded town can build it now.
+                    if (!block.IsResearchFinished) continue;
+                    string label = block.label ?? block.defName;
+                    if (seen.Add(label)) things.Add(label);
+                }
                 else if (unlockable is SimWorld.Building.DwellingDef dwelling)
                 {
                     // A house plan: Windbreak shelters opens the windbreak hut, and the era's own condition (half
@@ -164,6 +171,12 @@ namespace SimWorld.Research
                 {
                     if (plan.IsResearchFinished) continue;
                     string label = plan.label ?? plan.defName;
+                    if (seen.Add(label)) things.Add(label);
+                }
+                else if (unlockable is SimWorld.Building.HomeBlockDef block)
+                {
+                    if (block.IsResearchFinished) continue;
+                    string label = block.label ?? block.defName;
                     if (seen.Add(label)) things.Add(label);
                 }
                 else if (unlockable is SimWorld.Building.DwellingDef dwelling)
