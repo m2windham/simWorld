@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The faith family (buildings lane B7, simworld/backlog.md items 138 to 147): the town's house of worship, from
+    the first shrine to a great temple. Building.BuildingPlanDef and Building.CivicWorksInitiative; the want and
+    fit-out workers are in Building/Plans/CivicPlanWorkers.cs.
+
+    Real-world blueprint.
+      Shrine. The first farmers kept small shrines: the Neolithic shrine rooms of Catalhoyuk, the household and
+        village shrines of every early farming culture, one small room round a figure or an offering place. It
+        comes with the town's first religion (AnimisticReligion) and needs no town size.
+      Temple. The Sumerian temple at Eridu and Uruk: a long room, the cella, with the god's image at the far end
+        and the door on the street, raised once a town could feed a priesthood (Priesthood) and was big enough to
+        need one (20 here).
+      Great temple. The great churches of medieval towns, built over generations by a town large and rich enough
+        to pay for them (Cathedrals, 80 here): a long nave, a high altar at the far end, side altars along the
+        walls, and a wide door of three leaves at the front. Tall: the host draws it three storeys high.
+    Labels say "shrine", "temple" and "great temple", never a real religion's word: the town's creed is its own.
+
+    Every age had its house of worship, so the family is wanted once the town is as big as the form asks
+    (PlanWantWorker_TownSize), and fitted with a carved figure at each altar spot (PlanFitOutWorker_SeatsAndAltars):
+    the cult image, which is art and makes the room beautiful. Sizes are a metre a cell, scaled to the town as the
+    houses are (a real great temple is far longer; the plan is the shape, not the survey). The town sizes are game
+    scale, recorded as a translation: 80 stands for a city. RimWorld has no such building: its player walls a room
+    round an altar (recalled).
+
+    Layout rows run back to front; the last row faces the street.
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_Shrine</defName>
+    <label>shrine</label>
+    <description>A small walled room round a carved figure, where the village keeps its offerings.</description>
+    <family>Faith</family>
+    <rung>1</rung>
+    <priority>30</priority>
+    <era>Agrarian</era>
+    <researchPrerequisites>
+      <li>AnimisticReligion</li>
+    </researchPrerequisites>
+    <minPopulation>0</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_TownSize</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>#####</li>
+      <li>#.a.#</li>
+      <li>#...#</li>
+      <li>##D##</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Temple</defName>
+    <label>temple</label>
+    <description>A long hall with the god's image at the far end, kept by the town's priests.</description>
+    <family>Faith</family>
+    <rung>2</rung>
+    <priority>30</priority>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>Priesthood</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_TownSize</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>#######</li>
+      <li>#..a..#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>###D###</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_GreatTemple</defName>
+    <label>great temple</label>
+    <description>A tall stone nave with a high altar and side altars, the work of generations.</description>
+    <family>Faith</family>
+    <rung>3</rung>
+    <priority>30</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>Cathedrals</li>
+    </researchPrerequisites>
+    <minPopulation>80</minPopulation>
+    <storeys>3</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_TownSize</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_SeatsAndAltars</fitOutWorkerClass>
+    <layout>
+      <li>#########</li>
+      <li>#...a...#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#a.....a#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#a.....a#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>###DDD###</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>
