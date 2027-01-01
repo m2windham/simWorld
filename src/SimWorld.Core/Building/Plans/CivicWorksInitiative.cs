@@ -392,13 +392,13 @@ namespace SimWorld.Building
             return placed;
         }
 
-        /// <summary>What a wall or door of <paramref name="b"/> is built as: the plan's wall or the era's, in its
+        /// <summary>What a wall or door of <paramref name="b"/> is built as: the era's wall, in its
         /// default stuff (a plain wall stays timber until the town builds stone, as a house's does); a door in what the
         /// town can afford.</summary>
         internal static (ThingDef Def, ThingDef? Stuff) PartDef(Map.Map map, PublicBuilding b, PlanPartKind kind)
         {
             if (kind == PlanPartKind.Door) return (CompoundThingDefOf.Door, GenStuff.AffordableStuffFor(map, CompoundThingDefOf.Door));
-            return (b.def.wallDef ?? StoneWallMaterials.PreferredWallDef(map), null);
+            return (StoneWallMaterials.PreferredWallDef(map), null);
         }
 
         /// <summary>Places a blueprint of <paramref name="def"/> on <paramref name="cell"/> unless something is already

@@ -89,9 +89,6 @@ namespace SimWorld.Building
         /// <summary>How many floors the host draws. The sim is one level; this is height, not room.</summary>
         public int storeys = 1;
 
-        /// <summary>The wall every <c>#</c> is built as. Null: the era's wall (<see cref="StoneWallMaterials.PreferredWallDef"/>).</summary>
-        public ThingDef? wallDef;
-
         /// <summary>Decides whether the town wants this form now. Null: <see cref="PlanWantWorker"/>, which wants a
         /// building once everything it would hold already stands in the town.</summary>
         public Type? wantWorkerClass;
