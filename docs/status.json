@@ -1223,6 +1223,11 @@
           "done": true
         },
         {
+          "id": "work.latetickcost2",
+          "label": "Late-game tick cost, second pass (2026-12-31): the power net tick reads its traders and batteries from a split kept until a connector changes; a bill check stops before gathering ingredients when some slot's whole stock on the map is short by more than the finder's rounding (a fine-meal bill with no meat reserved, reached and sorted hundreds of vegetable stacks on every cook's search); the letter stack's tick asks only its choice letters whether a timeout is due, every letter still kept for the letters page and the save; the sowing scan skips field cells whose things already refuse sowing (SowableCellIndex) and the cutting scan keeps the map's plants to cut (PlantsToCutIndex), each until what it read can change. Bench ms per tick, 10 days resumed from saves: day 300 seed 7 0.152 to 0.144, seed 103 0.171 to 0.157; day 900 seed 7 0.256 to 0.235, seed 103 0.377 to 0.313. Seeds 7 and 103 give byte-identical 300-day runs and saves before and after, and identical resumes from their day-300 and day-900 saves. Left: the harvest scan on big fields (its early-harvest choice is memoized per tick, so filtering ahead of the walk could change it), the felling scan's shortfall, and trimming stored letters.",
+          "done": true
+        },
+        {
           "id": "work.repairhome",
           "label": "WorkGiver_Repair skips buildings outside the home area unless forced, as RimWorld does. Builders had been repairing map-gen ruins across the map; houses built by tick 60k rose from 68/120 to 104/120 over 6 seeds x 2 runtimes. Open: ruins inside the home area still get repaired until buildings carry a faction.",
           "done": true
