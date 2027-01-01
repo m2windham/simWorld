@@ -41,10 +41,53 @@ namespace SimWorld.AI
             // ListerBuildingsRepairable, not every building): the survivors keep their order, so the scan takes the
             // same building without measuring and sorting every whole wall on the map first.
             IReadOnlyList<Thing> buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial);
-            for (int i = 0; i < buildings.Count; i++)
+            Dictionary<(ThingDef, ThingDef?), int> maxHitPoints = RentMaxHitPointsMemo();
+            try
             {
-                if (IsRepairable(buildings[i])) yield return buildings[i];
+                for (int i = 0; i < buildings.Count; i++)
+                {
+                    if (IsRepairable(buildings[i], maxHitPoints)) yield return buildings[i];
+                }
             }
+            finally
+            {
+                maxHitPoints.Clear();
+                freeMaxHitPointsMemos!.Push(maxHitPoints);
+            }
+        }
+
+        /// <summary>
+        /// <see cref="IsRepairable(Thing)"/>, reading each (def, stuff) pair's <see cref="Thing.MaxHitPoints"/> once per
+        /// scan. A late town's repair scan asked it of every wall and fence on the map on every job search, and for a
+        /// building made of stuff that is the whole stat pipeline each time (backlog 120, late-game cost); a town has a
+        /// handful of such pairs. A building's most hit points depend on its def and its stuff alone (no override of
+        /// <see cref="Thing.MaxHitPoints"/>, and the stat has no parts, no curve and the plain worker, which reads a
+        /// thing that is not a pawn only through those two; RepairScanMemoTests pins all three), so the answer is the
+        /// unmemoised test's.
+        /// </summary>
+        private static bool IsRepairable(Thing thing, Dictionary<(ThingDef, ThingDef?), int> maxHitPoints)
+        {
+            if (thing == null || thing.Destroyed || !thing.Spawned) return false;
+            if (thing.def.category != ThingCategory.Building || thing.def.mineable) return false;
+            if (!thing.def.useHitPoints) return false;
+            if (thing.HitPoints <= 0) return false;
+            (ThingDef, ThingDef?) key = (thing.def, thing.Stuff);
+            if (!maxHitPoints.TryGetValue(key, out int max))
+            {
+                max = thing.MaxHitPoints;
+                maxHitPoints[key] = max;
+            }
+            return thing.HitPoints < max;
+        }
+
+        /// <summary>Reused memos for the scan above, per thread because tests run simulations side by side, and as a
+        /// stack so a scan started while another is still being walked takes its own.</summary>
+        [System.ThreadStatic] private static Stack<Dictionary<(ThingDef, ThingDef?), int>>? freeMaxHitPointsMemos;
+
+        private static Dictionary<(ThingDef, ThingDef?), int> RentMaxHitPointsMemo()
+        {
+            freeMaxHitPointsMemos ??= new Stack<Dictionary<(ThingDef, ThingDef?), int>>();
+            return freeMaxHitPointsMemos.Count > 0 ? freeMaxHitPointsMemos.Pop() : new Dictionary<(ThingDef, ThingDef?), int>();
         }
 
         /// <summary>
