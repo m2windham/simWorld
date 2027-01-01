@@ -9,9 +9,63 @@ namespace SimWorld.Building
     /// </summary>
     public sealed class PowerNet
     {
-        internal readonly List<CompPower> connectors = new List<CompPower>();
+        private readonly List<CompPower> connectors = new List<CompPower>();
 
         public IReadOnlyList<CompPower> Connectors => connectors;
+
+        /// <summary>The traders and batteries among <see cref="connectors"/>, each in connector order, for
+        /// <see cref="PowerNetTick"/>. A late town's net is mostly conduit, and the tick used to walk every
+        /// connector six times over with a type test each; the split is rebuilt only when a connector joins or
+        /// leaves (<see cref="AddConnector"/>, <see cref="RemoveConnector"/>), so the tick reads the same members in
+        /// the same order and does the same arithmetic.</summary>
+        private readonly List<CompPowerTrader> tickTraders = new List<CompPowerTrader>();
+        private readonly List<CompPowerBattery> tickBatteries = new List<CompPowerBattery>();
+        private bool splitStale = true;
+
+        internal void AddConnector(CompPower comp)
+        {
+            connectors.Add(comp);
+            splitStale = true;
+        }
+
+        internal bool RemoveConnector(CompPower comp)
+        {
+            splitStale = true;
+            return connectors.Remove(comp);
+        }
+
+        /// <summary>The cached traders, rebuilt first if the connectors changed. Internal for the tests.</summary>
+        internal IReadOnlyList<CompPowerTrader> TickTraders
+        {
+            get
+            {
+                EnsureSplit();
+                return tickTraders;
+            }
+        }
+
+        /// <summary>The cached batteries, rebuilt first if the connectors changed. Internal for the tests.</summary>
+        internal IReadOnlyList<CompPowerBattery> TickBatteries
+        {
+            get
+            {
+                EnsureSplit();
+                return tickBatteries;
+            }
+        }
+
+        private void EnsureSplit()
+        {
+            if (!splitStale) return;
+            tickTraders.Clear();
+            tickBatteries.Clear();
+            for (int i = 0; i < connectors.Count; i++)
+            {
+                if (connectors[i] is CompPowerTrader trader) tickTraders.Add(trader);
+                if (connectors[i] is CompPowerBattery battery) tickBatteries.Add(battery);
+            }
+            splitStale = false;
+        }
 
         public IEnumerable<CompPowerTrader> Traders()
         {
@@ -87,35 +141,52 @@ namespace SimWorld.Building
         /// </summary>
         public void PowerNetTick()
         {
-            foreach (CompPowerBattery battery in Batteries())
+            EnsureSplit();
+            List<CompPowerBattery> batteries = tickBatteries;
+            List<CompPowerTrader> traders = tickTraders;
+            for (int i = 0; i < batteries.Count; i++)
             {
+                CompPowerBattery battery = batteries[i];
                 if (battery.storedEnergy > 0f) battery.AddEnergy(-System.Math.Min(CompPowerBattery.SelfDischargeWatts * WattsToWattDaysPerTick, battery.storedEnergy));
             }
 
-            float net = (Generation() - Demand()) * WattsToWattDaysPerTick;
+            // Generation() and Demand() in one pass: each keeps its own running total in connector order, so both
+            // sums are the same floats the two separate walks made.
+            float generation = 0f, demand = 0f;
+            for (int i = 0; i < traders.Count; i++)
+            {
+                CompPowerTrader trader = traders[i];
+                if (!FlickUtility.WantsToBeOn(trader.parent)) continue;
+                if (trader.IsProducer) generation += System.Math.Max(0f, trader.DesiredPowerOutput);
+                else demand += System.Math.Max(0f, -trader.DesiredPowerOutput);
+            }
+
+            float net = (generation - demand) * WattsToWattDaysPerTick;
             if (net >= 0f)
             {
-                DistributeSurplus(net);
-                SetConsumersPowered(true);
+                DistributeSurplus(batteries, net);
+                SetConsumersPowered(traders, true);
                 return;
             }
 
             float deficit = -net;
-            if (TotalStoredEnergy() < deficit - 1e-9f)
+            float stored = 0f;
+            for (int i = 0; i < batteries.Count; i++) stored += batteries[i].storedEnergy;
+            if (stored < deficit - 1e-9f)
             {
-                SetConsumersPowered(false);
+                SetConsumersPowered(traders, false);
                 return;
             }
-            DrainBatteries(deficit);
-            SetConsumersPowered(true);
+            DrainBatteries(batteries, deficit);
+            SetConsumersPowered(traders, true);
         }
 
-        private void DistributeSurplus(float surplus)
+        private static void DistributeSurplus(List<CompPowerBattery> batteries, float surplus)
         {
-            foreach (CompPowerBattery battery in Batteries())
+            for (int i = 0; i < batteries.Count; i++)
             {
                 if (surplus <= 0f) break;
-                surplus -= battery.AddEnergy(surplus);
+                surplus -= batteries[i].AddEnergy(surplus);
             }
             // Any surplus left over after every battery is full is wasted — RimWorld's real batteries do
             // the same; there is no elsewhere for it to go without a grid-export mechanic this pass has no
@@ -125,22 +196,22 @@ namespace SimWorld.Building
         /// <summary>Drains up to <paramref name="amount"/> across every battery on the net, in connector
         /// order (RimWorld's own battery order is likewise just registration order, not a priority list —
         /// nothing in real RimWorld distinguishes one battery's discharge priority from another's).</summary>
-        private float DrainBatteries(float amount)
+        private static float DrainBatteries(List<CompPowerBattery> batteries, float amount)
         {
             float drained = 0f;
-            foreach (CompPowerBattery battery in Batteries())
+            for (int i = 0; i < batteries.Count; i++)
             {
                 if (drained >= amount) break;
-                drained += -battery.AddEnergy(-(amount - drained));
+                drained += -batteries[i].AddEnergy(-(amount - drained));
             }
             return drained;
         }
 
-        private void SetConsumersPowered(bool on)
+        private static void SetConsumersPowered(List<CompPowerTrader> traders, bool on)
         {
-            foreach (CompPowerTrader trader in Traders())
+            for (int i = 0; i < traders.Count; i++)
             {
-                if (!trader.IsProducer) trader.powerOn = on;
+                if (!traders[i].IsProducer) traders[i].powerOn = on;
             }
         }
     }
