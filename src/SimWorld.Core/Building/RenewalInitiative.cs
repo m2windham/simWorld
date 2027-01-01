@@ -64,9 +64,11 @@ namespace SimWorld.Building
             {
                 StructureRenewal.Renew(map, budget, settlement);
                 MaterialLadder.UpgradeStanding(map, budget);
-                // Public buildings (buildings lane B1): raised, fitted out and renewed under the same waits.
-                CivicWorksInitiative.Run(settlement, map);
             }
+            // Public buildings (buildings lane B1): a new one or a renewal waits as renewal does; putting back a lost
+            // wall, moving a bench into a finished shop and pulling down a replaced one go on while beds or food are
+            // short, as a household keeps its house in repair.
+            CivicWorksInitiative.Run(settlement, map, mayStart: wait == null);
             // A plank door for a hide flap (hide doors lane) waits on raiders and on beds, not on food: it is an
             // hour's work and a few logs nobody eats, and a lean town hangs its doors before the cold all the same.
             if (wait == null || wait == FoodShort) MaterialLadder.ReplaceMakeshiftDoors(map, budget);

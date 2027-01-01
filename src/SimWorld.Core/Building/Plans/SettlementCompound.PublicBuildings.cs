@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 
 using SimWorld.Defs;
+using SimWorld.Map;
 using SimWorld.Sim;
 
 namespace SimWorld.Building
@@ -32,6 +33,18 @@ namespace SimWorld.Building
                 if (publicBuildings[i].id == id) return publicBuildings[i];
             }
             return null;
+        }
+
+        /// <summary>Whether <paramref name="rect"/> touches a public building's ground. The compound keeps it as it
+        /// keeps the village: a field is never sown across a workshop's floor, nor anything else set down in it but
+        /// the building's own parts.</summary>
+        internal bool OverlapsPublicBuilding(CellRect rect)
+        {
+            for (int i = 0; i < publicBuildings.Count; i++)
+            {
+                if (!rect.ClipInsideRect(publicBuildings[i].footprint).IsEmpty) return true;
+            }
+            return false;
         }
 
         /// <summary>A save from before public buildings simply has none.</summary>

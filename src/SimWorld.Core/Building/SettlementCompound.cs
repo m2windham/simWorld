@@ -199,7 +199,7 @@ namespace SimWorld.Building
         /// whole <see cref="Village"/>, ring, street, work yard and planned dwellings. Every fallback search
         /// that places a building asks this (<see cref="Refuses"/>), so nothing drawn at random lands on a
         /// wall slot, the door threshold, a work site or a household's plot.</summary>
-        public bool Reserves(CellRect rect) => !rect.ClipInsideRect(Village).IsEmpty;
+        public bool Reserves(CellRect rect) => !rect.ClipInsideRect(Village).IsEmpty || OverlapsPublicBuilding(rect);
 
         /// <summary>Whether a fallback search on <paramref name="map"/> must refuse <paramref name="entityDef"/>
         /// at <paramref name="cell"/> because the map's compound keeps that ground. False with no compound.</summary>

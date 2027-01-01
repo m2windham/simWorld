@@ -93,7 +93,7 @@ namespace SimWorld.Building
 
         /// <summary>The daily pass, called from <see cref="RenewalInitiative.TickSettlement"/> when renewal is not
         /// waiting. Returns how many blueprints it placed.</summary>
-        public static int Run(Settlement settlement, Map.Map map)
+        public static int Run(Settlement settlement, Map.Map map, bool mayStart = true)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
             if (map == null) throw new ArgumentNullException(nameof(map));
@@ -106,6 +106,7 @@ namespace SimWorld.Building
             placed += Repair(map, compound);
             placed += FitOut(settlement, map, compound);
             Demolish(map, compound);
+            if (!mayStart) return placed;
 
             int living = LivingCitizens(settlement);
             int budget = CivicTuning.MaxUnderway(living) - CountUnderway(compound);
