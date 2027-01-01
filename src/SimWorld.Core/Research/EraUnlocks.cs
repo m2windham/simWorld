@@ -44,7 +44,7 @@ namespace SimWorld.Research
             var found = new List<Building.DwellingDef>();
             foreach (Building.DwellingDef def in DefDatabase<Building.DwellingDef>.AllDefsListForReading)
             {
-                if (def.era == era) found.Add(def);
+                if (def.era == era && !def.blockUnit) found.Add(def);
             }
             found.Sort((a, b) => a.rung.CompareTo(b.rung));
             return found;

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    Dense homes (buildings lane B8, Building.HomeBlockDef, docs/design/dense-homes.md). Real towns got denser because
+    building ground near the centre ran out, not because the calendar turned: the age opens a form (research) and
+    crowding decides whether the town uses it. A town builds one of these only when no detached plot is free within
+    DenseHomes.WalkCells of its door and it has minPopulation living people (the public buildings' game-scale steps,
+    20/40/80); otherwise it keeps raising detached houses in every age.
+
+      Block_RowBronze    UrbanPlanning + Windcatchers   Bronze       40  houses wall to wall (the Classical
+                                                                         town's too: insulae are left for later)
+      Block_ShopHouses   GuildHalls                     Medieval     40  the house over the shop
+      Block_Terrace      UrbanSanitation                Industrial   40  by-law terrace
+      Block_Tenement     UrbanSanitation                Industrial   80  flats off one street door
+      Block_Apartments   Skyscrapers                    Information  80  the steel-framed block
+
+    Of the forms a crowded town knows and is large enough for, the highest rung is built, the one for the larger town
+    on a tie: so an Industrial town of 40 builds terraces, and one of 80 tenements.
+
+    Every block is 21 cells wide and 7 deep, three of the street's plots and the two alleys between them: four
+    households where three detached houses stood. In a one-level sim a tenement holds no more households per plot
+    than a terrace; what it changes is one door on the street for four, and the storeys the host draws.
+  -->
+
+  <HomeBlockDef>
+    <defName>Block_RowBronze</defName>
+    <label>row of houses</label>
+    <description>Four town houses built wall to wall along the street.</description>
+    <rung>3</rung>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>UrbanPlanning</li>
+      <li>Windcatchers</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <units>
+      <li>Home_RowBronze</li>
+      <li>Home_RowBronze</li>
+      <li>Home_RowBronze</li>
+      <li>Home_RowBronze</li>
+    </units>
+  </HomeBlockDef>
+
+  <HomeBlockDef>
+    <defName>Block_ShopHouses</defName>
+    <label>row of shop houses</label>
+    <description>Four narrow houses sharing their walls, each with its workshop on the street.</description>
+    <rung>5</rung>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>GuildHalls</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <units>
+      <li>Home_ShopHouse</li>
+      <li>Home_ShopHouse</li>
+      <li>Home_ShopHouse</li>
+      <li>Home_ShopHouse</li>
+    </units>
+  </HomeBlockDef>
+
+  <HomeBlockDef>
+    <defName>Block_Terrace</defName>
+    <label>terrace</label>
+    <description>A row of four houses under one roofline, each with its own front door.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>UrbanSanitation</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <units>
+      <li>Home_Terrace</li>
+      <li>Home_Terrace</li>
+      <li>Home_Terrace</li>
+      <li>Home_Terrace</li>
+    </units>
+  </HomeBlockDef>
+
+  <HomeBlockDef>
+    <defName>Block_Tenement</defName>
+    <label>tenement</label>
+    <description>Four households behind one street door, each flat off the common hall.</description>
+    <rung>6</rung>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>UrbanSanitation</li>
+    </researchPrerequisites>
+    <minPopulation>80</minPopulation>
+    <units>
+      <li>Home_TenementWest</li>
+      <li>Home_TenementDoor</li>
+      <li>Home_TenementMid</li>
+      <li>Home_TenementEast</li>
+    </units>
+  </HomeBlockDef>
+
+  <HomeBlockDef>
+    <defName>Block_Apartments</defName>
+    <label>apartment block</label>
+    <description>Four apartments behind one entrance in a steel-framed block.</description>
+    <rung>7</rung>
+    <era>Information</era>
+    <researchPrerequisites>
+      <li>Skyscrapers</li>
+    </researchPrerequisites>
+    <minPopulation>80</minPopulation>
+    <units>
+      <li>Home_ApartmentWest</li>
+      <li>Home_ApartmentDoor</li>
+      <li>Home_ApartmentMid</li>
+      <li>Home_ApartmentEast</li>
+    </units>
+  </HomeBlockDef>
+
+</Defs>

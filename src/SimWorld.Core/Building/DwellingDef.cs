@@ -74,6 +74,17 @@ namespace SimWorld.Building
         /// <summary>The roof <see cref="WorkGiver_BuildRoof"/> lays over this house. Null: RimWorld's constructed roof.</summary>
         public RoofDef? roofDef;
 
+        /// <summary>How many floors the host draws. The sim is one level, as it is for public buildings
+        /// (<see cref="Plans.BuildingPlanDef.storeys"/>): this is height on the street, not room inside
+        /// (dense homes, buildings lane B8).</summary>
+        public int storeys = 1;
+
+        /// <summary>One household's share of a <see cref="HomeBlockDef"/> (a house in a terrace row, a flat in a
+        /// tenement), built only as part of its block. Never a rung of the ladder on its own: the ladder, the plot
+        /// size and the era's list of houses leave it out (<see cref="DwellingUtility.Ladder"/>), and its block's
+        /// research opens it.</summary>
+        public bool blockUnit;
+
         [Unsaved] private DwellingPartKind[,]? parts;
 
         /// <summary>Width (along the street) and depth of the plan.</summary>
@@ -169,6 +180,7 @@ namespace SimWorld.Building
                     if (k == DwellingPartKind.BedFoot && PartAt(x, z - 1) != DwellingPartKind.Bed) yield return defName + ": a bed foot at (" + x + "," + z + ") has no head in front of it";
                 }
             }
+            if (storeys < 1) yield return defName + ": storeys must be at least 1";
             if (!door) yield return defName + ": a dwelling needs a door";
             if (BedCount == 0) yield return defName + ": a dwelling needs a bed";
         }
