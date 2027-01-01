@@ -79,7 +79,7 @@ namespace SimWorld.God.View
 
             long ticksAbs = Find.TickManager.TicksAbs;
             Season season = GenDate.SeasonAt(ticksAbs, climate.longitude, climate.latitude);
-            string quadrum = GenDate.QuadrumLabel(GenDate.QuadrumAt(ticksAbs, climate.longitude));
+            string quadrum = GenDate.QuadrumLabel(GenDate.QuadrumAt(ticksAbs, climate.longitude), climate.latitude);
 
             Map.Map? map = settlement.InteriorMap;
             if (map == null || map.weatherManager == null)

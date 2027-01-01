@@ -75,8 +75,19 @@ namespace SimWorld.Sim
         public static Season SeasonAt(long absTicks, float longitude, float latitude) =>
             SeasonUtility.GetReportedSeason(YearPercent(absTicks, longitude), latitude);
 
-        public static string QuadrumLabel(Quadrum quadrum)
+        public static string QuadrumLabel(Quadrum quadrum) => QuadrumLabel(quadrum, 0f);
+
+        /// <summary>
+        /// The quarter's name where the town stands. The names say what the quarter is for (seed, sun, reaping,
+        /// frost), so they follow the local seasons: south of the tropics the seasons run half a year behind the
+        /// north's (<see cref="SeasonUtility.GetSeason"/>), and so do the names. Keeping the north's names there read
+        /// "Winter" in Suntide at 27°C (play harness, seed 7, 2027-01-01). In the tropics there are no seasons to
+        /// follow, so the names stay as they are.
+        /// </summary>
+        public static string QuadrumLabel(Quadrum quadrum, float latitude)
         {
+            if (quadrum != Quadrum.Undefined && latitude <= -SeasonUtility.TropicalLatitude)
+                quadrum = (Quadrum)(((int)quadrum + 2) % 4);
             // The enum keeps RimWorld's names (internal, and saves never store them); what a player reads is
             // simWorld's own calendar.
             switch (quadrum)
@@ -90,10 +101,10 @@ namespace SimWorld.Sim
         }
 
         /// <summary>"Day 3 of Seedtide, 5500" (RimWorld's date readout, 1-based day).</summary>
-        public static string DateReadoutStringAt(long absTicks, float longitude)
+        public static string DateReadoutStringAt(long absTicks, float longitude, float latitude = 0f)
         {
             int day = DayOfQuadrum(absTicks, longitude) + 1;
-            return "Day " + day.ToString(CultureInfo.InvariantCulture) + " of " + QuadrumLabel(QuadrumAt(absTicks, longitude)) + ", " + Year(absTicks, longitude).ToString(CultureInfo.InvariantCulture);
+            return "Day " + day.ToString(CultureInfo.InvariantCulture) + " of " + QuadrumLabel(QuadrumAt(absTicks, longitude), latitude) + ", " + Year(absTicks, longitude).ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -102,16 +113,16 @@ namespace SimWorld.Sim
         /// already carries it for a tooltip; "Day … of" is left out because a number before a month name reads
         /// as a day on any calendar, the way "15 March" does.
         /// </summary>
-        public static string DateShortStringAt(long absTicks, float longitude)
+        public static string DateShortStringAt(long absTicks, float longitude, float latitude = 0f)
         {
             int day = DayOfQuadrum(absTicks, longitude) + 1;
-            return day.ToString(CultureInfo.InvariantCulture) + " " + QuadrumLabel(QuadrumAt(absTicks, longitude)) + ", "
+            return day.ToString(CultureInfo.InvariantCulture) + " " + QuadrumLabel(QuadrumAt(absTicks, longitude), latitude) + ", "
                 + HourOfDay(absTicks, longitude).ToString(CultureInfo.InvariantCulture) + "h";
         }
 
         /// <summary>"13h" appended to the date readout.</summary>
-        public static string DateFullStringAt(long absTicks, float longitude) =>
-            DateReadoutStringAt(absTicks, longitude) + ", " + HourOfDay(absTicks, longitude).ToString(CultureInfo.InvariantCulture) + "h";
+        public static string DateFullStringAt(long absTicks, float longitude, float latitude = 0f) =>
+            DateReadoutStringAt(absTicks, longitude, latitude) + ", " + HourOfDay(absTicks, longitude).ToString(CultureInfo.InvariantCulture) + "h";
 
         /// <summary>
         /// A span of game time in words — "less than an hour", "5 hours", "2.3 days", "1.5 years" — for a

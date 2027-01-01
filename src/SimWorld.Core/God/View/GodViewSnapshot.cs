@@ -182,6 +182,19 @@ namespace SimWorld.God.View
         /// player can still see the true cost of a threat the chronicle has long since forgotten.</summary>
         public LossSummary Losses { get; }
 
+        /// <summary>
+        /// The latitude the calendar's quarter names follow: the civilization's home (<see cref="GenDate.QuadrumLabel(Quadrum, float)"/>),
+        /// 0 with no game or no home. A host dating a letter passes this too, so every date in the game names the
+        /// same quarter.
+        /// </summary>
+        public static float CalendarLatitude()
+        {
+            World.World? world = Find.World;
+            if (Find.CurrentGame == null || world == null) return 0f;
+            Weather.MapClimate? climate = Weather.MapClimate.ForTile(world, Find.CurrentGame.CivilizationTarget.Tile);
+            return climate?.latitude ?? 0f;
+        }
+
         /// <summary>Takes a snapshot of the current game with <see cref="DefaultRecentHistoryCount"/> lines of
         /// history.</summary>
         public static GodViewSnapshot Capture() => Capture(DefaultRecentHistoryCount);
@@ -242,13 +255,14 @@ namespace SimWorld.God.View
             // whenever the next GodTick happens to clear the stale tile. The view and the simulation agree at
             // every tick that way, not merely eventually.
             int? focusedTile = god.Attention.FocusedSettlement?.tile;
+            float calendarLatitude = CalendarLatitude();
 
             return new GodViewSnapshot(
                 DefDatabase.Global.DefCount > 0,
                 ticks,
-                GenDate.DateReadoutStringAt(ticks, 0f),
-                GenDate.DateFullStringAt(ticksAbs, 0f),
-                GenDate.DateShortStringAt(ticksAbs, 0f),
+                GenDate.DateReadoutStringAt(ticks, 0f, calendarLatitude),
+                GenDate.DateFullStringAt(ticksAbs, 0f, calendarLatitude),
+                GenDate.DateShortStringAt(ticksAbs, 0f, calendarLatitude),
                 GenDate.HourFloat(ticksAbs, 0f),
                 CivilizationSummary.From(god.Rollup, settlements.Count),
                 settlementSummaries,

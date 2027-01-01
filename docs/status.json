@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6111,
+  "testsTotal": 6117,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1832,6 +1832,11 @@
           "id": "director.stormseen",
           "label": "The season dispatch no longer says a storm passed \"without lasting harm\" (backlog 128, 2026-12-30): nothing counts a storm's damage, so it says only what weather came. Saved. Tests: StormDispatchTests.",
           "done": true
+        },
+        {
+          "id": "director.recapseasontitles",
+          "label": "Recap titles for the raiding season's turns (2027-01-01): 'The raiding season ends' and 'The raiding season opens', where the generic rule read 'First the rains' on the DougPC recap check. Tests: RaidingSeasonRecapTitleTests.",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -3345,6 +3350,11 @@
         {
           "id": "weather.snow",
           "label": "Snow ported (2026-11-17): per-cell SnowGrid (depth 0-1, saved), snowfall during SnowGentle/SnowHard on unroofed cells and melt by outdoor or room temperature via SteadyEnvironmentEffects, snow categories add path cost, planting and wild regrowth blocked above depth 0.2, a painted snow-clear area with WorkGiver_ClearSnow/JobDriver_ClearSnow under Cleaning. Snow draws nothing from the shared Rand. Constants are recalled rather than sourced and marked in code. Deferred: snow rendering in the host, the rest of SteadyEnvironmentEffects (rain fire-out, deterioration, filth washing), hideAtSnowDepth.",
+          "done": true
+        },
+        {
+          "id": "weather.quarternamesbyseason",
+          "label": "Quarter names follow the local seasons (2027-01-01): south of the tropics Seedtide, Suntide, Reaptide and Frosttide shift half a year with the seasons, so a southern town no longer reads 'Winter' in Suntide at 27°C (play harness, seed 7). The snapshot's dates use the civilization's home latitude (GodViewSnapshot.CalendarLatitude). Tests: QuarterNamesFollowSeasonsTests.",
           "done": true
         }
       ],
