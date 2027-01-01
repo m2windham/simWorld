@@ -131,11 +131,7 @@ things and draw as they already do.
 
 In order of value:
 
-1. **Central redevelopment.** The largest real effect, not built. Real density came from pulling down old
-   houses near the centre and putting up blocks on their lots. Today a block goes only on free plots, so a
-   crowded town builds its blocks past the walk, where the free plots are. It still houses four households on
-   three plots, so the town spreads more slowly. The next step is renewal in place of two or three adjacent
-   detached houses near the door into one block. Their households lodge, or move first.
+1. **Central redevelopment.** Built: section 8.
 2. **Whole-block renewal of tenements and apartments.** Once every flat is vacant, or its households can
    lodge.
 3. **Moving out of a crowded flat.** A household that outgrows its flat's four beds has its extra members in
@@ -153,3 +149,45 @@ In order of value:
 8. **An arc run.** The tests are unit and integration tests on a fixed map. No long run through the ages has
    been made with this in. Judge deaths, mood and era pace with `tools/bench/compare.py` over four or more
    seeds before calling its effect on the arc.
+
+## 8. Central redevelopment
+
+`DenseRedevelopment` (item 1 of section 7). A block laid only on free plots goes up past the walk in a crowded
+town, the opposite of what real towns did: as ground near the market grew dear, two or three small old houses were
+pulled down and a terrace or a tenement built across their lots, and their families lived in it (London's cottages
+rebuilt as terraces, Edinburgh's old town as lands of flats, Rome's domus as insulae).
+
+**When.** Inside the daily renewal pass (`RenewalInitiative.TryRenewOne`), before any house is renewed one for one,
+and only under the full waits: nobody short of a bed, food enough, no hostiles on the map. The town must be crowded
+and know a form (section 4), no other redevelopment may be under way, the renewal and house-raising caps must have
+room, and the stock must hold the whole block's cost with renewal's reserve.
+
+**The site.** A run of three neighbouring plots, laid as section 4's blocks are, within the walk of the door. Every
+house standing on the block or across its door must be one the town may pull down: detached, finished, not
+heritage, not being renewed, and of an older form (a lower rung) than the block. A house of the block's own age is
+what the town was still building, and no real town pulled that down. At least two houses come down. Every household
+gets a unit with a bed for each member; the fourth unit is for the next household waiting. The nearest site wins,
+then the one that puts fewer people out to lodge. Before a form's last houses go, its oldest is kept for the old
+quarter, as renewal keeps one.
+
+**Staged, so only one household lodges.** Every unit of a block across three plots stands on one or two of the old
+houses, so something must come down first, and one household lodges in the dormitory. The others keep their houses
+until their unit stands, as renewal's new-before-old does: the first house comes down, the unit on its ground rises,
+the next household moves in, its old house comes down, and so on along the row, the way speculative builders raised a
+terrace a few houses at a time. `DenseRedevelopment.PlanMoves` picks who lodges and which unit each household takes
+so that no staying household waits on another's house in a ring. A vacant house on the site, or a free plot in the
+run, lets the first unit start without anyone lodging, and then nobody does. A site that needs a lodger is passed
+over until the dormitory has a bed for every one of them (`RenewalInitiative.CanLodge`).
+
+**Mechanics.** A lodging household's claim moves to its unit at once and its house comes down
+(`DwellingPlanner.RenewInPlace`'s step); a staying household is linked to its unit as `DwellingPlanner.Renew` links
+one, and `DwellingUtility.AssignHomes` moves it when the unit is whole and only then marks its house to come down. A
+unit is planned only once no old house stands on its ground or across its door (`DenseRedevelopment.WaitsForSite`,
+asked from `DwellingPlanner.WaitsForOldToClear`). Nothing new is saved: every step is read off the houses' own links,
+so a save made midway loads and carries on.
+
+**Not done.** No birth or death check beyond what renewal already has. A block of four still holds
+`DwellingTuning.MaxUnderway` while it rises (item 7). In a live run the dormitory is packed down to two spare beds
+(`DormitoryPackUp`), so a site that needs a couple to lodge waits for spare places; sites beside a free plot or a
+vacant house go first. No arc run yet (item 8).
+
