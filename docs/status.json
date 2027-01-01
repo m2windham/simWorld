@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6117,
+  "testsTotal": 6119,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1837,6 +1837,11 @@
           "id": "director.recapseasontitles",
           "label": "Recap titles for the raiding season's turns (2027-01-01): 'The raiding season ends' and 'The raiding season opens', where the generic rule read 'First the rains' on the DougPC recap check. Tests: RaidingSeasonRecapTitleTests.",
           "done": true
+        },
+        {
+          "id": "director.dispatchskipsstubseason",
+          "label": "A season seen for under three days gets no dispatch of its own; its news rides with the next",
+          "done": true
         }
       ],
       "verifiedBy": "Release player -verify (host 6ac0bf1, build rc6, core b49674a, 2026-11-19): solo + populated scenarios, 61 days each, exit 0"
@@ -2383,6 +2388,11 @@
         {
           "id": "economy.backload",
           "label": "Bulk goods go only as the carts' back load; one price for a log (trade lane, Dec 14; PaymentInKindTests, TimberPaymentTests): a neighbour one road step off took any amount of stone for grain (2,245 limestone blocks bought 15 days of grain for five people), and a log was full price to an ore seller however far off while a grain seller discounted it for the carting. A grain seller now takes a bulky good only as far as the carts that brought the grain can carry it home (PaymentInKind.GrainCartRoom / RoomPerUnit: room in silver's worth of grain, a good's market value times its bulk), so the same town, given 100 silver as well, hands over 2 blocks worth about a silver to the seller, and stone alone buys nothing; the letter says the seller would take only as much as its carts could carry, and the forecast line names goods taken only as a back load. TimberPayment prices logs for ore with PaymentInKind.Price over the road to the supplier (TimberPayment.PriceOver), so a near mine takes logs less the carting and a far one takes none; MetalImport now leaves a chronicle line saying what was paid, when the wood went at a discount, and when the supplier would not take it; the era blocker says when the ore sellers are too far off to take the town's timber. The caravan at the gate keeps its own price and pack-room cap. The carting itself is now reckoned by days of road (PaymentInKindTuning.GrainCartingPerDay: grain loses a twenty-fifth of its price a day, recalled from the same Diocletian/Jones reading), not by the road's 18%-a-day trade premium, which was four and a half times that and refused stone and logs from about three hours' road: stone and logs now go at a discount up to two thirds of a day off and not at all a day off (seed 99's Whitemoor still refuses them). On seed 102, whose only neighbour and ore seller stands half a day off (8.6 movement), the first calibration refused the town's timber and the run ended in the Medieval age with no steel by day 300 (Medieval day 181, against 152 and Industrial 212 before).",
+          "done": true
+        },
+        {
+          "id": "economy.foundingprovisionatcamp",
+          "label": "The player's band opens its packs at founding (saved flag, paid once); the low food alert counts stores as well as the map",
           "done": true
         }
       ],
