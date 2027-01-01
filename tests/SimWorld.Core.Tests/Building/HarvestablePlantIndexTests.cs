@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using SimWorld.Building;
 using SimWorld.Defs;
 using SimWorld.Map;
@@ -97,6 +98,16 @@ namespace SimWorld.Tests.Building
                 for (int k = 0; k < changes; k++) RandomChange(map, field, rand);
                 AssertMatches(map);
             }
+
+            // A field cell added under a wild plant, and taken from under a field plant, with no plant sown or
+            // removed: only the zone grid has changed.
+            Plant wildOne = HarvestablePlantIndex.Wild(map).First();
+            map.zoneManager.AddCell(field, wildOne.Position);
+            AssertMatches(map);
+            Assert.Contains(wildOne, HarvestablePlantIndex.InFields(map));
+            map.zoneManager.RemoveCell(field, wildOne.Position);
+            AssertMatches(map);
+            Assert.Contains(wildOne, HarvestablePlantIndex.Wild(map));
 
             // A zone struck off takes its cells with it.
             map.zoneManager.DeregisterZone(field);
