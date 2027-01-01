@@ -250,6 +250,52 @@ namespace SimWorld.Tests.Building
             Assert.True(InTheYard(door, placed.Position), "butcher's table at " + placed.Position);
         }
 
+        private static void KillAnimalAt(CoreMap map, IntVec3 cell)
+        {
+            Pawn deer = new Pawn(DefDatabase<ThingDef>.AllDefsListForReading.First(d => d.race != null && d.race.Animal), "Deer");
+            GenSpawn.Spawn(deer, cell, map);
+            deer.health.Kill(null, null);
+        }
+
+        /// <summary>Backlog 158: a carcass far out on the map (seed 7's deer, about 100 cells from the town)
+        /// asks for a table but does not say where it goes. The butcher carries the body in, so the table
+        /// stands in the yard by the kitchen, not out by the kill.</summary>
+        [Fact]
+        public void A_butchers_table_goes_up_in_the_yard_even_when_the_carcass_lies_far_out()
+        {
+            Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("StoneTools"));
+            (Settlement settlement, CoreMap map) = BuiltCompound();
+            Thing door = TheDoor(map);
+            var far = new IntVec3(5, 0, 5);
+            Assert.False(far.InHorDistOf(door.Position, 40), "the carcass is meant to lie well out of town");
+            KillAnimalAt(map, far);
+
+            SettlementWorkshops.Run(settlement, map);
+
+            Blueprint placed = Assert.Single(Planned(map, Def(SettlementWorkshops.ButcherDefName)));
+            Assert.True(InTheYard(door, placed.Position), "butcher's table at " + placed.Position + ", door at " + door.Position);
+        }
+
+        [Fact]
+        public void With_its_yard_site_taken_a_butchers_table_goes_near_the_yard_not_to_the_carcass()
+        {
+            Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("StoneTools"));
+            (Settlement settlement, CoreMap map) = BuiltCompound();
+            SettlementCompound compound = map.settlementCompound!;
+            IntVec3 site = compound.WorkSiteCells(SettlementCompound.WorkSite.Butcher).First();
+            GenSpawn.Spawn(ThingMaker.MakeThing(Def("Wall")), site, map);
+            var far = new IntVec3(5, 0, 5);
+            KillAnimalAt(map, far);
+
+            SettlementWorkshops.Run(settlement, map);
+
+            Blueprint placed = Assert.Single(Planned(map, Def(SettlementWorkshops.ButcherDefName)));
+            Assert.True(placed.Position.InHorDistOf(site, SettlementWorkshops.ButcherFallbackRadius),
+                "butcher's table at " + placed.Position + ", yard site at " + site);
+            Assert.False(placed.Position.InHorDistOf(far, WorkGiver_DoBill.IngredientSearchRadius), "table went to the carcass at " + placed.Position);
+            Assert.False(compound.Reserves(placed.OccupiedRect()), "table on the compound's ground at " + placed.Position);
+        }
+
         [Fact]
         public void A_built_tailors_table_keeps_a_cloth_stockpile_beside_it_that_cloth_is_hauled_to_first()
         {

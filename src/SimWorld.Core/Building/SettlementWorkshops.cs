@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 using SimWorld.Crafting;
 using SimWorld.Defs;
@@ -44,6 +45,9 @@ namespace SimWorld.Building
     /// bench nobody can work. For the tailor's table and the smithy the material is any stack one of the
     /// wanted recipes takes and any field growing a crop harvested as one (cotton for cloth); with none on
     /// the map yet the bench goes in the yard, beside the storage whatever is harvested is hauled to.
+    /// The butcher's table is the exception: butchery is worked without a bill's reach (the butcher carries
+    /// the carcass in from wherever it lies), so it always goes in the yard, or as near it as a free cell
+    /// allows, never out by the carcass that asked for it (backlog 158).
     /// </summary>
     public static class SettlementWorkshops
     {
@@ -138,8 +142,31 @@ namespace SimWorld.Building
             if (!TryBench(map, ButcherDefName, out ThingDef bench, out ThingDef blueprintDef)) return;
             List<IntVec3> material = MaterialCells(map, t => t is Corpse corpse && corpse.IsButcherable);
             if (material.Count == 0) return;
-            Place(map, SettlementCompound.WorkSite.Butcher, bench, blueprintDef, material);
+
+            // The carcass says a table is wanted, not where it goes (backlog 158). Butchery is no bill with an
+            // ingredient reach: AI.WorkGiver_ButcherCorpse has the butcher fetch the body from anywhere reachable
+            // and carry it to the table, so a table raised out by the first kill only makes every later carcass,
+            // and the meat, walk that far. Seed 7 put one about 100 cells out, by a deer killed on the far side
+            // of the fields. A village butchered at its own edge, by the kitchen and the stores the meat goes to.
+            SettlementCompound? compound = map.settlementCompound;
+            if (compound == null)
+            {
+                Place(map, SettlementCompound.WorkSite.Butcher, bench, blueprintDef, material); // no town yet to be near
+                return;
+            }
+            if (!compound.TryFindWorkSite(map, SettlementCompound.WorkSite.Butcher, bench, out IntVec3 cell)
+                && !TryNearest(map, bench, compound.WorkSiteCells(SettlementCompound.WorkSite.Butcher).First(), ButcherFallbackRadius, out cell))
+            {
+                return;
+            }
+            Raise(map, bench, blueprintDef, cell);
         }
+
+        /// <summary>How far from its yard site a butcher's table may go when the site is taken, in cells: the
+        /// reach a crafter searches a bill's ingredients over (<see cref="WorkGiver_DoBill.IngredientSearchRadius"/>),
+        /// borrowed as "a short walk from the kitchen and the stores", not because butchery searches over it.
+        /// Unsourced; pinned by a test that the table stays within this band of the yard.</summary>
+        public const int ButcherFallbackRadius = WorkGiver_DoBill.IngredientSearchRadius;
 
         /// <summary>The tailor's table or the smithy, once a citizen on the map lacks what one of its
         /// available recipes makes. <paramref name="citizens"/> is read once a pass, on first need.</summary>
@@ -234,9 +261,30 @@ namespace SimWorld.Building
                 && (material.Count == 0 || WithinReach(cell, material, reach));
             if (!placed && material.Count > 0) placed = TryNear(map, bench, material[0], reach, out cell);
             if (!placed) return;
+            Raise(map, bench, blueprintDef, cell);
+        }
+
+        private static void Raise(Map.Map map, ThingDef bench, ThingDef blueprintDef, IntVec3 cell)
+        {
             var blueprint = (Blueprint)ThingMaker.MakeThing(blueprintDef);
             blueprint.stuffToUse = GenStuff.AffordableStuffFor(map, bench); // wood first, else what is on hand or can be got
             GenSpawn.Spawn(blueprint, cell, map);
+        }
+
+        /// <summary>The free cell nearest <paramref name="anchor"/> within <paramref name="radius"/>, never on
+        /// ground the compound keeps, scanned outward so the first found is the shortest walk.</summary>
+        private static bool TryNearest(Map.Map map, ThingDef bench, IntVec3 anchor, int radius, out IntVec3 cell)
+        {
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(anchor, radius, true))
+            {
+                if (!GenGrid.InBounds(c, map)) continue;
+                if (SettlementCompound.Refuses(map, bench, c)) continue;
+                if (!GenConstruct.CanPlaceBlueprintAt(bench, c, map, out _)) continue;
+                cell = c;
+                return true;
+            }
+            cell = default;
+            return false;
         }
 
         private static bool WithinReach(IntVec3 site, List<IntVec3> material, int reach)
