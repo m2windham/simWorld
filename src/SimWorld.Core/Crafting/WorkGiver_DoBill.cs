@@ -202,6 +202,7 @@ namespace SimWorld.Crafting
 
             Map.Map? map = billGiver.Map;
             if (map == null) return false;
+            if (SomeSlotCannotBeFilled(bill, map, need)) return false;
 
             List<Thing> candidates = RentCandidateList();
             try
@@ -215,6 +216,62 @@ namespace SimWorld.Crafting
                 candidates.Clear();
                 freeCandidateLists!.Push(candidates);
             }
+        }
+
+        /// <summary>Beyond this many stacks in one slot's pool, <see cref="SomeSlotCannotBeFilled"/> stops adding and
+        /// says nothing, so its float margin below stays well clear of the finder's rounding.</summary>
+        internal const int MaxStacksForSlotBound = 4096;
+
+        /// <summary>
+        /// True when some ingredient slot of <paramref name="bill"/> could not be filled even from every item stack of
+        /// its kind on the map, reserved, unreachable or not: then <see cref="BillIngredientsFinder"/> must refuse
+        /// whatever candidates <see cref="TryFindBestBillIngredients"/> would gather, so the gathering is skipped. A late
+        /// town with a fine-meal bill and no meat searched a few hundred vegetable stacks, reserving and reaching each,
+        /// sorted them and handed them to the finder, on every bench of every cook's job search, only to be told no: most
+        /// of what a bill check cost by day 900.
+        /// <para/>
+        /// The answer is the finder's own. Each slot's pool is a superset of what the finder may take for it (only
+        /// stacks of defs both the slot's filter and the bill's filter allow, spawned items, at most their whole count,
+        /// in the same value per unit), so a pool short of the slot's count means the finder ends that slot, or an
+        /// earlier one, still short and returns false. The pool is summed in double and must fall short by the finder's
+        /// epsilon plus a thousandth of the count: the finder subtracts in float, at most
+        /// <see cref="MaxStacksForSlotBound"/> times here, and its rounding over that many steps is well under that.
+        /// Nothing the skipped gathering did is needed: its reservation and reach reads change nothing, and the job
+        /// search has already brought the regions up to date reaching the bench.
+        /// </summary>
+        internal static bool SomeSlotCannotBeFilled(Bill bill, Map.Map map, List<IngredientCount> need)
+        {
+            IngredientValueGetter valueGetter = bill.recipe.IngredientValueGetter;
+            for (int n = 0; n < need.Count; n++)
+            {
+                float count = need[n].GetBaseCount();
+                double enough = count - (BillIngredientsFinder.Epsilon + 1e-3 * count + 1e-6);
+                if (enough <= 0) continue;
+                double pool = 0;
+                int stacks = 0;
+                bool mayFill = false;
+                foreach (ThingDef def in need[n].filter.AllowedThingDefs)
+                {
+                    if (!bill.ingredientFilter.Allows(def)) continue;
+                    float valuePerUnit = valueGetter.ValuePerUnitOf(def);
+                    if (valuePerUnit <= 0f) continue;
+                    IReadOnlyList<Thing> things = map.listerThings.ThingsOfDef(def);
+                    for (int i = 0; i < things.Count; i++)
+                    {
+                        Thing t = things[i];
+                        if (!t.Spawned || t.def.category != ThingCategory.Item || t.stackCount <= 0) continue;
+                        stacks++;
+                        pool += (double)t.stackCount * valuePerUnit;
+                    }
+                    if (pool >= enough || stacks > MaxStacksForSlotBound)
+                    {
+                        mayFill = true;
+                        break;
+                    }
+                }
+                if (!mayFill) return true;
+            }
+            return false;
         }
 
         /// <summary>The second half of <see cref="TryFindBestBillIngredients"/>: given the candidates nearest the
