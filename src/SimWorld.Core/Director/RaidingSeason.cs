@@ -258,7 +258,7 @@ namespace SimWorld.Director
             }
         }
 
-        private static string ChronicleClosing(LullKind kind) => kind switch
+        internal static string ChronicleClosing(LullKind kind) => kind switch
         {
             LullKind.Rains => "The rains: the raiding season is over.",
             LullKind.HardMonths => "The hard months: the raiding season is over.",
@@ -266,7 +266,7 @@ namespace SimWorld.Director
             _ => "Winter: the raiding season is over.",
         };
 
-        private static string ChronicleOpening(LullKind kind) => kind switch
+        internal static string ChronicleOpening(LullKind kind) => kind switch
         {
             LullKind.Rains => "The rains pass: the raiding season opens.",
             LullKind.HardMonths => "The tracks dry: the raiding season opens.",

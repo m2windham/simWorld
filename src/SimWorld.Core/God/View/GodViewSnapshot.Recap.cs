@@ -341,7 +341,7 @@ namespace SimWorld.God.View
         }
 
         /// <summary>Headlines for the chronicle's kinds that do not read as "First …": "First rivals" says nothing.</summary>
-        private static readonly Dictionary<string, string> TitleByCategory = new Dictionary<string, string>(StringComparer.Ordinal)
+        internal static readonly Dictionary<string, string> TitleByCategory = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Rivals"] = "Rivals pull ahead",
             ["Accession"] = "A new leader",
@@ -371,6 +371,16 @@ namespace SimWorld.God.View
             ["Strike"] = "A war party",
             ["Order lapsed"] = "An order lapsed",
             ["Thieves in the night"] = "Thieves in the night",
+            // The raiding season's turns (RaidingSeason.ChronicleClosing and ChronicleOpening). As "First …" they read
+            // "First the rains" and "First the tracks dry" (DougPC recap, 2027-01-01).
+            ["Winter"] = "The raiding season ends",
+            ["The rains"] = "The raiding season ends",
+            ["The hard months"] = "The raiding season ends",
+            ["The polar night"] = "The raiding season ends",
+            ["Spring"] = "The raiding season opens",
+            ["The rains pass"] = "The raiding season opens",
+            ["The tracks dry"] = "The raiding season opens",
+            ["The sun returns"] = "The raiding season opens",
         };
 
         /// <summary>Headlines for the incidents whose label does not read after "First": "First maddened beasts",
