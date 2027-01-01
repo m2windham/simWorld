@@ -96,6 +96,11 @@ namespace SimWorld.Building
         /// building once everything it would hold already stands in the town.</summary>
         public Type? wantWorkerClass;
 
+        /// <summary>Fits a finished building with what it holds beyond its benches (ward beds, seats, an altar).
+        /// Null: <see cref="PlanFitOutWorker"/>, which fits nothing.</summary>
+        public Type? fitOutWorkerClass;
+
+        [Unsaved] private PlanFitOutWorker? fitOutWorker;
         [Unsaved] private PlanPartKind[,]? parts;
         [Unsaved] private PlanWantWorker? wantWorker;
 
@@ -105,6 +110,10 @@ namespace SimWorld.Building
         public PlanWantWorker WantWorker => wantWorker ??= wantWorkerClass != null
             ? (PlanWantWorker)Activator.CreateInstance(wantWorkerClass)!
             : new PlanWantWorker();
+
+        public PlanFitOutWorker FitOutWorker => fitOutWorker ??= fitOutWorkerClass != null
+            ? (PlanFitOutWorker)Activator.CreateInstance(fitOutWorkerClass)!
+            : new PlanFitOutWorker();
 
         /// <summary>What the plan holds at (<paramref name="x"/>, <paramref name="z"/>), with z = 0 the front row.</summary>
         public PlanPartKind PartAt(int x, int z)
@@ -204,6 +213,8 @@ namespace SimWorld.Building
             }
             if (wantWorkerClass != null && !typeof(PlanWantWorker).IsAssignableFrom(wantWorkerClass))
                 yield return defName + ": wantWorkerClass must be a PlanWantWorker";
+            if (fitOutWorkerClass != null && !typeof(PlanFitOutWorker).IsAssignableFrom(fitOutWorkerClass))
+                yield return defName + ": fitOutWorkerClass must be a PlanFitOutWorker";
             if (storeys < 1) yield return defName + ": storeys must be at least 1";
         }
     }

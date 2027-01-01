@@ -217,6 +217,7 @@ namespace SimWorld.Building
                     CarryBills(old, inside);
                     MarkForDemolition(map, old);
                 }
+                placed += b.def.FitOutWorker.FitOut(settlement, map, b);
                 if (b.replacesId != 0 && AllAdopted(map, b))
                 {
                     PublicBuilding? older = compound.PublicBuildingById(b.replacesId);
@@ -386,7 +387,9 @@ namespace SimWorld.Building
             return (b.def.wallDef ?? StoneWallMaterials.PreferredWallDef(map), null);
         }
 
-        private static bool TryPlace(Map.Map map, ThingDef def, ThingDef? stuff, IntVec3 cell, Rot4 rot)
+        /// <summary>Places a blueprint of <paramref name="def"/> on <paramref name="cell"/> unless something is already
+        /// planned there or it cannot go there. For fit-out workers too.</summary>
+        internal static bool TryPlace(Map.Map map, ThingDef def, ThingDef? stuff, IntVec3 cell, Rot4 rot)
         {
             if (DwellingPlanner.SiteAt(map, cell)) return false;
             if (!GenConstruct.CanPlaceBlueprintAt(def, cell, map, out _, rot)) return false;
