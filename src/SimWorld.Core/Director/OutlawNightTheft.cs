@@ -179,7 +179,8 @@ namespace SimWorld.Director
 
             int silver = 0;
             ThingDef? silverDef = EconomyThingDefOf.Silver;
-            if (silverDef != null)
+            // Coin behind a strongroom's whole walls is out of a thief's reach (Building.Strongroom, buildings lane B5).
+            if (silverDef != null && !Building.Strongroom.Protects(town, silverDef))
             {
                 silver = Math.Min(town.StoreCountOf(silverDef), band * OutlawRoads.SilverPerRobber);
                 if (silver > 0) town.AddStore(silverDef, -silver);

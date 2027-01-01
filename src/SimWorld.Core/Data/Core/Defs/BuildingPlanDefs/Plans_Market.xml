@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The market family (buildings lane B5, simworld/backlog.md items 138 to 147): where traders set out their goods,
+    from a walled market yard to a roofed market hall. Building.BuildingPlanDef and Building.CivicWorksInitiative;
+    the want and fit-out workers, and what a market does for trade, are in Building/Plans/MarketBuildings.cs.
+
+    Real-world blueprint.
+      Market place (Bronze). The first markets stood in the open: the square inside a Near Eastern city gate, the
+      karum quarter where Assyrian merchants kept their goods at Kanesh, the Greek agora. An open-sided plan does not
+      fit a plan of walls and doors (a building here is finished when its walls and doors stand), so this is the
+      closest shape that does: a market yard, a low wall round a square of stalls with a wide gate onto the street,
+      like the walled market courts and caravan yards of the Levant. It is kept open to the sky
+      (PlanFitOutWorker_OpenYard), so it reads as a square, not a hall. Comes with Currency, in a town of 20. 13 by
+      10 cells, about 100 square metres inside, eleven stalls.
+      Market hall (Classical). The Roman macellum, the roofed food market with its rows of stalls (Pompeii's on the
+      forum is about 37 by 28 metres; this is a small town's): a long roofed hall, stalls round the walls and in two
+      rows down the middle, two doors onto the street. Comes with Markets, in a market town of 40. 15 by 10 cells.
+
+    A market grows where trade comes, and every town big enough to be a market town held one: the market place is
+    wanted once a caravan has come to the town, or the town reaches 40 people (PlanWantWorker_Traders). The market
+    hall waits for the same. A finished market brings traders a little more: a caravan that calls at a town with a
+    market stays longer, a quarter longer for a market place and half as long again for a market hall
+    (MarketBuildings.StayFactor), the way a chartered market day and a covered hall with lock-up stalls kept
+    merchants in a town. Sizes are a metre a cell; the town sizes are game scale, recorded as a translation.
+    RimWorld has no such building (recalled): its traders stand in the open wherever they arrive.
+
+    Layout rows run back to front; the last row faces the street. m is a stall (open floor the host draws as a
+    stall; the sim has no stall thing).
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_MarketPlace</defName>
+    <label>market place</label>
+    <description>A walled yard open to the sky with stalls round its sides and a wide gate onto the street, where traders set out their goods.</description>
+    <family>Market</family>
+    <rung>1</rung>
+    <priority>40</priority>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>Currency</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Traders</wantWorkerClass>
+    <fitOutWorkerClass>SimWorld.Building.PlanFitOutWorker_OpenYard</fitOutWorkerClass>
+    <layout>
+      <li>#############</li>
+      <li>#.m.m.m.m.m.#</li>
+      <li>#...........#</li>
+      <li>#m.........m#</li>
+      <li>#...........#</li>
+      <li>#m.........m#</li>
+      <li>#...........#</li>
+      <li>#m.........m#</li>
+      <li>#...........#</li>
+      <li>#####DDD#####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_MarketHall</defName>
+    <label>market hall</label>
+    <description>A long roofed hall of stalls, round the walls and in rows down the middle, where traders sell out of the weather.</description>
+    <family>Market</family>
+    <rung>2</rung>
+    <priority>40</priority>
+    <era>Classical</era>
+    <researchPrerequisites>
+      <li>Markets</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Traders</wantWorkerClass>
+    <layout>
+      <li>###############</li>
+      <li>#m.m.m.m.m.m.m#</li>
+      <li>#.............#</li>
+      <li>#..m.m...m.m..#</li>
+      <li>#.............#</li>
+      <li>#..m.m...m.m..#</li>
+      <li>#.............#</li>
+      <li>#m...........m#</li>
+      <li>#.............#</li>
+      <li>#####D###D#####</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>

@@ -469,8 +469,10 @@ namespace SimWorld.Director
         /// faction's ledger: a raiding party is a generated squad with no settlement behind it in this port,
         /// so there is nowhere for them to land that would not be inventing a faction-stores system on the way
         /// past. What the settlement lost is real either way, and that is the half this module owns.
+        /// <para/>Coin behind a strongroom's whole walls is left where it is (<see cref="Building.Strongroom.Protects"/>,
+        /// buildings lane B5): the band takes what is in the houses and barns, not what is in the vault.
         /// </summary>
-        private static int Loot(Settlement settlement, RandomStream rand)
+        internal static int Loot(Settlement settlement, RandomStream rand)
         {
             var held = new List<KeyValuePair<ThingDef, int>>(settlement.Stores);
             if (held.Count == 0) return 0;
@@ -480,7 +482,7 @@ namespace SimWorld.Director
             for (int i = 0; i < held.Count; i++)
             {
                 int have = held[i].Value;
-                if (have <= 0 || !RaidSpoils.WorthCarryingOff(held[i].Key)) continue;
+                if (have <= 0 || !RaidSpoils.WorthCarryingOff(held[i].Key) || Building.Strongroom.Protects(settlement, held[i].Key)) continue;
                 int taken = Math.Min(have, Math.Max(1, (int)(have * fraction)));
                 settlement.AddStore(held[i].Key, -taken);
                 total += taken;
