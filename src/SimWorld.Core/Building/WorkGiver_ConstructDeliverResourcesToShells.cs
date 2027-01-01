@@ -24,6 +24,15 @@ namespace SimWorld.Building
         {
             Map.Map? map = pawn.Map;
             if (map == null) yield break;
+            // A map with no blueprint and no frame anywhere has none on a shell either: every spawned thing is in its
+            // category's group, and a blueprint's or frame's def is of that category (ConstructionSiteGroupTests pins the
+            // second). A late town has no site standing most of the time, and walked every house's walls on every job
+            // search to learn it (backlog 120, late-game cost).
+            if (map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).Count == 0
+                && map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame).Count == 0)
+            {
+                yield break;
+            }
             IReadOnlyList<Dwelling> dwellings = DwellingUtility.DwellingsOn(map);
             for (int i = 0; i < dwellings.Count; i++)
             {
