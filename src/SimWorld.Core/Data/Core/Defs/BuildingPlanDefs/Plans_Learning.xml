@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The learning family (buildings lane B6, simworld/backlog.md items 138 to 147): the town's scholars and its
+    children's lessons under a roof of their own, as it grows. Building.BuildingPlanDef and
+    Building.CivicWorksInitiative; the want worker is in Building/Plans/LearningBuildings.cs.
+
+    One family, not two. Through most of history the learned house and the schoolroom were one building: the
+    Sumerian tablet house kept the tablets and taught the pupils who would copy them; a Hellenistic library was a
+    place of scholars who also took pupils; a medieval town's grammar school kept the town's books and its master
+    was its learned man; a Victorian village's schoolmaster was often the only reader of books in the parish. Only
+    cities split them into a library here and a school there, and a town of 40 here stands for a market town. So
+    the research desks move into whichever form the town has reached, and a later split (a library family beside
+    the school) waits until the sim teaches children something of its own (LearningBuildings remarks).
+
+    Real-world blueprint.
+      Scribes' school (Bronze). The Sumerian edubba, the "tablet house": excavated at Ur (No. 1 Broad Street) and
+      Nippur (House F) it was an ordinary house with one room given to lessons, mud-brick benches for the pupils
+      and the master's place where tablets were written and kept. It trained the scribes who kept a town's grain
+      and tax records, so it waits for Bureaucracy. Here: one room, the master's desk and four pupils' places.
+      6 by 6 cells, 16 square metres inside.
+      Library (Classical). The Hellenistic and Roman library: the Museion at Alexandria, the library at Pergamon,
+      a Roman town's public library. A reading hall with the scrolls in niches along the back wall and desks where
+      scholars read and copied. Here: two desks along the back wall, readers' places before them. 9 by 7 cells,
+      35 square metres.
+      Grammar school (Medieval). The town grammar school and the chapter school beside a great church: one long
+      schoolroom, the master's desk and a copying desk at the back, pupils on benches in rows (Scholasticism,
+      the curriculum the universities grew from). Labelled "grammar school", not by a real church's word, as the
+      faith family's labels are. 11 by 7 cells, 45 square metres.
+      Schoolhouse (Industrial). The one-room board or village school of the 19th century, once printing made
+      books cheap enough to put one before every pupil: the teacher's desk at the front of the room (here, the
+      back wall the pupils face), rows of benches, about a square metre a child by the regulations of the day.
+      Three desks. 13 by 8 cells, 66 square metres.
+      School (Information). The public school of compulsory, publicly funded education (MassEducation): several
+      classrooms, here drawn as one two-storey block with four desks and the pupils' rows. 17 by 9 cells,
+      105 square metres a floor.
+
+    Desks. Each desk (w) is a research bench, listed in benches so CivicWorksInitiative carries the town's own
+    bench inside, new before old. A bench keeps no bills (Buildings_Research.xml), so nothing else travels with it.
+    A town keeps one bench per EraDef.citizensPerScholar of its people (Building.WorksInitiativeTuning): at each
+    form's own town size that is 1 (Bronze, 20), 2 (Classical and Medieval, 40), 3 (Industrial, 40) and 5
+    (Information, 40). A form holds no more desks than that, because a desk with no bench of the town's to take
+    over is built new, and every bench seats two more scholars (Research.ScholarInitiative): a school bigger than
+    its town would pull people out of the fields. The School holds four, one under the five, so a decree or a
+    research push adds benches in the yard rather than desks the town never asked for.
+
+    Seats (s) are the pupils' places: open floor, as the care family's healer's place is. The sim has no chair or
+    school bench to put there, and the host draws them.
+
+    Gates. Each form waits for its research and for a town big enough to keep it (20 then 40, game scale, the
+    translation BuildingPlanDef.minPopulation records). The town wants one once scholars are at work (a research
+    bench of its own stands and a project is being studied) or it has six or more children of school age
+    (Building.PlanWantWorker_Learning). Priority 35: after the sick (10), the forge (20), the hall and the temple
+    (30); a town builds a schoolroom after it has fed, healed, armed, governed and prayed. RimWorld has no such
+    building: its player walls a room round research benches and the room reads as a laboratory (recalled).
+
+    Layout rows run back to front; the last row faces the street.
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_ScribesSchool</defName>
+    <label>scribes' school</label>
+    <description>A tablet house: one room where the master writes and keeps the tablets and pupils learn to copy them, to keep the town's records.</description>
+    <family>Learning</family>
+    <rung>1</rung>
+    <priority>35</priority>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>Bureaucracy</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Learning</wantWorkerClass>
+    <benches>
+      <li>ResearchBench</li>
+    </benches>
+    <layout>
+      <li>######</li>
+      <li>#.w..#</li>
+      <li>#....#</li>
+      <li>#s.s.#</li>
+      <li>#s.s.#</li>
+      <li>##D###</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Library</defName>
+    <label>library</label>
+    <description>A reading hall with the scrolls kept in niches along the wall and desks where scholars read, copy and teach.</description>
+    <family>Learning</family>
+    <rung>2</rung>
+    <priority>35</priority>
+    <era>Classical</era>
+    <researchPrerequisites>
+      <li>Libraries</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Learning</wantWorkerClass>
+    <benches>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+    </benches>
+    <layout>
+      <li>#########</li>
+      <li>#.w...w.#</li>
+      <li>#.......#</li>
+      <li>#.s.s.s.#</li>
+      <li>#.......#</li>
+      <li>#.......#</li>
+      <li>####D####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_GrammarSchool</defName>
+    <label>grammar school</label>
+    <description>A long schoolroom with the master's desk and a copying desk at the back and the pupils on benches in rows.</description>
+    <family>Learning</family>
+    <rung>3</rung>
+    <priority>35</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>Scholasticism</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Learning</wantWorkerClass>
+    <benches>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+    </benches>
+    <layout>
+      <li>###########</li>
+      <li>#.w.....w.#</li>
+      <li>#.........#</li>
+      <li>#.s.s.s.s.#</li>
+      <li>#.........#</li>
+      <li>#.s.s.s.s.#</li>
+      <li>#####D#####</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_Schoolhouse</defName>
+    <label>schoolhouse</label>
+    <description>A one-room school with rows of benches facing the teacher's desk, and a printed book for every pupil.</description>
+    <family>Learning</family>
+    <rung>4</rung>
+    <priority>35</priority>
+    <era>Industrial</era>
+    <researchPrerequisites>
+      <li>Printing</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Learning</wantWorkerClass>
+    <benches>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+    </benches>
+    <layout>
+      <li>#############</li>
+      <li>#..w..w..w..#</li>
+      <li>#...........#</li>
+      <li>#.s.s.s.s.s.#</li>
+      <li>#...........#</li>
+      <li>#.s.s.s.s.s.#</li>
+      <li>#...........#</li>
+      <li>######D######</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_School</defName>
+    <label>school</label>
+    <description>A public school open to every child, with classrooms on two floors and desks for the town's teachers and scholars.</description>
+    <family>Learning</family>
+    <rung>5</rung>
+    <priority>35</priority>
+    <era>Information</era>
+    <researchPrerequisites>
+      <li>MassEducation</li>
+    </researchPrerequisites>
+    <minPopulation>40</minPopulation>
+    <storeys>2</storeys>
+    <wantWorkerClass>SimWorld.Building.PlanWantWorker_Learning</wantWorkerClass>
+    <benches>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+      <li>ResearchBench</li>
+    </benches>
+    <layout>
+      <li>#################</li>
+      <li>#.w...w...w...w.#</li>
+      <li>#...............#</li>
+      <li>#.s.s.s.s.s.s.s.#</li>
+      <li>#...............#</li>
+      <li>#.s.s.s.s.s.s.s.#</li>
+      <li>#...............#</li>
+      <li>#...............#</li>
+      <li>########D########</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>
