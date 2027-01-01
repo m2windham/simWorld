@@ -444,9 +444,26 @@ namespace SimWorld.Economy
         public static int ProvisionIfNewlyFounded(Settlement settlement)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            if (settlement.foundingProvisioned) return 0;
 
             int sinceFounding = Find.TickManager.TicksGame - settlement.foundingTick;
             if (sinceFounding <= 0 || sinceFounding > SettlementSubsistenceTuning.IntervalTicks) return 0;
+            settlement.foundingProvisioned = true;
+            return SettlementLarder.ProvisionFoundingBand(settlement);
+        }
+
+        /// <summary>
+        /// The player's band opens its packs the moment it makes camp, not on the first subsistence pass a thirtieth
+        /// of a day later. Drawn before that pass, the first screen read "Food 0" with a low food alert, about half a
+        /// minute at normal speed, beside a council letter counting eleven days (play harness, seed 7, 2027-01-01).
+        /// Called by <c>Sim.Game.NewGame</c> after it founds the player's settlement; rivals are still provisioned by
+        /// <see cref="ProvisionIfNewlyFounded"/>. The saved flag keeps the two from paying twice.
+        /// </summary>
+        public static int ProvisionAtFounding(Settlement settlement)
+        {
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            if (settlement.foundingProvisioned) return 0;
+            settlement.foundingProvisioned = true;
             return SettlementLarder.ProvisionFoundingBand(settlement);
         }
     }

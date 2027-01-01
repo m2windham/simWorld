@@ -50,6 +50,11 @@ namespace SimWorld.World
         /// <summary>Game tick this settlement was founded (<see cref="TickManager.TicksGame"/> at the time).</summary>
         public int foundingTick;
 
+        /// <summary>Whether the founding band's provisions have been opened into <see cref="Stores"/>
+        /// (<c>Economy.SettlementSubsistence</c>). Saved, so a provision paid at the founding itself is never paid
+        /// again on the first subsistence pass.</summary>
+        public bool foundingProvisioned;
+
         /// <summary>
         /// Real <c>Pawn</c> objects for every citizen above Statistical tier (Full and Interval — see the
         /// class doc). Never holds a Statistical citizen. Nothing in this module moves a citizen out of this
@@ -710,6 +715,7 @@ namespace SimWorld.World
 
             Scribe_Values.Look(ref name, "name", "");
             Scribe_Values.Look(ref foundingTick, "foundingTick", 0);
+            Scribe_Values.Look(ref foundingProvisioned, "foundingProvisioned", false);
             Scribe_Values.Look(ref statisticalPopulation, "statisticalPopulation", 0);
 
             // Citizens are split for save purposes by spawn state rather than written as one list. An
