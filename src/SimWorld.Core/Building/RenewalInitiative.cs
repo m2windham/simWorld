@@ -87,6 +87,9 @@ namespace SimWorld.Building
             string? wait = WaitReason(settlement, map);
             bool bedsShort = wait == BedsShort;
             if (wait != null && !bedsShort) return null;
+            // Central redevelopment (buildings lane B8): a crowded town that knows a denser form rebuilds old houses near
+            // its door as a block first, under the full waits, before it renews any house one for one.
+            if (wait == null && DenseRedevelopment.TryStart(settlement, map) is Dwelling redeveloped) return redeveloped;
 
             DwellingDef? target = DwellingUtility.PreferredDwellingDef();
             if (target == null) return null;
@@ -244,9 +247,13 @@ namespace SimWorld.Building
         /// finished house does not already sleep, hold all its members. A household lodges with the town for the
         /// days it takes, as one would with its neighbours; nobody is put out to sleep on the ground for it.
         /// </summary>
-        public static bool CanLodge(Settlement settlement, Map.Map map, Dwelling d, SortedDictionary<int, int> households)
+        public static bool CanLodge(Settlement settlement, Map.Map map, Dwelling d, SortedDictionary<int, int> households) =>
+            CanLodge(settlement, map, households.TryGetValue(d.householdId, out int n) ? n : 0);
+
+        /// <summary>Whether <paramref name="members"/> more people could sleep in the dormitory: the beds outside every
+        /// house, less the citizens a finished house does not already sleep, hold them all.</summary>
+        public static bool CanLodge(Settlement settlement, Map.Map map, int members)
         {
-            int members = households.TryGetValue(d.householdId, out int n) ? n : 0;
             int dormitory = 0;
             IReadOnlyList<Thing> beds = map.listerThings.ThingsOfDef(ConstructionThingDefOf.Bed);
             for (int i = 0; i < beds.Count; i++)
@@ -326,22 +333,30 @@ namespace SimWorld.Building
         /// demand rather than held, and holding them first would stall every wooden rung behind a woodpile nobody
         /// keeps.
         /// </summary>
-        public static bool Affordable(Map.Map map, DwellingDef def)
+        public static bool Affordable(Map.Map map, DwellingDef def) => Affordable(map, new[] { def });
+
+        /// <summary><see cref="Affordable(Map.Map, DwellingDef)"/> for several houses built together (a block's units,
+        /// <see cref="DenseRedevelopment"/>): the stock holds all their costs at once, with the reserve.</summary>
+        public static bool Affordable(Map.Map map, IReadOnlyList<DwellingDef> defs)
         {
             var cost = new Dictionary<ThingDef, int>();
-            var probe = new Dwelling(def, new CellRect(0, 0, def.Size.x, def.Size.z), Rot4.North);
-            foreach ((DwellingPartKind kind, IntVec3 _, Rot4 _) in probe.Parts)
+            for (int d = 0; d < defs.Count; d++)
             {
-                (ThingDef partDef, ThingDef? stuff) = DwellingUtility.PartDef(map, probe, kind);
-                if (partDef.MadeFromStuff) stuff ??= GenStuff.DefaultStuffFor(partDef);
-                // A door's or bed's stuff is picked when it is placed, from whatever lies on hand, and falls back to
-                // its default when nothing does; priced in what is on hand now, every part claimed the same few
-                // steel bars and the house never looked affordable. Priced in its default, as it would be built.
-                if (kind != DwellingPartKind.Wall && partDef.MadeFromStuff) stuff = GenStuff.DefaultStuffFor(partDef) ?? stuff;
-                List<ThingDefCountClass> list = partDef.CostListAdjusted(stuff);
-                for (int i = 0; i < list.Count; i++)
+                DwellingDef def = defs[d];
+                var probe = new Dwelling(def, new CellRect(0, 0, def.Size.x, def.Size.z), Rot4.North);
+                foreach ((DwellingPartKind kind, IntVec3 _, Rot4 _) in probe.Parts)
                 {
-                    cost[list[i].thingDef] = (cost.TryGetValue(list[i].thingDef, out int c) ? c : 0) + list[i].count;
+                    (ThingDef partDef, ThingDef? stuff) = DwellingUtility.PartDef(map, probe, kind);
+                    if (partDef.MadeFromStuff) stuff ??= GenStuff.DefaultStuffFor(partDef);
+                    // A door's or bed's stuff is picked when it is placed, from whatever lies on hand, and falls back to
+                    // its default when nothing does; priced in what is on hand now, every part claimed the same few
+                    // steel bars and the house never looked affordable. Priced in its default, as it would be built.
+                    if (kind != DwellingPartKind.Wall && partDef.MadeFromStuff) stuff = GenStuff.DefaultStuffFor(partDef) ?? stuff;
+                    List<ThingDefCountClass> list = partDef.CostListAdjusted(stuff);
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        cost[list[i].thingDef] = (cost.TryGetValue(list[i].thingDef, out int c) ? c : 0) + list[i].count;
+                    }
                 }
             }
             foreach (KeyValuePair<ThingDef, int> kv in cost)
@@ -383,7 +398,7 @@ namespace SimWorld.Building
         /// rung is heritage yet and at most two still stand unreplaced (this one and one more, or this one alone), the
         /// oldest of them, while the cap allows another.
         /// </summary>
-        private static Dwelling? ExemplarToKeep(Map.Map map, Dwelling renewing)
+        internal static Dwelling? ExemplarToKeep(Map.Map map, Dwelling renewing)
         {
             IReadOnlyList<Dwelling> homes = DwellingUtility.DwellingsOn(map);
             Dwelling? oldest = null;

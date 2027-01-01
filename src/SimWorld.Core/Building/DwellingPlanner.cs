@@ -205,6 +205,8 @@ namespace SimWorld.Building
         /// down: nothing of it is planned until that ground is clear (<see cref="RenewInPlace"/>).</summary>
         internal static bool WaitsForOldToClear(Map.Map map, Dwelling dwelling)
         {
+            // A unit of a block built across old houses' plots waits for every one in its way (DenseRedevelopment).
+            if (DenseRedevelopment.WaitsForSite(map, dwelling)) return true;
             if (dwelling.replacesId == 0) return false;
             Dwelling? old = map.settlementCompound?.DwellingById(dwelling.replacesId);
             return old != null && !old.footprint.ClipInsideRect(dwelling.footprint).IsEmpty;
