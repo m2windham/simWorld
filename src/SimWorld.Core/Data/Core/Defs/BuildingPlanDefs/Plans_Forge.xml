@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!--
+    The forge family (buildings lane B1, simworld/backlog.md items 138 and 140): the smith's forge under a roof of its
+    own, as the town grows. Building.BuildingPlanDef and Building.CivicWorksInitiative.
+
+    Real-world blueprint. A Bronze Age smith worked in a roofed foundry: Mesopotamian and Levantine towns had the
+    smith's shop with its furnace and bellows pit, walled against the wind that steals a forge's heat and the rain
+    that cracks a hot casting. By the Middle Ages smithing was a guild craft, worked in a town workshop by a master
+    with journeymen, each at a hearth of his own. The town built the shop round the forge it already used; it did not
+    raise a smithy before it had a smith.
+
+    So each form is wanted once the town's own smithy stands (Building.PlanWantWorker), and the bench moves inside,
+    new before old, with its bills. Sizes are a metre a cell, as the stores are; the layouts, the gates and the town
+    sizes are this port's own. RimWorld has no such building: its player walls a room round a bench (recalled).
+
+    Layout rows run back to front; the last row faces the street.
+  -->
+
+  <BuildingPlanDef>
+    <defName>Plan_SmithsWorkshop</defName>
+    <label>smith's workshop</label>
+    <description>A small walled shop round the smith's forge: out of the wind and rain, with room to work the metal by the fire.</description>
+    <family>Forge</family>
+    <rung>1</rung>
+    <priority>20</priority>
+    <era>Bronze</era>
+    <researchPrerequisites>
+      <li>Bronze</li>
+    </researchPrerequisites>
+    <minPopulation>0</minPopulation>
+    <benches>
+      <li>Smithy</li>
+    </benches>
+    <layout>
+      <li>#####</li>
+      <li>#.w.#</li>
+      <li>#...#</li>
+      <li>##D##</li>
+    </layout>
+  </BuildingPlanDef>
+
+  <BuildingPlanDef>
+    <defName>Plan_GuildWorkshop</defName>
+    <label>guild workshop</label>
+    <description>A guild smith's workshop: two hearths, a master's and a journeyman's, under one roof on the street.</description>
+    <family>Forge</family>
+    <rung>2</rung>
+    <priority>20</priority>
+    <era>Medieval</era>
+    <researchPrerequisites>
+      <li>GuildSystem</li>
+    </researchPrerequisites>
+    <minPopulation>20</minPopulation>
+    <benches>
+      <li>Smithy</li>
+      <li>Smithy</li>
+    </benches>
+    <layout>
+      <li>#######</li>
+      <li>#.w.w.#</li>
+      <li>#.....#</li>
+      <li>#.....#</li>
+      <li>###D###</li>
+    </layout>
+  </BuildingPlanDef>
+
+</Defs>

@@ -420,6 +420,12 @@ namespace SimWorld.Building
             {
                 if (!footprint.ClipInsideRect(dwellings[i].footprint).IsEmpty) return true;
             }
+            // A public building's ground is its own (buildings lane B1): a house is never laid across it.
+            IReadOnlyList<PublicBuilding> publics = CivicWorksInitiative.On(map);
+            for (int i = 0; i < publics.Count; i++)
+            {
+                if (!footprint.ClipInsideRect(publics[i].footprint).IsEmpty) return true;
+            }
             return false;
         }
 

@@ -170,6 +170,8 @@ namespace SimWorld.Building
             if (compound != null) Mark(map, compound.Village, reserved);
             IReadOnlyList<Dwelling> houses = DwellingUtility.DwellingsOn(map);
             for (int i = 0; i < houses.Count; i++) Mark(map, houses[i].footprint, reserved);
+            IReadOnlyList<PublicBuilding> publics = CivicWorksInitiative.On(map);
+            for (int i = 0; i < publics.Count; i++) Mark(map, publics[i].footprint, reserved);
             return reserved;
         }
 

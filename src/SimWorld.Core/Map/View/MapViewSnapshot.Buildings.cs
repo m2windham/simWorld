@@ -73,6 +73,21 @@ namespace SimWorld.Map.View
                     d.id, d.footprint, new List<IntVec3>(d.footprint.ClipInsideMap(map).Cells), d.IsComplete(map)));
             }
 
+            IReadOnlyList<PublicBuilding> publics = CivicWorksInitiative.On(map);
+            for (int i = 0; i < publics.Count; i++)
+            {
+                PublicBuilding b = publics[i];
+                planned.Add(b.footprint);
+                var cells = new List<IntVec3>(b.footprint.ClipInsideMap(map).Cells);
+                bool roofedP = cells.Count > 0;
+                for (int c = 0; c < cells.Count && roofedP; c++) roofedP = map.roofGrid.RoofAt(cells[c]) != null;
+                views.Add(new BuildingView(BuildingRole.Public, RoleLabelOf(BuildingRole.Public), b.def.label ?? b.def.defName,
+                    b.def.defName, null, null, new IntVec3(b.footprint.minX, 0, b.footprint.minZ),
+                    new IntVec2(b.footprint.width, b.footprint.height), cells, roofedP, b.IsComplete,
+                    b.id, b.def.family, b.def.era?.defName, b.def.storeys, b.rot.ToString(),
+                    b.replacesId == 0 ? (int?)null : b.replacesId, b.replacedById == 0 ? (int?)null : b.replacedById));
+            }
+
             IReadOnlyList<Room> rooms = map.roomTracker.Rooms;
             for (int i = 0; i < rooms.Count; i++)
             {
@@ -184,6 +199,7 @@ namespace SimWorld.Map.View
         {
             BuildingRole.Store => "store",
             BuildingRole.Research => "research bench",
+            BuildingRole.Public => "public building",
             _ => "workbench",
         };
 

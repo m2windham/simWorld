@@ -58,7 +58,7 @@ namespace SimWorld.Building
     /// initiative's ordinary draw inside the home area takes over for beds and storage, and walls and the
     /// door, which only mean anything on the ring, wait.
     /// </summary>
-    public sealed class SettlementCompound : IExposable
+    public sealed partial class SettlementCompound : IExposable
     {
         private CellRect interior;
 
@@ -804,6 +804,7 @@ namespace SimWorld.Building
             Scribe_Collections.Look(ref announced, "lastPulledDownAnnounced", LookMode.Value);
             lastPulledDownAnnounced = announced ?? new List<string>();
             Scribe_Values.Look(ref openedStreets, "openedStreets", 0);
+            ExposePublicBuildings();
         }
     }
 }

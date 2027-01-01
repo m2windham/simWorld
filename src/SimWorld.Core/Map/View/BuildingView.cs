@@ -36,6 +36,9 @@ namespace SimWorld.Map.View
 
         /// <summary>The research bench.</summary>
         Research,
+        /// <summary>One of the town's public buildings: a smith's workshop, a hospital, a hall (buildings lane B1),
+        /// by <see cref="BuildingView.PlanId"/>, with its <see cref="BuildingView.Family"/>.</summary>
+        Public,
     }
 
     /// <summary>
@@ -88,8 +91,17 @@ namespace SimWorld.Map.View
     {
         internal BuildingView(
             BuildingRole role, string roleLabel, string label, string? defName, int? thingId, int? dwellingId,
-            IntVec3 boundsMin, IntVec2 boundsSize, IReadOnlyList<IntVec3> cells, bool roofed, bool isComplete)
+            IntVec3 boundsMin, IntVec2 boundsSize, IReadOnlyList<IntVec3> cells, bool roofed, bool isComplete,
+            int? planId = null, string? family = null, string? eraDefName = null, int storeys = 1, string facing = "",
+            int? replacesPlanId = null, int? replacedByPlanId = null)
         {
+            PlanId = planId;
+            Family = family;
+            EraDefName = eraDefName;
+            Storeys = storeys;
+            Facing = facing;
+            ReplacesPlanId = replacesPlanId;
+            ReplacedByPlanId = replacedByPlanId;
             Role = role;
             RoleLabel = roleLabel;
             Label = label;
@@ -137,6 +149,29 @@ namespace SimWorld.Map.View
         /// <summary>The hall: every cell of its ring stands built. A house: <see cref="DwellingView.IsComplete"/>.
         /// A room or a building standing on its own: true.</summary>
         public bool IsComplete { get; }
+
+        /// <summary>A public building's own id, unique on its map, for <see cref="BuildingRole.Public"/>.</summary>
+        public int? PlanId { get; }
+
+        /// <summary>A public building's family ("Forge", "Care", "Hall" ...), which the host picks kit pieces by.</summary>
+        public string? Family { get; }
+
+        /// <summary>The era of a public building's form, by <c>EraDef</c> defName, or null.</summary>
+        public string? EraDefName { get; }
+
+        /// <summary>How many floors the host draws a public building with. The sim is one level.</summary>
+        public int Storeys { get; }
+
+        /// <summary>Which way a public building's front faces: "North" puts its front on the south edge of its bounds,
+        /// as a house's; empty for anything else.</summary>
+        public string Facing { get; }
+
+        /// <summary>The public building this one is raised to replace, by <see cref="PlanId"/>, so the host can
+        /// cross-fade the two; null when none.</summary>
+        public int? ReplacesPlanId { get; }
+
+        /// <summary>The public building raised to replace this one, by <see cref="PlanId"/>; null when none.</summary>
+        public int? ReplacedByPlanId { get; }
 
         /// <summary>Whether <paramref name="cell"/> is inside it: within the bounds, and for a room, one of its own
         /// cells (a room need not be a rectangle).</summary>
