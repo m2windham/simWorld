@@ -424,7 +424,7 @@ namespace SimWorld.Building
             IReadOnlyList<PublicBuilding> publics = CivicWorksInitiative.On(map);
             for (int i = 0; i < publics.Count; i++)
             {
-                if (!footprint.ClipInsideRect(publics[i].footprint).IsEmpty) return true;
+                if (!footprint.ClipInsideRect(publics[i].Grounds).IsEmpty) return true;
             }
             return false;
         }

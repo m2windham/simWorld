@@ -61,6 +61,10 @@ namespace SimWorld.Building
 
         public bool IsComplete => completedTick != Building.UnknownBuiltTick;
 
+        /// <summary>The footprint and the path of one cell round it (<see cref="CivicTuning.SiteMargin"/>) that keeps its
+        /// doors open onto the street: what nothing else may be laid on.</summary>
+        public CellRect Grounds => footprint.ExpandedBy(CivicTuning.SiteMargin);
+
         /// <summary>
         /// The map cell of the plan's (<paramref name="x"/>, <paramref name="z"/>), z = 0 the front row and x running
         /// to the right of someone standing in front of it. North and South are a house's two ways; East and West are

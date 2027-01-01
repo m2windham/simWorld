@@ -35,14 +35,14 @@ namespace SimWorld.Building
             return null;
         }
 
-        /// <summary>Whether <paramref name="rect"/> touches a public building's ground. The compound keeps it as it
-        /// keeps the village: a field is never sown across a workshop's floor, nor anything else set down in it but
-        /// the building's own parts.</summary>
+        /// <summary>Whether <paramref name="rect"/> touches a public building's ground or the path of one cell kept
+        /// round it. The compound keeps it as it keeps the village: a field is never sown across a workshop's floor
+        /// nor a fold fenced across its door, and nothing is set down in it but the building's own parts.</summary>
         internal bool OverlapsPublicBuilding(CellRect rect)
         {
             for (int i = 0; i < publicBuildings.Count; i++)
             {
-                if (!rect.ClipInsideRect(publicBuildings[i].footprint).IsEmpty) return true;
+                if (!rect.ClipInsideRect(publicBuildings[i].Grounds).IsEmpty) return true;
             }
             return false;
         }
