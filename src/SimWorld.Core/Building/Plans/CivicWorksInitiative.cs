@@ -202,12 +202,16 @@ namespace SimWorld.Building
             {
                 PublicBuilding b = list[i];
                 if (!b.IsComplete || b.beingDemolished) continue;
+                var seen = new Dictionary<ThingDef, int>();
                 foreach ((ThingDef bench, IntVec3 cell) in b.BenchSpots)
                 {
+                    int nth = seen.TryGetValue(bench, out int n) ? n : 0;
+                    seen[bench] = nth + 1;
                     Thing? inside = BenchAt(map, bench, cell);
                     if (inside == null)
                     {
-                        if (TryPlace(map, bench, GenStuff.AffordableStuffFor(map, bench), cell, b.rot)) placed++;
+                        if (b.def.FitOutWorker.HoldsBench(settlement, map, b, bench, nth)
+                            && TryPlace(map, bench, GenStuff.AffordableStuffFor(map, bench), cell, b.rot)) placed++;
                         continue;
                     }
                     if (b.adoptedSpots.Contains(cell)) continue;
@@ -218,7 +222,7 @@ namespace SimWorld.Building
                     MarkForDemolition(map, old);
                 }
                 placed += b.def.FitOutWorker.FitOut(settlement, map, b);
-                if (b.replacesId != 0 && AllAdopted(map, b))
+                if (b.replacesId != 0 && AllAdopted(settlement, map, b))
                 {
                     PublicBuilding? older = compound.PublicBuildingById(b.replacesId);
                     if (older != null) older.beingDemolished = true;
@@ -227,11 +231,21 @@ namespace SimWorld.Building
             return placed;
         }
 
-        private static bool AllAdopted(Map.Map map, PublicBuilding b)
+        /// <summary>Whether every bench spot of <paramref name="b"/> holds its bench and has taken over, a spot its
+        /// fit-out leaves empty (<see cref="PlanFitOutWorker.HoldsBench"/>) aside.</summary>
+        private static bool AllAdopted(Settlement settlement, Map.Map map, PublicBuilding b)
         {
+            var seen = new Dictionary<ThingDef, int>();
             foreach ((ThingDef bench, IntVec3 cell) in b.BenchSpots)
             {
-                if (BenchAt(map, bench, cell) == null || !b.adoptedSpots.Contains(cell)) return false;
+                int nth = seen.TryGetValue(bench, out int n) ? n : 0;
+                seen[bench] = nth + 1;
+                if (BenchAt(map, bench, cell) == null)
+                {
+                    if (b.def.FitOutWorker.HoldsBench(settlement, map, b, bench, nth)) return false;
+                    continue;
+                }
+                if (!b.adoptedSpots.Contains(cell)) return false;
             }
             return true;
         }
