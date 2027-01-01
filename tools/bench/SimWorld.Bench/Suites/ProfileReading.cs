@@ -27,8 +27,9 @@ namespace SimWorld.Bench.Suites
             "TickMaps", "SyncCivilizationTarget", "Storyteller", "Social", "God", "CitizenTickRegistry",
             "SettlementStockInitiative", "SettlementSubsistence", "SettlementLarder", "GuildInitiative", "GuildManager",
             "SettlementConstructionInitiative", "AbstractSettlementConstruction", "StonecutterInitiative",
-            "ApothecaryInitiative", "SettlementWorksInitiative", "GraveyardInitiative", "OfficeManager",
-            "FactionManager", "LetterStack", "QuestManager", "Autosave",
+            "ApothecaryInitiative", "SettlementWorksInitiative", "GraveyardInitiative", "WellWorks", "FoldWorks",
+            "OfficeManager", "FactionManager", "LetterStack", "QuestManager", "GameEnder", "RunStory", "GreatWork",
+            "Autosave",
         };
 
         private const int Rows = 45;
