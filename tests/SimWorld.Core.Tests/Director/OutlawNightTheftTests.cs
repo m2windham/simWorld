@@ -44,6 +44,7 @@ namespace SimWorld.Tests.Director
         private static ChoicePose Town(int people, string seed = "1")
         {
             ChoicePose pose = ChoicePose.New(seed);
+            FoundingProvisionTestUtil.TakeOut(pose.Home);
             List<Pawn> living = pose.Home.Citizens.Where(p => !p.Dead).ToList();
             for (int i = people; i < living.Count; i++) pose.Home.RemoveCitizen(living[i], Departure.Left);
             while (OutlawNightTheft.People(pose.Home) < people) pose.Home.AddCitizen(NewHuman("Townsman" + OutlawNightTheft.People(pose.Home)));

@@ -70,6 +70,8 @@ namespace SimWorld.Tests.God
             (int hunting, int all, string shown) Window(string seed, bool mandate)
             {
                 Settlement settlement = OpenedSettlement(seed);
+                // A band living off the hunt, as this was measured: the trail food it carried is eaten.
+                FoundingProvisionTestUtil.TakeOut(settlement);
                 CoreMap map = settlement.InteriorMap!;
                 map.designationManager.SetSettlementInitiative(global::SimWorld.Designations.PlayerDesignationDefOf.Hunt, false);
                 List<Pawn> citizens = settlement.Citizens.Where(p => p.Spawned && p.Map == map).ToList();

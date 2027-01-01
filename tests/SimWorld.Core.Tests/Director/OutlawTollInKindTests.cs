@@ -39,6 +39,7 @@ namespace SimWorld.Tests.Director
         private static ChoicePose Pose(int silver, float spareDays)
         {
             ChoicePose pose = ChoicePose.New("11");
+            FoundingProvisionTestUtil.TakeOut(pose.Home);
             float reserve = MetalImport.FoodReserve(pose.Home, pose.Home.InteriorMap);
             int meals = (int)Math.Ceiling((reserve + spareDays * PersonDay) / Meal.ingestible!.nutrition);
             if (meals > 0) pose.Home.AddStore(Meal, meals);

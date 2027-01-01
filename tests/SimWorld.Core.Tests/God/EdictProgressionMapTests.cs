@@ -292,6 +292,8 @@ namespace SimWorld.Tests.God
         /// building is never short of work and what is measured is who turns to it.</summary>
         private static void Plan(Settlement settlement)
         {
+            // A band living off the hunt, as this was measured: the trail food it carried is eaten.
+            FoundingProvisionTestUtil.TakeOut(settlement);
             CoreMap map = settlement.InteriorMap!;
             WorkTypeDef construction = DefDatabase<WorkTypeDef>.GetNamed("Construction");
             foreach (Pawn p in Citizens(settlement))
