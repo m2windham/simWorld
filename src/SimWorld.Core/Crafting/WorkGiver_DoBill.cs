@@ -276,7 +276,7 @@ namespace SimWorld.Crafting
 
         /// <summary>The second half of <see cref="TryFindBestBillIngredients"/>: given the candidates nearest the
         /// bench first, the stacks the finder's totals are taken from, in that order.</summary>
-        private static bool ChooseIngredients(Bill_Production bill, List<Thing> candidates, List<(Thing thing, int count)> takes)
+        internal static bool ChooseIngredients(Bill_Production bill, List<Thing> candidates, List<(Thing thing, int count)> takes)
         {
             if (candidates.Count == 0) return false;
 
