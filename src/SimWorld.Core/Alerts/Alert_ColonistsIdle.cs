@@ -47,14 +47,14 @@ namespace SimWorld.Alerts
 
         /// <summary>The heading for citizens whose work is caught up.</summary>
         internal const string CaughtUpHeading =
-            "Work is caught up: nothing these citizens are set to do needs doing right now. They take on whatever you build, order or decree next:";
+            "Nothing to do right now. They'll take on whatever you build, order or decree next:";
 
         /// <summary>The heading for citizens with every kind of work switched off: the one case the priorities fix.</summary>
-        internal const string AllOffHeading = "Every kind of work is switched off for these citizens. Check work priorities:";
+        internal const string AllOffHeading = "All their work is switched off. Check work priorities:";
 
-        internal const string RestDayHeading = "A day of rest by your decree, so no routine work:";
+        internal const string RestDayHeading = "Resting for your day-of-rest decree:";
 
-        internal const string ColdHeading = "Too cold out for these children, so they are kept off outdoor work:";
+        internal const string ColdHeading = "Too cold for these children to work outside:";
 
         internal const string OtherHeading = "Not taking on work:";
 
