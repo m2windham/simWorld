@@ -272,8 +272,9 @@ namespace SimWorld.Building
         }
 
         /// <summary>The free cell nearest <paramref name="anchor"/> within <paramref name="radius"/>, never on
-        /// ground the compound keeps, scanned outward so the first found is the shortest walk.</summary>
-        private static bool TryNearest(Map.Map map, ThingDef bench, IntVec3 anchor, int radius, out IntVec3 cell)
+        /// ground the compound keeps, scanned outward so the first found is the shortest walk. Also siting a
+        /// second stove beside the kitchen (<see cref="CookingInitiative"/>).</summary>
+        internal static bool TryNearest(Map.Map map, ThingDef bench, IntVec3 anchor, int radius, out IntVec3 cell)
         {
             foreach (IntVec3 c in GenRadial.RadialCellsAround(anchor, radius, true))
             {

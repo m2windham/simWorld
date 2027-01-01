@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 using SimWorld.AI;
 using SimWorld.Building;
@@ -37,11 +38,10 @@ namespace SimWorld.Crafting
         public static int StovesWanted(int citizens) => Math.Max(1, (citizens + CitizensPerStove - 1) / CitizensPerStove);
 
         /// <summary>
-        /// How far from the raw food a new stove may be placed, in cells. The binding constraint is
-        /// <see cref="WorkGiver_DoBill.IngredientSearchRadius"/>: that giver only offers a bill whose
-        /// ingredients already lie within its radius of the bench, so a stove placed anywhere else is a stove
-        /// nobody can ever work. Kept at that radius rather than a looser one of its own — the same reason
-        /// <c>StonecutterInitiative</c> plants its table among the chunks.
+        /// How far from the kitchen site a second stove may be placed, in cells, and how far from the food one
+        /// is placed on a map with no compound. Kept at <see cref="WorkGiver_DoBill.IngredientSearchRadius"/>, the
+        /// reach the settlement's planners still site a bench within of its stock; no longer the cook's limit (a
+        /// bill searches the map), so read it as "a short walk from the larder". Unsourced; pinned by tests.
         /// </summary>
         public const int StovePlacementRadius = WorkGiver_DoBill.IngredientSearchRadius;
     }
@@ -243,8 +243,16 @@ namespace SimWorld.Crafting
 
             Thing? food = RawFoodOn(map, recipes);
             if (food == null) return;
-            if (!TryFindKitchenSite(map, stoveDef, recipes, out IntVec3 cell)
-                && !TryFindPlacementCell(map, stoveDef, food.Position, out cell)) return;
+            IntVec3 cell;
+            SettlementCompound? compound = map.settlementCompound;
+            if (compound != null)
+            {
+                if (!TryFindKitchenSite(map, stoveDef, out cell)) return;
+            }
+            else if (!TryFindPlacementCell(map, stoveDef, food.Position, out cell))
+            {
+                return; // no town yet to cook in: by the food, as before there was one
+            }
 
             ThingDef? blueprintDef = GenConstruct.BlueprintDefFor(stoveDef);
             if (blueprintDef == null) return; // No Blueprint content authored for this bench — nothing to place.
@@ -293,34 +301,22 @@ namespace SimWorld.Crafting
 
         /// <summary>
         /// The kitchen site in the settlement's work yard (<see cref="SettlementCompound.WorkSite.Kitchen"/>),
-        /// when it has one free and raw food already lies within <see cref="CookingTuning.StovePlacementRadius"/>
-        /// of it. That radius is the cook's reach (<see cref="WorkGiver_DoBill.IngredientSearchRadius"/>), so a
-        /// kitchen there is one that can be worked. The yard stands against the storage huts the food is
-        /// hauled into, which is where a RimWorld player puts a stove too: by the larder, on the way in. When
-        /// the food is lying somewhere else, the stove goes to it as it always did.
+        /// and once that holds a stove, the free cell nearest it within <see cref="CookingTuning.StovePlacementRadius"/>,
+        /// never on the compound's own ground. The yard stands against the storage huts the food is hauled into,
+        /// which is where a RimWorld player puts a stove too: by the larder, on the way in.
+        /// <para/>
+        /// It used to go out to the food whenever none lay within a cook's reach of the yard, back when a bill
+        /// searched only that far (<see cref="WorkGiver_DoBill.IngredientSearchRadius"/>). A bill now searches the
+        /// map and the cook carries the food in, so that rule only ever sent a stove after the first raw stack the
+        /// map listed, wherever it lay: seed 3's second stove went up in the map's corner, about 110 cells from
+        /// the first (backlog 158). A village's second hearth is in the village.
         /// </summary>
-        private static bool TryFindKitchenSite(Map.Map map, ThingDef stoveDef, List<RecipeDef> recipes, out IntVec3 cell)
+        private static bool TryFindKitchenSite(Map.Map map, ThingDef stoveDef, out IntVec3 cell)
         {
-            cell = default;
-            SettlementCompound? compound = map.settlementCompound;
-            if (compound == null || !compound.TryFindWorkSite(map, SettlementCompound.WorkSite.Kitchen, stoveDef, out IntVec3 site)) return false;
-            if (!SettlementCompound.ItemWithin(map, site, CookingTuning.StovePlacementRadius, def => AnyIngredientAllows(recipes, def))) return false;
-            cell = site;
-            return true;
-        }
-
-        private static bool AnyIngredientAllows(List<RecipeDef> recipes, ThingDef def)
-        {
-            for (int r = 0; r < recipes.Count; r++)
-            {
-                List<IngredientCount>? ingredients = recipes[r].ingredients;
-                if (ingredients == null) continue;
-                for (int i = 0; i < ingredients.Count; i++)
-                {
-                    if (ingredients[i].filter.Allows(def)) return true;
-                }
-            }
-            return false;
+            SettlementCompound compound = map.settlementCompound!;
+            if (compound.TryFindWorkSite(map, SettlementCompound.WorkSite.Kitchen, stoveDef, out cell)) return true;
+            IntVec3 site = compound.WorkSiteCells(SettlementCompound.WorkSite.Kitchen).First();
+            return SettlementWorkshops.TryNearest(map, stoveDef, site, CookingTuning.StovePlacementRadius, out cell);
         }
 
         /// <summary>The first cell near the food that will take a stove, never on ground the settlement's

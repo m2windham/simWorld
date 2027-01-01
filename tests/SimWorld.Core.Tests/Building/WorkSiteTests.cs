@@ -94,8 +94,11 @@ namespace SimWorld.Tests.Building
                 GenGrid.Standable(b.Position + o, map) && System.Math.Abs((b.Position + o).z - door.Position.z) <= 1));
         }
 
+        /// <summary>A bill searches the whole map and the cook carries the food in, so the kitchen is where
+        /// the town is, wherever the first raw stack happens to lie (backlog 158: seed 3's second stove went up in
+        /// the map's corner).</summary>
         [Fact]
-        public void A_kitchen_goes_in_the_yard_when_the_food_is_in_reach_of_it_and_to_the_food_when_it_is_not()
+        public void A_kitchen_goes_in_the_yard_whether_the_food_is_home_or_far_out()
         {
             Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("Fire"));
             Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("Cooking"));
@@ -109,12 +112,38 @@ namespace SimWorld.Tests.Building
             Assert.True(InTheYard(door, inYard.Position), "kitchen at " + inYard.Position);
 
             (Settlement _, CoreMap far) = BuiltCompound();
-            var corner = new IntVec3(5, 0, 5);
-            SpawnStack(far, corner, "RawBerries", 60);
+            Thing farDoor = TheDoor(far);
+            SpawnStack(far, new IntVec3(5, 0, 5), "RawBerries", 60);
             CookingInitiative.Run(far);
-            Blueprint byFood = Assert.Single(Planned(far, stove));
-            Assert.True(byFood.Position.InHorDistOf(corner, CookingTuning.StovePlacementRadius * 1.5f), "kitchen at " + byFood.Position);
-            Assert.False(far.settlementCompound!.Reserves(byFood.OccupiedRect()));
+            Blueprint stillInYard = Assert.Single(Planned(far, stove));
+            Assert.True(InTheYard(farDoor, stillInYard.Position), "kitchen at " + stillInYard.Position);
+        }
+
+        [Fact]
+        public void A_second_stove_goes_up_beside_the_kitchen_not_out_by_the_food()
+        {
+            Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("Fire"));
+            Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed("Cooking"));
+            ThingDef stove = Def("FueledStove");
+            (Settlement _, CoreMap map) = BuiltCompound();
+            SettlementCompound compound = map.settlementCompound!;
+            var corner = new IntVec3(5, 0, 5);
+            SpawnStack(map, corner, "RawBerries", 60);
+            CookingInitiative.Run(map);
+            Assert.Single(Planned(map, stove)).ReplaceWithFrame().CompleteConstruction(NewHuman("Builder"));
+
+            // A town past one stove's worth of mouths on the map wants a second.
+            IntVec3 inside = TheDoor(map).Position + new IntVec3(-2, 0, 0);
+            for (int i = 0; i <= CookingTuning.CitizensPerStove; i++) GenSpawn.Spawn(NewHuman("Eater" + i), inside, map);
+            Assert.Equal(2, CookingTuning.StovesWanted(map.mapPawns.ColonistCount));
+            CookingInitiative.Run(map);
+
+            Blueprint second = Assert.Single(Planned(map, stove));
+            IntVec3 kitchen = compound.WorkSiteCells(SettlementCompound.WorkSite.Kitchen).First();
+            Assert.True(second.Position.InHorDistOf(kitchen, CookingTuning.StovePlacementRadius),
+                "second stove at " + second.Position + ", kitchen at " + kitchen);
+            Assert.False(second.Position.InHorDistOf(corner, CookingTuning.StovePlacementRadius), "second stove went to the food at " + second.Position);
+            Assert.False(compound.Reserves(second.OccupiedRect()), "second stove on the compound's ground at " + second.Position);
         }
 
         [Fact]
