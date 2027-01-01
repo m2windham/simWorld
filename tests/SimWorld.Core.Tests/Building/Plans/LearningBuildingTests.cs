@@ -234,23 +234,14 @@ namespace SimWorld.Tests.Building
             town.AddStore(Def("MealSimple"), 2000);
             town.AddStore(Def("BlocksGranite"), 1000);
 
-            // Every form finds ground in a real town, the largest included. Struck off again so the scribes' school
-            // below is the town's only learning building.
-            foreach ((string name, string _, string _, int _, int _) in Forms)
-            {
-                PublicBuilding? sited = CivicWorksInitiative.TryPlan(map, compound, Plan(name));
-                output.WriteLine(name + " " + (sited == null ? "no site" : sited.footprint + " facing " + sited.rot));
-                Assert.NotNull(sited);
-                compound.publicBuildings.Remove(sited!);
-            }
-
-            // The town's one research bench stands in the yard, the only one it has.
+            // The town's one research bench stands in the yard, a few steps from where the band gathers (a bench on
+            // that very cell walls it off from the rest of the town), the only one it has.
             ThingDef benchDef = ResearchWorkDefOf.ResearchBench;
             foreach (Thing t in map.listerThings.ThingsOfDef(benchDef).ToList()) t.Destroy();
             IntVec3 band = SettlementReach.BandCell(map)!.Value;
             IntVec3 yardCell = map.AllCells.Where(c => c.x > 3 && c.z > 3 && c.x < map.Size.x - 4 && c.z < map.Size.z - 4)
                 .Where(c => DwellingUtility.DwellingAt(map, c) == null && GenConstruct.CanPlaceBlueprintAt(benchDef, c, map, out _))
-                .Where(c => SettlementReach.CanReach(map, band, c))
+                .Where(c => SettlementReach.CanReach(map, band, c) && (c - band).LengthHorizontalSquared >= 9)
                 .OrderBy(c => (c - band).LengthHorizontalSquared).ThenBy(c => c.x).ThenBy(c => c.z).First();
             Thing yard = ThingMaker.MakeThing(benchDef, Def("WoodLog"));
             yard.SetFaction(faction);
@@ -287,6 +278,9 @@ namespace SimWorld.Tests.Building
             Assert.True(town.IsOwnStructure(inside));
             CivicWorksInitiative.Run(town, map, mayStart: false);
 
+            output.WriteLine("yard spawned " + yard.Spawned + " destroyed " + yard.Destroyed + " own " + town.IsOwnStructure(yard)
+                + "; benches: " + string.Join("; ", map.listerThings.ThingsOfDef(benchDef).Select(x => x.thingIDNumber + "@" + x.Position
+                + " own " + town.IsOwnStructure(x) + " marked " + (map.designationManager.DesignationOn(x, global::SimWorld.Designations.PlayerDesignationDefOf.Deconstruct) != null))));
             Assert.Contains(desk, school.adoptedSpots);
             Assert.True(school.InteriorContains(inside.Position));
             Assert.NotNull(map.designationManager.DesignationOn(yard, global::SimWorld.Designations.PlayerDesignationDefOf.Deconstruct));
@@ -296,6 +290,14 @@ namespace SimWorld.Tests.Building
             CivicWorksInitiative.Run(town, map, mayStart: false);
             Assert.Single(map.thingGrid.ThingsListAt(desk), t => ReferenceEquals(t.def, benchDef));
             Assert.Null(map.designationManager.DesignationOn(inside, global::SimWorld.Designations.PlayerDesignationDefOf.Deconstruct));
+
+            // Every form finds ground in a real town, the largest included.
+            foreach ((string name, string _, string _, int _, int _) in Forms)
+            {
+                PublicBuilding? sited = CivicWorksInitiative.TryPlan(map, compound, Plan(name));
+                output.WriteLine(name + " " + (sited == null ? "no site" : sited.footprint + " facing " + sited.rot));
+                Assert.NotNull(sited);
+            }
         }
     }
 }
