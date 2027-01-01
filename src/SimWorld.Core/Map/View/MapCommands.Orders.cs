@@ -118,7 +118,16 @@ namespace SimWorld.Map.View
 
             if (!GenGrid.InBounds(targetCell, map)) return MapCommandResult.OffMap(targetCell);
 
-            return QueueOrder(citizen!, jobDef!, new LocalTargetInfo(targetCell), targetCell.ToString());
+            return QueueOrder(citizen!, jobDef!, new LocalTargetInfo(targetCell), PlaceLabel(targetCell, map));
+        }
+
+        /// <summary>How the answer to a cell order names the place: the building standing there, or "the spot you
+        /// picked". It printed the raw cell, "(34, 0, 71)" (play harness, backlog 159), which the player never sees
+        /// anywhere else.</summary>
+        internal static string PlaceLabel(IntVec3 cell, SimWorld.Map.Map map)
+        {
+            Thing? edifice = GenGrid.GetEdifice(cell, map);
+            return edifice != null ? "the " + edifice.Label : "the spot you picked";
         }
 
         /// <summary>

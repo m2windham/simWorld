@@ -284,6 +284,9 @@ namespace SimWorld.Tests.Map
             MapCommandResult ordered = MapCommands.OrderJob(walker.thingIDNumber, "Goto", destination);
 
             Assert.Equal(MapCommandOutcome.Done, ordered.Outcome);
+            // The answer names the place in words, never the raw cell (backlog 159).
+            Assert.DoesNotContain(destination.ToString(), ordered.Reason);
+            Assert.Contains(GenGrid.GetEdifice(destination, map) == null ? "the spot you picked" : "the ", ordered.Reason);
             // JobDriver_Goto ends on PathEndMode.Touch, so arriving means on the cell or beside it.
             Assert.True(
                 RunUntil(8000, () => AtOrBeside(walker.Position, destination), everyone),
