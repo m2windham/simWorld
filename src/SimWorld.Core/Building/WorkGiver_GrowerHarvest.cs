@@ -42,10 +42,11 @@ namespace SimWorld.Building
             // RimWorld's grower walks only its zones' cells; this one offered every plant on the map, and measured,
             // sorted and refused nearly all of them on every job search (tools/bench --suite tickcost). It walks the
             // plants that yield anything, Plant's own order without the scrub: nothing else is HarvestableNow.
-            IReadOnlyList<Thing> plants = map.listerThings.ThingsInGroup(ThingRequestGroup.HarvestablePlant);
-            for (int i = 0; i < plants.Count; i++)
+            // Of those, only the ones standing in a field (HarvestablePlantIndex, in the same order), so the walk no
+            // longer passes every tree on the map to find them (backlog 120, late-game cost).
+            foreach (Plant plant in HarvestablePlantIndex.InFields(map))
             {
-                if (plants[i] is Plant plant && MayBeHarvestWork(plant)) yield return plant;
+                if (MayBeHarvestWork(plant)) yield return plant;
             }
         }
 

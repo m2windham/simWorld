@@ -97,11 +97,12 @@ namespace SimWorld.Building
         {
             anyShort = false;
             Dictionary<ThingDef, int>? shortfall = null;
-            foreach (ThingDef def in map.listerThings.DefsEverListed)
+            List<ThingDef> trees = TreeDefsEverListed(map);
+            for (int t = 0; t < trees.Count; t++)
             {
-                if (def.category != ThingCategory.Plant || def.plant == null || !def.plant.IsTree) continue;
-                ThingDef? wood = def.plant.harvestedThingDef;
-                if (wood == null || map.listerThings.ThingsOfDef(def).Count == 0) continue;
+                ThingDef def = trees[t];
+                ThingDef wood = def.plant!.harvestedThingDef!;
+                if (map.listerThings.ThingsOfDef(def).Count == 0) continue;
                 shortfall ??= new Dictionary<ThingDef, int>();
                 if (!shortfall.TryGetValue(wood, out int missing))
                 {
@@ -112,6 +113,38 @@ namespace SimWorld.Building
             }
             return shortfall;
         }
+
+        /// <summary>
+        /// The tree defs that give wood among <see cref="ListerThings.DefsEverListed"/>, in that collection's order.
+        /// Kept per map and rebuilt only when the collection has grown: it only ever gains defs, and a dictionary that
+        /// never loses a key enumerates in the order the keys came, so the list is the collection filtered by the same
+        /// def-only test. The scan read every def the map had ever held, hundreds by a late age, on every job search
+        /// (backlog 120, late-game cost).
+        /// </summary>
+        internal static List<ThingDef> TreeDefsEverListed(Map.Map map)
+        {
+            TreeDefs cached = TreeDefsByMap.GetValue(map, _ => new TreeDefs());
+            int count = map.listerThings.DefsEverListed.Count;
+            if (cached.SeenCount == count) return cached.Defs;
+            cached.Defs.Clear();
+            foreach (ThingDef def in map.listerThings.DefsEverListed)
+            {
+                if (def.category != ThingCategory.Plant || def.plant == null || !def.plant.IsTree) continue;
+                if (def.plant.harvestedThingDef == null) continue;
+                cached.Defs.Add(def);
+            }
+            cached.SeenCount = count;
+            return cached.Defs;
+        }
+
+        private sealed class TreeDefs
+        {
+            public int SeenCount = -1;
+            public readonly List<ThingDef> Defs = new List<ThingDef>();
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Map.Map, TreeDefs> TreeDefsByMap =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Map.Map, TreeDefs>();
 
         /// <summary>How many distinct trees of the plant list stand on a site (<see cref="StandsOnASite"/>), counted
         /// no further than two, found from the footprint of every blueprint and frame and the compound's interior.

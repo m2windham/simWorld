@@ -17,6 +17,10 @@ namespace SimWorld.Building
         private readonly List<Zone> allZones = new List<Zone>();
         private readonly Zone?[] zoneGrid;
 
+        /// <summary>Bumped whenever a cell changes zone (or loses one), so a list built from <see cref="ZoneAt"/>
+        /// can tell whether it is still what the grid says (<see cref="HarvestablePlantIndex"/>).</summary>
+        public int GridVersion { get; private set; }
+
         public ZoneManager(Map.Map map)
         {
             this.map = map ?? throw new ArgumentNullException(nameof(map));
@@ -61,6 +65,7 @@ namespace SimWorld.Building
             if (existing != null) return ReferenceEquals(existing, zone);
 
             zoneGrid[i] = zone;
+            GridVersion++;
             zone.AddCellRaw(cell);
             // RimWorld: Zone.AddCell -> AutoHomeAreaMaker.Notify_ZoneCellAdded.
             AutoHomeAreaMaker.Notify_ZoneCellAdded(cell, map);
@@ -72,7 +77,11 @@ namespace SimWorld.Building
             if (zone == null) throw new ArgumentNullException(nameof(zone));
             if (!GenGrid.InBounds(cell, map)) return;
             int i = map.cellIndices.CellToIndex(cell);
-            if (ReferenceEquals(zoneGrid[i], zone)) zoneGrid[i] = null;
+            if (ReferenceEquals(zoneGrid[i], zone))
+            {
+                zoneGrid[i] = null;
+                GridVersion++;
+            }
             zone.RemoveCellRaw(cell);
         }
 
@@ -97,6 +106,7 @@ namespace SimWorld.Building
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 Array.Clear(zoneGrid, 0, zoneGrid.Length);
+                GridVersion++;
                 for (int i = 0; i < allZones.Count; i++)
                 {
                     Zone zone = allZones[i];

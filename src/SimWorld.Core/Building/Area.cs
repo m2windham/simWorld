@@ -25,6 +25,17 @@ namespace SimWorld.Building
         /// filth it considers, and counting the grid each time was most of an idle band's job search.</summary>
         private int trueCount;
 
+        /// <summary>Bumped on every change to <see cref="grid"/>, so <see cref="ActiveCells"/> knows when its list of
+        /// true cells is stale.</summary>
+        private int version;
+
+        /// <summary>The true cells' indices in index order, as of <see cref="cachedVersion"/> (null: not built yet).
+        /// A roofing area keeps its cells once they are roofed, so a late town's roofer walked the whole
+        /// 40,000-cell grid to find a few thousand cells on every job search (backlog 120, late-game cost).</summary>
+        private int[]? cachedIndices;
+
+        private int cachedVersion = -1;
+
         public string label;
 
         public Area(Map.Map map, string label)
@@ -44,22 +55,54 @@ namespace SimWorld.Building
                 if (grid[i] == value) return;
                 grid[i] = value;
                 trueCount += value ? 1 : -1;
+                version++;
             }
         }
 
         public int TrueCount => trueCount;
 
-        /// <summary>Every cell in this area, in index order (RimWorld: <c>Area.ActiveCells</c>).</summary>
+        /// <summary>Every cell in this area, in index order (RimWorld: <c>Area.ActiveCells</c>).
+        /// <para/>Read from a list of the true cells kept until the area next changes, rather than by walking the whole
+        /// grid each time. The cells and their order are the walk's. If the area changes while a caller is still
+        /// walking (nothing in this codebase does that today), the rest is read from the live grid, from the cell after
+        /// the last one given, exactly as the plain walk would have gone on.</summary>
         public IEnumerable<IntVec3> ActiveCells
         {
             get
             {
                 if (trueCount == 0) yield break;
-                for (int i = 0; i < grid.Length; i++)
+                int v = version;
+                int[] indices = TrueIndicesCached();
+                int last = -1;
+                for (int k = 0; k < indices.Length; k++)
+                {
+                    if (version != v) break;
+                    last = indices[k];
+                    yield return map.cellIndices.IndexToCell(last);
+                }
+                if (version == v) yield break;
+                for (int i = last + 1; i < grid.Length; i++)
                 {
                     if (grid[i]) yield return map.cellIndices.IndexToCell(i);
                 }
             }
+        }
+
+        /// <summary>The true cells' indices in index order, rebuilt only after a change.</summary>
+        private int[] TrueIndicesCached()
+        {
+            if (cachedIndices == null || cachedVersion != version)
+            {
+                var list = new int[trueCount];
+                int n = 0;
+                for (int i = 0; i < grid.Length && n < list.Length; i++)
+                {
+                    if (grid[i]) list[n++] = i;
+                }
+                cachedIndices = list;
+                cachedVersion = version;
+            }
+            return cachedIndices;
         }
 
         /// <summary>Saved as the list of true cell indices — an area is typically sparse relative to the
@@ -73,6 +116,7 @@ namespace SimWorld.Building
             {
                 Array.Clear(grid, 0, grid.Length);
                 trueCount = 0;
+                version++;
                 if (trueCells != null)
                 {
                     for (int i = 0; i < trueCells.Count; i++)

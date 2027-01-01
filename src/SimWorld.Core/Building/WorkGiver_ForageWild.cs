@@ -31,10 +31,11 @@ namespace SimWorld.Building
             // starts with, so the scan takes the same plant without sorting the map's whole undergrowth first; and
             // only over the plants that yield anything (HarvestablePlant, Plant's order), the rest never being
             // HarvestableNow.
-            IReadOnlyList<Thing> plants = map.listerThings.ThingsInGroup(ThingRequestGroup.HarvestablePlant);
-            for (int i = 0; i < plants.Count; i++)
+            // Of those, only the ones that are no tree and stand in no field (HarvestablePlantIndex, in the same
+            // order), so the walk no longer passes every tree on the map to find them (backlog 120, late-game cost).
+            foreach (Plant plant in HarvestablePlantIndex.Wild(map))
             {
-                if (plants[i] is Plant plant && MayBeForageWork(plant)) yield return plant;
+                if (MayBeForageWork(plant)) yield return plant;
             }
         }
 

@@ -2,7 +2,7 @@
   "$comment": "Single source of truth for the SimWorld build tracker. Edit here; tools/blueprint regenerates the page. Item ids are stable keys — the tracker persists human ticks against them.",
   "project": "SimWorld",
   "updated": "2026-12-30",
-  "testsTotal": 6086,
+  "testsTotal": 6098,
   "stack": {
     "language": "C#",
     "host": "Unity (renderer / UI host, added when there is something to render)",
@@ -1215,6 +1215,11 @@
         {
           "id": "work.miningnodoublemark",
           "label": "The settlement's mining never marks a rock twice (2026-12-31): the release candidate soak (seed 7, day 125) threw a double-add of a Mine mark out of the tick and the player saw 'Something went wrong'. MiningInitiative.Designate and the tunnel pass pass over a cell already marked. Tests: MiningDoubleMarkTests.",
+          "done": true
+        },
+        {
+          "id": "work.latetickcost",
+          "label": "Late-game job search made cheaper (2026-12-31, after the release candidate soak ran at about 70% of top speed by day 900): the roofing cells of an area are kept until the area changes, harvest and forage scans walk their own plants (HarvestablePlantIndex), shell delivery returns at once on a map with no site, repair reads each def and stuff's most hit points once per scan, and felling keeps the map's wood-giving tree defs. Bench ms per tick at day 900: seed 7 0.251 to 0.236, seed 103 0.361 to 0.357. Seeds 7 and 103 give byte-identical 300-day runs and saves before and after.",
           "done": true
         },
         {
